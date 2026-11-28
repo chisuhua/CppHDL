@@ -57,6 +57,10 @@
    ③ 原样还原 ⇒ 复红。该用例契约本身就是「三份文件必须来自**同一次** `perf_tests`」
    （设计说明见 `tests/benchmark/CMakeLists.txt:114-126`）⇒ **artifact 驱动**。
    处置建议：清理陈旧的 `perf_results.*` 后重跑（属维护动作，非本 change 范围）；本轮**不清理**以免掩盖现象。
+   **✅ 2026-11-29 闭合**：按用户指令**清理陈旧的 `perf_results.{json,csv,md}`** 后重跑
+   `ctest --test-dir build -L perf -j1` ⇒ **11/11 全绿（exit 0 · 1610 s）**；三份产物 mtime **同为 00:27**
+   （同一轮）⇒ ⇒ 跨轮 artifact 混配**已消除** ⇒ 该红**不再存在**（本条**非**本批引入的缺陷，登记完毕）。
+   备查处置：若他处再出现同类红，先删 `perf_results.*` 再重跑即可复绿。
 2. **`verify_port_naming` 红 = 2 条 P6-3 遗留**（`include/cpu/pipeline/stages/if_stage.h` 的
    `trap_flush` / `trap_target` 未登记）。证据：在 **HEAD 的独立 worktree** 上跑同一护栏 ⇒ **同样 2 条**
    ⇒ 与本批无关；本批已把自身部分清干净（新 `ar_*`/`r_*` 端口**全部具名** ⇒ 登记表 1367 → **1357**，
