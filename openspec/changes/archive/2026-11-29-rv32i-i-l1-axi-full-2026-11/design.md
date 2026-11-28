@@ -122,3 +122,24 @@ D 侧用例（`tests/chlib/test_cache_sync.cpp` 的用例 7）的形态是「fil
   （full 线核）⇒ ⇒ **mini 线零行为变化**（I 侧**无生产消费者**：核的取指仍走 I-TCM 直连）
 - **S4c-1b 接手**：把本批的 I-L1 接进 full 线取指路径（fork `IfStage` 以支持 `instr_ready` 反压）
   + 核的 AXI4-full 取指主口 + full 线核 / pipeline / 顶层
+
+## 7. dated 订正（2026-11-29 · X-1：`ready` 的拍序）
+
+> 本节只订正**表述**，不改本 change 的任何结论与判据；§5.2 的正文**保留原样**。
+
+- **订正对象**：§5.1 的「fill 完成 → `ready`=1 → **下一拍** 数据」与 §5.2 的
+  「N+4 `ready`=1 / N+5 `data`」+ 「`ready` 的语义：hit ⇒ 本拍 1 + **下一拍**数据」。
+  这些表述把 `ready` 说成比 `data` **早一拍**。
+- **实际拍序**（以实现为准 · `include/cpu/cache/i_cache_sync.h`）：
+  `ready` 与 `data` **同拍** —— `ready <<= select(hit, true, fill_done_r)` 与
+  `data <<= select(hit, hit_word, miss_data_r)` 由**同一组**组合信号驱动 ⇒ ⇒
+  `ready` 为高的那一拍 `data` 就是该请求的结果。
+  以「地址呈现拍 T」为参照：命中 ⇒ **T+1**；未命中 ⇒ **T+N**（N ≥ 5）。
+- **§5.2 表格的读法**：N+4 的 `ready=1` 是**填充完成拍**（`fill_complete`），真正的 `ready`
+  在 **N+5**（`fill_done_r` 是寄存器）且与 `data` 同拍 ⇒ ⇒ 表中「N+5 —— `data` 可读」
+  与「N+4 `ready` 为 1」应合并读作「**N+5：`ready` 与 `data` 同拍有效**」。
+- **对判据的影响**：§3 的 lane 判据、burst 参数判据、`i_cache_async.h` 零 diff **均不受影响**
+  （`test_cache_sync` 的 28 用例只观测 `ready` 高那拍的 `data`，从未按「ready 早一拍」取数）。
+- **下游**：取指侧**不需要**额外的对齐寄存器（ADR-079 D2′ / R-3）；若按旧表述实现会多插一拍
+  ⇒ PC 与指令**错开一个字** ⇒ ⇒ 该风险由 `rv32i-i-l1-ready-semantics-correction-2026-11`
+  的五处同批订正消除。

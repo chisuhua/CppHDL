@@ -271,4 +271,20 @@ MUST NOT 把 `AxiDma` 的任何行为写进 AC**。
   ③ 单主场景下 ID 无路由作用，且下游 `TcmAxiSlave` **忽略 ID 值**（事实 ⑤）。
 - **不得被视为放松的项**：hit 延迟仍 **1 拍 `sread`**；`ready` 仍是 I 侧语义
   （「请求已被接受」⇒ 数据**下一拍**到 · **不**照搬 D 侧组合 ready）；`i_cache_async.h` **零 diff**。
+  ⚠️ **该「`ready`」口径已由 §7.2（2026-11-29）订正** —— 实现的 `ready` 与 `data` **同拍**。
 - **落地**：change `rv32i-i-l1-axi-full-2026-11`（`design.md` §1.1 ① / `tasks.md` T1.1 · AC1–AC8）。
+
+### 7.2 2026-11-29 · X-1 —— I-L1 的 `ready` 与 `data` **同拍**（订正 §7.1 的口径句）
+
+- **订正对象**：§7.1「不得被视为放松的项」里的 `ready` 句（**原文**：「『请求已被接受』⇒ 数据**下一拍**到」）。
+  该句是**实现形态**的描述，不是决策 ⇒ ⇒ 属 dated 订正，不触 §2 的任何决策条目（D1/D2/D3/D4/D8/D11/D13 不变）。
+- **实际形态**（以实现为准 · `include/cpu/cache/i_cache_sync.h`）：`ready` = 「**数据此刻可用**」——
+  `ready <<= select(hit, true, fill_done_r)` 与 `data <<= select(hit, hit_word, miss_data_r)` 由**同一组**
+  组合信号驱动 ⇒ ⇒ `ready` 为高的那一拍 `data` 就是该请求的结果（hit / miss **都是**）。
+  以「地址呈现拍 T」为参照：数据在 **T+1**（hit）/ **T+N**（miss · N ≥ 5）。
+- **为什么这条重要**：`ready` 若被当作「数据下一拍才到」的预告，取指侧会**多插一拍对齐**
+  ⇒ ⇒ PC 与该指令**错开一个字**（静默功能错误）。
+- **同批订正的载体**（五处 · 单一真相）：capability `rv32i-i-l1-timing` 的 Req 2 / Req 3（openspec delta）
+  · 归档 change `2026-11-29-rv32i-i-l1-axi-full-2026-11` 的 `design.md` §7（dated 段）
+  · `include/cpu/cache/i_cache_sync.h` 的三处头注释 · `include/cpu/AGENTS.md` 的 KEY FILES 行。
+- **不受影响**：§7.1 的**结论**（11 根读通道 / 无 ID / hit 1 拍 `sread` / `i_cache_async.h` 零 diff）全部不变。

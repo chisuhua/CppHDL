@@ -34,9 +34,12 @@
  *   ③ **读路径**：恒取 `bits<31,0>` → **按 `addr[3:2]` 选 lane**（**修「假 line」**：
  *      同一 line 的 4 个地址原本恒读到首字 ⇒ 功能错误）。
  *      ⚠️ 与 D 侧同构，但数据源是 **`sread`**（1 拍）⇒ ⇒ 选择在拿到 line 之后做。
- *   ④ **`ready` 语义保持 I 侧既有契约**（**不**照搬 D 侧的组合 ready）：
- *      「**请求已被接受**」⇒ hit ⇒ 数据在**下一拍**到；miss ⇒ 填充完成后
- *      **下一拍** `ready` 与 `data` **同拍**有效 ⇒ ⇒ 两条路径的数据延迟统一为 1 拍。
+ *   ④ **`ready` 语义 = 「数据此刻可用」**（**2026-11-29 订正** · X-1）：
+ *      `ready` 为高的那一拍，`data` **就是**该请求的结果（**同拍**）—— hit 与 miss
+ *      两条路径都一样。以「地址呈现拍 T」为参照：数据在 **T+1**（hit）/ **T+N**
+ *      （miss · N ≥ 5）。
+ *      ⚠️ **不**是「`ready` = 请求已被接受 ⇒ 数据下一拍到」—— 那样会诱导消费方多插一拍
+ *      对齐 ⇒ ⇒ PC 与该指令**错开一个字**。
  *      ⚠️ 用**寄存器** `fill_done_r`（不是组合的 `fill_complete`）—— 后者只活 1 拍，
  *      观测方在 tick **之后**读**永远是 0**。
  *   ⑤ **命中延迟不变**（1 拍 `sread`）⇒ ⇒ `i_cache_async.h` **零 diff**
@@ -76,9 +79,12 @@ struct ICacheConfig {
 /**
  * @brief I-Cache 同步版 (1-cycle sread) — RV32I L1 imem 默认
  *
- * hit 延迟: 1 cycle (sread 采样 + 比较 + lane 选择)
- * miss: AR 握手 → 4 个 R beat → 整行写回 ⇒ ⇒ 完成后**下一拍** `ready`/`data` 有效
+ * hit 延迟: 1 cycle (sread 采样 + 比较 + lane 选择) —— 地址呈现拍 T ⇒ `data` 与 `ready` 同在 T+1
+ * miss: AR 握手 → 4 个 R beat → 整行写回 ⇒ ⇒ fill 完成拍之后的**下一拍** `ready`/`data`
+ *   **同拍**有效
  *
+ * ⚠️ `ready` 与 `data` **永远同拍**（`ready` = 「数据此刻可用」）⇒ ⇒ 「1 拍」是
+ *   **地址 → 数据**的延迟，**不是** `ready` → `data` 的延迟。
  * 注: 此处描述的是 "提交 addr 到 data 输出" 的总延迟. RV32I 集成时 pc_lag
  *   由 IF/ID pipeline reg 自然吸收, 无需额外对齐 logic.
  */
@@ -91,7 +97,7 @@ public:
 
         // 数据输出
         ch_out<ch_uint<32>> data;         // 读出指令
-        ch_out<ch_bool> ready;            // 就绪信号（「请求已被接受」）
+        ch_out<ch_bool> ready;            // 就绪（「数据此刻可用」· 与 `data` 同拍）
         ch_out<ch_bool> miss;             // 未命中信号
 
         // ---- AXI4 full 主口 · AR（**只读** ⇒ 无 AW/W/B 写通道）----
@@ -278,9 +284,10 @@ public:
         // Ready / Miss / Data
         // =====================================================================
 
-        // ⚠️ **I 侧的 `ready` 语义 = 「请求已被接受」**（**不**照搬 D 侧的组合
-        //    「数据此刻可用」）：hit ⇒ 数据下一拍到；miss ⇒ 填充完成后下一拍
-        //    `ready` 与 `data` 同拍有效。
+        // ⚠️ **I 侧的 `ready` 语义 = 「数据此刻可用」**（**2026-11-29 订正** · X-1）：
+        //    `ready` 为高那拍 `data` 就是该请求的结果 —— hit 与 miss **同拍**有效；
+        //    以「地址呈现拍 T」为参照：数据在 T+1（hit）/ T+N（miss）。
+        //    ⚠️ **不**是「请求已被接受 ⇒ 数据下一拍到」（那会让消费方多插一拍对齐）。
         io().ready <<= select(hit, ch_bool(true), fill_done_r);
         io().miss  <<= miss;
 
