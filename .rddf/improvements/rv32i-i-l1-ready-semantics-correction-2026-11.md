@@ -4,7 +4,8 @@ priority: P1
 phase: phase-6
 category: cpu
 type: docfix
-状态: draft
+状态: implemented
+状态依据: 2026-11-29 归档（change `rv32i-i-l1-ready-semantics-correction-2026-11` → `openspec/changes/archive/2026-11-29-…`）· 五处载体同批订正 · 验收 AC1–AC6 通过（`.rddf/reviews/rv32i-i-l1-ready-semantics-correction-2026-11-verify.md`）
 进度: '**2026-11-29 立项**（ADR-079 的硬前置 AC-13）⇒ **未开工**；五处同批订正，其中 1 处走 openspec delta、1
   处走已签批 ADR 的 dated 订正段、2 处改代码头注释、1 处改 AGENTS 行'
 主题: 已知功能缺口清零
