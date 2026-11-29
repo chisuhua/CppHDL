@@ -89,4 +89,62 @@ struct AxiLiteMapWindow {
     uint32_t target;  // slave 索引（< M）或 `kErr`
 };
 
+// ---------------------------------------------------------------------------
+// 窗口表两两不重叠（**纯 constexpr** ⇒ 只用于 `static_assert`，不产生任何运行期代码）
+//
+// 窗口语义 = **有效覆盖集**（与运行期 `window_hit` 的掩码比较同义）：
+//   覆盖集 = `[base, min(base + size, 2^addr_width))` 的字节地址 ⇒ ⇒
+//   **溢出部分不回绕到低地址**（`base + size` 越界时命中集被截断到 `2^addr_width`）。
+//
+// 判据**溢出安全**：用「小数减大数」比较差值，**MUST NOT** 写 `a.base + a.size`
+//   —— `addr_width == 64` 时 `axi_window_fits` 恒真、不再兜底，而合法窗口可让
+//   `base + size` **恰等于** `2^addr_width` ⇒ 64 位运算下回绕成 0 ⇒ ⇒
+//   「相交」会被误判成「不相交」（判据自身不可靠）。
+// 「差值 == size」⇒ 前窗末 == 后窗首 ⇒ **相邻**（半开区间语义）⇒ 判为**不**重叠。
+//
+// ⚠️ 等价性**仅对合法窗口成立**：base 非 size 对齐时掩码命中集为空，
+//   该形态由既有的 `axi_window_is_valid` **先行拒收**。
+//
+// 泛型：对 `AxiAddrWindow`（`base`/`size`）与 `AxiLiteMapWindow`（`base`/`size`/`target`）
+//   **同型可用** ⇒ ⇒ 两张表同一套判据（MUST NOT 写两份）。
+// ---------------------------------------------------------------------------
+
+// 两窗口是否相交（**有效覆盖集**语义 · 溢出安全）。
+template <typename W>
+constexpr bool axi_window_overlap(const W &a, const W &b) {
+    return (a.base < b.base) ? ((b.base - a.base) < a.size)
+                             : ((a.base - b.base) < b.size);
+}
+
+// 窗口表是否**两两不重叠**（O(N²) 全对比较；`W` / `N` 均由实参推导 ⇒
+// 调用点 MUST NOT 显式写模板实参 —— 写死 `N` 会在窗口数变化时漏改调用点）。
+template <typename W, unsigned N>
+constexpr bool axi_windows_non_overlapping(const W (&windows)[N]) {
+    for (unsigned i = 0; i < N; ++i) {
+        for (unsigned j = i + 1; j < N; ++j) {
+            if (axi_window_overlap(windows[i], windows[j])) return false;
+        }
+    }
+    return true;
+}
+
+// 首个相交窗口对的编码（无重叠 ⇒ −1；否则 `i * 1000 + j`）。
+//
+// ⚠️ **已知边界**：C++23 的 `static_assert` message **不可内插** ⇒ ⇒ 本函数的返回值
+//   **没有任何通道能送进诊断** ⇒ ⇒ 它**唯一**的可达形态 = 开发者写**临时**
+//   `static_assert(axi_first_overlapping_pair(w) == <猜测>)` 做**二分定位**
+//   （失败即「不是这一对」）⇒ ⇒ **MUST NOT** 宣称「诊断会显示冲突的窗口对」。
+//   编码上界取「窗口下标 < 1000」（不写死 N ≤ 8 —— 窗口数会增长）。
+template <typename W, unsigned N>
+constexpr int axi_first_overlapping_pair(const W (&windows)[N]) {
+    for (unsigned i = 0; i < N; ++i) {
+        for (unsigned j = i + 1; j < N; ++j) {
+            if (axi_window_overlap(windows[i], windows[j])) {
+                return static_cast<int>(i) * 1000 + static_cast<int>(j);
+            }
+        }
+    }
+    return -1;
+}
+
 }  // namespace axi4

@@ -1063,6 +1063,8 @@ add_dual_backend_test(test_axi_lite_crossbar
     SOURCES test_axi_lite_crossbar.cpp
     TIMEOUT 600
 )
+# 窗口表两两不重叠判据（纯 constexpr · 无双后端语义 ⇒ 用 add_catch_test）
+add_catch_test(test_axi_window_overlap_guard test_axi_window_overlap_guard.cpp)
 add_catch_test(test_axi_gpio test_axi_gpio.cpp)
 add_catch_test(test_axi_i2c test_axi_i2c.cpp)
 add_catch_test(test_axi_lite_bundle test_axi_lite_bundle.cpp)
