@@ -30,33 +30,33 @@ BASELINE = 498e87d                                  # change 起点的父（创�
 
 ## 2. T0 —— helper（`include/axi4/interconnect_common.h`）
 
-- [ ] T0.1 `axi_window_overlap(a, b)`：**溢出安全**实现（「小数减大数 + 比 size」）
+- [x] T0.1 `axi_window_overlap(a, b)`：**溢出安全**实现（「小数减大数 + 比 size」）
       ⇒ **MUST NOT** 用 `a.base + a.size`（`addr_width == 64` 时它可**恰等于** `2^addr_width`
       ⇒ 64 位运算下回绕 ⇒ 把「相交」误判为「不相交」）
-- [ ] T0.2 `axi_windows_non_overlapping(windows)`：`O(N²)` 两两比较；**泛型**（`AxiAddrWindow` 与
+- [x] T0.2 `axi_windows_non_overlapping(windows)`：`O(N²)` 两两比较；**泛型**（`AxiAddrWindow` 与
       `AxiLiteMapWindow` **同型可用** ⇒ **不得**写两份）
-- [ ] T0.3 `axi_first_overlapping_pair(windows)`：返回**窗口下标对**（`i*1000+j`，−1 = 无重叠）
+- [x] T0.3 `axi_first_overlapping_pair(windows)`：返回**窗口下标对**（`i*1000+j`，−1 = 无重叠）
       ⇒ ⇒ 供开发者二分（`static_assert` 的 message **不能内插**）
-- [ ] T0.4 模板参数**全部推导** ⇒ 调用点 MUST NOT 显式写 `N`（写死 ⇒ 窗口数变了会漏改调用点）
-- [ ] T0.5 头注释写明「**有效覆盖集**」语义（`[base, min(base+size, 2^addr_width))` · 溢出不回绕）
+- [x] T0.4 模板参数**全部推导** ⇒ 调用点 MUST NOT 显式写 `N`（写死 ⇒ 窗口数变了会漏改调用点）
+- [x] T0.5 头注释写明「**有效覆盖集**」语义（`[base, min(base+size, 2^addr_width))` · 溢出不回绕）
       + 「相邻 ⇒ 不重叠」+ 「溢出安全」的**理由** + 「等价性仅对合法窗口成立」
 
 ## 3. T1 —— AC1 单测（`tests/test_axi_window_overlap_guard.cpp`）
 
-- [ ] T1.1 `STATIC_REQUIRE` 覆盖 **6 行**（`design.md` §3.1 表）：
+- [x] T1.1 `STATIC_REQUIRE` 覆盖 **6 行**（`design.md` §3.1 表）：
       ① 相邻（不重叠）② 分离（不重叠）③ 部分重叠 ④ 完全包含 ⑤ 同 base 不同 size
       **⑥ 溢出声判别行**（两个窗口**均合法**且**均恰止于** `2^addr_width`、其中一个被另一个完全包含
       ⇒ **重叠**）⇒ ⇒ 同批 MUST 断言 `STATIC_REQUIRE(axi_window_is_valid(a) && axi_window_is_valid(b))`
       （证明判别行**不踩非法窗口**）
-- [ ] T1.2 期望值按**有效覆盖集（截断）语义**手推并**逐行注明推导** ⇒ ⇒ **禁**从实现反推
-- [ ] T1.3 每行注释**并列写出**「按无界半开区间语义会得到什么」⇒ ⇒ 防再次翻车
-- [ ] T1.4 如实登记「第 ⑥ 行是 M2 的**唯一**判别行；『高窗口 vs 低地址』**不是**判别行（实测同答）」
-- [ ] T1.5 注册 ctest target ⇒ **同批更新 `CTEST_TOTAL`（lib +1）**
+- [x] T1.2 期望值按**有效覆盖集（截断）语义**手推并**逐行注明推导** ⇒ ⇒ **禁**从实现反推
+- [x] T1.3 每行注释**并列写出**「按无界半开区间语义会得到什么」⇒ ⇒ 防再次翻车
+- [x] T1.4 如实登记「第 ⑥ 行是 M2 的**唯一**判别行；『高窗口 vs 低地址』**不是**判别行（实测同答）」
+- [x] T1.5 注册 ctest target ⇒ **同批更新 `CTEST_TOTAL`（lib +1）**
       （⚠️ `CTEST_TOTAL` 是 CI 锚点 · `scripts/verify_test_counts.sh` 与 `ci.yml` 都读它 ⇒ 漏改即红）
       ⇒ ⇒ **注册形式** = `add_catch_test(test_axi_window_overlap_guard test_axi_window_overlap_guard.cpp)`
       （对照 `tests/CMakeLists.txt` 的既有行）⇒ ⇒ ⚠️ **MUST NOT** 用 `add_dual_backend_test`
       （与 T1.6「不打 `verilator_e2e`」一致）
-- [ ] T1.6 **不**打 `verilator_e2e` 标签（本项是纯 constexpr 判据 ⇒ 无双后端语义）⇒ ⇒
+- [x] T1.6 **不**打 `verilator_e2e` 标签（本项是纯 constexpr 判据 ⇒ 无双后端语义）⇒ ⇒
       `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` **不变**
 
 ## 4. T2 —— 三组件接入（**类作用域** + 零运行期变化）
