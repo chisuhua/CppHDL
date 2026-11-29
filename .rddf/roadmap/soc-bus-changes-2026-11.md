@@ -1,0 +1,272 @@
+# SoC 总线：全部 change 的建立与实施路线（含新会话启动提示词）
+
+> **生成**：2026-11-30 · **作者**：planner 角色（build agent）
+> **输入（全部已签批 / 已实测，本文件不新增架构义务）**：
+> `docs/adr/ADR-077`（两级顶层）· `ADR-078`（双产品线 · **D8 分批** · D10 crossbar 2×7）·
+> `ADR-079`（full 线取指链 · **D-4′ 未裁**）· `ADR-080`（I-L1 相位）·
+> `ADR-081`（窗口表两两不重叠 · **Accepted rev.4**）· `ADR-082`（寄存器面收敛 · **不采纳**）·
+> `ADR-083`（地址映射单一真相 · **Accepted rev.2026-11-30**）
+> **活跃 change**：`axi-interconnect-window-overlap-guard-2026-11`（4/4 工件）· `rv32i-full-fetch-bus-2026-11`（b1 在飞）
+> **已 approved 未建 change**：`axi-address-map-single-truth-closure-2026-11`
+>
+> ⚠️ **本文件是「顺序与任务清单」的载体**；**判据细节一律以各 change 的 `design.md` / `tasks.md` 为准**，
+> 本文件**不复制**判据（避免第三份真相）。
+> ⚠️ **同一时刻只推一个 change**：SoC 总线的改动面互相重叠（`include/axi4/**`、`examples/riscv-soc/**`、
+> `ci.yml`、`guard-reachability.md`），并行会互相踩。
+
+---
+
+## 1. 全景状态表
+
+| 编号 | change / 事项 | 状态 | 前置 | 批数 |
+|---|---|---|---|---|
+| **C-A1** | `axi-interconnect-window-overlap-guard-2026-11`（互连**窗口表**两两不重叠） | **已建 · 4/4 工件 · 待实施** | 无（L1–L6 已收口） | **C0–C4**（5 批）|
+| **C-A2** | `axi-address-map-single-truth-closure-2026-11`（地址映射**登记护栏**） | **improvement approved · change 未建** | **C-A1 落地**（ADR-083 V9 顺序门） | 待建后定（预计 C0–C2）|
+| **C-B1** | **D-4′ 共口裁决**（fetch / DMA 是否同一 AXI 从口） | ⚠️ **未裁**（ADR-079 AC-12 欠账） | 无（但**阻塞** B3 / B4 / B5 的设计） | 1 次裁决 |
+| **C-B2** | `rv32i-full-fetch-bus-2026-11`（b1：取指 fork + 握手契约 + 逐拍 golden） | **在飞 · 11 done / 24 pending**（C0 已提交 `91daeac`） | X-1 已归档 | **C1–C6**（5 批剩余）|
+| **C-B3** | full 线 **b2**（核装配 + 两级顶层 + 产物面 + per-line 护栏化） | 未建 | **C-B1 裁决** + C-B2 归档 | 待建 |
+| **C-B4** | **S4c-2**（DMA boot 闭环 + `AxiLiteCrossbar` 2×6→**2×7**） | 未建 | C-B3 + **C-B1 裁决**（若共口 ⇒ 影响面反转） | 待建 |
+| **C-B5** | **S4c-3**（full-soc 全互连 `AxiInterconnect4x4` + `AxiToAxiLite` + L2/DRAM） | 未建 | C-B4 | 待建（内容另立 · ADR-078 D5）|
+| **C-C1** | `rv32i_soc_top.h:68-70` 注释口径订正（「窗口值 ≠ 表值」） | 未立项（ADR-083 §6.6① 登记） | 无 | 1 批 |
+| **C-C2** | 主 spec `axi-interconnect-routing:382-387` 的**不可满足 Scenario** | 未立项（ADR-083 §6.6② 登记） | 无 | 1 批 |
+| **C-D1** | CI **既有红**清理（`verify_public_api_visibility` R1×4 + R2 锚点 · `verify_docs_links` C3）| 未立项（**非 SoC 总线** · 卫生） | 无 | 1 批 |
+| **C-A1′** | C-A1 的 **AC7 follow-up**：主 spec 的**适用对象**补 `AxiLiteCrossbar` | 登记在 C-A1 的 T5.4 | C-A1 归档后 | 1 批（或用 `skip_specs` 载体型 change）|
+
+> **`S4c-0`（产品线抽象）已归档**（`openspec/changes/archive/2026-11-28-rv32i-full-product-line-2026-11`）⇒ 不在本表。
+> **ADR-082（建议 2 · 寄存器面收敛）结论 = 不采纳** ⇒ 无 change；其「已评估」登记见 `.rddf/improvement-suggestions.md`。
+
+---
+
+## 2. 依赖图
+
+```
+                 ┌──────────────────────────────┐
+                 │ C-A1  窗口表两两不重叠（5 批） │  ← 无前置，现在就能做
+                 └───────────────┬──────────────┘
+                                 │ V9 顺序门（发现式覆盖必须作用在最终形态窗口表上）
+                                 ▼
+                 ┌──────────────────────────────┐
+                 │ C-A2  地址映射登记护栏（待建） │
+                 └──────────────────────────────┘
+
+  ┌────────────────┐        ┌──────────────────┐
+  │ C-B1  D-4′ 裁决 │───────▶│ C-B3 b2（核装配） │
+  └────────────────┘        └────────┬─────────┘
+          ▲                          │
+          │                          ▼
+  ┌───────┴────────┐        ┌──────────────────┐
+  │ C-B2 b1（在飞） │───────▶│ C-B4 S4c-2（2×7） │
+  └────────────────┘        └────────┬─────────┘
+                                     ▼
+                            ┌──────────────────┐
+                            │ C-B5 S4c-3（全互连）│
+                            └──────────────────┘
+
+  C-C1 / C-C2 / C-D1 / C-A1′：与上面互不阻塞，可插空做
+```
+
+**两条线可以交替推进**（不同文件面）：
+- **A 线（C-A1 → C-A2）** 只碰 `include/axi4/**`（互连层）+ 护栏 + 登记 → 与 full 线装配**不重叠**。
+- **B 线（C-B1 → C-B2 → C-B3 → C-B4 → C-B5）** 碰 `include/cpu/**` + `examples/riscv-full-soc/**`。
+
+⚠️ **唯一硬串行是 `C-A1 → C-A2`**（ADR-083 的 V9）。其余可并行，但**同一会话只做一项**。
+
+---
+
+## 3. 逐 change：建立 + 实施任务
+
+### 3.1 C-A1 —— 互连窗口表两两不重叠（**已建，待实施** · 5 批）
+
+**载体**：`openspec/changes/axi-interconnect-window-overlap-guard-2026-11/{proposal,design,tasks}.md` + delta。
+**单一真相**：`docs/adr/ADR-081-…md`（Accepted rev.4）· `.rddf/reviews/ADR-081-…md`（审稿链）。
+
+| 批 | 任务 | 同批必带（否则该提交红） |
+|---|---|---|
+| **C0** | T0（helper：`include/axi4/interconnect_common.h` 加 3 个 `constexpr`）+ T1（`tests/test_axi_window_overlap_guard.cpp`，6 行 + 2 行） | 注册 ctest target（`add_catch_test`，**不要** `add_dual_backend_test`）+ `CTEST_TOTAL` lib **283 → 284** |
+| **C1** | T2（三组件**类作用域**接入：crossbar 独立 `static_assert`；4×4/2×2 8/4 条**收敛**成 `static constexpr windows_are_valid()`）+ T2.7（注释订正：改 2 补 1） | 既有全部 target 照旧编译 + 全绿（零行为变化）|
+| **C2** | T3（`scripts/verify_axi_window_overlap_guard.sh` + 分析器 · G1–G8）+ 4 处登记 | `ci.yml` 引用 + `guard-reachability.md`（**`--render` 生成，禁手改**）+ `public-api-surface.md` + `CHANGELOG` |
+| **C3** | T4 变异（**不改代码**：基线上变异 → 还原 → 重建 → 重跑，结论落 `design.md §4`）| — |
+| **C4** | T5 收口（锚点终检 · 全量构建 + `ctest -LE perf` + `verify_examples_rtl_sim.sh` · AC7 规范面） | 全部锚点 |
+| **A1′** | （归档后）主 spec 的**适用对象**补 `AxiLiteCrossbar` | 见 T5.4 的两条通道 |
+
+**8 条会真写出静默 bug 的硬约束**（详见 §4.1）。
+
+---
+
+### 3.2 C-A2 —— 地址映射登记护栏（**待建 + 待实施**）
+
+**建立（change 创建）任务**：
+
+1. 读 `docs/adr/ADR-083-…md`（Accepted rev.2026-11-30）+ `.rddf/reviews/ADR-083-…md` + 该 improvement。
+2. ⚠️ **先做 ADR-083 §6.7 的搬家**：把 **① §1.1 的 14 条事实表 ② D1-a 的登记表 schema 表 ③ P2′ 的符号清单表**
+   从 ADR 搬到本 change 的 `design.md`（ADR 只留决策摘要 + 指针）—— 这一步让 ADR 回到 250 行内。
+3. 建 `openspec/changes/axi-address-map-single-truth-closure-2026-11/{proposal,design,tasks}.md`：
+   - **零 delta**（主 spec 不改）+ ⚠️ **`.openspec.yaml` 不加 `skip_specs`**（improvement 已裁；
+     仓内有 93 个零 delta 归档先例）。
+   - `proposal.md` MUST 有非空的 **`## 用户可见变更`** 段（否则归档时 `verify_public_api_visibility` R1 必红）；
+     其内容 = 「无」。
+4. 任务拆分（建议）：
+   - **C0**：分析器 + 护栏骨架（P1 / P1-b / P2′ / P3 + **R-a 双向 1:1** + **R-b 站点存活** + fail-closed）
+     + 登记表 `.rddf/checks/address-map-sites.tsv`（**站点级粒度** · 首建 ≈120+ 行）
+   - **C1**：`AddressDecoder` 的**状态标注**（`public-api-surface.md` 的「新增公开符号」章或新开「状态标注」章；
+     ⚠️ **禁入「已移除」章**、**禁含** `**移除**`/`**改名**`/`**物理删除**` 三个粗体 token）
+   - **C2**：`ci.yml` + `guard-reachability.md`（`--render`）+ `--self-test`（表 A 夹具投毒 M1/M3/M4 + schema 正反例；
+     表 B 一次性真仓变异 M2/M5/M6/M7/M8）
+5. **验收**：ADR-083 的 **V1–V10**（⚠️ V10 = R-a / R-b 是本轮新增，别漏）。
+
+**不得**：改 `AddressDecoder` 实现 · 引入自动分配 · 生成 `SocCrossbarMap` · 改 `link.ld`。
+
+---
+
+### 3.3 C-B1 —— D-4′ 共口裁决（**1 次用户裁决** · 阻塞 B3/B4/B5）
+
+**是什么**：full 线的**取指 master**（I-L1 的 AR/R）与未来的 **DMA master** 是否**共用同一个 AXI 从口**。
+
+**为什么必须先裁**（ADR-079 AC-12）：
+
+| 若「不共口」 | 若「共口」 |
+|---|---|
+| I-L1 读通道保持 **11 根**（无 ID） | I-L1 **11 → 13 根**（加 `ar_id` / `r_id`）|
+| ADR-078 **D11**（「DMA 数据面不经 full 互连」）保持有效 | **D11 须复议**（走**取代/修订**流程，不是 dated 订正）|
+| S4c-2 的 crossbar 2×7 按原计划 | 提前触发 S4c-3（需 `AxiInterconnect4x4` 多 master）|
+
+⇒ ⇒ **裁决包要素**：两条路径的**改写面**（I-L1 端口面 / ADR-078 §7.1 实现形态 / D11 是否复议 / 产物端口表）+ **影响面清单**。
+⇒ ⇒ 落地 = ADR-079 的 **dated 订正**（§7.1 属实现形态）+ **取代流程**（若动 D11）。
+
+---
+
+### 3.4 C-B2 —— `rv32i-full-fetch-bus-2026-11`（b1 · **在飞** · 剩余 5 批）
+
+**进度**：C0（ε 改造）已提交 `91daeac`；T1.1（P0-1 结论）已提交 `4f0fe9e`。**11 done / 24 pending**。
+
+| 批 | 任务 |
+|---|---|
+| **C1** | T1 fork：`include/cpu/pipeline/` 新增 full 线取指变体 + pipeline 顶层变体（basename 独立 · per-line 标记）|
+| **C2** | T2/T3：AC-4 单测（`tests/test_full_fetch_*.cpp`）+ AC-5 逐拍 golden |
+| **C3** | T4 护栏（`scripts/verify_full_fetch_isolation.sh` + 登记 · 共享件零 diff）|
+| **C4** | T5 变异（基线上做，结论落 `design.md`）|
+| **C5** | T6 收口 |
+| **C6** | 归档 |
+
+**该 change 的两个已知欠账**（在 tasks 里，别忘）：D-6（模板参数化与 AC-1 互斥 ⇒ 落「复制」）· S6 已闭。
+
+---
+
+### 3.5 C-B3 —— b2（核装配 + 两级顶层 + 产物面 · **待建**）
+
+**内容**（来自 b1 的 Out of Scope）：核装配 `ICacheSync` + `TcmAxiSlave`、两级顶层接线、
+`examples/riscv-full` 进构建（当前**无 `CMakeLists.txt`** ⇒ 新建的头 = 零护栏覆盖的死代码面）、
+per-line 护栏化、D-4′ 裁决成果落地。
+**前置**：C-B1 裁决 + C-B2 归档。
+
+---
+
+### 3.6 C-B4 —— S4c-2（DMA boot 闭环 · **待建**）
+
+**内容**（ADR-078 D8 + D6/D10 + N3/N4）：
+
+| 项 | 内容 |
+|---|---|
+| **D6 / N3** | 新写 `AxiDmaLiteRegs`（寄存器映射 + 写副作用 + 读回语义）|
+| **D10 / N2** | `AxiLiteCrossbar` **2×6 → 2×7**：`kNumSlaves` 6→7 + **19 根具名端口** + fixture `set7/get7` + `CrossTestMap` **第 8 窗口** + capability `spec.md:304` + mini 源 s6 面 19 根 tie-off + 「12→14 对」判据 |
+| **N4** | `AxiDma` 行为测试从零判别力补到可用（现 11 个断言只查 `name()`）|
+| 装配 | `AxiDma`（full master）→ `TcmAxiSlave` → I-TCM（**D11：不经 full 互连**）|
+| 判据 | 「DMA 装载后核能取指」|
+
+⚠️ **D10 是 mini 线的唯一回归面**（ADR-078 N2 原文）⇒ 同批必须接受产物端口表变化。
+⚠️ **一旦 D10 落地，ADR-082 的触发条件 ① 即「尚未触发」但「再下一次加口就触发」**（ADR-082 D2 已写清）。
+
+---
+
+### 3.7 C-B5 —— S4c-3（full 全互连 + L2/DRAM · **待建**）
+
+**内容**：`AxiInterconnect4x4`（full 多主多从）+ `AxiToAxiLite` 桥 + L2/DRAM 从设备。
+**前置**：C-B4。**内容另立**（ADR-078 D5）。⚠️ 若 C-B1 裁「共口」⇒ 本项提前且需 ID 通道。
+
+---
+
+### 3.8 C-C1 / C-C2 / C-D1 —— 独立小项（各 1 批，可插空）
+
+| 编号 | 内容 | 判据 |
+|---|---|---|
+| **C-C1** | `examples/riscv-soc/src/rv32i_soc_top.h:68-70` 的注释改成「**窗口值 ≠ 表值 ⇒ 编译失败**」（现写「防换成手写字面量」，换成**同值**字面量时断言仍成立 ⇒ 不精确）| 注释文本；建议同批加一条自测：把窗口值改 ≠ 表值 ⇒ 必红 |
+| **C-C2** | 主 spec `axi-interconnect-routing:382-387` 的 Scenario **不可满足**（WHEN 的第二合取「没有同步 SoC 窗口表」在**派生形态**下不可达）⇒ 改成可满足措辞 | `verify_openspec_delta.sh` + `openspec validate` |
+| **C-D1** | `verify_public_api_visibility`：R1×4（4 个历史归档 change 缺 `## 用户可见变更` 段）+ **R2 锚点 `EXPECTED_REMOVAL_ROWS` 33→34**；`verify_docs_links` C3（`.rddf/state/` 下 handoff 含本机路径 ⇒ 该目录 gitignore ⇒ 只影响本地）| 两条护栏转绿（C3 可加 `.gitignore` 或让护栏跳过 state）|
+
+---
+
+## 4. 统一纪律（**每个 change / 每一批都适用**）
+
+### 4.1 C-A1 的 8 条硬约束（违反即静默 bug · 已在 `design.md` 写死）
+
+1. **判据 TU 必须含** `static_assert(sizeof(Dut) > 0, "");` —— 只 `using Dut = ...` **不实例化**类模板 ⇒ 类作用域断言不求值 ⇒ 「期望编译失败」永不发生（实测：别名 ⇒ exit 0；加 sizeof ⇒ exit 1）。
+2. 守卫 **必须在类作用域**；**不得**放非 static 成员函数体内（只在该函数被 odr-use 时求值）。
+3. `AxiLiteCrossbar` **必须另起一条独立 `static_assert`**，**不得**折进 `windows_are_valid()`（既有 message 纯中文且覆盖四类错误 ⇒ G2 无 token 可命中、诊断不可区分）。三条守卫的 message 都要含纯 ASCII token `axi-window-overlap-guard`。
+4. `windows_are_valid()` **必须 `static constexpr`**；循环上界 **必须常量 4 / 2**（**不得** `std::size` ⇒ 否则「窗口数必须为 4/2」这条既有契约静默消失）。
+5. 重叠判据 **必须溢出安全**：`(a.base < b.base) ? ((b.base - a.base) < a.size) : ((a.base - b.base) < b.size)`。**不得**用 `base + size`。
+6. AC1 第 ⑥ 行（M2 的**唯一**判别行）**必须两个合法窗口且 base+size 均恰为 2^64**：`{0xFFFFFFFFFFFFFFE0,0x20}` × `{0xFFFFFFFFFFFFFFC0,0x40}`，并断言 `axi_window_is_valid` 两者为真。⚠️ 「高窗口 vs 低地址」**无判别力**（实测同答）。
+7. 变异结论已订正：M7（守卫留成员体内 + TU 已强制实例化）⇒ **有判别力**（不是恒绿）；M9（去 sizeof）⇒ 恒绿 ⇒ 由 G8 抓；M6（去 `constexpr`）⇒ 失败**原因不符** ⇒ G2/G4 必须断言诊断命中 token。
+8. 护栏脚本：`g++ -std=c++23 -fsyntax-only -w -Iinclude -Iinclude/core -Iinclude/ast -Iinclude/utils`；编译器缺失 **fail-closed**；**100755** 入库；脚本头声明前提。`guard-reachability.md` **禁手改**（`--render` 生成）。
+
+### 4.2 基线（必须保持不变的基线资产）
+
+- **6 张窗口表**全部照旧编译（发现式扫描，**不要硬编码计数**）：`interconnect_common.h:62` / `:73` · `examples/riscv-soc/src/rv32i_soc_top.h:56` · `tests/test_axi_lite_matrix_2x2.cpp:43` · `tests/test_axi_interconnect_4x4.cpp:40` · `tests/test_axi_lite_crossbar.cpp:43`。
+- **3 个互连组件**（读 `Map::windows`）：`axi_lite_crossbar.h` · `axi_interconnect_4x4.h` · `axi4_lite_matrix.h`。
+- 端口面零变化 / 运行期行为零变化 / 产物逐字节不变（D10 那批**例外**，它会改产物端口表）。
+
+### 4.3 验证（早失败早停）
+
+```bash
+cmake --build build -j"$(nproc)"          # 改了 include/** 或 src/** 后 MUST 全量重建
+ctest -LE perf --output-on-failure        # ctest 不会自动重建 ⇒ 不重建就是假绿
+bash scripts/verify_examples_rtl_sim.sh
+bash scripts/verify_test_counts.sh        # CTEST_TOTAL / VERILATOR_E2E_TOTAL / DUAL_BACKEND_* / EXAMPLES_TEST_SOURCES
+openspec validate <change>
+bash scripts/verify_openspec_delta.sh
+bash scripts/verify_guard_reachability.sh # 新增护栏后
+```
+
+### 4.4 提交纪律
+
+- `git add <path>` **逐条显式**；**禁** `git add -A`（本仓多会话并行 ⇒ 实测混入过别人的半成品）。
+- `git commit` **必须单独成一次 shell 调用**（不能与 `cd` / `;` / `&&` / `|` 拼接 —— `commit-gate` 会整条拒绝）；切目录用 **workdir 参数**。
+- conventional commits + 中文，**不加 emoji**；**每批一个提交**，且每批必须**可在该提交上站住**。
+- `.rddf/commit-gate.json` **未声明** ⇒ 工具层不跑验证 ⇒ **你必须自己跑 §4.3 并把结果写进提交信息**（不得谎称「已验证」）。
+
+### 4.5 角色与审查
+
+| 面 | 角色 | 固定审查者 |
+|---|---|---|
+| `openspec/changes/**`（proposal/design/tasks/specs） | **builder** | `verifier`（每 change 完成必审 · 最多 3 轮）|
+| `docs/adr/**` + `.rddf/reviews/**` | **architect** | `oracle` → `critic`（每 ADR 各 1 轮 + BLOCKER 后 1 次复审）|
+| `.rddf/improvements/**` · `.rddf/roadmap/**` | **planner** | `metis`（每 improvement 1 轮）|
+
+切角色：`~/.config/opencode/scripts/role-switch.sh <role> --by user --session "$OPENCODE_SESSION_ID"`
+
+---
+
+## 5. 新会话启动提示词（paste-ready · 一次一个 change）
+
+> 用法：把下面整块粘进新会话，**只改最后一行**「本会话做：…」。
+
+```
+【项目】本仓根（CppHDL：C++23 header-only HDL 库，生成 SystemVerilog）
+【路线】.rddf/roadmap/soc-bus-changes-2026-11.md ← 先读完它（含依赖图、逐 change 任务、纪律）
+【当前基线】HEAD 见 `git log --oneline -1`；先 `git status --porcelain` 确认干净
+【角色】先读 .rddf/state/role.json；按任务切角色（openspec/changes/** = builder，
+       docs/adr/** = architect，.rddf/improvements/** 与 .rddf/roadmap/** = planner）：
+       ~/.config/opencode/scripts/role-switch.sh <role> --by user --session "$OPENCODE_SESSION_ID"
+
+【硬规则（每个 change 都适用，详见路线文件 §4）】
+- 同一会话只做**一个** change；不并行、不顺手改别的 change 的文件。
+- 改了 include/** 或 src/** ⇒ MUST 全量重建再跑 ctest（ctest 不自动重建 ⇒ 否则假绿）。
+- 判据细节一律以该 change 的 design.md / tasks.md 为准（路线文件不复制判据）。
+- 既有 CI 红不是你的任务（除非本会话就是 C-D1）：verify_public_api_visibility 的 R1×4 + R2 锚点 33→34、
+  verify_docs_links 的 C3；遇到只在提交信息里注明「既有，非本批」。
+- git add 逐条显式（禁 -A）；git commit 单独一次调用（禁与 cd/;/&&/| 拼接）；
+  .rddf/commit-gate.json 未声明 ⇒ 自己跑验证并把结果写进提交信息。
+- 完成判据：该 change 的每条 AC 都有工具证据；零遗留（无 TODO / 半截实现 / 注释掉的代码 /
+  临时日志 / 被 skip 的测试 / 未替换的 mock）；然后走 verifier → 归档。
+
+【本会话做：<在此填一项，例如 "C-A1 的 C0 批">】
+```
