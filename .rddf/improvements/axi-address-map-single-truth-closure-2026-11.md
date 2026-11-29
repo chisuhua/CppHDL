@@ -5,9 +5,10 @@ phase: phase-6
 category: axi4
 type: tooling
 状态: approved
-进度: '**2026-11-29 立项**（架构依据 = ADR-083 Accepted）⇒ **未开工**；⚠️ **硬前置两条**：
-  ① ADR-081（`axi-interconnect-window-overlap-guard-2026-11`）的 **L1–L7 已收口 + 实现已落地**
-  ② 本文件的 **L1–L7 已由 architect 收口**（它们全在 ADR-083 侧 ⇒ 见「待落地项」）'
+进度: '**2026-11-29 立项**（架构依据 = ADR-083 Accepted）⇒ **未开工**；⚠️ **硬前置只剩一条**：
+  ADR-081（`axi-interconnect-window-overlap-guard-2026-11`）的 **实现已落地**（V9 顺序门）。
+  ✅ 本文件的 **L1–L7 已由 architect 于 2026-11-30 收口**（ADR-083 rev. 2026-11-30）；
+  ✅ ADR-081 的 L1–L6 已由 builder 收口（2026-11-29 + 2026-11-30 补 L4 反向引用）。'
 主题: 已知功能缺口清零
 依赖: ADR-083（Accepted）· ADR-081（**实施顺序在前**）· ADR-078 D10 · capability `axi-interconnect-routing`
 来源: Lite-X 互连调研（2026-11-29）的**建议 3**（声明式 region / 地址自动分配）⇒ 评估后**只取「护栏化」**部分
@@ -233,7 +234,12 @@ roadmap_ref:
 
 ---
 
-## ⏳ 待落地项（**全在 ADR-083 侧 · 不在 planner 写集内** · 开工前 MUST 由 architect 收口）
+## ✅ 已落地的待落地项（**2026-11-30 由 architect 收口**）
+
+> L1–L7 全部落于 `docs/adr/ADR-083-axi-address-map-single-truth-closure.md`
+> （Status 已标 **rev. 2026-11-30：实施形态修订 L1–L7 · 决策面 D1–D6 不变**）：
+> **L1** → P2′ 的两条**派生**排除（`kind=definition` / `kind=guard`）· **L2** → **R-a 双向 1:1 + R-b 站点存活**（新增 **V10**）· **L3** → 登记表 schema（6 个 `kind` 条件必填 · 期望值纯整数 · 禁 `--render`）· **L4** → **V4 真判据**（按 `kind` 判站点文本）· **L5** → 变异表 **M7（+M8）** · **L6** → P2′ 的**显式符号清单**（含 `ADDR_*` 别名口径与非 MMIO 例外）· **L7** → 事实⑬/V3 的「整条指令字」。
+> ⇒ ⇒ **本表全部闭合**；开工不再被 L 项阻塞（只剩 ADR-081 的实现 = V9 顺序门）。
 
 | # | 项 | 落点 | 责任 |
 |---|---|---|---|

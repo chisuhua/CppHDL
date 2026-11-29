@@ -217,7 +217,12 @@ M7 若只保留「守卫在成员函数体内」、而 TU 已按 T3.2 **强制�
 
 ---
 
-## ⏳ 待落地项（**不在 planner 写集内** · 开工前 MUST 由 builder / architect 收口）
+## ✅ 已落地的待落地项（**2026-11-30 收口**）
+
+> L1–L6 由 builder 落于 `openspec/changes/axi-interconnect-window-overlap-guard-2026-11/{design,tasks}.md`
+> （其中 **L4 的「§3.2 → §3.3 反向引用」于 2026-11-30 补齐**，其余 2026-11-29 已落）；
+> **L7** 由 architect 落于 `docs/adr/ADR-081-…md` 的 **§7.1**（⑫⑬⑭ 三行）。
+> ⇒ ⇒ **本表全部闭合**；开工不再被 L 项阻塞（只剩 ADR-081 本身的实现）。
 
 | # | 项 | 落点 | 责任角色 |
 |---|---|---|---|
