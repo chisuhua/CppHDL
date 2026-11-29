@@ -1,6 +1,6 @@
 # ADR-080 —— I-L1 的**快照一致性**与 `ready`/`data` 相位（判定组合 · 输出寄存）
 
-- **Status**: **Accepted**（rev.3 · 2026-11-29 · 决策面 = **D1–D4**）—— 审稿链：oracle 第 1 轮 REJECT（5 条）→ oracle 第 2 轮 APPROVE（提出形态 ε）→ critic 第 1 轮 REJECT（3 BLOCKER + 5 SHOULD_FIX + 2 NIT）→ critic **复审** APPROVE_WITH_CONDITIONS（**0 BLOCKER** · 4 SF + 2 NIT 全闭）⇒ ⇒ 四轮**文本侧** finding 全部闭 ⇒ **转 `Accepted`（用户 2026-11-29 裁决）**；**未闭项**（不属本 ADR 决策面）：**AC-6**（`fill_done_r` 去留 + AR 抑制重算 ⇒ 落 b1 的 `design.md`）· **D5 的 R1/R2/R3**（X-1 反转 + ADR-079 D2′/D3-R-3 重推 · 走 ADR-079 的修订流程）；审稿记录 = `.rddf/reviews/ADR-080-i-l1-snapshot-consistency-and-ready-phase.md`）
+- **Status**: **Accepted**（**rev.4** · 2026-11-29 · 决策面 = **D1–D4**（rev.4 只做**三处 dated 订正**：D5/R2 的「IF/ID 装载拍」措辞 ⇒ 按 ADR-079 rev.4 的**拍约定**改为「T+1→T+2 的沿 ⇒ T+2 可观测」· D5/R1 ② 的**指针断链**（原指向无 `design.md` 的 X-1 归档 ⇒ 改指 S4c-1a 归档的 `design.md:82-91`）③ D3 的**时态**（「D2′/D3-R-3 需重推」⇒ ✅ 已在 `ADR-079` rev.4 完成重推）⇒ **D1–D4 的决策内容不变**）—— 审稿链：oracle 第 1 轮 REJECT（5 条）→ oracle 第 2 轮 APPROVE（提出形态 ε）→ critic 第 1 轮 REJECT（3 BLOCKER + 5 SHOULD_FIX + 2 NIT）→ critic **复审** APPROVE_WITH_CONDITIONS（**0 BLOCKER** · 4 SF + 2 NIT 全闭）⇒ ⇒ 四轮**文本侧** finding 全部闭 ⇒ **转 `Accepted`（用户 2026-11-29 裁决）**；**未闭项**（不属本 ADR 决策面）：**AC-6**（`fill_done_r` 去留 + AR 抑制重算 ⇒ 落 b1 的 `design.md`）· **D5 的 R1**（X-1 的五处载体编辑 ⇒ 随实现修复（b1）同批落地）；**R2/R3 已闭**（✅ `ADR-079` rev.4 已于 2026-11-29 落地）；审稿记录 = `.rddf/reviews/ADR-080-i-l1-snapshot-consistency-and-ready-phase.md`）
 - **Date**: 2026-11-29
 - **Author**: architect 角色（build agent）
 - **Parent**: **ADR-041**（Sync/Async 变体拆分 · `Sync` = **数据 1 拍**）· **ADR-079**（full 线取指链 · Accepted）
@@ -60,7 +60,7 @@
 ### D3 —— **相位 = `ready` 组合（T）· `data` 寄存（T+1）· hit 与 miss 同相位**
 
 - `ready` **MUST** 对**当拍 `addr`** 组合成立 ⇒ 同拍反压（miss 时冻结地址）⇒ 命中时 **1 指令/拍**。
-- `data` **MUST** 在 T+1 有效 ⇒ 消费者在 T+1 取 T 的指令 ⇒ **PC 的对齐靠 `fetch_pc_reg`（pc_lag）**（ADR-048 既有结构）⇒ ADR-079 D3/R-3 的结论需重推。
+- `data` **MUST** 在 T+1 有效 ⇒ 消费者在 T+1 取 T 的指令 ⇒ **PC 的对齐靠 `fetch_pc_reg`（pc_lag）**（ADR-048 既有结构）⇒ **ADR-079 D3/R-3 的结论 ✅ 已于 2026-11-29 在 `ADR-079` rev.4 完成重推**。
 - ⚠️ **两条路径 MUST 同相位**：hit 路径 `data`@T+1；miss 路径的 `ready` **MUST 取组合的 `fill_complete`**（**不是** `fill_done_r`）⇒ `data`@F+1 ⇒ ⇒ **恒有 `data` = `ready` + 1**（D 侧同相位，事实⑤）。
 - ⇒ ⇒ **`ready` 的语义 = 「请求已被接受 · 数据在下一拍」**（**不是**「数据此刻可用」）⇒ X-1 的五处订正**反转**（见 D5）。
 
@@ -76,11 +76,11 @@
 
 | # | 载体（file:line） | 需要的动作 |
 |---|---|---|
-| **R1** | X-1 的五处：`openspec/specs/rv32i-i-l1-timing/spec.md:56-58,70-87`（Req 2/3）· 归档 `openspec/changes/archive/2026-11-29-rv32i-i-l1-ready-semantics-correction-2026-11/design.md`（§7 dated 段）· `docs/adr/ADR-078-dual-product-lines-and-full-line-scope.md:272-273` · `include/cpu/cache/i_cache_sync.h:37-41,80,278-296` · `include/cpu/AGENTS.md:75` | 改回「`ready` = 请求已被接受 ⇒ 数据下一拍」⇒ **与实现修复同批** |
-| **R2** | **ADR-079 D2′**（`docs/adr/ADR-079-…md:99`「`ready` 高那拍 = 数据有效拍 = 指令被取走拍」）| 改写为：「T 拍 `ready`=1 = **该请求被接受**；指令在 **T+1** 被取走（PC 在 T 推进 · IF/ID 在 T+1 装载 ⇒ 配 `fetch_pc_reg`）」 |
-| **R3** | **ADR-079 D3/R-3**（`:110`「对齐靠 PC 冻结 ⇒ 不需要额外的 PC 延迟寄存器」）| 重推为「对齐靠 `fetch_pc_reg`（ADR-048 既有）」 |
+| **R1** | X-1 的五处：`openspec/specs/rv32i-i-l1-timing/spec.md:56-58,70-87`（Req 2/3）· 归档 `openspec/changes/archive/2026-11-29-rv32i-i-l1-axi-full-2026-11/design.md:82-91`（S4c-1a 的 §5.2 拍序表 —— ⚠️ **该指针原先误指向 X-1 归档（其无 `design.md`）· 2026-11-29 订正**；其拍序 N+4 完成 ⇒ N+5 数据**已与 ε 一致** ⇒ 只需补「`ready` = 请求被接受」的措辞，**无须改拍序**）· `docs/adr/ADR-078-dual-product-lines-and-full-line-scope.md:272-273` · `include/cpu/cache/i_cache_sync.h:37-41,80,278-296` · `include/cpu/AGENTS.md:75` | 改回「`ready` = 请求已被接受 ⇒ 数据下一拍」⇒ **与实现修复同批** |
+| **R2** | **ADR-079 D2′**（`docs/adr/ADR-079-…md:99`「`ready` 高那拍 = 数据有效拍 = 指令被取走拍」）| 改写为：「T 拍 `ready`=1 = **该请求被接受**；指令在 **T+1 到达**（PC 在 T 推进 · **IF/ID 在 T+1→T+2 的沿装载 ⇒ T+2 拍可观测** ⇒ 配 `fetch_pc_reg`）」⇒ ✅ **已由 `ADR-079` rev.4 落地（2026-11-29）**。⚠️ **同日 dated 订正**：原措辞「IF/ID 在 **T+1** 装载」与 `ADR-079` rev.4 的**拍约定**（沿 / 拍 / 可观测拍）差一拍 —— ε 下 T+1 沿只能装到**旧** `data` ⇒ ⇒ 本行按 ADR-079 rev.4 的约定改为「T+1→T+2 的沿 ⇒ **T+2 可观测**」 |
+| **R3** | **ADR-079 D3/R-3**（`:110`「对齐靠 PC 冻结 ⇒ 不需要额外的 PC 延迟寄存器」—— **原句**，已作废）| ✅ **已由 `ADR-079` rev.4 落地（2026-11-29）** ⇒ 重推为「对齐靠 `fetch_pc_reg`（ADR-048 既有）」 |
 
-⇒ 三者**同一批**走 ADR-079 的修订流程；**本 ADR 只登记**（不代改 ADR-079 的决策面）。
+⇒ **R2/R3 已由 `ADR-079` rev.4 落地（2026-11-29）**；**R1 的五处载体编辑**随实现修复（b1）同批落地 ⇒ ⇒ **本 ADR 只登记**（不代改 ADR-079 的决策面）。
 
 ### D6 —— **契约面清单（快照口径 · 随决策产生）**
 
@@ -160,5 +160,5 @@
 
 - **不改** ADR-041 的变体轴（Sync = **数据** 1 拍 · Async = 0 拍）；本篇只改 I-L1 的**判定读口**（`tag`/`valid`）与**输出相位**。
 - **不改** D 侧任何实现 ⇒ ⇒ D6 行1 的措辞 MUST 是**快照口径**（对 I / D 两侧各自给出合规形态），**不得**写成对 D 为假的端口口径。
-- **不改** ADR-079 的 D1 / D2 / D4 / D5（fork 落点 · 三态停顿语义 · 契约载体 · 拓扑）⇒ **D2′ 与 D3/R-3 需重推**（D5）。
+- **不改** ADR-079 的 D1 / D2 / D4 / D5（fork 落点 · 三态停顿语义 · 契约载体 · 拓扑）⇒ **D2′ 与 D3/R-3 ✅ 已重推**（`ADR-079` rev.4 · 2026-11-29 · D5）。
 - **不做**：多 outstanding 取指 · 写通道 · 0 拍 I-L1（选项③已拒）· line buffer（须叠在已修好的 `hit` 之上 ⇒ 属 b1 的取指组件，不属本篇）。
