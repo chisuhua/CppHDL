@@ -9,6 +9,8 @@
 
 | 提案 | 优先级 | 批准时间 | 批准者 |
 |---|---|---|---|
+| [axi-address-map-single-truth-closure-2026-11](improvements/axi-address-map-single-truth-closure-2026-11.md) | P1 | 2026-11-29 | 用户（口令：把建议 2/3 各立一条 improvement）· 架构依据 = **ADR-083 Accepted** · metis 第 1 轮已闭 · ⚠️ **硬前置两条**：① ADR-081 的 L1–L7 收口 + 实现落地 ② 本 improvement 的 **L1–L7**（全在 ADR-083 侧）已由 architect 收口 |
+| [axi-interconnect-window-overlap-guard-2026-11](improvements/axi-interconnect-window-overlap-guard-2026-11.md) | P1 | 2026-11-29 | 用户（口令：把建议 1 落成 change → 切 architect 出 ADR → 切 planner 立项）· 架构依据 = **ADR-081 Accepted rev.4** · metis 第 1 轮已闭 · ⚠️ 开工前须先收口 improvement §「待落地项」L1–L7（design/tasks/ADR §7 侧） |
 
 > ℹ️ **当前为空**（2026-11-27 销账）：本仓曾有 2 条已批准提案，**均已实施并归档**
 > ⇒ ⇒ 已迁入下方「## 已实施」段 ⇒ ⇒ 消除 `rddf dashboard` 的 divergence warning
