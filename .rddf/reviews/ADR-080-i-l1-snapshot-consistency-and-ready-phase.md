@@ -70,6 +70,6 @@
 ## 四、结论
 
 - **审稿链**：oracle 第 1 轮（REJECT · 5 条）→ oracle 第 2 轮（APPROVE · 提出形态 ε）→ critic 第 1 轮（REJECT · 3 BLOCKER + 5 SF + 2 NIT）→ critic **复审**（**APPROVE_WITH_CONDITIONS** · 0 BLOCKER · 4 SF + 2 NIT 全闭）。
-- **ADR 状态 = `Draft`（rev.3）**：决策面 **D1–D4** 已闭；**待用户裁决**是否转 `Accepted`。
+- **ADR 状态 = `Accepted`**（rev.3 · 2026-11-29 · 用户裁决）：决策面 **D1–D4** 已闭 ⇒ 四轮（oracle ×2 + critic ×2）文本侧 finding 全部闭环。
 - **未闭项（不属本 ADR 决策面）**：**AC-6**（`fill_done_r` 去留 + AR 抑制重算 ⇒ 落 b1 的 `design.md`）· **R1/R2/R3** 的实际落地（走 ADR-079 的修订流程）· **S6 的实测**（= b1 的 P0）。
 - **顺序（已写入 ADR-080 §5）**：R1/R2/R3 口径确定 → 再写 `cpu-cache-subsystem` delta（与 ADR-079 AC-8 同 delta）→ b1 的取指组件方可写死 pc 对齐方案。

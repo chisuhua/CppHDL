@@ -1,6 +1,6 @@
 # ADR-080 —— I-L1 的**快照一致性**与 `ready`/`data` 相位（判定组合 · 输出寄存）
 
-- **Status**: **Draft**（rev.3 · 已按 critic 第 1 轮 REJECT 的 3 BLOCKER + 5 SHOULD_FIX + 2 NIT 修订 · 待复审）
+- **Status**: **Accepted**（rev.3 · 2026-11-29 · 决策面 = **D1–D4**）—— 审稿链：oracle 第 1 轮 REJECT（5 条）→ oracle 第 2 轮 APPROVE（提出形态 ε）→ critic 第 1 轮 REJECT（3 BLOCKER + 5 SHOULD_FIX + 2 NIT）→ critic **复审** APPROVE_WITH_CONDITIONS（**0 BLOCKER** · 4 SF + 2 NIT 全闭）⇒ ⇒ 四轮**文本侧** finding 全部闭 ⇒ **转 `Accepted`（用户 2026-11-29 裁决）**；**未闭项**（不属本 ADR 决策面）：**AC-6**（`fill_done_r` 去留 + AR 抑制重算 ⇒ 落 b1 的 `design.md`）· **D5 的 R1/R2/R3**（X-1 反转 + ADR-079 D2′/D3-R-3 重推 · 走 ADR-079 的修订流程）；审稿记录 = `.rddf/reviews/ADR-080-i-l1-snapshot-consistency-and-ready-phase.md`）
 - **Date**: 2026-11-29
 - **Author**: architect 角色（build agent）
 - **Parent**: **ADR-041**（Sync/Async 变体拆分 · `Sync` = **数据 1 拍**）· **ADR-079**（full 线取指链 · Accepted）
