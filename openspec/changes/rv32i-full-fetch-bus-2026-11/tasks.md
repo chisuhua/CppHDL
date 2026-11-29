@@ -50,12 +50,12 @@ BASELINE = d77c560db882fb5cc9c9b46687084390d856efea     # change 起点的父（
 - [x] T0.6 既有用例反转（`test_cache_smoke.cpp`：在途 AR 地址 MUST 稳定）+ 注释历史化
 - [x] T0.7 口径载体（`i_cache_sync.h` 头注释 · `include/cpu/AGENTS.md` KEY FILES 行 + 自述计数 7775）
 - [x] T0.8 `ADR-078 §7.3`（dated 订正 · 决策条目不动）+ `:274` 指针补「并由 §7.3 取代」
-- [ ] T0.9 全量 `ctest -L base` 绿 + `verify_no_duplicate_rv32i_headers` 绿（**提交前**）
-- [ ] T0.10 提交 C0（4+1 个显式路径）
+- [x] T0.9 全量 `ctest -L base` 绿（**250/250** · 含 `verilator_e2e` 81 项）+ `verify_no_duplicate_rv32i_headers` 绿
+- [x] T0.10 提交 C0（`91daeac` · 6 个显式路径）· 另 `4f0fe9e` = P0 实测结论（`design.md §13`）
 
 ## 3. T1 —— fork（C1 批）
 
-- [ ] T1.1 `P0-1（D-6）` 结论落 `design.md`：模板参数化必须改共享件 ⇒ 与 AC-1 互斥 ⇒ **只能复制**
+- [x] T1.1 `P0-1（D-6）` 结论落 `design.md §13`：模板参数化必须改共享件 ⇒ 与 AC-1 互斥 ⇒ **只能复制**（`4f0fe9e`）
 - [ ] T1.2 取指变体：类名 MUST ≠ `IfStage`（ODR）；端口面与共享件一致（判据 = AC-2）
 - [ ] T1.3 pipeline 变体：保留 7 个 `ch_layer` 成员 + 同一批类型名；取指组件 **inline**
 - [ ] T1.4 五个站点（`design.md` §4.3）：① `if_id_update_en` +fetch_stall ② `skid_valid` 清零**不变** ③ `skid_fill_en` 完整合取 ④ `if_id_valid_reg` 条件式 kill ⑤ `pc_update_en` +fetch_stall
@@ -92,3 +92,31 @@ BASELINE = d77c560db882fb5cc9c9b46687084390d856efea     # change 起点的父（
 - [ ] T6.3 遗留清扫：TODO / 半截实现 / 临时日志 / skip 的测试 / 临时 fallback
 - [ ] T6.4 **P2.5 评审（HARD pause → 用户裁决）**
 - [ ] T6.5 `rddf rdd-verify`（verifier 最多 3 轮）→ `openspec archive`
+
+## 8. 交接（2026-11-29 · 会话状态）
+
+**已完成（全部已提交，工作树干净）**
+
+| 提交 | 内容 |
+|---|---|
+| `1531181` | 立项（proposal + 3 份 delta） |
+| `9539b0a` | 立项补遗反馈（`rddf feedback noted`） |
+| `be67c76` | `design.md`（契约 + 判据形态 + 12 条失败模式） |
+| `91daeac` | **C0 = ε 实现** + 既有用例反转 + 口径载体 + `tasks.md` |
+| `4f0fe9e` | P0 实测结论（`design.md §13`） |
+
+**下一入口（C1 · fork）**
+
+1. `cp include/cpu/pipeline/stages/if_stage.h → if_stage_full.h`：类名 `IfStage` → `IfStageFull`
+   （**模块名字符串保持 `"IfStage"`** · 与 `ch_layer<T>{"if_stage","IfStage"}` 对齐 ⇒ AC-2 比的是端口集）；
+   加 `ready_d1` / `stall_d1`（与 `fetch_pc_reg` 同住）；按 `design.md §4.3` 改**五个站点**
+   （每处打 `// [full-fetch]` 锚定）。
+2. `cp include/cpu/pipeline/rv32i_pipeline.h → rv32i_pipeline_full.h`：类名改 `Rv32iFullPipeline`；
+   `#include` 指向 `if_stage_full.h`；取指成员改 `ch_layer<IfStageFull>`；**其余逐字不动**。
+3. **同批**加最小消费者（新头不得孤儿）：`tests/test_full_fetch_*.cpp` 里 `ch_device<Rv32iFullPipeline>`
+   建图 + `ch_device<IfStageFull>` 的 AC-4 用例；**同批**更新 `CTEST_TOTAL`。
+4. 判据：`git diff "$BASELINE" -- include/cpu/pipeline/stages/if_stage.h include/cpu/pipeline/rv32i_pipeline.h`
+   为空（共享件零 diff）；`diff -u` 两个 fork 文件只见白名单 hunk。
+
+⚠️ **动工前先读** `design.md §4.3`（五站点）与 `§6`（白名单四要素）**原文** —— 凭记忆写会把
+站点④ 退化成 `fetch_stall`（应为 `fetch_stall & !hazard_stall`）或漏掉站点⑤ 的 `pc_update_en`。
