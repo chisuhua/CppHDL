@@ -130,7 +130,7 @@ ADR-078 的 D3/D14 已把「**怎么改**」裁死（fork 独立取指变体 · 
 
 - 既有 `rv32i-i-l1-timing` 管**组件内**语义（fill / lane / `ready`）；其 Req 3 明写「该语义 MUST 与**流水线侧的取指契约**一致」⇒ ⇒ 流水线侧契约**必须有载体** ⇒ ⇒ **新建**。
 - 既有 `rv32i-i-l1-timing` 的**适用对象收窄为 full 线**（mini 线不实例化 I-L1 —— 该组件当前**零生产消费者**）。
-- ⚠️ **同批 MUST 改写 `cpu-cache-subsystem` 的「`miss` 期间的地址稳定性」Requirement**（当前文本：「调用方 MUST 在 `miss` 期间保持 `addr` 不变」）⇒ ⇒ 改为「**outstanding 期间**保持 `addr` 不变」⇒ ⇒ 否则 full 线按 D2′ 推进 PC 时**必然违反**现行 Requirement ⇒ ⇒ 归档后主 spec 会留下一条与实现矛盾的 Requirement（**该 Requirement 同时覆盖 I-L1**）⇒ ⇒ 并入 **AC-8**。
+- ⚠️ **同批 MUST 改写 `cpu-cache-subsystem` 的「`miss` 期间的地址稳定性」Requirement**（当前文本：「调用方 MUST 在 `miss` 期间保持 `addr` 不变」）⇒ ⇒ 改为「**outstanding 期间**保持 `addr` 不变」（**+ 重定向例外**：`miss` / outstanding 窗内 `flush` / `trap` 会重定向 PC ⇒ 该窗内 `addr` 会变 ⇒ 见 §6「能力面」③）⇒ ⇒ 否则 full 线按 D2′ 推进 PC 时**必然违反**现行 Requirement ⇒ ⇒ 归档后主 spec 会留下一条与实现矛盾的 Requirement（**该 Requirement 同时覆盖 I-L1**）⇒ ⇒ 并入 **AC-8**。
 - ⚠️ **顺序依赖**：既有 Req 3 的**措辞**与实现不一致（事实⑬）⇒ ⇒ **先订正 Req 3（X-1）**，再落新 capability ⇒ ⇒ 否则会把未决口径固化。
 - 新 capability 的**已知边界**必须登记：**从设备读写互斥 ⇒ 取指 miss 延迟无上界**（`TcmAxiSlave` 的 `ar_ready <<= !r_active & !aw_valid`）⇒ ⇒ 「停顿拍数手推可对账」只在**无并发写**场景成立 ⇒ ⇒ 逐拍 golden **必须显式声明「本场景无写事务」**。
 
