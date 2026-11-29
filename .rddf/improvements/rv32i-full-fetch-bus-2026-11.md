@@ -17,6 +17,9 @@ evidence: test:tests/test_cache_pipeline.cpp
 roadmap_ref:
   project_id: 已知功能缺口清零
   phase: phase-6
+last_feedback_id: feedback-20261129-001
+last_feedback_at: '2026-11-29T03:23:32+00:00'
+feedback_status: noted
 ---
 
 # Improvement: RV32I **full 线取指总线化**（S4c-1b · 取指接口 fork + 核的 AXI4-full 取指主口）
@@ -239,3 +242,16 @@ full 线（S4c-1b → S4c-2 → S4c-3）要「总线化取指 + DMA 装载」，
 ### ⏸ 未采纳
 
 无。
+
+## Feedback
+
+### feedback-20261129-001
+
+- **source**: rdd-builder
+- **kind**: noted
+- **created_at**: 2026-11-29T03:23:32+00:00
+- **resolution**: open
+
+#### Body
+
+立项补遗（b1 的两处偏差，需回填 improvement）：① I-L1 的 ε 改造（i_cache_sync 的 tag/valid aread + line sread + ready 组合 + data 接受拍锁存）未在 improvement 的 b1 表列出，但 ADR-080 D5/R1 明文「与实现修复同批」，且 AC-5 的 ar_*/ready/miss 全由 I-L1 产生 ⇒ 已在 change 的 proposal 的「立项补遗 ①」纳入 b1；② b1 的逐拍 golden 落 tests/ 而非 examples/riscv-full/tests/ —— 该目录在 b2 之前无构建面（事实⑪ + AC-15=b2）⇒ 放那里 = 零覆盖死代码。另：AC-14 的文本方向与 ADR-080 相反（写的是 X-1 的「数据下一拍」订正方向已由 ADR-080 反转）⇒ proposal 已按 ADR-080 重写。
