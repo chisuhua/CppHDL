@@ -370,7 +370,7 @@ A Phase is **NOT** complete until ALL three pass:
 > 只做了增量构建的开发者会看到失败 ⇒ 先跑
 > `cmake --build build --target all-examples`。
 
-## 护栏索引（56 个 · CI 全跑）
+## 护栏索引（57 个 · CI 全跑）
 
 > **唯一真相** = `.rddf/checks/guard-reachability.md`（派生自 `ci.yml` ⇒ `verify_guard_reachability.sh`
 > 双向 1:1 校验：引用存在 / 可执行位 / gate × 环境对齐）。
@@ -380,6 +380,7 @@ A Phase is **NOT** complete until ALL three pass:
 
 | 领域 | 护栏（`scripts/` 下的名字） |
 |---|---|
+| 互连 / 地址映射 | `verify_axi_window_overlap_guard` |
 | 端口 / IO 驱动 | `verify_input_port_additions` · `verify_input_port_required_registry` · `verify_rst_n_wiring` |
 | 命名 | `verify_port_naming` · `verify_component_naming` · `verify_hierarchical_port_naming` · `verify_chlib_naming_honesty` |
 | chlib 语义 / 接线 | `verify_chlib_dtor_composability` · `verify_conditional_assign_integrity` · `verify_fsm_next_wiring` · `verify_if_stmt_wiring` · `verify_multi_if_width` · `verify_multi_if_output_assignability` · `verify_stream_ready_ownership` · `verify_stream_domain_closure` |
@@ -408,7 +409,7 @@ cmake --build build --target all-examples -j$(nproc)
 # Run all samples (regression guard for samples/ — Linux: `timeout`, macOS: `gtimeout`)
 bash scripts/run_all_samples.sh
 
-# 护栏（56 个 · 按领域的索引见 §护栏索引 · 每个都支持 --self-test：
+# 护栏（57 个 · 按领域的索引见 §护栏索引 · 每个都支持 --self-test：
 #   **例外**：`verify_rv32i_official_rtl` 无独立 `--self-test` 标志 —— 它的判别力由
 #   **每次运行内建**的负向对照 + 反向自证承担（形态比 `--self-test` 更强）；
 #   投毒 → 必红 → 还原复绿）。最常手动跑的三个：

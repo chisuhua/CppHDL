@@ -1,3 +1,19 @@
+## 2026-11-30 — AXI 互连窗口表**两两不重叠**（编译期拒收）
+
+change `axi-interconnect-window-overlap-guard-2026-11`（ADR-081 · Accepted rev.4）。
+
+- 库层新增 3 个**纯 constexpr** 判据（`include/axi4/interconnect_common.h`）：
+  `axi_window_overlap`（**溢出安全**：小数减大数 + 比 size，禁 `base + size`）·
+  `axi_windows_non_overlapping`（O(N²) 全对比较 · 泛型）·
+  `axi_first_overlapping_pair`（`i*1000+j` · −1 = 无重叠 · 供二分定位）。
+- 三个互连组件（`AxiInterconnect4x4` / `AxiLiteMatrix2x2` / `AxiLiteCrossbar`）
+  在**类作用域**接入重叠守卫 ⇒ 重叠窗口表在**编译期拒收**（诊断含
+  `axi-window-overlap-guard`；单窗口非法仍走 `axi-window-single-guard`）。
+- **行为说明**：2×2 此前把「s0 优先」当作重叠的解（该解**未被任何规范性契约定义**）
+  ⇒ 现在编译期失败；非重叠表的端口面与运行期行为**逐位不变**。
+- 新增护栏 `scripts/verify_axi_window_overlap_guard.sh`（G1–G8 + `--self-test`，
+  真编译 TU；消费者集合发现式派生 ⇒ 新增消费者未接守卫即红）。
+
 ## 2026-11-27 — S4b P4：s1–s5 五个从口的总线级回环判据（`checks` 10 → 16）
 
 change `rv32i-soc-peripherals-interconnect-2026-11`（P4 = 判据）。

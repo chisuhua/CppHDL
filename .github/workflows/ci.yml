@@ -686,6 +686,44 @@ jobs:
       shell: bash
       run: scripts/verify_chlib_dtor_composability.sh --self-test
 
+    - name: Verify AXI window tables are pairwise non-overlapping
+      # The interconnect address window table IS the SoC routing truth, but the
+      # compile-time validation only covered single-window self-consistency
+      # (size power-of-two / base alignment / fits-in-addr-width / target) =>
+      # two overlapping windows compiled clean and silently routed to the WRONG
+      # slave (zero error, zero log; visible only when some address happens to
+      # land in the overlap => "a peripheral intermittently does not respond").
+      # Contract: capability `axi-interconnect-routing` + ADR-081.
+      # This guard compiles real TUs (helpers alone prove nothing if not wired):
+      #   G1 every consumer component carries an `axi_windows_non_overlapping`
+      #      call site
+      #   G2 an overlapping-window TU (BOTH windows valid) MUST fail to compile
+      #      AND the diagnostic MUST hit the token `axi-window-overlap-guard`
+      #      (a bare "compile failed" is not unique => M6 would masquerade)
+      #   G3 a non-overlapping TU MUST compile
+      #   G4 one overlapping TU per consumer (coverage, not one global sample)
+      #   G5 the consumer set is DERIVED (files reading `Map::windows`) and must
+      #      equal the wiring manifest (a new consumer => RED, no silent gap)
+      #   G7 a single-window-invalid TU MUST fail with `axi-window-single-guard`
+      #      (proves the asserts really evaluate at class scope)
+      #   G8 every fixture carries `static_assert(sizeof(Dut) > 0, "")`
+      #      (a bare type alias never instantiates the class template)
+      # Needs only a C++23 compiler (`$CXX`, default g++); no verilator,
+      # no network, no git history. Missing compiler => fail-closed.
+      shell: bash
+      run: scripts/verify_axi_window_overlap_guard.sh
+
+    - name: Verify AXI window overlap guard (self-test)
+      # Poisons go through an OVERLAY include dir (the repo tree is untouched):
+      # P1-P3 drop each component's wiring => the overlapping TU compiles =>
+      # G2/G4 MUST go RED; P4 makes the helper non-constexpr => the TU still
+      # fails but WITHOUT the token => a bare exit-code check would be fooled
+      # => the token assertion MUST go RED. Removing the overlay MUST restore
+      # green. This is the mechanised proof that the guard's criteria are not
+      # tautologies.
+      shell: bash
+      run: scripts/verify_axi_window_overlap_guard.sh --self-test
+
     - name: Verify public API removal visibility (issue #28)
       # The Zero-Debt rule "zero consumers => delete immediately" has a
       # REPO-LOCAL evidence source (a grep) => it is structurally blind to

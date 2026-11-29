@@ -53,6 +53,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_agents_size.sh` | `build-and-test:Verify root AGENTS.md size cap`, `build-and-test:Verify root AGENTS.md size cap guard self-test`, `pr-verilator-fast:Verify root AGENTS.md size cap`, `pr-verilator-fast:Verify root AGENTS.md size cap guard self-test` | `none` | — |
 | `scripts/verify_arch_ledger_residuals.sh` | `build-and-test:Verify arch ledger residual registry`, `build-and-test:Verify arch ledger residual registry (self-test)` | `none` | — |
 | `scripts/verify_assertion_quality_fixtures.sh` | `build-and-test:Verify assertion quality fixtures (spec)`, `pr-verilator-fast:Verify assertion quality fixtures (spec)` | `none` | — |
+| `scripts/verify_axi_window_overlap_guard.sh` | `build-and-test:Verify AXI window tables are pairwise non-overlapping`, `build-and-test:Verify AXI window overlap guard (self-test)` | `none` | — |
 | `scripts/verify_chlib_dtor_composability.sh` | `build-and-test:Verify chlib dtor composability (ADR-067)`, `build-and-test:Verify chlib dtor composability (self-test)` | `none` | — |
 | `scripts/verify_chlib_naming_honesty.sh` | `build-and-test:Verify chlib naming honesty registry`, `build-and-test:Verify chlib naming honesty registry (self-test)` | `none` | — |
 | `scripts/verify_component_naming.sh` | `build-and-test:Verify component naming model (path uniqueness + two dimensions)`, `build-and-test:Verify component naming model (self-test)` | `none` | — |

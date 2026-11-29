@@ -85,28 +85,28 @@ BASELINE = 498e87d                                  # change 起点的父（创�
 
 ## 5. T3 —— 护栏脚本 + 登记
 
-- [ ] T3.1 `scripts/verify_axi_window_overlap_guard.sh`：
+- [x] T3.1 `scripts/verify_axi_window_overlap_guard.sh`：
       G1 接线（**调用点存在** + **位于类作用域**）· G2 拒收（重叠 TU ⇒ 编译失败**且诊断命中 token**）·
       G3 放行（非重叠 TU ⇒ 编译成功）· G4 覆盖面（消费者集合**每个**组件一条）·
       G5 **反向面**（新增消费者未接 ⇒ 红）· G6 `--self-test` 投毒
-- [ ] T3.2 **TU MUST 含 `static_assert(sizeof(Dut) > 0, "")`** ⇒ ⇒ 强制实例化
+- [x] T3.2 **TU MUST 含 `static_assert(sizeof(Dut) > 0, "")`** ⇒ ⇒ 强制实例化
       ⇒ ⇒ **否则类作用域断言不被求值 ⇒ 「期望编译失败」永不发生**（实测：仅别名 ⇒ exit 0）
-- [ ] T3.3 编译调用形态：`-std=c++23 -fsyntax-only -w -Iinclude -Iinclude/core -Iinclude/ast -Iinclude/utils`
+- [x] T3.3 编译调用形态：`-std=c++23 -fsyntax-only -w -Iinclude -Iinclude/core -Iinclude/ast -Iinclude/utils`
       ⇒ ⚠️ `-fsyntax-only` ⇒ **不链接** ⇒ 不需要 gmp/mpfr ⇒ ⇒ 护栏**秒级**
-- [ ] T3.4 编译器缺失 ⇒ **fail-closed**（红 + 明确消息）⇒ ⇒ **不得**静默跳过
-- [ ] T3.5 TU 只 include 被测头 + 定义一张 `Map` ⇒ ⇒ 「编译失败」的**原因唯一**
+- [x] T3.4 编译器缺失 ⇒ **fail-closed**（红 + 明确消息）⇒ ⇒ **不得**静默跳过
+- [x] T3.5 TU 只 include 被测头 + 定义一张 `Map` ⇒ ⇒ 「编译失败」的**原因唯一**
       ⇒ ⇒ ⚠️ **窗口数 MUST 等于被测组件的硬下标数**：4×4 ⇒ **恰好 4 个** · 2×2 ⇒ **恰好 2 个**
       （否则失败原因是越界而非重叠 ⇒ G2 会正确报「原因不符」但会误导实现者）
       ⇒ ⇒ ⚠️ **两种窗口类型、两套 TU 模板**：crossbar 用 `AxiLiteMapWindow`（**`target` MUST 合法**）；
       4×4 / 2×2 用 `AxiAddrWindow`
-- [ ] T3.6 **窗口表消费者集合的识别口径 MUST 不止字面 `Map::windows`**
+- [x] T3.6 **窗口表消费者集合的识别口径 MUST 不止字面 `Map::windows`**
       ⇒ ⇒ 扫描「以 `Map::windows` 为数据源的互连组件」⇒ ⇒ 并断言它们**都在接入清单里**（G5 反向面）
-- [ ] T3.7 登记：`ci.yml` 加引用 ⇒ ⇒ **`.rddf/checks/guard-reachability.md` 由
+- [x] T3.7 登记：`ci.yml` 加引用 ⇒ ⇒ **`.rddf/checks/guard-reachability.md` 由
       `scripts/verify_guard_reachability.sh --render` 生成 ⇒ 禁手改** ⇒ ⇒ 跑 `--render` 落表
       ⇒ ⇒ ⚠️ **脚本 MUST 以 git index mode `100755` 入库**（`chmod +x` ⇒ `git add` 后核对 `100755`）
       ⇒ ⇒ ⚠️ **脚本头 MUST 声明前提**：C++23 编译器（`$CXX`，默认 `g++`）· `include/**` 无 gmp/mpfr 头
       ⇒ ⇒ 并与 `ci.yml` 该 step 的实际环境对齐
-- [ ] T3.8 公开面登记：`.rddf/checks/public-api-surface.md`（「新增公开符号」节 **3 个符号**
+- [x] T3.8 公开面登记：`.rddf/checks/public-api-surface.md`（「新增公开符号」节 **3 个符号**
       + 「行为变更」节 + **迁移指引写全**）+ `docs/CHANGELOG.md` 一行
 
 ## 6. T4 —— 变异（`design.md` §4 · **不改代码**）
