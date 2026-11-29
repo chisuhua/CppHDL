@@ -271,7 +271,8 @@ MUST NOT 把 `AxiDma` 的任何行为写进 AC**。
   ③ 单主场景下 ID 无路由作用，且下游 `TcmAxiSlave` **忽略 ID 值**（事实 ⑤）。
 - **不得被视为放松的项**：hit 延迟仍 **1 拍 `sread`**；`ready` 仍是 I 侧语义
   （「请求已被接受」⇒ 数据**下一拍**到 · **不**照搬 D 侧组合 ready）；`i_cache_async.h` **零 diff**。
-  ⚠️ **该「`ready`」口径已由 §7.2（2026-11-29）订正** —— 实现的 `ready` 与 `data` **同拍**。
+  ⚠️ **该「`ready`」口径已由 §7.2（2026-11-29）订正** —— 实现的 `ready` 与 `data` **同拍**
+  ⇒ ⇒ **并由 §7.3（ADR-080 形态 ε）取代**（「同拍」是缺陷观测，不是合法形态）。
 - **落地**：change `rv32i-i-l1-axi-full-2026-11`（`design.md` §1.1 ① / `tasks.md` T1.1 · AC1–AC8）。
 
 ### 7.2 2026-11-29 · X-1 —— I-L1 的 `ready` 与 `data` **同拍**（订正 §7.1 的口径句）
@@ -288,3 +289,16 @@ MUST NOT 把 `AxiDma` 的任何行为写进 AC**。
   · 归档 change `2026-11-29-rv32i-i-l1-axi-full-2026-11` 的 `design.md` §7（dated 段）
   · `include/cpu/cache/i_cache_sync.h` 的三处头注释 · `include/cpu/AGENTS.md` 的 KEY FILES 行。
 - **不受影响**：§7.1 的**结论**（11 根读通道 / 无 ID / hit 1 拍 `sread` / `i_cache_async.h` 零 diff）全部不变。
+
+### 7.3 2026-11-29 · ADR-080（形态 ε）—— §7.2 的 `ready` 读法**被取代**（dated 订正）
+
+- **订正对象**：§7.2 的「实际形态（以实现为准）」段。ADR-080 认定 **X-1 选错了「以实现为准」的对象** ——
+  该段的依据（`ready` 与 `data` 同拍）是**实现缺陷的观测**，不是合法形态：判定的 `tag`/`valid` 走 1 拍
+  `sread` 而比较操作数取当拍 `addr` ⇒ `tag` 不含 index 位 ⇒ **相邻 line 的 `tag` 恒相等** ⇒
+  **跨 line 边界必然假命中**（S6 实测 · ADR-079 §7.1）。
+- **正确读法**（ADR-080 D1–D4）：`ready` = 「**本拍呈现的请求已被接受**」（组合，对当拍 `addr`）·
+  `data` = `ready` + 1（**接受拍锁存**的控制信号 + `sread` 的 line）· hit 与 miss **同相位** ·
+  对齐靠 `fetch_pc_reg`（ADR-048 既有），**不是**靠 `ready` 与 `data` 同拍。
+- **实现按其改造**：change `rv32i-full-fetch-bus-2026-11`（b1）· `include/cpu/cache/i_cache_sync.h`（**与本条同批提交**）。
+- **不受影响**：§7.1 与 §7.2 的**其余结论**（11 根读通道 / 无 ID / `i_cache_async.h` 零 diff）与
+  §2 的任何决策条目（D1/D2/D3/D4/D8/D11/D13）**全部不变** —— 本条只订正「`ready` 是什么」这一描述。

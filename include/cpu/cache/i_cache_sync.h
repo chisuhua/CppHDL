@@ -31,23 +31,28 @@
  *      形态参照 `d_cache_sync.h`（S3 · `81097dc`）。
  *   ② **fill 路径**：单拍 `zext<128>(axi_data)` → **4-beat burst fill**
  *      （`ARLEN=3` / `ARSIZE=2` / `ARBURST=INCR`）⇒ ⇒ 整行 4 个 lane 各自落位。
- *   ③ **读路径**：恒取 `bits<31,0>` → **按 `addr[3:2]` 选 lane**（**修「假 line」**：
- *      同一 line 的 4 个地址原本恒读到首字 ⇒ 功能错误）。
- *      ⚠️ 与 D 侧同构，但数据源是 **`sread`**（1 拍）⇒ ⇒ 选择在拿到 line 之后做。
- *   ④ **`ready` 语义 = 「数据此刻可用」**（**2026-11-29 订正** · X-1）：
- *      `ready` 为高的那一拍，`data` **就是**该请求的结果（**同拍**）—— hit 与 miss
- *      两条路径都一样。以「地址呈现拍 T」为参照：数据在 **T+1**（hit）/ **T+N**
- *      （miss · N ≥ 5）。
- *      ⚠️ **不**是「`ready` = 请求已被接受 ⇒ 数据下一拍到」—— 那样会诱导消费方多插一拍
- *      对齐 ⇒ ⇒ PC 与该指令**错开一个字**。
- *      ⚠️ 用**寄存器** `fill_done_r`（不是组合的 `fill_complete`）—— 后者只活 1 拍，
- *      观测方在 tick **之后**读**永远是 0**。
+ *   ③ **读路径**：`tag`/`valid` 走 **`aread`**（组合 · 与当拍 `addr` 同快照）；
+ *      `line` 仍走 **`sread`**（大阵列保 BRAM）；`lane` 与 line **同源**。
+ *      **控制信号**（`hit` / `hit_way1` / `lane_sel`）寄存一拍 ⇒ T+1 用它们选 T 的 line
+ *      ⇒ ⇒ `data` 是 state-derived（不是按当拍 `addr` 的活 mux）。
+ *      ⚠️ **2026-11-29 · ADR-080 D1/D2**：这条同时修掉「跨 line 边界假命中」
+ *      （原 `sread` 判定 × 当拍 `tag` 的交叉比较）。
+ *   ④ **`ready` 语义 = 「本拍呈现的请求已被接受」**（**2026-11-29 订正** ·
+ *      ADR-080 D3 · 反转 X-1）：`ready` 为高的那一拍 = **接受拍**，`data` 在
+ *      **下一拍**交付 ⇒ ⇒ **恒有 `data` = `ready` + 1**（hit 与 miss 同相位）。
+ *      以「地址呈现拍 T」为参照：hit ⇒ `ready`@T / `data`@T+1；
+ *      miss ⇒ `ready`@F / `data`@F+1（F = fill 完成拍）。
+ *      ⚠️ **不**是「`data` 与 `ready` 同拍」—— 那是 `sread` 判定的旧形态，
+ *      且在跨 line 边界会**假命中**（相邻 line 的 `tag` 恒相等）。
+ *      ⚠️ 对齐靠流水线侧的 `fetch_pc_reg`（ADR-048 既有结构），**不是**靠 `ready` 同拍。
  *   ⑤ **命中延迟不变**（1 拍 `sread`）⇒ ⇒ `i_cache_async.h` **零 diff**
  *      ⇒ ⇒ ADR-041 的变体族（命中延迟维度）不扩张。
  *
- * ⚠️ **调用方契约（沿用并扩展到 burst fill）**：`req` 有效期间 MUST 保持 `addr` 不变
- *   —— `miss`/`hit` 来自 1 拍 `sread`，而 `ar_addr` 与 `lane_sel` 取**当拍** `addr`
- *   ⇒ ⇒ 填充期间改 `addr` ⇒ 取回**别的块** / 选错 lane。
+ * ⚠️ **调用方契约（ADR-079 §6 · ADR-080 OQ-4）**：`req` 有效且 `ready=0` 期间 MUST
+ *   保持 `addr` 不变；**重定向**（flush / trap）MUST 先撤 `req` 再改地址。
+ *   在途 AR **不可取消**（VALID 拉起后地址已锁存，握手前不回退）⇒ 该 fill 仍会跑完
+ *   ⇒ ⇒ 上层 MUST 容忍「被重定向的旧行填完」（带宽浪费 + 缓存多一条有效行，无害）。
+ *   `miss ≡ req & ¬ready`（本拍请求未完成）—— **不**是「`hit` 的反相」。
  *
  * 作者: build-agent (cache-complete-rewrite Session B, ADR-041)
  * 日期: 2026-10-19 · 2026-11-28 S4c-1a
@@ -79,14 +84,14 @@ struct ICacheConfig {
 /**
  * @brief I-Cache 同步版 (1-cycle sread) — RV32I L1 imem 默认
  *
- * hit 延迟: 1 cycle (sread 采样 + 比较 + lane 选择) —— 地址呈现拍 T ⇒ `data` 与 `ready` 同在 T+1
- * miss: AR 握手 → 4 个 R beat → 整行写回 ⇒ ⇒ fill 完成拍之后的**下一拍** `ready`/`data`
- *   **同拍**有效
+ * hit: 判定 **组合**（`aread`，拍 T = 接受拍）⇒ `data` 在 T+1（`sread` 的 line + 锁存的 lane）
+ * miss: AR 握手 → 4 个 R beat → 整行写回 ⇒ F 拍 `ready`=1（只给 `index`/`tag` 匹配的请求）
+ *   ⇒ `data` 在 F+1 ⇒ ⇒ **恒有 `data` = `ready` + 1**
  *
- * ⚠️ `ready` 与 `data` **永远同拍**（`ready` = 「数据此刻可用」）⇒ ⇒ 「1 拍」是
- *   **地址 → 数据**的延迟，**不是** `ready` → `data` 的延迟。
- * 注: 此处描述的是 "提交 addr 到 data 输出" 的总延迟. RV32I 集成时 pc_lag
- *   由 IF/ID pipeline reg 自然吸收, 无需额外对齐 logic.
+ * ⚠️ `ready` 比 `data` **早一拍**（`ready` = 接受拍）⇒ ⇒ 「1 拍」是
+ *   **地址 → 数据**的延迟；`ready` → `data` 另有 1 拍。
+ * 注: `data` 相对**呈现拍**的延迟 = 1 拍（hit）。RV32I 集成时对齐由
+ *   `IfStage` 的 `fetch_pc_reg`（ADR-048 既有）承担 —— **不是**「无需额外对齐 logic」。
  */
 class ICacheSync : public ch::Component {
 public:
@@ -97,7 +102,7 @@ public:
 
         // 数据输出
         ch_out<ch_uint<32>> data;         // 读出指令
-        ch_out<ch_bool> ready;            // 就绪（「数据此刻可用」· 与 `data` 同拍）
+        ch_out<ch_bool> ready;            // 就绪（= 本拍请求已被接受；`data` 在下一拍）
         ch_out<ch_bool> miss;             // 未命中信号
 
         // ---- AXI4 full 主口 · AR（**只读** ⇒ 无 AW/W/B 写通道）----
@@ -152,14 +157,14 @@ public:
         auto lane_sel = bits<3, 2>(io().addr);
 
         // =====================================================================
-        // Hit 检测 (sread, 1-cycle registered)
+        // Hit 检测 (**aread** · 组合 · 与当拍 `addr` 同快照)
+        // ADR-080 D1：tag/valid 走 aread ⇒ 相邻 line 的 tag 恒相等不再导致假命中
         // =====================================================================
 
-        // 读取两个 way 的 tag 和 valid (sread addr, enable=ch_bool(true))
-        ch_uint<ICacheConfig::TAG_BITS> tag_way0(tag_mem_way0.sread(index).impl());
-        ch_uint<ICacheConfig::TAG_BITS> tag_way1(tag_mem_way1.sread(index).impl());
-        ch_uint<1> valid_way0_raw(valid_mem_way0.sread(index).impl());
-        ch_uint<1> valid_way1_raw(valid_mem_way1.sread(index).impl());
+        ch_uint<ICacheConfig::TAG_BITS> tag_way0(tag_mem_way0.aread(index).impl());
+        ch_uint<ICacheConfig::TAG_BITS> tag_way1(tag_mem_way1.aread(index).impl());
+        ch_uint<1> valid_way0_raw(valid_mem_way0.aread(index).impl());
+        ch_uint<1> valid_way1_raw(valid_mem_way1.aread(index).impl());
         ch_bool valid_way0 = valid_way0_raw != ch_uint<1>(0_d);
         ch_bool valid_way1 = valid_way1_raw != ch_uint<1>(0_d);
 
@@ -167,7 +172,6 @@ public:
         ch_bool hit_way0 = valid_way0 & (tag_way0 == tag);
         ch_bool hit_way1 = valid_way1 & (tag_way1 == tag);
         ch_bool hit = hit_way0 | hit_way1;
-        ch_bool miss = !hit;
 
         // =====================================================================
         // 数据输出 (sread 1-cycle registered)
@@ -175,18 +179,6 @@ public:
 
         ch_uint<ICacheConfig::DATA_WIDTH> data_way0(data_mem_way0.sread(index).impl());
         ch_uint<ICacheConfig::DATA_WIDTH> data_way1(data_mem_way1.sread(index).impl());
-
-        // 选择命中的 way (way1 优先)
-        auto cache_data = select(hit_way1, data_way1, data_way0);
-
-        // 读数据：按 lane_sel 从 line 里选 32-bit word（**修「假 line」** —— S4c-1a）
-        // ⚠️ 数据源是 **`sread`**（1 拍）⇒ ⇒ 结果在下一拍有效（与既有 hit 延迟一致）
-        // ⚠️ 用 `bits<h,l>` 显式函数模板调用, 避免 ch_uint::operator() 核心库 bug
-        auto hit_word = select(
-            lane_sel == ch_uint<2>(0_d), bits<31, 0>(cache_data),
-            select(lane_sel == ch_uint<2>(1_d), bits<63, 32>(cache_data),
-                   select(lane_sel == ch_uint<2>(2_d), bits<95, 64>(cache_data),
-                          bits<127, 96>(cache_data))));
 
         // =====================================================================
         // AXI4-full 读通道：AR 请求 + 4-beat burst fill 状态机
@@ -199,28 +191,23 @@ public:
         ch_reg<ch_uint<32>> beat3{0_d, "beat3"};
         ch_reg<ch_uint<2>>  beat_idx{0_d, "beat_idx"};
         ch_reg<ch_bool>     fill_active{false, "fill_active"};
-        // 锁存：line 的 index / tag / 目标 way / 目标 lane 的数据
+        // AR 载荷锁存（断言拍锁存 ⇒ VALID 期间地址/行身份稳定 · AXI 合规）
         ch_reg<ch_uint<ICacheConfig::INDEX_BITS>> fill_index{0_d, "fill_index"};
         ch_reg<ch_uint<ICacheConfig::TAG_BITS>>   fill_tag{0_d, "fill_tag"};
         ch_reg<ch_bool>     fill_way1{false, "fill_way1"};
+        ch_reg<ch_uint<2>>  fill_lane{0_d, "fill_lane"};
         ch_reg<ch_uint<32>> fill_target{0_d, "fill_target"};
-        // 填充完成后的数据 / 就绪（⇒ 数据延迟与 hit 路径**统一为 1 拍**）
+        ch_reg<ch_uint<32>> ar_addr_r{0_d, "ar_addr_r"};
+        ch_reg<ch_bool>     ar_active{false, "ar_active"};
+        // 填充完成后的数据（⇒ 与 hit 路径统一为「接受拍 + 1」）
         ch_reg<ch_uint<32>> miss_data_r{0_d, "miss_data_r"};
-        ch_reg<ch_bool>     fill_done_r{false, "fill_done_r"};
 
-        ch_bool miss_read = miss & io().req;
-        ch_bool ar_fire = io().ar_valid & io().ar_ready;
-
-        // AR：向 line 基址发 4-beat INCR burst
-        // ⚠️ `ar_valid` MUST NOT 依赖 `ar_ready`（AXI：VALID 不得等 READY）
-        // ⚠️ `!fill_done_r`：填充完成的那一拍 `miss` 仍来自**上一拍**的 `sread`
-        //    ⇒ 若不挡 ⇒ 会在下一拍对同一 line 再发一次 AR（无谓带宽 + 可能覆盖
-        //    lane 数据）。`fill_done_r` 恰好覆盖这一拍。
-        io().ar_valid <<= miss_read & !fill_active & !fill_done_r;
-        io().ar_addr  <<= (io().addr & ch_uint<32>(0xFFFFFFF0_h));
-        io().ar_len   <<= ch_uint<4>(3_d);   // 4 beats
-        io().ar_size  <<= ch_uint<3>(2_d);   // 4 bytes / beat
-        io().ar_burst <<= ch_uint<2>(1_d);   // INCR
+        // ---- 命中路径的**控制信号**锁存（ADR-080 D2/D3）----
+        // ⚠️ 只寄存控制，**不**寄存 32-bit word：`sread` 的输出在 T+1 整拍保持
+        //    mem[index(T)] ⇒ T+1 读 data_way 拿到的就是 T 拍那条 line
+        ch_reg<ch_bool>     hit_r{false, "hit_r"};
+        ch_reg<ch_bool>     hit_way1_r{false, "hit_way1_r"};
+        ch_reg<ch_uint<2>>  lane_sel_r{0_d, "lane_sel_r"};
 
         // R：本 cache 无 R 缓冲 ⇒ 恒可收
         ch_bool r_fire = io().r_valid & io().r_ready;
@@ -235,12 +222,39 @@ public:
         beat2->next = select(beat2_en, io().r_data, beat2);
         beat3->next = select(beat3_en, io().r_data, beat3);
 
-        // 目标 lane 的数据（**当拍**取值 ⇒ 覆盖「目标 lane 就是最后一个 beat」的情形）
-        ch_bool lane_hit = (lane_sel == beat_idx);
+        ch_bool fill_complete = r_fire & fill_active & io().r_last;
+
+        // 目标 lane 的数据（**锁存的请求 lane** ⇒ flush 期间 addr 变化也不串 lane）
+        ch_bool lane_hit = (fill_lane == beat_idx);
         auto target_now = select(lane_hit, io().r_data, fill_target);
         fill_target->next = select(r_fire & fill_active, target_now, fill_target);
 
-        ch_bool fill_complete = r_fire & fill_active & io().r_last;
+        // =====================================================================
+        // 相位（ADR-080 D1/D3）：ready 组合 · data = ready + 1 · hit 与 miss 同相位
+        // =====================================================================
+
+        // F 拍只给「确实还是那个请求」的调用方（flush 后不给 phantom ready）
+        ch_bool fill_match = (index == fill_index) & (tag == fill_tag);
+        // ⚠️ F 拍 `fill_active` 仍为 1 ⇒ hit 分支天然被屏蔽（D1 末条）
+        ch_bool ready_now = (fill_complete & fill_match) | (!fill_active & hit);
+        ch_bool miss_now  = io().req & !ready_now;
+        ch_bool ar_issue  = miss_now & !fill_active & !fill_complete;
+        ch_bool ar_assert = ar_issue & !ar_active;
+        ch_bool ar_fire   = (ar_active | ar_issue) & io().ar_ready;
+
+        // AR：向 line 基址发 4-beat INCR burst
+        // ⚠️ `ar_valid` MUST NOT 依赖 `ar_ready`（AXI：VALID 不得等 READY）
+        // ⚠️ VALID 拉起后地址 MUST 稳定 ⇒ 断言拍锁存，之后一律用锁存值
+        auto ar_addr_now = io().addr & ch_uint<32>(0xFFFFFFF0_h);
+        io().ar_valid <<= ar_active | ar_issue;
+        io().ar_addr  <<= select(ar_assert, ar_addr_now, ar_addr_r);
+        io().ar_len   <<= ch_uint<4>(3_d);   // 4 beats
+        io().ar_size  <<= ch_uint<3>(2_d);   // 4 bytes / beat
+        io().ar_burst <<= ch_uint<2>(1_d);   // INCR
+
+        ar_addr_r->next = select(ar_assert, ar_addr_now, ar_addr_r);
+        ar_active->next = select(ar_fire, ch_bool(false),
+                                 select(ar_issue, ch_bool(true), ar_active));
 
         beat_idx->next = select(fill_complete, ch_uint<2>(0_d),
                                 select(r_fire & fill_active,
@@ -248,15 +262,16 @@ public:
         fill_active->next = select(fill_complete, ch_bool(false),
                                    select(ar_fire, ch_bool(true), fill_active));
 
-        // 锁存（AR 握手那拍 —— 调用方 MUST 在 `req` 期间不改 `addr`）
-        fill_index->next = select(ar_fire, index, fill_index);
-        fill_tag->next   = select(ar_fire, tag, fill_tag);
+        // AR 载荷锁存（**断言拍** · 不是 fire 拍 ⇒ ar_ready 延迟时也稳定）
+        fill_index->next = select(ar_assert, index, fill_index);
+        fill_tag->next   = select(ar_assert, tag, fill_tag);
+        fill_lane->next  = select(ar_assert, lane_sel, fill_lane);
         // way 选择 = 简化 LRU（优先填 invalid 的 way；两路都 valid 则填 way0）
         // ⚠️ 两路都 valid 时**必须**仍选一路写回 —— 否则 fill 完成却不落盘 ⇒
-        //    同一 line 永远 miss（活锁）。本选择即文件头声明的「简化 LRU」。
+        //    同一 line 永远 miss（活锁）。
         auto choose_way1 = select(!valid_way0, ch_bool(false),
                                   select(!valid_way1, ch_bool(true), ch_bool(false)));
-        fill_way1->next  = select(ar_fire, choose_way1, fill_way1);
+        fill_way1->next  = select(ar_assert, choose_way1, fill_way1);
 
         // ---- 写回 line（4 beat 拼成 128 bit，一次整行写）----
         // ⚠️ **off-by-one 陷阱**（S3 实测踩中 · `81097dc`）：`fill_complete` 那一拍，
@@ -265,7 +280,7 @@ public:
         //    MUST 用**当拍** `r_data`。
         auto beat3_final = select(fill_complete, io().r_data, beat3);
         auto full_line = concat(concat(beat3_final, beat2), concat(beat1, beat0));
-        auto fill_w0 = fill_complete & !fill_way1;
+        auto fill_w0 = fill_complete & (!fill_way1);
         auto fill_w1 = fill_complete & fill_way1;
         data_mem_way0.write(fill_index, full_line, fill_w0);
         data_mem_way1.write(fill_index, full_line, fill_w1);
@@ -276,28 +291,38 @@ public:
         // fill 完成后 LRU 指向**另一路**（刚填的那路是最近使用）
         lru_mem.write(fill_index, !fill_way1, fill_complete);
 
-        // miss 路径：填充完成那拍锁存「请求 lane 的字」⇒ 下一拍与 `ready` 同拍可见
+        // miss 路径：填充完成那拍锁存「请求 lane 的字」⇒ 下一拍交付
         miss_data_r->next = select(fill_complete, fill_target, miss_data_r);
-        fill_done_r->next = fill_complete;
+
+        // ---- 控制信号锁存（T 拍判定 → T+1 用）----
+        // ⚠️ F 拍 MUST 屏蔽 hit（aread 可能已见写回 ⇒ 该拍 hit 后端相关）
+        //    这同时让 F+1 的 data 取 miss_data_r（= F 拍锁存的请求 lane 字）
+        hit_r->next      = hit & !fill_complete;
+        hit_way1_r->next = hit_way1;
+        lane_sel_r->next = lane_sel;
 
         // =====================================================================
         // Ready / Miss / Data
         // =====================================================================
 
-        // ⚠️ **I 侧的 `ready` 语义 = 「数据此刻可用」**（**2026-11-29 订正** · X-1）：
-        //    `ready` 为高那拍 `data` 就是该请求的结果 —— hit 与 miss **同拍**有效；
-        //    以「地址呈现拍 T」为参照：数据在 T+1（hit）/ T+N（miss）。
-        //    ⚠️ **不**是「请求已被接受 ⇒ 数据下一拍到」（那会让消费方多插一拍对齐）。
-        io().ready <<= select(hit, ch_bool(true), fill_done_r);
-        io().miss  <<= miss;
+        // `ready` = 「本拍呈现的请求已被接受」⇒ `data` 在**下一拍**（`data` = `ready` + 1）
+        io().ready <<= ready_now;
+        io().miss  <<= miss_now;
 
-        // 数据：hit ⇒ lane 选择结果（sread ⇒ 下一拍）；miss ⇒ 锁存的请求 lane 数据
-        io().data <<= select(hit, hit_word, miss_data_r);
+        // 数据：用**锁存的**控制信号选 `sread` 出来的那条 line（state-derived，非活 mux）
+        // ⚠️ 用 `bits<h,l>` 显式函数模板调用, 避免 ch_uint::operator() 核心库 bug
+        auto line_now = select(hit_way1_r, data_way1, data_way0);
+        auto word_now = select(
+            lane_sel_r == ch_uint<2>(0_d), bits<31, 0>(line_now),
+            select(lane_sel_r == ch_uint<2>(1_d), bits<63, 32>(line_now),
+                   select(lane_sel_r == ch_uint<2>(2_d), bits<95, 64>(line_now),
+                          bits<127, 96>(line_now))));
+        io().data <<= select(hit_r, word_now, miss_data_r);
 
         // =====================================================================
-        // Hit 时更新 LRU
+        // Hit 时更新 LRU（F 拍屏蔽 · 该拍的 hit 读数后端相关）
         // =====================================================================
-        ch_bool do_lru_update = hit;
+        ch_bool do_lru_update = hit & !fill_complete;
         ch_bool new_lru_val = select(hit_way1, ch_bool(false), ch_bool(true));
         lru_mem.write(index, new_lru_val, do_lru_update);
     }

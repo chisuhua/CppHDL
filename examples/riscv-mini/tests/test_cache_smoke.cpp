@@ -153,28 +153,27 @@ DUAL_BACKEND_TEST_PAIR(ICachePrefetch,
     // ⑥ `r_ready` = 内层恒 1（本 cache 无 R 缓冲）
     REQUIRE(to_bool(sim.get_port_value(io.r_ready)) == true);
 
-    // ---- 逐个改输入 ⇒ 对应输出 MUST 跟随 ----
-    // ⑦ 换块地址 ⇒ `ar_addr` 跟随（仍**不对齐** ⇒ 仍能验出「对齐」语义）
+    // ---- 在途 AR 的地址稳定性（ADR-079 §6 · ADR-080 OQ-4）----
+    // ⑦ 换块地址（`req` / `ar_ready` 保持不变）⇒ **在途 AR 不被转向**
+    //    ⇒ 契约：`ar_valid` 拉起后地址 MUST 稳定（AXI）；
+    //       重定向 MUST 先撤 `req`、不能在 VALID 期间靠改 `addr` 改写请求
+    //    ⚠️ 反向期望：跟随当拍地址 ⇒ `0x80000050`（= AXI 违规的旧行为）
     sim.set_input_value(io.addr, 0x80000052u);
     sim.tick();
-    //    ⚠️ 反向期望：恒 `0x80000040`（不跟随）；或 `0x80000052`（未对齐 = 直通）
-    REQUIRE(sim.get_port_value(io.ar_addr) == 0x80000050u);
+    REQUIRE(sim.get_port_value(io.ar_addr) == 0x80000040u);
 
-    // ⑧ 拉低 `req` ⇒ `ar_valid` 变 0
-    sim.set_input_value(io.req, 0u);
+    // ⑧ 握手 ⇒ `ar_valid` 落 0（AXI：只有握手才结束 VALID）
+    //    ⚠️ 反向期望：VALID 一直挂到 `req` 掉（= 靠撤请求结束总线请求）
+    sim.set_input_value(io.ar_ready, 1u);
     sim.tick();
-    //    ⚠️ 反向期望：恒 `1`（不跟随）
     REQUIRE(to_bool(sim.get_port_value(io.ar_valid)) == false);
 
-    // ⑨ 拉低 `ar_ready` ⇒ `ar_valid` **不变**
-    //    ⇒ 证明 `ar_valid` **不依赖** `ar_ready`
-    //      （AXI：「VALID **不得**等 READY 才拉高」⇒ READY 为低时该请求
-    //        仍 MUST 保持在总线上等待握手）
-    sim.set_input_value(io.req, 1u);
+    // ⑨ 撤 `req` ⇒ 保持 0（新总线请求必须等下一条 miss）
+    //    ⚠️ 反向期望：恒 `1`
     sim.set_input_value(io.ar_ready, 0u);
+    sim.set_input_value(io.req, 0u);
     sim.tick();
-    //    ⚠️ 反向期望：`ar_valid` 恒 `0`（引入了 READY 依赖）
-    REQUIRE(to_bool(sim.get_port_value(io.ar_valid)) == true);
+    REQUIRE(to_bool(sim.get_port_value(io.ar_valid)) == false);
 });
 
 // ===========================================================================
@@ -231,7 +230,8 @@ DUAL_BACKEND_TEST_PAIR(ICachePrefetch,
     sim.set_input_value(io.r_last, 0u);
     sim.set_input_value(io.r_data, 0u);
 
-    // 填充完成那一拍：`ready`（fill_done）与 `data`（请求 lane 的字）同拍有效
+    // 观测点是 F+1（tick 之后）：`ready` 已为高（F 拍接受）· `data` = 请求 lane 的字
+    // ⚠️ `data` = `ready` + 1（ADR-080 D3）⇒ 不要断言「同拍」
     REQUIRE(to_bool(sim.get_port_value(io.ready)) == true);
     // ⚠️ 反向期望：`0`（若 `data` 读的是 AXI 数据 ⇒ 此刻 `r_data` 已清 0）
     REQUIRE(sim.get_port_value(io.data) == kCached);
@@ -267,21 +267,20 @@ DUAL_BACKEND_TEST_PAIR(ICachePrefetch,
 // ===========================================================================
 // ③' `miss` 期间的地址稳定性（phase-6 **P9 ③** · 判别性探针）
 //
-// ⚠️ **要测的是什么**：内层 cache 的 `miss` 由 **1 拍 `sread`** 推导（对应**上一拍**
-//    采样的地址），而 `ar_addr` 取**当拍**地址（`addr & 0xFFFFFFF0`）
-//    ⇒ ⇒ 二者**错位 1 拍**（属**内层 cache 本体**）⇒ ⇒ **后果** =
-//    调用方若在 `miss` 期间改变 `addr` ⇒ AXI 请求会跟**新地址**发出
-//    ⇒ ⇒ 取回的是**新块**的数据。
+// ⚠️ **要测的是什么**：`ar_valid` 拉起后 `ar_addr` MUST **保持**（AXI：VALID 有效
+//    期间地址不得变化）⇒ ⇒ 在途 AR **不可被改地址转向**；重定向 MUST 先撤 `req`
+//    （该 fill 仍会跑完 —— 属「不可取消」，见 design §5.3 ③）。
 //
-// ⚠️ **判别力**（不是「看起来对」而是「可判定的错位」）：本用例**显式断言**
-//    「`ar_addr` 跟随**当拍**地址」⇒ ⇒ 若内层 cache 改成「跟随 `miss` 所指地址」
-//    ⇒ ⇒ 第 2 段**转红** ⇒ ⇒ 它是「错位确实存在」的**可执行**证据。
-//    ⇒ ⇒ 由此确立契约：**调用方 MUST 在 `miss` / 填充期间保持 `addr` 不变**
-//    （契约载体 = capability `cpu-cache-subsystem` 的「`miss` 期间的地址稳定性」
-//    Requirement + `include/cpu/AGENTS.md` 债务段）。
+// 📌 **历史**（2026-11-29 · ADR-080 形态 ε）：本用例原先是**缺陷探针** ——
+//    那时 `miss` 由 1 拍 `sread` 推导而 `ar_addr` 取当拍地址 ⇒ 二者错位 1 拍
+//    ⇒ 「改 `addr` 就让在途请求跟新地址」被**显式断言**为「错位确实存在」的证据。
+//    形态 ε 把判定改成 `aread`（组合）+ AR 载荷在断言拍锁存 ⇒ 错位消失
+//    ⇒ ⇒ 本用例**反转**为契约判据：地址 MUST 稳定。
+//
+// ⚠️ **判别力**：若有人把 `ar_addr` 退回「当拍组合」⇒ ⇒ 第 2 段**转红**。
 // ===========================================================================
 DUAL_BACKEND_TEST_PAIR(ICachePrefetch,
-                        "ICachePrefetch: changing addr during miss makes ar_addr follow the current addr (1-cycle skew)",
+                        "ICachePrefetch: an in-flight AR keeps its address (stability during VALID)",
                         "[riscv-mini][cache][wrapper][probe][miss-addr][dual][verilator][e2e]",
                         [&]() {
     CACHE_SMOKE_BACKEND_INFO();
@@ -298,22 +297,32 @@ DUAL_BACKEND_TEST_PAIR(ICachePrefetch,
     sim.set_input_value(io.r_last, 0u);
     sim.set_input_value(io.r_resp, 0u);
 
-    // ---- ① 冷地址 A ⇒ miss（`sread` 尚未命中 ⇒ 必然 miss）----
+    // ---- ① 冷地址 A ⇒ miss（冷 ⇒ 必然 miss）· AR 断言 · 载荷锁存 ----
     sim.set_input_value(io.addr, kBlockA);
     sim.tick();
     REQUIRE(to_bool(sim.get_port_value(io.miss)) == true);
-    // 遵守契约（`addr` 不变）⇒ `ar_addr` = A 的块地址
     REQUIRE(sim.get_port_value(io.ar_addr) == kBlockA);
+    REQUIRE(to_bool(sim.get_port_value(io.ar_valid)) == true);
 
-    // ---- ② `miss` 期间把 `addr` 改到 B ⇒ 错位显现 ----
+    // ---- ② `miss` 期间把 `addr` 改到 B（req 仍 1 · 未握手）----
     sim.set_input_value(io.addr, kBlockB);
     sim.tick();
-    // `miss` 仍来自上一拍的采样 ⇒ 仍为 true
+    // `miss` 仍成立（B 也冷）
     REQUIRE(to_bool(sim.get_port_value(io.miss)) == true);
-    // ⇒ 但 AXI 请求地址已跟到**当拍**地址（B）⇒ 不再是 A ⇒ **错位可观测**
-    REQUIRE(sim.get_port_value(io.ar_addr) == kBlockB);
-    // ⇒ ⇒ 契约的后果 = 取回的是 **B 块**的数据（而调用方要的是 A 块）
-    //    ⇒ ⇒ 这就是「调用方 MUST 在 `miss` 期间保持 `addr`」的**原因**
+    // ⇒ **在途 AR 不被转向**：地址仍 = A（VALID 期间 MUST 稳定）
+    //    ⚠️ 反向期望：`kBlockB`（= 改地址就改写在途请求的旧行为 / AXI 违规）
+    REQUIRE(sim.get_port_value(io.ar_addr) == kBlockA);
+    REQUIRE(to_bool(sim.get_port_value(io.ar_valid)) == true);
+
+    // ---- ③ 握手结束该请求（VALID 落 0）⇒ 之后的新请求才用新地址 ----
+    sim.set_input_value(io.ar_ready, 1u);
+    sim.tick();
+    REQUIRE(to_bool(sim.get_port_value(io.ar_valid)) == false);
+    // 撤 `req` ⇒ 不产生新的总线请求（B 由**再下一次** miss 呈现）
+    sim.set_input_value(io.ar_ready, 0u);
+    sim.set_input_value(io.req, 0u);
+    sim.tick();
+    REQUIRE(to_bool(sim.get_port_value(io.ar_valid)) == false);
 });
 
 // ===========================================================================

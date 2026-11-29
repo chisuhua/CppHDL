@@ -1,0 +1,94 @@
+# tasks · `rv32i-full-fetch-bus-2026-11`（b1）
+
+> **顺序**：C0（ε · I-L1 按形态 ε 改造 + 既有用例反转）→ C1（fork + 双变体，**含其锚点**）
+> → C2（AC-4 单测，**含 `CTEST_TOTAL`**）→ C3（AC-5 golden）→ C4（护栏 + 三处登记）→ C5（变异）→ C6（收口）。
+> **判据源**：`design.md`（契约）· `proposal.md`（AC 列表）。**改动面清单**见 `design.md` §2/§3/§4.3/§8。
+
+## 0. 基线（**承重 · 判据跟着命令走**）
+
+```
+BASELINE = d77c560db882fb5cc9c9b46687084390d856efea     # change 起点的父（= 首个 change 提交 1531181^）
+```
+
+- **优先序**：本 change 声明的 `BASELINE` **优先于**验证方缺省的 `origin/main`。
+  理由：归档门要求「实现分支已合入默认分支」⇒ 归档时 `origin/main ≡ HEAD` ⇒ 以它当基线，
+  「共享件 `git diff` 为空」**必然空真**（出生即绿）⇒ ⇒ 判据在该时点没有内容。
+- **AC-1 / AC-3 的取法**（`design.md` §8 判据 2/3）：
+  ```
+  git merge-base --is-ancestor "$BASELINE" HEAD            # 前置：基线是祖先
+  git diff --exit-code "$BASELINE" -- include/cpu/pipeline/stages/if_stage.h \
+                                       include/cpu/pipeline/rv32i_pipeline.h
+  ```
+  ⇒ 输出 MUST 为空（共享件零 diff）；fork 的白名单 hunk 用
+  `git diff "$BASELINE" -- include/cpu/pipeline/<full pipeline 变体> ` 与共享件同名文件比对。
+- ⚠️ **不得**把基线改成 `origin/main`，也不得「随 HEAD 漂移」。
+- ⚠️ `BASELINE` **不**取 ε 提交：ε 只作**故障归因锚**（fork 首跑红时 `git checkout <ε> && 全量重建 && ctest`
+  一条命令判定「红不在 ε」）；取 ε 会缩窗，让 ε 自身与 3 个立项提交逃出 diff。
+
+## 1. 提交计划（每批必须是**可在该提交上站住的绿**）
+
+| 批 | 内容 | **同批必带**（否则该提交 CI 红） |
+|---|---|---|
+| **C0** | ε 实现（`i_cache_sync.h`）+ `test_cache_smoke.cpp` 两处断言语义反转 + `include/cpu/AGENTS.md`（口径行 + 自述计数）+ `ADR-078 §7.3`（+ `:274` 指针 + §7.2 引用） | 自述计数（C5 判据）· 无新 target ⇒ `CTEST_TOTAL` 不变 |
+| **C1** | fork：`include/cpu/pipeline/stages/<full 取指变体>.h` + `include/cpu/pipeline/<full pipeline 变体>.h` | **头必须有消费者**（ZERO-DEBT「no orphan」）⇒ 同批带最小 smoke/组件测试 |
+| **C2** | AC-4 单测（`tests/test_full_fetch_*.cpp`） | `CTEST_TOTAL`（lib +N）· 若打 `verilator_e2e` 标签 ⇒ `VERILATOR_E2E_TOTAL` · 若用 dual macro ⇒ `DUAL_BACKEND_PARITY_*` |
+| **C3** | AC-5 golden（同上文件或独立） | 同上（按是否新增 target/标签） |
+| **C4** | `scripts/verify_full_fetch_isolation.sh` + 登记 | `guard-reachability.md` + `.github/workflows/ci.yml`（双向 1:1）· `scripts/product_line_scope.tsv`（14 → 15）|
+| **C5** | 变异结论（**不改代码**：只在提交基线上做变异、还原、重建、重跑，结论落 `design.md`/AC 证据） | — |
+| **C6** | 锚点终检 + 收口（P2.5 评审 → verifier → archive） | 全部锚点 |
+
+⚠️ **禁止**「先红后补锚点」（把测试与锚点拆成两个提交）—— 中间态 CI 红。
+⚠️ **禁止**在**未提交**的树上做变异（「还原源码 ≠ 复原」；误 checkout 会丢 ε 的唯一副本）。
+
+## 2. T0 —— ε（C0 批）
+
+- [x] T0.1 判定读口：`tag`/`valid` → `aread`；`line` 保持 `sread`
+- [x] T0.2 控制信号锁存：`hit_r` / `hit_way1_r` / `lane_sel_r`（**不**寄存 32-bit word）
+- [x] T0.3 AR 载荷在 `ar_valid` **断言拍**锁存（`fill_index`/`fill_tag`/`fill_lane`/`fill_way1`/`ar_addr_r` + `ar_active`）
+- [x] T0.4 删 `fill_done_r`；`ar_valid = ar_issue \| ar_active`；`ready = (fill_complete & match) \| (!fill_active & hit)`；`miss = req & !ready`
+- [x] T0.5 F 拍屏蔽 `hit`（`hit_r->next = hit & !fill_complete` ⇒ 同时让 `data(F+1)` 取 `miss_data_r`）
+- [x] T0.6 既有用例反转（`test_cache_smoke.cpp`：在途 AR 地址 MUST 稳定）+ 注释历史化
+- [x] T0.7 口径载体（`i_cache_sync.h` 头注释 · `include/cpu/AGENTS.md` KEY FILES 行 + 自述计数 7775）
+- [x] T0.8 `ADR-078 §7.3`（dated 订正 · 决策条目不动）+ `:274` 指针补「并由 §7.3 取代」
+- [ ] T0.9 全量 `ctest -L base` 绿 + `verify_no_duplicate_rv32i_headers` 绿（**提交前**）
+- [ ] T0.10 提交 C0（4+1 个显式路径）
+
+## 3. T1 —— fork（C1 批）
+
+- [ ] T1.1 `P0-1（D-6）` 结论落 `design.md`：模板参数化必须改共享件 ⇒ 与 AC-1 互斥 ⇒ **只能复制**
+- [ ] T1.2 取指变体：类名 MUST ≠ `IfStage`（ODR）；端口面与共享件一致（判据 = AC-2）
+- [ ] T1.3 pipeline 变体：保留 7 个 `ch_layer` 成员 + 同一批类型名；取指组件 **inline**
+- [ ] T1.4 五个站点（`design.md` §4.3）：① `if_id_update_en` +fetch_stall ② `skid_valid` 清零**不变** ③ `skid_fill_en` 完整合取 ④ `if_id_valid_reg` 条件式 kill ⑤ `pc_update_en` +fetch_stall
+- [ ] T1.5 排空条件独立于站点①；排空拍 `valid` 直接置 1
+- [ ] T1.6 `ready_d1` / `stall_d1` 与 `fetch_pc_reg` 同住取指组件（不新增 I-L1 端口）
+- [ ] T1.7 编译 0 error；`git diff "$BASELINE"` 的共享件为空（AC-1 自检）
+
+## 4. T2/T3 —— AC-4 单测 · AC-5 golden
+
+- [ ] T2.1 A4-1..A4-6（`design.md` §7.2）：
+- [ ] T2.2 全部用例的激励 = **寄存器驱动**，且注「期望值由哪张拍表推出」
+- [ ] T3.1 A5-1..A5-7（§7.3）· 含 **S6 回归**（跨 line 边界不假命中）
+- [ ] T3.2 场景显式声明「无并发写」
+
+## 5. T4 —— 护栏（C4 批）
+
+- [ ] T4.1 `verify_full_fetch_isolation.sh`：3 条判据（`portset-eq` / 白名单 / 共享件零 diff）
+- [ ] T4.2 判据 1 的**基线 = 内嵌手推期望序列**（有序 `(dir,width)`）；**禁**解析同一产物当基线、**禁**新写快照
+- [ ] T4.3 缺二进制 ⇒ **fail-closed**（打印构建命令）+ `RV32I_HIER_EMITTER` 覆盖
+- [ ] T4.4 `--self-test` 三组投毒（改位宽 / 删白名单 hunk / 改共享件）
+- [ ] T4.5 登记三处（`guard-reachability.md` · `ci.yml` 双向 · `product_line_scope.tsv` 14→15）
+
+## 6. T5 —— 变异（AC-13 · 在提交基线上做）
+
+- [ ] T5.1 M1：站点③ 合取退化成单项 ⇒ **AC-4 必红**
+- [ ] T5.2 M2：判定读口退回 `sread`（或 `data` 退回活 mux）⇒ **AC-5 形态⑤ 必红**
+- [ ] T5.3 M3：删 `fill_done_r` 但 `hit` 留 `sread` ⇒ 必红（AR 风暴/活锁）
+- [ ] T5.4 每条：先确认**编译通过** → 跑判据 → 还原 → **全量重建** → 复绿；无效变异如实登记
+
+## 7. T6 —— 收口（C6）
+
+- [ ] T6.1 锚点终检：`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` / `EXAMPLES_TEST_SOURCES`
+- [ ] T6.2 AC-14 残留 grep（「数据此刻可用 / `ready` 与 `data` 同拍」，缺陷记载/dated 除外）
+- [ ] T6.3 遗留清扫：TODO / 半截实现 / 临时日志 / skip 的测试 / 临时 fallback
+- [ ] T6.4 **P2.5 评审（HARD pause → 用户裁决）**
+- [ ] T6.5 `rddf rdd-verify`（verifier 最多 3 轮）→ `openspec archive`

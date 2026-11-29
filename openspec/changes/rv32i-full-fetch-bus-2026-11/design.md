@@ -304,9 +304,12 @@ skid_fill_en(X) = (hazard_stall(X) ∨ fetch_stall(X))    // 本拍 IF/ID 装不
 
 ## 12. 实施顺序（避免留下编译不过 / 判据不成立的中间态）
 
-1. **I-L1 的 ε 改造**（读口 + 控制寄存器 + `fill_done_r` 删除 + AR 锁存 + `ready`/`miss` 口径）**与既有 cache 测试期望值翻转同一批**（改实现不改测试 = 必红；删 `fill_done_r` 不配 D1 = 活锁）
-2. **fork 的取指变体 + full pipeline 变体**（此时才有真 DUT；含 §4.3 五个站点）
-3. **AC-4 单测**（不依赖 I-L1 ⇒ 可直驱取指组件）
-4. **AC-5 golden**（依赖 1 + 2）
-5. **护栏 + 登记 + 变异**
-6. **锚点重算 → P2.5 评审 → 验收 → 归档**
+⚠️ **顺序按「提交粒度」切**：每个提交 MUST 自身可站住（编译 + 判据 + 锚点同时到位），
+否则那一提交的 CI 红 ⇒ ⇒ 「按绿提交分批 push」不成立（critic rev.1 的 R2）。
+
+1. **I-L1 的 ε 改造**（读口 + 控制寄存器 + `fill_done_r` 删除 + AR 锁存 + `ready`/`miss` 口径）**与既有 cache 测试期望值翻转、`include/cpu/AGENTS.md` 口径/自述计数、`ADR-078 §7.3` 同一批**（改实现不改测试 = 必红；文档与磁盘计数不可拆；删 `fill_done_r` 不配 D1 = 活锁）
+2. **fork 的取指变体 + full pipeline 变体**（含 §4.3 五个站点）—— ⚠️ **新头 MUST 同批有消费者**（ZERO-DEBT「no orphan」），故同批带最小组件 smoke
+3. **AC-4 单测** —— ⚠️ **同批**更新 `CTEST_TOTAL`（若带 `verilator_e2e` / dual macro ⇒ 对应锚点）
+4. **AC-5 golden** —— 同上
+5. **护栏 + 三处登记**（`guard-reachability.md` / `ci.yml` / `product_line_scope.tsv`）—— 同批
+6. **变异**（在**已提交基线**上做；不新增提交）→ **锚点终检 → P2.5 评审 → 验收 → 归档**
