@@ -61,24 +61,24 @@ BASELINE = 498e87d                                  # change 起点的父（创�
 
 ## 4. T2 —— 三组件接入（**类作用域** + 零运行期变化）
 
-- [ ] T2.1 `AxiLiteCrossbar`：**另起一条独立的类作用域 `static_assert`**
+- [x] T2.1 `AxiLiteCrossbar`：**另起一条独立的类作用域 `static_assert`**
       `static_assert(axi_windows_non_overlapping(Map::windows), "axi-window-overlap-guard: ...")`
       ⇒ ⇒ ⚠️ **MUST NOT 折进 `windows_are_valid()`**（既有 message 是纯中文、且同时覆盖四类错误
       ⇒ 折进去会让 G2 无 token 可命中 + 诊断无法区分「非法」与「重叠」）
-- [ ] T2.2 `AxiInterconnect4x4`：既有 8 条逐窗口断言**收敛成** `static constexpr bool windows_are_valid()`
+- [x] T2.2 `AxiInterconnect4x4`：既有 8 条逐窗口断言**收敛成** `static constexpr bool windows_are_valid()`
       循环（**不是原样搬位置**）并置于**类作用域**（`axi_interconnect_4x4.h:266-281` → `:166` 附近）
       + 另起 1 条独立的**重叠** `static_assert`
       ⇒ ⇒ ⚠️ **循环上界 MUST 是常量 `4`**（或 `static_assert(std::size(Map::windows) == 4)`）
       —— **MUST NOT** 用 `std::size`（会静默放开「窗口数必须为 4」这条既有契约）
-- [ ] T2.3 `AxiLiteMatrix2x2`：同上（4 条 → `static constexpr windows_are_valid()` 循环 + 1 条独立重叠断言）
+- [x] T2.3 `AxiLiteMatrix2x2`：同上（4 条 → `static constexpr windows_are_valid()` 循环 + 1 条独立重叠断言）
       ⇒ ⇒ ⚠️ **循环上界 MUST 是常量 `2`**（同 T2.2 的理由）
       ⇒ ⚠️ **口径 B 时跳过本项**（`design.md` §5）
-- [ ] T2.4 三处守卫文本**含同一纯 ASCII token**（如 `axi-window-overlap-guard`），中文仅作人读说明
+- [x] T2.4 三处守卫文本**含同一纯 ASCII token**（如 `axi-window-overlap-guard`），中文仅作人读说明
       ⇒ ⇒ AC3 的「诊断命中 token」依赖它 ⇒ ⇒ **禁**用中文作为唯一可 grep 标识
-- [ ] T2.5 仓内**全部**窗口表（**发现式扫描**产出，当前 6 张）**零改动** ⇒ ⇒ 全部照旧编译
-- [ ] T2.6 `include/axi4/AGENTS.md`「互连层」契约 **+ 第 8 条**（窗口表不重叠 + 编译期拒收）
+- [x] T2.5 仓内**全部**窗口表（**发现式扫描**产出，当前 6 张）**零改动** ⇒ ⇒ 全部照旧编译
+- [x] T2.6 `include/axi4/AGENTS.md`「互连层」契约 **+ 第 8 条**（窗口表不重叠 + 编译期拒收）
       **+ 适用对象补 `AxiLiteCrossbar`**（既有遗漏 · proposal 事实 ⑬）
-- [ ] T2.7 **注释订正 = 改 2 处 + 补 1 处**（`design.md` §1.4）：
+- [x] T2.7 **注释订正 = 改 2 处 + 补 1 处**（`design.md` §1.4）：
       ① 2×2 `axi4_lite_matrix.h:252`（`// s0 优先（窗口重叠时）`）**改**
       ② crossbar `axi_lite_crossbar.h:298`（`// 窗口越靠前优先级越高`）**改**
       ③ 4×4 `axi_interconnect_4x4.h:282-289`（select 链，**无注释**）**补** 1 处说明

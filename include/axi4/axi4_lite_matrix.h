@@ -151,6 +151,28 @@ public:
         new (io_storage_) io_type;
     }
 
+    // ======================================================================
+    // 编译期：地址窗口表合法性（**类作用域** ⇒ 无需实例化即被求值）
+    // ======================================================================
+    // ⚠️ 循环上界 MUST 是常量 **2**（MUST NOT 用 `std::size(Map::windows)`）
+    //    —— 「窗口数必须为 2」是**既有契约**；改成 std::size 会让它**静默消失**
+    //    （少给窗口的 map 变「合法」⇒ 少一个从口 ⇒ 运行期错路由）。
+    static constexpr bool windows_are_valid() {
+        for (unsigned i = 0; i < 2; ++i) {
+            if (!axi_window_is_valid(Map::windows[i])) return false;
+            if (!axi_window_fits(Map::windows[i], ADDR_WIDTH)) return false;
+        }
+        return true;
+    }
+    static_assert(windows_are_valid(),
+                  "axi-window-single-guard: Map::windows 非法：size MUST 非 0 且为 2 的幂、"
+                  "base MUST 按 size 对齐、窗口 MUST 落在 ADDR_WIDTH 位地址空间内");
+    // -------- 两两不重叠（**独立**的一条守卫 ⇒ 诊断可区分「非法」与「重叠」）--------
+    // 判据 = 有效覆盖集（截断）语义 · 溢出安全（见 interconnect_common.h）。
+    static_assert(axi_windows_non_overlapping(Map::windows),
+                  "axi-window-overlap-guard: Map::windows 两两重叠 ⇒ "
+                  "重叠区间的访问会被静默路由到错误的从口（编译期拒收）");
+
     // ==================== 状态 ====================
     // 全部 `ch_reg` MUST 有 `select(!io().rst_n, <init>, ...)` 复位 pattern
     // （低有效，**在时钟沿生效** —— 落在 `->next` 表达式上由时钟沿采样，**不是**异步复位）；
@@ -236,20 +258,16 @@ public:
 
     // -------- 当拍地址解码：`target` = 命中的 slave（1 ⇒ s1），`mapped` = 是否落在窗口内 --------
     void decode_addr(const ch_uint<ADDR_WIDTH> &addr, ch_bool &target, ch_bool &mapped) {
-        static_assert(axi_window_is_valid(Map::windows[0]),
-                      "地址窗口 0 非法：size MUST 非 0 且为 2 的幂，base MUST 按 size 对齐");
-        static_assert(axi_window_is_valid(Map::windows[1]),
-                      "地址窗口 1 非法：size MUST 非 0 且为 2 的幂，base MUST 按 size 对齐");
-        static_assert(axi_window_fits(Map::windows[0], ADDR_WIDTH),
-                      "地址窗口 0 超出 ADDR_WIDTH 位地址空间：base 的高位会被静默丢掉 "
-                      "⇒ 别名到低地址（与低窗口双命中 ⇒ 静默错路由）");
-        static_assert(axi_window_fits(Map::windows[1], ADDR_WIDTH),
-                      "地址窗口 1 超出 ADDR_WIDTH 位地址空间：base 的高位会被静默丢掉 "
-                      "⇒ 别名到低地址（与低窗口双命中 ⇒ 静默错路由）");
+        // ⚠️ 两个窗口都 MUST 校验 —— 窗口定义是**编译期常量**，传错
+        //    （size 非 2 的幂 / base 未对齐）会得到**静默的错误解码**。
+        //    校验本体已**上移到类作用域**（`windows_are_valid()`）：留在本函数体内时
+        //    它只在 `decode_addr` 被 odr-use（实例化）时才求值 ⇒ 判据不承重。
         const ch_bool h0 = window_hit(addr, Map::windows[0].base, Map::windows[0].size);
         const ch_bool h1 = window_hit(addr, Map::windows[1].base, Map::windows[1].size);
         mapped = h0 | h1;
-        target = select(h0, ch_bool(false), h1);  // s0 优先（窗口重叠时）
+        // ⚠️ 窗口表 MUST 两两不重叠（类作用域 `static_assert` 编译期拒收）⇒ ⇒
+        //    下面的 select 顺序**只是解码顺序**，**不构成**「s0 优先」的优先级语义。
+        target = select(h0, ch_bool(false), h1);
     }
 
     // -------- round-robin 仲裁（2 master）：在途保持授权 + 指针指向无请求者时让位 --------

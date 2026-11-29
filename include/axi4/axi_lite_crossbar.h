@@ -278,8 +278,17 @@ class AxiLiteCrossbar : public ch::Component {
         return true;
     }
     static_assert(windows_are_valid(),
-                  "Map::windows 非法：size MUST 为 2 的幂、base MUST 按 size 对齐且"
-                  "落在 ADDR_WIDTH 位内、target MUST 是 slave 索引或 kErr");
+                  "axi-window-single-guard: Map::windows 非法：size MUST 为 2 的幂、"
+                  "base MUST 按 size 对齐且落在 ADDR_WIDTH 位内、target MUST 是 slave 索引或 kErr");
+
+    // -------- 两两不重叠（**独立**的一条守卫 ⇒ 诊断可区分「非法」与「重叠」）--------
+    // ⚠️ MUST NOT 折进上面的 windows_are_valid()：那条 message 同时覆盖四类错误
+    //    （size 非 2 的幂 / base 未对齐 / 越界 / target 非法）⇒ 折进去会让
+    //    「重叠」与「非法」无法区分 ⇒ 开发者拿不到可行动的信息。
+    // 判据 = 有效覆盖集（截断）语义 · 溢出安全（见 interconnect_common.h）。
+    static_assert(axi_windows_non_overlapping(Map::windows),
+                  "axi-window-overlap-guard: Map::windows 两两重叠 ⇒ "
+                  "重叠区间的访问会被静默路由到错误的从口（编译期拒收）");
 
     static constexpr uint64_t addr_bits_mask() {
         return ADDR_WIDTH >= 64 ? ~uint64_t(0)
@@ -295,7 +304,9 @@ class AxiLiteCrossbar : public ch::Component {
     }
 
     // 地址 → 路由档（0..M-1 = slave；`kErrRoute` = 未映射 / ERR 窗口）。
-    // 窗口越靠前优先级越高（循环从后往前 ⇒ ⇒ 窗口 0 最后写入）。
+    // ⚠️ 窗口表 MUST 两两不重叠（类作用域 `static_assert` 编译期拒收）⇒ ⇒
+    //    下面的循环顺序**只是解码顺序**，**不构成**「窗口越靠前优先级越高」的语义
+    //    （循环从后往前 ⇒ 窗口 0 最后写入；重叠形态在编译期已不可达）。
     static ch_uint<kRouteW> decode_addr(const ADDR &addr) {
         ch_uint<kRouteW> t = make_uint<kRouteW>(kErrRoute);
         for (unsigned k = 0; k < kNumWindows; ++k) {

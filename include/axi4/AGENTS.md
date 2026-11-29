@@ -85,7 +85,8 @@ include/axi4/
   ✅ 该主 spec 已由 change `axi4-interconnect-routing-2026-10` 归档时建立
   （`openspec/changes/archive/2026-10-26-axi4-interconnect-routing-2026-10/`）。
   适用对象：`axi_interconnect_4x4.h` 的 `AxiInterconnect4x4`（AXI4 Full，4×4）
-  与 `axi4_lite_matrix.h` 的 `AxiLiteMatrix2x2`（AXI4-Lite，2×2）。
+  与 `axi4_lite_matrix.h` 的 `AxiLiteMatrix2x2`（AXI4-Lite，2×2）
+  与 `axi_lite_crossbar.h` 的 `AxiLiteCrossbar`（AXI4-Lite，N×M · 2026-11-30 补登记）。
   1. **路由锁存**：目标 slave 在 **AW / AR 握手当拍**由**该通道自己的地址**解码
      并锁存；写侧（`wr_route`）与读侧（`rd_route`）**各自独立**。
      - **握手决策**（`s*_awvalid` / `s*_arvalid` 的正向转发、`m*_awready` /
@@ -134,6 +135,18 @@ include/axi4/
      静默破坏）⇒ 实例化点 MUST 显式接线，已由
      `scripts/verify_rst_n_wiring.sh` 的 `COMPONENTS_W_RST_N` 清单守护
      （新增带 `rst_n` 的组件时 MUST 同步维护该清单）。
+  8. **窗口表 MUST 两两不重叠**（**编译期拒收**）：地址窗口表 MUST NOT 有两两相交的
+     两段（重叠 ⇒ 访问被**静默路由**到错误的从口 ⇒ 零报错、零日志 ⇒ 发现成本极高）。
+     - 判据 = **有效覆盖集**语义（`[base, min(base+size, 2^addr_width))` ⇒ 溢出部分
+       **不回绕**到低地址）+ **溢出安全**比较（「小数减大数 + 比 size」⇒ MUST NOT 用
+       `base + size`，它在 `addr_width == 64` 时可恰等于 `2^addr_width` ⇒ 64 位回绕）。
+     - 三个互连组件（`AxiInterconnect4x4` / `AxiLiteMatrix2x2` / `AxiLiteCrossbar`）
+       MUST 在**类作用域**用 `static_assert` 接入（类作用域 ⇒ 无需实例化即被求值；
+       放在非 static 成员函数体内 ⇒ 只在该函数被 odr-use 时才求值 ⇒ 判据不承重）。
+     - 守卫文本 MUST 含纯 ASCII token `axi-window-overlap-guard`（抗 locale 漂移）；
+       单窗口合法性守卫用 `axi-window-single-guard`（⇒ 诊断可区分「非法」与「重叠」）。
+     - ⚠️ **窗口顺序不构成优先级语义**：解码里的 select 链 / 倒序循环**只是解码顺序**
+       ⇒ ⇒ MUST NOT 依赖「窗口越靠前优先级越高」（重叠形态在编译期已不可达）。
 
 - **通用 AXI slave 规范形态**（`axi4_lite_slave.h` 的 `AxiLiteSlave`）：
   与 6 个 peripheral **同源**（同一套 `busy/aw_done/b_valid/r_valid` 四件套），
