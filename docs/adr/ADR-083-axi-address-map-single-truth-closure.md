@@ -1,37 +1,43 @@
 # ADR-083 —— 地址映射的**单一真相**：**收口护栏**（不引入自动分配 · 不生成窗口表）
 
-- **Status**: **Accepted**（2026-11-29 · **rev. 2026-11-30：实施形态修订 L1–L7 · 决策面 D1–D6 不变**）—— **决策 = 采纳护栏**（P1 + P1-b + P2′ + P3 · P2″ advisory）· 不生成窗口表 · 不引自动分配 · `AddressDecoder` 保留并登记为 test-only（**用户 2026-11-29 裁决 = ②**）· link.ld 不生成 · 顺序在 ADR-081 之后；**审稿链** = oracle 2 轮 + critic 2 轮（第 2 轮通过 · 0 BLOCKER）；**轮次流水见 `.rddf/reviews/ADR-083-axi-address-map-single-truth-closure.md`**（不在本行承载）
+- **Status**: **Accepted**（2026-11-29 · **rev. 2026-11-30：实施形态修订 L1–L7 + §6 第 7 条（文档形态收口）· 决策面 D1–D6 不变**）—— **决策 = 采纳护栏**（P1 + P1-b + P2′ + P3 · P2″ advisory）· 不生成窗口表 · 不引自动分配 · `AddressDecoder` 保留并登记为 test-only（**用户 2026-11-29 裁决 = ②**）· link.ld 不生成 · 顺序在 ADR-081 之后
 - **Date**: 2026-11-29
 - **Author**: architect 角色（build agent）
 - **Parent**: **`include/cpu/riscv/rv32i_mem_map.h`**（地址单一真相 · L1）· capability **`axi-interconnect-routing`** · **ADR-078 D10**
 - **关联**: **ADR-081**（窗口表守卫 · **实施顺序在前**，见 D6）· **ADR-077**（SoC 根端口）· **ADR-082**（从口面收敛 · 结论 = 不采纳 ⇒ 与本篇正交）
-- **关联 improvement**: `axi-address-map-single-truth-closure-2026-11`（**待立项**；⚠️ **MUST NOT** 与 ADR-081 的 `axi-interconnect-window-overlap-guard-2026-11` 合并 —— 否则与 V9 的顺序依赖冲突）
+- **关联 improvement**: `axi-address-map-single-truth-closure-2026-11`（**已立项 · 实施中** ⇒ 四处可枚举清单的载体 = 本项 change 的 `design.md`（路径规则见 §1.1）· ⚠️ **MUST NOT** 与 ADR-081 的 `axi-interconnect-window-overlap-guard-2026-11` 合并 —— 否则与 V9 的顺序依赖冲突）
 - **外部对照**: LiteX 2026.08 `SoCRegion` + `alloc_region`（**自动找空洞**）+ `CSRBankArray`（自动分配 location）—— ⚠️ **外部仓库，非仓内可复算**
-- **审稿记录**: `.rddf/reviews/ADR-083-axi-address-map-single-truth-closure.md`（**待写** · **轮次流水在此**，不在本行承载）
+- **审稿记录**: `.rddf/reviews/ADR-083-axi-address-map-single-truth-closure.md`（**轮次流水在此**）——
+  **审稿链** = oracle 3 轮 + critic 3 轮（前 2 轮 = 立项稿；第 3 轮 = 2026-11-30「§6 第 7 条 文档形态收口」：
+  oracle 判定 REJECT（4 项阻断）⇒ 逐条处置；critic 判定 APPROVE_WITH_CONDITIONS · **0 BLOCKER**）
+- **超长自检**: 正文 **402 行** > 250 行建议线 ⇒ ⇒ 判定 = **决策 + 后果 + 前瞻判据（非设计规格）** ⇒ ⇒ **不拆分**
+  —— 理由：可枚举清单（事实表 / schema 表 / 符号清单 / 变异表）**已外置**；剩余超出部分是
+  D1–D6 的决策表述与 V1–V10 判据 ⇒ ⇒ **拆分 = 决策表述迁出 ADR**（载体变「ADR + `design.md`」组合，
+  与「ADR = 决策权威」冲突）⇒ ⇒ 见 §6 第 7 条的残余登记与 2026-11-30 用户裁决
 - **取代关系**: **不取代**任何 ADR
 
 ---
 
 ## 1. 背景与问题
 
-### 1.1 实测事实（可复算）
+### 1.1 实测事实（可复算 · **载体外置**）
 
-| # | 事实 | 证据 |
-|---|---|---|
-| ① | **生产路径的「单一真相」已存在**：`rv32i_mem_map.h` 是基址/容量的唯一字面量来源（`kMmioBase` + `kMmioSegmentBytes` ⇒ 8 段**顺延派生** + **11 条**编译期断言） | `include/cpu/riscv/rv32i_mem_map.h:90-130` |
-| ② | 核的 **MMIO 分流判据**也是派生的（`kMmioLo`/`kMmioHi` 由表常量构造出硬件比较器，注释明写「边界仍派生自库层表 ⇒ 没有第二份口径」） | `examples/riscv-mini/src/rv32i_core_top.h:225-241` |
-| ③ | **`SocCrossbarMap` 的 8 个窗口是手写的 8 行**（值派生自库层表）**+ 16 条 `static_assert`**（**8 条 base/size 相等 + 8 条 target 意图**（含 2 条 `kErr`））⇒ ⇒ 那 8 条 base/size 断言的**实际判别力** = 「**窗口值 ≠ 表值 ⇒ 编译失败**」（⚠️ **不是**「防换成同值字面量」—— 换成**同值**字面量时断言仍成立）⇒ ⇒ ⚠️ **主 spec `axi-interconnect-routing:382-387` 的 Scenario 字面（WHEN = 「只改了 `rv32i_mem_map.h` 的某段 base/size」AND「没有同步 SoC 窗口表」）在派生形态下第二合取不可达 ⇒ 属「不可满足 Scenario」⇒ ⇒ 本篇 MUST NOT 声称「口径 = 该 Scenario」**（该 spec 侧的不精确**另登记为独立项**，见 §6.6） | `examples/riscv-soc/src/rv32i_soc_top.h:55-106`（8+8 条）· 主 spec `:382-387` |
-| ④ | **`address_decoder.h` 有 11 个片选类输出**（其中 **5 个具名** `spi_cs`/`i2c_cs`/`pwm_cs`/`dma_cs`/`timer_cs`，其余 6 个在 `port-naming-exempt.tsv` **基线豁免**里未具名）+ 10 个 `in_*` 比较 + 手写嵌套 `select` 链 + **`local_addr`（段内偏移）** | `include/cpu/riscv/address_decoder.h:105-218` · `port-naming-exempt.tsv:1314-1321` |
-| ⑤ | ⚠️ **`AddressDecoder` 的生产消费者 = 0**：全仓只在 **1 个测试文件**里实例化（7 处） | `examples/riscv-mini/tests/test_riscv_tests_soc.cpp:22,38,51,64,77,118,301` |
-| ⑥ | ⚠️ **「无护栏 ⇒ 漂移不可见」是错的**：**复算口径** = `git ls-files "*.cpp" "*.h" "*.sv"` + grep `0x8010` ⇒ 命中 **12 个文件** ⇒ **3 个仅注释** ⇒ **9 个含代码** ⇒ 减**库层表自身** + 减**假阳性**（`tests/test_rv32i_stage_dual.cpp:467` 的 `0x80102023` 是 **S 型指令编码**）⇒ ⇒ **真实地址依赖 = 7 个文件**：`tb_riscv_soc.sv` · `tb_riscv_soc.cpp` · `test_rv32i_soc_dual_parity.cpp` · `test_rv32i_hier_rtl.cpp` · `test_rv32i_core_mmio.cpp` · `test_riscv_tests_soc.cpp` · `test_axil_mmio_master.cpp`。<br>**且它们已被既有判据部分覆盖**（6 处）：`test_riscv_tests_soc.cpp:141-149,235-236,220` · `test_rv32i_core_mmio.cpp:143-145,453` · `tb_riscv_soc.cpp:424` · `test_rv32i_soc_dual_parity.cpp:3100` · `test_axil_mmio_master.cpp:127-128` · `test_rv32i_hier_rtl.cpp:654-655` ⇒ ⇒ **真实缺口只有两条**：**(a)「无登记」**（新增下游无人拦）** (b)「检测偶然」**（只有被某条判据观测到的地址才有保护） | 同左 |
-| ⑦ | **「既有 N 段零移动」是已确立实践**：TIMER 段**追加在末尾**（`0x8010_7000`）以保既有 7 段地址不变 | `rv32i_mem_map.h:86,103` |
-| ⑧ | **`link.ld` 只约束 TCM**（`. = 0x80000000`）⇒ ⇒ **MMIO 完全不在 `link.ld` 内** ⇒ ⇒ 「riscv-tests 镜像布局」**不是** MMIO 约束 | `examples/riscv-mini/tests/riscv-tests/env/link.ld:27` |
-| ⑨ | ⚠️ **既有段的 base/size 是已登记的公开契约**：`public-api-surface.md` 明写 `ADDR_*_BASE` / `kXxx` 的「**取值逐项不变**」⇒ ⇒ 移动 = **公开行为变更** | `.rddf/checks/public-api-surface.md:124,127,155` |
-| ⑩ | ⚠️ **下游的 MMIO 期望值是「手推」判据**（仓内最高频纪律）⇒ ⇒ **自动改判据 = 把手推期望变成抄实现 = 消灭判别力** | 事实 ⑥ 的六处引用 · 根 `AGENTS.md`「期望值 MUST 手推」 |
-| ⑪ | LiteX 的 `alloc_region` 是**构建期 Python 动态找空洞**；`CSRBankArray` 按 `paging` 自动分配 location | `litex/soc/integration/soc.py:412` · `litex/soc/interconnect/csr_bus.py:237` —— ⚠️ **外部仓库，非仓内可复算** |
-| ⑫ | ⚠️ **裸字面量的「地址 vs 指令字」在原理上不可分**：`0x80102004`（= `kGpio.base + 4`，**寄存器内偏移**）与 `0x80102237`（**固件指令字**）**都落在 MMIO 窗口内** ⇒ ⇒ 任何「按字面量形状分类」的判据**同时产生假红与漏判** | 实测：7 个下游文件里出现的 `0x8010xxxx` 字面量含 `0x80102004`（寄存器偏移）· `0x80106fff`/`0x80107fff`（段末字节）· `0x80108000`（窗口首外字节）· `0x80102237`/`0x80102023`/`32'h8010…'`（指令字）|
-| ⑬ | ⚠️ **`.sv` 侧的 MMIO 地址以【整条指令字】形式存在**（**不是**独立的地址字面量）：手写 `examples/riscv-soc/tb_riscv_soc.sv` 有 **15 处** `32'h8010xxxx`，它们是 **LUI 的整条 32 位编码**（如 `32'h80102237` = `lui x4, 0x80102`；LUI 的立即数只有 20 位 `0x80102`，**`.sv` 里并不存在** `0x80102000` 这样的地址字面量）⇒ ⇒ 因此 `.sv` 里**没有**可被 P1「按符号取值」解析的 C++ 符号 ⇒ ⇒ **P1/P2′ 对 `.sv` 都无对象** ⇒ ⇒ ⚠️ 实现者 **MUST NOT** 去写「解析 LUI 立即数」的代码（本 ADR 不要求那样做） | `examples/riscv-soc/tb_riscv_soc.sv:74,85,96,119,123,129,133,139,143,149,153,159,163,189,191`（实测 15 处）|
-| ⑭ | ⚠️ **既有的「地址映射期望表」属【另一产品】**：`.rddf/checks/soc-rtl-expectations.md` §3「地址映射表（spec-derived）」位于 **`## axi_soc_example`** 段（`:30`），登记的是 **`AxiLiteDefaultMatrixMap`（2×2 矩阵的默认窗口）** ⇒ ⇒ 该段的产品 `examples/axi4/axi_soc_example_top.h:196` **仍是** `AxiLiteMatrix2x2<32,32>` ⇒ ⇒ **§3 对其自身产品准确且在用**；而 **riscv SoC 段（`## riscv_soc {#riscv-soc}`，`:252`）没有地址映射表**（其 §3 = 「判据 16 条」，`:315`）⇒ ⇒ 本篇的 P1 登记表**MUST NOT** 与它混同（二者对象不同；否则「收口单一真相」反而造出**两份**地址映射登记表） | `.rddf/checks/soc-rtl-expectations.md:30,74-97,252,315` · `examples/axi4/axi_soc_example_top.h:196` · `interconnect_common.h:74-79` |
+> ⚠️ **14 条事实的完整表（编号 ①–⑭）已按「可枚举清单不进 ADR 正文」下沉**
+> ⇒ ⇒ **单一真相 = 本项 change `axi-address-map-single-truth-closure-2026-11` 的 `design.md` §2**
+> （**实施中** = `openspec/changes/axi-address-map-single-truth-closure-2026-11/design.md`；
+> **归档后** = `openspec/changes/archive/<归档日>-axi-address-map-single-truth-closure-2026-11/design.md`。
+> 归档目录名 = `<归档日>-<change 名>` ⇒ ⇒ 本篇**不预测**该日期，以归档后的实际路径为准）。
+> **编号与本文引用逐条同源**（本文的「事实 ⑦」= 该表第 ⑦ 行，含其证据列）。
+> 本文只留**结论摘要**：**生产路径的单一真相已在**（①②）· **8 个窗口手写 + 断言的真实判别力 = 「窗口值 ≠ 表值」**（③）·
+> **`AddressDecoder` 零生产消费者**（④⑤）· **剩余缺口 = 「新增下游无人拦」+「检测偶然」两条**（⑥）·
+> **零移动/追加末尾是既定实践**（⑦）· **`link.ld` 管不到 MMIO**（⑧）· **既有 base/size 是已登记公开契约 + 下游期望值手推**
+> （⑨⑩）· **LiteX 的自动分配只作外部对照**（⑪ ⇒ D2 拒）· **裸字面量与指令字原理上不可分**（⑫⑬ ⇒ P2″ 仅 advisory）·
+> **既有 `soc-rtl-expectations.md` §3 属另一产品**（⑭）。
+> ⚠️ **事实 ③ 的 spec 侧不精确**（主 spec `axi-interconnect-routing:383-388` 的 Scenario 在派生形态下不可满足）
+> 与**事实 ④ 的规范面缺口**（规范说 2 个、实现管 3 个）仍在本篇**登记**（不在本篇修）：前者见 §6 第 6 条，后者见 D3。
+> ⚠️ **载体侧已知残留（builder 待同步）**：载体 §2 第 ③ 行**搬自本轮订正之前** ⇒ 其单元格内 spec 行号仍是旧值
+> `:382-387`，且其「另登记为独立项 见 §6.6」/「见 D3」是**本篇作用域**的引用（本篇对应 §6 第 6 条 / D3）
+> ⇒ ⇒ 该行以**本篇的 `:383-388` + §6 第 6 条 / D3 为准**；载体侧同步（行号 + 引用前缀 `ADR-083`）由 builder 在归档前完成。
 
 ### 1.2 问题（**如实定性**）
 
@@ -66,18 +72,10 @@ full 线正要接第二套、第三套窗口表（S4c-1b → S4c-2 · crossbar 2
 **D1-a（护栏 · 四段式判据 + 两条附属检查）**：
 
 - **P1（登记项逐值比对 · 基准 = 登记项期望值）**：
-  - **登记表 schema**（列 = `kind, 文件, 符号/行锚, 期望值, 对应库层表表达式`）
-    ⇒ ⇒ ⚠️ **第 5 列按 `kind` 条件必填，不是「每行都有」**：
-
-    | `kind` | 含义 | 必填 |
-    |---|---|---|
-    | `derived` | 站点文本**就是**库层表达式（如 `riscv::kGpio.base`） | 站点 + 期望值（第 5 列可省 —— 与站点同文）|
-    | `literal` | 站点是**裸字面量**（如 `0x80102004`） | 站点 + 期望值 + **第 5 列 MUST 填** |
-    | `size_exempt` | 仅尺寸用途的合法引用 | 站点 + **理由**；⚠️ **MUST NOT 是 `.base`** |
-    | `none` | 无库层表达式可填（如 `ADDR_NULL_BASE` 的 `0x0`，`address_decoder.h:67`） | 站点 + **理由** |
-    | `definition` | **库层表自身**（P2′ 的派生排除 ①） | 文件（**只此一个**）|
-    | `guard` | **分析器自身**（P2′ 的派生排除 ②） | 文件 |
-
+  - **登记表 schema** = 5 列（`kind, 文件, 符号/行锚, 期望值, 对应库层表表达式`）
+    ⇒ ⇒ ⚠️ **第 5 列按 `kind` 条件必填，不是「每行都有」**
+    ⇒ ⇒ **`kind` 的 6 值枚举与逐值必填项 = 本项 change 的 `design.md` §1.2 schema 表**
+    （**单一真相外置**；其「`derived` 行第 5 列 MUST 填」的实施化裁定见同文件 §1.4）；本文只保留判定纪律：
   - ⚠️ **期望值列 MUST 纯整数字面量**（`0x80102000` 形态）⇒ 出现**标识符 / `+` / `.base` / `.size` ⇒ 红**
     —— 这是「必须手写」的**机械代理**（生成出来的必然是标识符或表达式）；
   - ⚠️ **本表 MUST NOT 由 `--render` / 任何生成器产出** ⇒ 表头 MUST 写明这句
@@ -99,12 +97,8 @@ full 线正要接第二套、第三套窗口表（S4c-1b → S4c-2 · crossbar 2
   扫描下游对**库层地址符号**的引用。⚠️ **符号集是【显式清单】，MUST NOT 用 glob**
   （glob 会命中 `ADDR_NULL_BASE` / `ADDR_ITCM_*` / `ADDR_DTCM_*` 这些**非 MMIO** 名字 ⇒ 与「零假红」互斥）：
 
-  | 组 | 符号 | 说明 |
-  |---|---|---|
-  | **段**（8） | `riscv::kClint` / `kUart` / `kGpio` / `kSpi` / `kI2c` / `kPwm` / `kDma` / `kTimer` 的 `.base` / `.size` | MMIO 段 |
-  | **常量**（3） | `kMmioBase` · `kMmioBytes` · `kMmioSegmentBytes` | 窗口起点 / 总长 / 段长 |
-  | **谓词**（1） | `riscv::in_mmio` | 范围谓词 |
-  | **别名**（`ADDR_*`） | `address_decoder.h` 里**由上述段派生**的 `ADDR_*_BASE` / `ADDR_*_SIZE` **显式枚举** | ⚠️ **不是 glob** —— 只列该文件实际 `constexpr` 出来的那几个；`ADDR_NULL_BASE`（`address_decoder.h:67`，RHS 是字面量 `0x0`、**无库层表达式**）/ `ADDR_ITCM_*` / `ADDR_DTCM_*`（TCM，非 MMIO 段）**MUST NOT** 入清单 |
+  > **符号清单（4 组：段 8 · 常量 3 · 谓词 1 · 别名 `ADDR_*` 显式枚举）= 本项 change 的 `design.md` §1.3 表**
+  > （**单一真相外置**；其中「哪些 `ADDR_*` MUST NOT 入清单」的逐项理由同在该表）。
 
   ⇒ ⇒ **符号名无歧义 ⇒ 零假红** ⇒ ⇒ **未登记 ⇒ 红** ⇒ ⇒ M1（派生式）与 M4 均可转红。
   ⚠️ **`ADDR_*` 别名的口径**：它**算**库层符号（否则 `test_riscv_tests_soc.cpp` 那 ≈60 处用 `ADDR_*` 的引用
@@ -164,7 +158,7 @@ full 线正要接第二套、第三套窗口表（S4c-1b → S4c-2 · crossbar 2
 
 ⚠️ **顺带登记两项既有缺陷**（**不在本 ADR 范围**）：① `rv32i_soc_top.h:68-70` 的注释称
 「把派生基址换成**手写字面量** ⇒ 编译失败」—— 该说法**不精确**（换成**同值**字面量时断言仍成立）
-⇒ ⇒ 正确口径 = 「窗口值 **≠** 表值 ⇒ 编译失败」；② **主 spec `axi-interconnect-routing:382-387` 的
+⇒ ⇒ 正确口径 = 「窗口值 **≠** 表值 ⇒ 编译失败」；② **主 spec `axi-interconnect-routing:383-388` 的
 Scenario 在派生形态下不可达**（事实 ③）⇒ ⇒ 二者建议**独立立项**同批订正。
 
 ### D2 —— **地址分配策略 MUST 是「显式声明 + 追加末尾」；MUST NOT 自动找空洞 / MUST NOT 自动重排既有段**
@@ -200,7 +194,7 @@ Scenario 在派生形态下不可达**（事实 ③）⇒ ⇒ 二者建议**独�
 - ⚠️ **未采纳的三个选项**（记录在案，供日后重开）：
   - **① 退役** —— 收益 = 消除重复；代价 = 跨仓编译失败 + **覆盖缩面**
     （`local_addr` 段内偏移消失 ⇒ 「某分支减错基址」一族缺陷**不可观测**）+
-    **6 处锚点**同步（`CTEST_TOTAL` lib 283→282 · `EXAMPLES_TEST_SOURCES` riscv-mini 26→25 ·
+    **6 处锚点**同步（`CTEST_TOTAL` lib 284→283 · `EXAMPLES_TEST_SOURCES` riscv-mini 26→25 ·
     `examples/riscv-mini/AGENTS.md:159` · `docs/riscv-mini/test-architecture.md:84` ·
     `examples/riscv-mini/CMakeLists.txt` · `docs/developer_guide/patterns/COMPONENT-LIFECYCLE-GUIDE.md:84`）
     + `public-api-surface.md`「已移除/已改名」节 + `docs/CHANGELOG.md`。
@@ -237,17 +231,10 @@ Scenario 在派生形态下不可达**（事实 ③）⇒ ⇒ 二者建议**独�
 
 **判别力自证（变异）**：
 
-| # | 变异 | 期望 | catcher |
-|---|---|---|---|
-| **M1** | 新增一个**未登记**的下游文件，引用 `kGpio.base`（**派生式**） | **必红** | P2′ |
-| **M1′** | 新增一个**未登记**的下游文件，写**裸字面量** `0x80102004` | ⚠️ **不保证红**（事实 ⑫：指令字不可分）⇒ ⇒ **如实登记为盲区** ⇒ ⇒ 靠 **P3 的纪律**（登记下游 MUST 用派生表达式）兜 | —（**盲区，如实登记**）|
-| **M2** | 把某个**已登记**下游的**期望值**改成**另一个段的基址**（且该地址不被现有判据观测） | **必红** | P1 |
-| **M3（反向面）** | 把某条登记项改成**放行一切**（通配） | **必红** | 登记项格式校验 |
-| **M4（反向面）** | 删掉一条登记项 | **必红** | P2′ |
-| **M5** | 把表里的 `kMmioBase` 改掉 | **必红**（既有判据 + **P1**：派生式站点值随表变而期望值手写未变）⇒ ⚠️ 但**既有** `test_riscv_tests_soc.cpp:235` 也已红 ⇒ ⇒ 本护栏**无独有增量**；⇒ 如实登记：**既有判据已覆盖「表被改」这一类** | P1 + 既有判据 |
-| **M6** | 把某个**字面量站点**的字面量改成**另一个段的地址**（如 `test_rv32i_core_mmio.cpp:143` 的 `0x80102004u` → `0x80103004u`） | **必红** | **P1（字面量站点独有）** |
-| **M7（V5 的载体）** | 把 `SocCrossbarMap` 的**窗口值改成 ≠ 库层表值**（如 `rv32i_soc_top.h:57` 的 `riscv::kClint.base` → `riscv::kClint.base + 1`） | **编译必红**（8 条 base/size 断言）⇒ 结论落 change 的 `design.md §4` | 8 条 `static_assert` |
-| **M8（反向面 · R-a 的正面）** | 让某条**已登记**的站点**不再命中** P2′（如把该行引用的库层符号换成字面量） | **必红**（双向 1:1 的「已登记但不再命中」）| R-a |
+> **M1–M8 的完整变异表 = 本项 change 的 `design.md` §4**（含 **M1′ 盲区**的原样登记与每条变异的 catcher）（**单一真相外置**）。
+> 本文只保留结论：**每条变异 MUST 转红**（唯一例外 = **M1′** ⇒ 如实登记为盲区，靠 P3 纪律兜）；
+> **实测结果 = 同文件 §4.1**（M1–M8 逐条红）；⚠️ **M5 的独有增量 = 0** —— 既有判据
+> （`test_riscv_tests_soc.cpp:235`）已覆盖「表被改」这一类 ⇒ ⇒ 本护栏对它**无独有增量**（如实登记，不宣称增量）。
 
 ### D6 —— **实施顺序 MUST 在 ADR-081 之后**
 
@@ -334,6 +321,9 @@ ADR-081 的「发现式覆盖面 + 反向面」必须作用在**最终形态**�
       ⇒ ⇒ 其漂移由**行为判据**看守：载体 = `scripts/verify_examples_rtl_sim.sh` 的 **⑥**
       （`.sv` 侧 `RESULT: checks=16 fails=0`）+ `tb_riscv_soc` 的 **A7/A8/A9**
       ⇒ ⇒ ⚠️ **不是**「C++↔`.sv` 程序字等式」（⑥/⑨ **只判条数**等式 ⇒ 改表**不会**让它们变红）。
+      ⚠️ **实现禁令（随事实 ⑬ 一起生效）**：`.sv` 里**不存在**地址字面量 ⇒ 实现者 **MUST NOT** 去写
+      「解析 LUI 立即数 / 反汇编指令字」的代码来把它纳入 P1/P2′ —— 本 ADR **不要求**那样做，
+      且这样做会把「不可分」的盲区伪装成判据。
 - [ ] **V4（P3 表达式 · **真判据**）**：按 `kind` 判**站点文本**：
       `kind=derived` ⇒ 站点文本 MUST **含**第 5 列（对应库层表表达式）的**原文**；
       `kind=literal` ⇒ 站点文本 MUST **含**第 4 列（期望值）的**原文**；
@@ -348,7 +338,7 @@ ADR-081 的「发现式覆盖面 + 反向面」必须作用在**最终形态**�
       ② `public-api-surface.md` 的**「新增公开符号」章或「状态标注」章**存在该行
       （⚠️ **MUST NOT** 在「已移除/已改名」章 —— R5 会校验其确实不存在 ⇒ 必红；
       ⚠️ 且该行 **MUST NOT** 含粗体 `**移除**`/`**改名**`/`**物理删除**` —— R2 行数锚点 33）
-      ③ **零锚点变动**（`CTEST_TOTAL` 仍 283 · `EXAMPLES_TEST_SOURCES` 仍 26 · `examples/riscv-mini/AGENTS.md:159` 不变）
+      ③ **零锚点变动**（`CTEST_TOTAL` 仍 284 · `EXAMPLES_TEST_SOURCES` 仍 26 · `examples/riscv-mini/AGENTS.md:159` 不变）
       ④ `docs/CHANGELOG.md` **无**退役条目。
 - [ ] **V7（D5 交付义务）**：护栏 MUST 落 `.rddf/checks/guard-reachability.md`（**由 `--render` 生成**）
       + `ci.yml` 双向 1:1 + 有 `--self-test` + CI 里真 executed 且绿过。
@@ -393,11 +383,20 @@ ADR-081 的「发现式覆盖面 + 反向面」必须作用在**最终形态**�
 5. **与 ADR-082 正交**（若它将来引入 decoder，窗口表会多一张 ⇒ ⇒ 本项的 P2′ 扫描会自然覆盖它）。
 6. ⚠️ **两项既有缺陷登记**（**不在本 ADR 范围**，建议**独立立项**同批修）：
    ① `examples/riscv-soc/src/rv32i_soc_top.h:68-70` 的注释口径不精确（应为「窗口值 ≠ 表值」）；
-   ② **主 spec `openspec/specs/axi-interconnect-routing/spec.md:382-387` 的 Scenario 在派生形态下不可达**
+   ② **主 spec `openspec/specs/axi-interconnect-routing/spec.md:383-388` 的 Scenario 在派生形态下不可达**
    （属「不可满足 Scenario」⇒ 归档后会冻进主 spec）⇒ ⇒ 可选处置 = 随本项带一条
    `axi-interconnect-routing` delta 把该 Scenario 改成可满足措辞。
-7. ⚠️ **文档形态待收口（如实登记）**：本 ADR 现 **398 行**，**超出 250 行的目标** ——
-   新增部分是**可枚举清单**（§1.1 的 14 条事实表 · D1-a 的**登记表 schema 表** · P2′ 的**符号清单表**），
-   按「可枚举改动清单不进 ADR 正文」的口径 ⇒ ⇒ **ADR-083 的 change 建立时 MUST 把这三处搬到
-   change 的 `design.md`，本篇只留决策摘要 + 指针**。⇒ ⇒ 在此之前它们留在此处是**有意的**
-   （metis 的实施形态修订在 change 存在前无处可落）。
+7. ✅ **文档形态已收口（2026-11-30 · 残余经用户裁决接受）**：四张**可枚举清单**（§1.1 的 14 条事实表 ·
+   D1-a 的 schema 表 · P2′ 的符号清单表 · D5 的变异表）已**逐字搬运**到本项 change 的 `design.md`
+   （`§2` / `§1.2` / `§1.3` / `§4` —— 四张表**除 §2 第 ③ 行外**行内容逐字一致，仅缩进随载体调整
+   ⇒ ⇒ 该例外 = §2 第 ③ 行的旧行号，已在本节末与 §1.1 末段登记，须 builder 同步）⇒ ⇒ 本篇只留**决策摘要 + 指针**。
+   ⚠️ **残余：本篇 402 行 > 250** —— 实测账（按 `#{2,3}` 分节计）：§2 决策 **181**（其中 D1-a ≈ 62）·
+   §5 判据 **61** · §4 后果 **51** · §1 背景 **45** · §6 边界 **28** · §3 选项表 **15** · 元数据头 + 标题 **21**。
+   ⇒ ⇒ **用户 2026-11-30 裁决 = 变体 A**（只搬上述四处 · **不追加**「V1–V10 下沉」之刀）
+   ⇒ ⇒ **402 行是「已接受」的当前态**，不是未消解的违规。
+   再压行数只能以「**决策表述迁出 ADR**」为代价（决策载体变「ADR + `design.md`」组合）
+   ⇒ ⇒ 该形态取舍**未决**，登记为**后续项**，不在本次收口内做。
+   ⚠️ **载体侧残留**（**builder 待同步**）：`design.md §2` 第 ③ 行的旧行号与其「§6.6 / D3」作用域引用 ·
+   `design.md` 头注与 `tasks.md` 的「≤250」承诺（含 T-A.2）· `.rddf/roadmap/soc-bus-changes-2026-11.md:115-116` 的同类措辞 ·
+   `.rddf/improvements/axi-address-map-single-truth-closure-2026-11.md:39` 的「单一真相 = ADR-083 §1.1」（应为 `design.md §2`）
+   —— 见 §1.1 末段的登记。
