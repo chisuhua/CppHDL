@@ -302,6 +302,29 @@ TU 只 include 被测头 + 定义一张 `Map` + `using Dut = ...` + **`static_as
 （编译失败 ⇒ 跑的是旧状态 ⇒ 假绿）③ 「还原源码」≠「复原」⇒ ⇒ 还原后 MUST **重建**并重跑
 ④ 无效变异 MUST 如实登记。
 
+### 4.1 实测结论（2026-11-30 · C3 批 · 基线 `89f6e34`+`7dbc339`+`552ee93`）
+
+每条变异 = 改源码 → 确认改动生效 → 跑指定判据 → **原始写法还原** → 重建 → 复跑绿。
+
+| # | 实际改法 | 实测结果 | 结论 |
+|---|---|---|---|
+| **M1** | `axi_window_overlap` 的两处比较 `<` → `<=` | `test_axi_window_overlap_guard` 编译失败，诊断 `!axi_window_overlap(kAdjacent[0], kAdjacent[1])`（AC1 ①）；还原后重建 + 3 用例全过 | **有判别力** |
+| **M2** | helper 改为 `(a.base + a.size > b.base) && (b.base + b.size > a.base)` | 编译失败**且仅**一行：`axi_window_overlap(hi_a, hi_b)`（AC1 ⑥）⇒ ①–⑤ 全部仍通过 | **有判别力，且 ⑥ 是唯一判别行**（与 §3.1 声明一致） |
+| **M3** | `axi_lite_crossbar.h` 的接入换 `true` | guard exit 1：G1（无调用点）+ G4 `bad_crossbar.cpp 本应编译失败却成功` | **有判别力** |
+| **M4** | `axi_interconnect_4x4.h` 同上 | guard exit 1：G1 + G4 `bad_interconnect_4x4.cpp … 却成功` | **有判别力** |
+| **M5** | `axi4_lite_matrix.h` 同上 | guard exit 1：G1 + G4 `bad_matrix_2x2.cpp … 却成功` | **有判别力** |
+| **M6** | helper 去 `constexpr` | guard exit 1：G2/G4 **全部**报 `编译失败但诊断未命中 token ⇒ 失败原因不符`；G3 三条放行 TU 亦转红 | **有判别力**（且证明「只查 exit code」会被骗过） |
+| **M7** | 4×4 的两条守卫移回 `decode_addr` 体内（`windows_are_valid()` 保留在类作用域但无调用者） | guard exit 1：G4 `bad_interconnect_4x4.cpp 本应编译失败却成功`（TU 已含 `sizeof(Dut) > 0`，成员函数体未 odr-use ⇒ 断言不求值） | **有判别力**（G2/G4 抓到） |
+| **M8** | 只把**单窗口**断言移回成员函数体（重叠守卫仍在类作用域） | guard exit 1：**仅** G7 `single_bad_interconnect_4x4.cpp 本应编译失败却成功`；G2/G4 保持绿 | **有判别力，且与 M7 可区分**（G7 是该形态的唯一 catcher） |
+| **M9** | 去掉 `bad_crossbar.cpp` 的 `static_assert(sizeof(Dut) > 0, "")` | 手工 `-fsyntax-only` 编译 **exit 0**（重叠表通过）⇒ G2/G4/G7 该形态下**恒绿**；guard 同时报 G8 `缺少强制实例化断言` | **无判别力**（如实登记）⇒ 由 **G8** 堵住（fixture 属性可判） |
+
+⚠️ **M9 的边界**：G8 只保证**仓内夹具**含强制实例化；仓外审计者若按「仅类型别名」写 TU，
+仍会得到假绿 ⇒ 该形态**不可**在仓内机械化（只能靠夹具属性约束 + 文档说明，见 §3.2 的 TU 构造条款）。
+
+⚠️ **M7 的第一次尝试（如实登记）**：先误把 `windows_are_valid()` 函数体一并删掉 ⇒ 非重叠 TU 亦编译失败
+（缺陷形态是「函数不存在」而非「断言未求值」）⇒ 判据信号**不唯一**。按纪律重做（只移断言、保留函数）
+后得到上表结论 ⇒ ⇒ 「变异 MUST 先确认改动**含义**生效，而不只是编译失败」是 M6 教训的同族。
+
 ---
 
 ## 5. ADR-081 的口径与退路
@@ -325,6 +348,17 @@ TU 只 include 被测头 + 定义一张 `Map` + `using Dut = ...` + **`static_as
 | 三个互连组件的**端口面 / 运行期行为** | **零变化** | — |
 | `include/axi4/AGENTS.md`「互连层」**适用对象** | 补 `AxiLiteCrossbar`（**既有遗漏**，见 proposal 事实 ⑬） | 同文件 |
 | 主 spec `axi-interconnect-routing` 的**适用对象** | 同上（按 `## Purpose` 修改通道处理） | `openspec/specs/...` |
+
+⚠️ **主 spec 适用对象的落点（T5.4② · 实测后订正）**：`## Purpose` **只能归档后**由
+`skip_specs: true` 的载体型 change 修改 ⇒ 本 change（4 条 ADDED delta）**不可**改它。
+follow-up 已登记为 **`.rddf/checks/openspec-spec-debt.tsv` 的 `kind=obs` 行 O8**
+（capability = `axi-interconnect-routing` · owner = planner · trigger = 本 change 归档后）。
+⚠️ **为什么不是 `arch-residual-registry.md`**：该表的键 = `(台账, section, id)`，其护栏
+`verify_arch_ledger_residuals.sh` 的台账路径**硬编码**为
+`docs/architecture/2026-11-02-hierarchical-rtl-output.md` §7 ⇒ ⇒ 主 spec 的 Purpose 修正
+在那张表里**没有台账行可锚**（登记成无主行 = 不可双向核对）。同类先例
+（`openspec-purpose-placeholders-2026-11`）实际落的也是**既有残留登记表** = 本 tsv ⇒ ⇒
+两处判据口径在本批统一到 tsv（**机器判**：capability 存在 + owner/trigger 非空）。
 
 ---
 

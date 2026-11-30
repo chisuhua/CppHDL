@@ -125,7 +125,7 @@ echo "── G1：消费者组件含 axi_windows_non_overlapping 调用点"
 g1_bad=0
 for h in "${CONSUMER_HEADERS[@]}"; do
     if ! grep -Fq 'axi_windows_non_overlapping(' "$REPO_ROOT/$h"; then
-        fail "G1 $（h）未接上重叠守卫（无调用点）"
+        fail "G1 ${h} 未接上重叠守卫（无调用点）"
         g1_bad=1
     fi
 done
