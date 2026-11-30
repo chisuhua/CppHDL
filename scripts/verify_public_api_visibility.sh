@@ -65,8 +65,10 @@ MECHANISM_DATE="2026-11-09"
 GRANDFATHERED=("2026-11-09-hierarchical-parent-side-landing-implementation")
 # 缩面锚点（精确计数 ⇒ 增删 MUST 同步 ⇒ 机制同 CTEST_TOTAL）：
 #   EXPECTED_REMOVAL_ROWS = 登记表「已移除 / 已改名」表的**行数**（分组行，一个符号族一行）
+#   ⚠️ 33 → 34 = 33 + 1（`ba66c70` 的 I-L1 AXI4-full **改名记录**：`ICacheSync`/`ICachePrefetch`
+#      的 5 根简化握手口 → 11 根 AXI4-full 读通道；该行是**真实记录**，MUST NOT 为让判据绿而删行）
 #   EXPECTED_PROBES       = 机器探针的行数（逐符号 / 逐文件族）
-EXPECTED_REMOVAL_ROWS=33
+EXPECTED_REMOVAL_ROWS=34
 EXPECTED_PROBES=51
 AGENTS_TOKEN="零「仓内」消费者的「公开」符号不算 dead code"
 CHANGELOG_TOKENS=(is_built current_state resolve_hold "noexcept(false)")

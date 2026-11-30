@@ -93,3 +93,15 @@
 | 外设**物理引脚**上根端口（uart/spi/i2c/pwm 的片外信号） | G-8（外部总线/根端口面）**未裁** ⇒ 现在加 = 提前改变产品端口面 | **G-8 / S6** |
 | `bresp` / `rresp` 的**错误上报给软件** | 核侧 master 当前不消费错误响应（S4a 已登记） | **S5**（与 trap 同批） |
 | L2 / DRAM | S6 | — |
+
+---
+
+## 用户可见变更
+
+**有（仅新增 · 无移除 / 无改名）**：
+
+- **新增公开符号**：`AxiLiteCrossbar`（**2×6** N×M AXI4-Lite 互联 · `include/axi4/axi_lite_crossbar.h`，
+  本 change 首次引入，commit `c8ebbac`）。
+- **新增接线（不新增符号）**：既有 5 个 Lite 外设（`AxiUart` / `AxiSpi` / `AxiI2c` / `AxiPwm` / `AxiGpio`）
+  在 SoC 装配中**首次实体接入**（此前只存在于库与样例）。
+- 公开面登记见 `.rddf/checks/public-api-surface.md`（新增条目，非移除）。

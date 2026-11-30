@@ -95,3 +95,17 @@ ADR-078 的 D8 把 S4c-1 写成「取指接口 fork + I-L1 两处升级 + 核的
 3. **`i_cache_async.h`**（Async 变体）⇒ 零 diff
 4. **I-L1 接入核**（接进取指路径）⇒ S4c-1b
 5. **mini 线的任何行为 / 产物 / 端口面改动**
+
+---
+
+## 用户可见变更
+
+⚠️ **有（库层公开符号的端口面改名 + 行为修复 · 下游需改）**：
+
+- **改名（破坏性）**：`chlib::ICacheSync` / `chlib::ICachePrefetch` 的 AXI 侧由 **5 根简化握手口**
+  （`axi_addr` / `axi_valid` / `axi_ready` / `axi_data` / `axi_resp_valid`）改为 **AXI4-full 读通道**
+  （`ar_addr` / `ar_len` / `ar_size` / `ar_burst` / `ar_valid` / `ar_ready` / `r_data` / `r_resp` /
+  `r_last` / `r_valid` / `r_ready` · **11 根 · 无 ID**）⇒ ⇒ **按旧 5 根口写集成的下游 MUST 改**。
+  登记载体 = `.rddf/checks/public-api-surface.md` 的「已移除 / 已改名的公开符号」章（commit `ba66c70`）。
+- **行为修复（非端口面）**：fill 由单拍改为 **4-beat burst**，读按 `addr[3:2]` 选 lane
+  ⇒ 修「同一 line 的 4 个地址恒读首字」的缺陷。
