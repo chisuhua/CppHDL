@@ -24,7 +24,7 @@
 |---|---|---|---|---|
 | **C-A1** | `axi-interconnect-window-overlap-guard-2026-11`（互连**窗口表**两两不重叠） | ✅ **已归档**（2026-11-30 · C0–C4 5 批全落地 · 验收 PASS 轮次 1/3 · 主 spec 合并 4 条 ADDED）| 无（L1–L6 已收口） | **C0–C4**（5 批 · **已完成**）|
 | **C-A2** | `axi-address-map-single-truth-closure-2026-11`（地址映射**登记护栏**） | ✅ **已归档**（2026-11-30 · C0–C3 + **T-A** 收口 · 验收 **PASS** 轮次 1/3 · **零 delta** ⇒ 主 spec 逐字未变 · 零产品代码改动）| 无（C-A1 已落地 ⇒ V9 满足）| **C0–C3**（4 批）+ **T-A**（architect）· **已完成** |
-| **C-B1** | **D-4′ 共口裁决**（fetch / DMA 是否同一 AXI 从口） | ⚠️ **未裁**（ADR-079 AC-12 欠账） | 无（但**阻塞** B3 / B4 / B5 的设计） | 1 次裁决 |
+| **C-B1** | **D-4′ 共口裁决**（fetch / DMA 是否同一 AXI 从口） | ⚠️ **未裁**（ADR-079 AC-12 欠账）⇒ **2026-11-30 用户裁定：先由 architect 出「三件套草案」再裁**（不预设 A/B）| 无（但**阻塞** B3 / B4 / B5 的设计） | 1 次 architect 草案 + 1 次用户裁决 |
 | **C-B2** | `rv32i-full-fetch-bus-2026-11`（b1：取指 fork + 握手契约 + 逐拍 golden） | **在飞 · 11 done / 24 pending**（C0 已提交 `91daeac`） | X-1 已归档 | **C1–C6**（5 批剩余）|
 | **C-B3** | full 线 **b2**（核装配 + 两级顶层 + 产物面 + per-line 护栏化） | 未建 | **C-B1 裁决** + C-B2 归档 | 待建 |
 | **C-B4** | **S4c-2**（DMA boot 闭环 + `AxiLiteCrossbar` 2×6→**2×7**） | 未建 | C-B3 + **C-B1 裁决**（若共口 ⇒ 影响面反转） | 待建 |
@@ -156,6 +156,20 @@
 ⇒ ⇒ **裁决包要素**：两条路径的**改写面**（I-L1 端口面 / ADR-078 §7.1 实现形态 / D11 是否复议 / 产物端口表）+ **影响面清单**。
 ⇒ ⇒ 落地 = ADR-079 的 **dated 订正**（§7.1 属实现形态）+ **取代流程**（若动 D11）。
 
+#### 3.3.1 起草输入（**2026-11-30 已钉死的事实** · 供 architect 出三件套）
+
+| # | 事实 | 出处 |
+|---|---|---|
+| 1 | `TcmAxiSlave` 是**完整 full AXI4 从口**（五通道 + burst + **ID** + 支持写）| `include/axi4/tcm_axi_slave.h:44-88` · ADR-078 事实 ⑩ |
+| 2 | `AxiDma` 的 master 面**已带 ID**（`arid/awid/wid/rid/bid`）| `include/axi4/peripherals/axi_dma.h:23-35` |
+| 3 | `AxiInterconnect4x4`（full · ID）与 `AxiLiteCrossbar`（**2×6** · Lite · 无 ID）**无法直接共存** | ADR-078 事实 ⑪ |
+| 4 | **共口** ⇒ I-L1 端口面 **11 → 13**（`ar_id`/`r_id`）· §7.1 实现形态 · capability `rv32i-i-l1-timing` 描述 | ADR-079:140 / N5 |
+| 5 | **D11 属决策** ⇒ 若共口 MUST 走**取代/修订**；`§7.1` 才是 dated 订正 | ADR-079 AC-12 |
+| 6 | ⚠️ **两条路径都必须复议 D11** —— D11 的前提「1 master × 1 slave」（ADR-078 事实 ⑩）已被 I-L1 的 AXI 读 master 打破 ⇒ 「不共口」并非零成本（DMA 需换存储目标或加第二从口 / TCM 双口）| 本表 1 + ADR-079:140 |
+
+**三件套草案应含**：① 两路径的**逐文件改写面**（`i_cache_sync.h` 端口面 · `rv32i_soc_top.h` 装配 · capability 文本 · 产物端口表基线）② **影响面清单**（下游 / 锚点 / 双后端 parity / 层次化产物 R8 端口表）③ **修订工具选择**（D11 = 取代流程 vs dated 订正的分界，按 AC-12 第 5 条）④ **裁决项清单**（用户只需回答的那几条）。
+⇒ ⇒ **前置**：architect 写 ADR 前先做 §审查配对 的 oracle → critic；本草案**不改**任何已签批决策（等到裁决后才落地）。
+
 ---
 
 ### 3.4 C-B2 —— `rv32i-full-fetch-bus-2026-11`（b1 · **在飞** · 剩余 5 批）
@@ -214,7 +228,7 @@ per-line 护栏化、D-4′ 裁决成果落地。
 |---|---|---|
 | **C-C1** | `examples/riscv-soc/src/rv32i_soc_top.h:68-70` 的注释改成「**窗口值 ≠ 表值 ⇒ 编译失败**」（现写「防换成手写字面量」，换成**同值**字面量时断言仍成立 ⇒ 不精确）| 注释文本；建议同批加一条自测：把窗口值改 ≠ 表值 ⇒ 必红 |
 | **C-C2** | 主 spec `axi-interconnect-routing:383-388` 的 Scenario **不可满足**（WHEN 的第二合取「没有同步 SoC 窗口表」在**派生形态**下不可达）⇒ 改成可满足措辞 | `verify_openspec_delta.sh` + `openspec validate` |
-| **C-D1** | `verify_public_api_visibility`：R1×4（4 个历史归档 change 缺 `## 用户可见变更` 段）+ **R2 锚点 `EXPECTED_REMOVAL_ROWS` 33→34**；`verify_docs_links` C3（`.rddf/state/` 下 handoff 含本机路径 ⇒ 该目录 gitignore ⇒ 只影响本地）| 两条护栏转绿（C3 可加 `.gitignore` 或让护栏跳过 state）|
+| **C-D1** | 见 §3.8.1 的三件（R1×4 · R2 锚点 · C3）| 两条护栏转绿；**R2 的 34 行是真记录，MUST 抬锚点而不是删行** |
 
 ---
 
@@ -293,3 +307,24 @@ bash scripts/verify_guard_reachability.sh # 新增护栏后
 
 【本会话做：<在此填一项，例如 "C-A1 的 C0 批">】
 ```
+
+#### 3.8.1 C-D1 的三件（**2026-11-30 诊断结果** · 逐件可执行）
+
+**① R1×4 —— 4 个归档 change 缺 `## 用户可见变更` 段**（判据 = `scripts/verify_public_api_visibility.sh:197-237`：
+任一自有 `.md` 里有**非空**该段即通过；祖父条款 MUST 双向，**MUST NOT** 把它们塞进 `GRANDFATHERED` 静默豁免）。
+
+| 归档 change | 该段应写的内容（**真值，须逐条核后才落**）|
+|---|---|
+| `2026-11-29-rv32i-i-l1-axi-full-2026-11` | ⚠️ **破坏性**：`chlib::ICacheSync` / `ICachePrefetch` 的 AXI 侧由 **5 根简化握手口**改为 **11 根 AXI4-full 读通道**（`ba66c70`）⇒ 下游按旧口写的集成 MUST 改 |
+| `2026-11-27-rv32i-soc-peripherals-interconnect-2026-11` | **新增**（非破坏）：5 个 Lite 外设 + `AxiLiteCrossbar`（N×M），公开面见 `public-api-surface.md` 的对应行 |
+| `2026-11-28-rv32i-full-product-line-2026-11` | **无**（per-line marker / 元护栏 / full 线空壳；不改公开符号）|
+| `2026-11-29-rv32i-i-l1-ready-semantics-correction-2026-11` | **无**（其 proposal 自述「零产品代码改动 · 只改注释 / 文档 / spec 文本」）|
+
+**② R2 锚点 `EXPECTED_REMOVAL_ROWS` 33 → 34**（`scripts/verify_public_api_visibility.sh:69`）
+- 第 34 行 = `ba66c70`（I-L1 AXI4-full 化）新增的「`ICacheSync`/`ICachePrefetch` 的 AXI **简化握手口** → **AXI4-full 读通道**」**改名记录** ⇒ ⇒ **是真实记录**（R5 的真值校验另判该符号是否真的消失）⇒ ⇒ **必须抬锚点，MUST NOT 删行**。
+- 同时在该行注释里补一句「34 = 33 + 1（`ba66c70` 的 I-L1 AXI4-full 改名记录）」，下次不必重新推导。
+
+**③ C3 —— `.rddf/state/builder/rv32i-full-fetch-bus-2026-11-handoff.md:16` 含本机绝对路径**
+- 该目录**已被 `.gitignore:108` 覆盖**（`/.rddf/state/`）⇒ ⇒ **CI 看不到这条红**（只在本地 checkout 有该文件时红）。
+- 处置 = **改该文件第 16 行**为仓相对表述（`本仓根`），**不**改护栏作用域（把 `.rddf/state/**` 排除出 C3 = 静默缩面，会放过真违规）。
+- ⚠️ 该文件属**另一会话（C-B2）的交接工件**且未跟踪 ⇒ 只改这一行、不碰其余内容；若该会话正在重写它，改完须复核 `git status` 仍只有这一处。
