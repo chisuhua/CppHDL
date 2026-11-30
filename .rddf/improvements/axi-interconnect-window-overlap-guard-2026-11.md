@@ -4,18 +4,24 @@ priority: P1
 phase: phase-6
 category: axi4
 type: feature
-状态: approved
-进度: '**2026-11-29 立项**（架构依据 = ADR-081 Accepted rev.4）⇒ change 骨架已建
-  （`openspec/changes/axi-interconnect-window-overlap-guard-2026-11/` · 4/4 工件 · 口径已回改到 ADR rev.4）
-  ⇒ **未开工**；metis 第 1 轮已闭（20 条建议 ⇒ 见「metis 结论」段，含 5 项**待落地**在
-  `design.md`/`tasks.md`/ADR §7 侧）'
+状态: implemented
+状态依据: >-
+  **已交付**（实施 + 验收 + 归档三段齐）⇒ ⇒ 2026-11-30：change
+  `axi-interconnect-window-overlap-guard-2026-11` 的 C0–C4 五批全部落地
+  （helper + 三组件类作用域接入 + 护栏脚本 + 4 处登记 + 变异自证 + 收口）⇒ ⇒
+  verifier 验收 PASS（轮次 1/3 · `.rddf/reviews/axi-interconnect-window-overlap-guard-2026-11-verify.md`）
+  ⇒ ⇒ 归档于 `openspec/changes/archive/2026-11-30-axi-interconnect-window-overlap-guard-2026-11/`
+  （主 spec `axi-interconnect-routing` 合并 4 条 ADDED）；AC7② 的 follow-up 亦由载体型 change
+  `2026-11-30-axi-interconnect-routing-purpose-applicability-2026-11` 关闭（主 spec 适用对象补
+  `AxiLiteCrossbar`）⇒ ⇒ 本项**无残余工作** ⇒ 标终态以退出待办池
+进度: '**2026-11-30 已完成并归档**：C0–C4 五批落地 · 验收 PASS（轮次 1/3）· 归档并合并 4 条 ADDED
+  · AC7② follow-up 关闭（载体型 change）· 护栏 `scripts/verify_axi_window_overlap_guard.sh`（G1–G8 +
+  `--self-test`）已在 CI 运行'
 主题: 已知功能缺口清零
 依赖: ADR-081（Accepted rev.4）· ADR-078 D10 · ADR-037（先例）· capability `axi-interconnect-routing`
 来源: Lite-X 互连调研（2026-11-29）⇒ 唯一「Lite-X 明确优于本仓」且改造成本极低的点 = 构建期重叠硬检查
 生成时间: 2026-11-29
-evidence: unmeasured
-# ⚠️ C0（T1）落地后 MUST 改为 `test:tests/test_axi_window_overlap_guard.cpp`
-#    （现在写 `test:` 会因文件未存在 ⇒ `verify_ledger_evidence.sh` 假证据红）
+evidence: test:tests/test_axi_window_overlap_guard.cpp
 roadmap_ref:
   project_id: 已知功能缺口清零
   phase: phase-6
@@ -24,6 +30,11 @@ roadmap_ref:
 # Improvement: AXI 互连**地址窗口表**的**两两不重叠**编译期校验
 
 **主题**: 已知功能缺口清零
+
+- **Status**: ✅ **已完成并归档**（2026-11-30 · change `axi-interconnect-window-overlap-guard-2026-11`
+  的 C0–C4 五批全部落地 ⇒ ⇒ verifier 验收 PASS（轮次 1/3）⇒ ⇒ 归档并把 4 条 ADDED Requirement
+  合并进主 spec `axi-interconnect-routing`；AC7② 的 follow-up 由载体型 change
+  `2026-11-30-axi-interconnect-routing-purpose-applicability-2026-11` 关闭 ⇒ ⇒ **无残余工作**）
 
 ---
 

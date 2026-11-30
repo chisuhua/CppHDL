@@ -114,13 +114,13 @@ roadmap_ref:
 | V6（D3 处置） | `AddressDecoder` **保留** + 登记行。⚠️ **零锚点变动**的判据 = `bash scripts/verify_test_counts.sh` 绿（读 `AGENTS.md` 的三条锚点）+ `git diff --stat` **只允许**「`public-api-surface.md` / 登记表 / 脚本 / `ci.yml` / `guard-reachability.md`」⇒ ⚠️ 本项**不新增** ctest target ⇒ `CTEST_TOTAL` 不变（L0）|
 | V7（D5 交付义务） | `ci.yml` + `guard-reachability.md`（`--render`）+ `--self-test`（**不依赖**网络 / `HEAD~1` / verilator）+ CI 真跑绿 |
 | V8（零运行期行为变化） | `tb_riscv_soc` 16 + 核级 24 + 双后端 parity + ⑥ 等式全绿 |
-| V9（顺序） | **三段可执行**：① `grep -q 'axi_windows_non_overlapping(' include/axi4/{interconnect_common.h,axi_lite_crossbar.h,axi_interconnect_4x4.h,axi4_lite_matrix.h}`（各 1 处）② `guard-reachability.md` 有 ADR-081 的护栏行 ③ `ci.yml` 双向 1:1 绿<br>⚠️ **前置扩成**「ADR-081 的 **L1–L7 已收口**（`.rddf/improvements/axi-interconnect-window-overlap-guard-2026-11.md` §待落地项）+ 实现已落地」|
+| V9（顺序） | **三段可执行**：① `grep -q 'axi_windows_non_overlapping(' include/axi4/{interconnect_common.h,axi_lite_crossbar.h,axi_interconnect_4x4.h,axi4_lite_matrix.h}`（各 1 处）② `guard-reachability.md` 有 ADR-081 的护栏行 ③ `ci.yml` 双向 1:1 绿<br>⚠️ **前置扩成**「ADR-081 的 **L1–L7 已收口**（`.rddf/improvements/axi-interconnect-window-overlap-guard-2026-11.md` §待落地项）+ 实现已落地」<br>✅ **前置已满足（2026-11-30）**：C-A1（`axi-interconnect-window-overlap-guard-2026-11`）**已归档** ⇒ 三段可执行判据逐条成立（helper + 三组件接入各 1 处 / `guard-reachability.md` 有 ADR-081 护栏行 / `ci.yml` 双向 1:1 绿）⇒ ⇒ **本项现在就可建 change** |
 
 ### spec 面决策（**已裁** · metis P0-4）
 
 - **维持「零 delta」**，**且不使用 `--skip-specs`**（`.openspec.yaml` **不加** `skip_specs`）。
   理由：仓内有 **93 个**零 delta 归档先例；本项**不改任何 Requirement**。
-- ⚠️ **ADR-083 §6.6② 的 spec Scenario 订正（`axi-interconnect-routing:382-387` 的不可满足 Scenario）
+- ⚠️ **ADR-083 §6.6② 的 spec Scenario 订正（`axi-interconnect-routing:383-388` 的不可满足 Scenario）
   MUST 走独立立项** —— **不在本项**（它不是「地址单一真相」的实现面，是**既有 spec 缺陷**）。
 
 ---
@@ -129,7 +129,7 @@ roadmap_ref:
 
 | capability | 关系 |
 |---|---|
-| **`axi-interconnect-routing`** | **无 delta**（本项不改 spec）⇒ ⇒ 其 `:382-387` 的 Scenario 订正走**独立立项**（见上）|
+| **`axi-interconnect-routing`** | **无 delta**（本项不改 spec）⇒ ⇒ 其 `:383-388` 的 Scenario 订正走**独立立项**（见上）|
 | `rtl-soc-output` | 无影响（既有地址期望源**属另一产品** `axi_soc_example` ⇒ 与本项对象 `riscv_soc` 无关 —— ADR-083 事实⑭）|
 
 ⇒ ⇒ **不新建 capability**；⇒ ⇒ **V↔AC↔载体映射的单一真相 = ADR-083 §5.1**（不在此复制）。
