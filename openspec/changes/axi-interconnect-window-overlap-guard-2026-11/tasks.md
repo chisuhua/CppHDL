@@ -130,14 +130,14 @@ BASELINE = 498e87d                                  # change 起点的父（创�
 
 ## 7. T5 —— 收口
 
-- [ ] T5.1 `CTEST_TOTAL`（lib +1）与 `ctest -N -LE perf` 输出**一致**
-- [ ] T5.2 `ctest -LE perf` 全绿；`scripts/verify_examples_rtl_sim.sh` 绿
-- [ ] T5.3 mini 线**零影响**：判据 = `bash scripts/verify_examples_rtl_sim.sh` 的 **⑥/⑨ 等式**；
+- [x] T5.1 `CTEST_TOTAL`（lib +1）与 `ctest -N -LE perf` 输出**一致**
+- [x] T5.2 `ctest -LE perf` 全绿；`scripts/verify_examples_rtl_sim.sh` 绿
+- [x] T5.3 mini 线**零影响**：判据 = `bash scripts/verify_examples_rtl_sim.sh` 的 **⑥/⑨ 等式**；
       核级 = `.rddf/checks/examples-rtl-sim-targets.tsv` 的 `tb_rv32i_soc` 行 `interp_checks` 列；
       SoC 级 = 同表 `tb_riscv_soc` 行的 `interp_checks` / `min_checks` 列（⚠️ **当前 = 16**；
       该行 note 文本里的「判据 10 条」**已陈旧** ⇒ **MUST NOT 抄 note 文本**）；
       另需 `ctest -LE perf` 全绿 + 双后端 parity 全绿
-- [ ] T5.4 **AC7 规范面适用对象**（**分两条通道**）：
+- [x] T5.4 **AC7 规范面适用对象**（**分两条通道**）：
       ① **本 change 内**：`include/axi4/AGENTS.md` 的「互连层」适用对象 MUST 补 `AxiLiteCrossbar`
       （那是**项目文档** ⇒ 可本批改；判据 = 该文件出现 `AxiLiteCrossbar`）；
       ② ⚠️ **主 spec 的 `## Purpose`（内含适用对象）MUST NOT 在本 change 内改** ——
@@ -147,9 +147,9 @@ BASELINE = 498e87d                                  # change 起点的父（创�
       先例 = `openspec-purpose-placeholders-2026-11` 的「载体型 change」形态）
       ⇒ ⇒ 判据 = residual 登记存在 + `AGENTS.md` 已补
       （`openspec validate` **不在 CI 门内** ⇒ 实际门 = `scripts/verify_openspec_delta.sh`）
-- [ ] T5.5 零遗留：本次范围内**无** TODO / 半截实现 / 注释掉的代码 / 临时日志 / 被 skip 的测试 /
+- [x] T5.5 零遗留：本次范围内**无** TODO / 半截实现 / 注释掉的代码 / 临时日志 / 被 skip 的测试 /
       未替换的 mock / 临时 fallback
-- [ ] T5.6 ADR-081 与本 change 的口径**一致**（若最终裁口径 B ⇒ T2.3 已跳过 + AC6 已改写）
+- [x] T5.6 ADR-081 与本 change 的口径**一致**（若最终裁口径 B ⇒ T2.3 已跳过 + AC6 已改写）
 
 ## 8. 明确不做（**不在本 change 内**）
 
