@@ -4,18 +4,17 @@ priority: P1
 phase: phase-6
 category: axi4
 type: tooling
-状态: approved
-进度: '**2026-11-29 立项**（架构依据 = ADR-083 Accepted）⇒ **未开工**；⚠️ **硬前置只剩一条**：
-  ADR-081（`axi-interconnect-window-overlap-guard-2026-11`）的 **实现已落地**（V9 顺序门）。
-  ✅ 本文件的 **L1–L7 已由 architect 于 2026-11-30 收口**（ADR-083 rev. 2026-11-30）；
-  ✅ ADR-081 的 L1–L6 已由 builder 收口（2026-11-29 + 2026-11-30 补 L4 反向引用）。'
+状态: implemented
+进度: '**2026-11-30 已完成并归档**：C0–C3 四批 + **T-A**（ADR-083 §6 第 7 条「文档形态收口」）
+  + 归档前载体同步 ⇒ ⇒ 归档为 `2026-11-30-axi-address-map-single-truth-closure-2026-11`；
+  verifier 验收 **PASS（AC1–AC8 + ADR-083 V1–V10 · 轮次 1/3）**；**零 delta** ⇒ 主 spec
+  `axi-interconnect-routing` **逐字未变**；**零产品代码改动**。
+  前置：✅ ADR-081 实现已落地（V9）· ✅ ADR-083 的 L1–L7 已收口。'
 主题: 已知功能缺口清零
 依赖: ADR-083（Accepted）· ADR-081（**实施顺序在前**）· ADR-078 D10 · capability `axi-interconnect-routing`
 来源: Lite-X 互连调研（2026-11-29）的**建议 3**（声明式 region / 地址自动分配）⇒ 评估后**只取「护栏化」**部分
 生成时间: 2026-11-29
-evidence: unmeasured
-# ⚠️ 首个提交批（C0）落地后 MUST 改为 `probe:scripts/verify_address_map_single_truth.sh`
-#    （本项**不新增** ctest target ⇒ `CTEST_TOTAL` 不变 ⇒ 不能用 `test:` scheme，见 L0）
+evidence: probe:scripts/verify_address_map_single_truth.sh
 roadmap_ref:
   project_id: 已知功能缺口清零
   phase: phase-6
@@ -24,6 +23,12 @@ roadmap_ref:
 # Improvement: 地址映射的**单一真相**收口（护栏为主 · 不引自动分配）
 
 **主题**: 已知功能缺口清零
+
+- **Status**: ✅ **已完成并归档**（2026-11-30 · change `axi-address-map-single-truth-closure-2026-11`
+  的 C0–C3 四批 + T-A（ADR-083 §6 第 7 条收口）全部落地 ⇒ ⇒ verifier 验收 **PASS**
+  （AC1–AC8 + ADR-083 V1–V10 · 轮次 1/3）⇒ ⇒ 归档为
+  `openspec/changes/archive/2026-11-30-axi-address-map-single-truth-closure-2026-11`；
+  **零 delta** ⇒ 主 spec 逐字未变 · **零产品代码改动** ⇒ ⇒ **无残余工作**）
 
 > ⚠️ **为什么 type = tooling**：本项**不改任何产品代码**（不改地址布局 · 不改 `AddressDecoder` 实现 ·
 > 不改 `SocCrossbarMap`）⇒ 只新增 1 条护栏 + 1 张登记表 + 1 行状态标注。
@@ -36,7 +41,7 @@ roadmap_ref:
 **权威 = ADR-083（`docs/adr/ADR-083-axi-address-map-single-truth-closure.md` · Accepted · 2026-11-29）**。
 **审稿记录** = `.rddf/reviews/ADR-083-axi-address-map-single-truth-closure.md`（oracle 2 轮 + critic 2 轮）。
 
-⚠️ **事实表不在本文件重复**：**单一真相 = ADR-083 §1.1 的 14 条事实**。
+⚠️ **事实表不在本文件重复**：**单一真相 = 已归档 change 的 `openspec/changes/archive/2026-11-30-axi-address-map-single-truth-closure-2026-11/design.md` §2 （14 条事实 · 2026-11-30 由 ADR-083 §1.1 下沉）**。
 本项实施**实际用到**的是 **③④⑤⑥⑦⑨⑩⑫⑬⑭** —— ⚠️ 其中 **④⑤** 是 **D3（`AddressDecoder` 保留并登记）**的承重事实
 （11 个片选 + 零生产消费者），**⑦** 是 **D2（不引自动分配）**的承重事实（既有 N 段零移动）。
 ⇒ ⇒ 读本文件时若只看「护栏」会误以为 D2/D3 无需事实依据。

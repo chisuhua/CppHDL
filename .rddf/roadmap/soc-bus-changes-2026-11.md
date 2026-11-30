@@ -23,7 +23,7 @@
 | 编号 | change / 事项 | 状态 | 前置 | 批数 |
 |---|---|---|---|---|
 | **C-A1** | `axi-interconnect-window-overlap-guard-2026-11`（互连**窗口表**两两不重叠） | ✅ **已归档**（2026-11-30 · C0–C4 5 批全落地 · 验收 PASS 轮次 1/3 · 主 spec 合并 4 条 ADDED）| 无（L1–L6 已收口） | **C0–C4**（5 批 · **已完成**）|
-| **C-A2** | `axi-address-map-single-truth-closure-2026-11`（地址映射**登记护栏**） | **improvement approved · change 未建** | ✅ **前置已解锁**（C-A1 已落地 ⇒ ADR-083 V9 顺序门满足）⇒ **现在就能建** | 待建后定（预计 C0–C2）|
+| **C-A2** | `axi-address-map-single-truth-closure-2026-11`（地址映射**登记护栏**） | ✅ **已归档**（2026-11-30 · C0–C3 + **T-A** 收口 · 验收 **PASS** 轮次 1/3 · **零 delta** ⇒ 主 spec 逐字未变 · 零产品代码改动）| 无（C-A1 已落地 ⇒ V9 满足）| **C0–C3**（4 批）+ **T-A**（architect）· **已完成** |
 | **C-B1** | **D-4′ 共口裁决**（fetch / DMA 是否同一 AXI 从口） | ⚠️ **未裁**（ADR-079 AC-12 欠账） | 无（但**阻塞** B3 / B4 / B5 的设计） | 1 次裁决 |
 | **C-B2** | `rv32i-full-fetch-bus-2026-11`（b1：取指 fork + 握手契约 + 逐拍 golden） | **在飞 · 11 done / 24 pending**（C0 已提交 `91daeac`） | X-1 已归档 | **C1–C6**（5 批剩余）|
 | **C-B3** | full 线 **b2**（核装配 + 两级顶层 + 产物面 + per-line 护栏化） | 未建 | **C-B1 裁决** + C-B2 归档 | 待建 |
@@ -48,7 +48,7 @@
                                  │ V9 顺序门（发现式覆盖必须作用在最终形态窗口表上）· ✅ 已解锁
                                  ▼
                  ┌──────────────────────────────┐
-                 │ C-A2  地址映射登记护栏（待建） │  ← 现在就能建
+                 │ C-A2  地址映射登记护栏（✅ 已归档）│
                  └──────────────────────────────┘
 
   ┌────────────────┐        ┌──────────────────┐
@@ -70,7 +70,7 @@
 
 **两条线可以交替推进**（不同文件面）：
 - **A 线（C-A1 → C-A2）** 只碰 `include/axi4/**`（互连层）+ 护栏 + 登记 → 与 full 线装配**不重叠**
-  ⇒ ⇒ **C-A1 已完成 ⇒ A 线现在只剩 C-A2**（前置已解锁）。
+  ⇒ ⇒ **A 线已清零**（C-A1 + C-A2 均于 2026-11-30 归档）。
 - **B 线（C-B1 → C-B2 → C-B3 → C-B4 → C-B5）** 碰 `include/cpu/**` + `examples/riscv-full-soc/**`。
 
 ⚠️ **唯一硬串行是 `C-A1 → C-A2`**（ADR-083 的 V9）⇒ ⇒ **该串行已于 2026-11-30 解除**（C-A1 归档）。
@@ -104,16 +104,25 @@
 
 ---
 
-### 3.2 C-A2 —— 地址映射登记护栏（**待建 + 待实施** · ✅ 前置已解锁）
+### 3.2 C-A2 —— 地址映射登记护栏（✅ **已归档 · 2026-11-30**）
 
-⚠️ **前置状态（2026-11-30 更新）**：C-A1 已归档 ⇒ ⇒ **ADR-083 的 V9 顺序门已满足** ⇒
-**C-A2 现在就可建**（原「必须等 C-A1 落地」的约束已解除）。
+**结果**：change `axi-address-map-single-truth-closure-2026-11` 已归档为
+`openspec/changes/archive/2026-11-30-axi-address-map-single-truth-closure-2026-11`。
+**零 delta**（主 spec `axi-interconnect-routing` 逐字未变）· **零产品代码改动** ·
+护栏 `scripts/verify_address_map_single_truth.sh`（P1 + P1-b + P2′ + P3 + R-a/R-b · `--self-test` 表 A）·
+登记表 `.rddf/checks/address-map-sites.tsv`（195 行）· CI 两个 step · 验收 **PASS**（AC1–AC8 + ADR-083 V1–V10 · 轮次 1/3）。
+**跨角色收尾**：ADR-083 §6 第 7 条（四张可枚举清单下沉 + 指针外置）由 architect 于 2026-11-30 完成
+（oracle 1 + critic 1 · 0 BLOCKER）；ADR 定稿 402 行 ⇒ 「≤250」经用户裁决放弃（变体 A）。
+
+**以下为当时的建立任务记录（保留作复盘口径）**：
 
 **建立（change 创建）任务**：
 
 1. 读 `docs/adr/ADR-083-…md`（Accepted rev.2026-11-30）+ `.rddf/reviews/ADR-083-…md` + 该 improvement。
-2. ⚠️ **先做 ADR-083 §6.7 的搬家**：把 **① §1.1 的 14 条事实表 ② D1-a 的登记表 schema 表 ③ P2′ 的符号清单表**
-   从 ADR 搬到本 change 的 `design.md`（ADR 只留决策摘要 + 指针）—— 这一步让 ADR 回到 250 行内。
+2. ⚠️ **先做 ADR-083 §6 第 7 条的搬家**（**2026-11-30 已完成**）：把 **① §1.1 的 14 条事实表 ② D1-a 的登记表
+   schema 表 ③ P2′ 的符号清单表 ④ D5 的变异表** 从 ADR 搬到本 change 的 `design.md`
+   （ADR 只留决策摘要 + 指针）⇒ ⇒ ⚠️ **订正**：此步**不会**让 ADR 回到 250 行内 —— 残余仍是决策正文与 V1–V10，
+   用户 2026-11-30 裁决 = **变体 A**（只搬四处）⇒ ADR 定稿 **402 行**，残余登记为已接受。
 3. 建 `openspec/changes/axi-address-map-single-truth-closure-2026-11/{proposal,design,tasks}.md`：
    - **零 delta**（主 spec 不改）+ ⚠️ **`.openspec.yaml` 不加 `skip_specs`**（improvement 已裁；
      仓内有 93 个零 delta 归档先例）。
