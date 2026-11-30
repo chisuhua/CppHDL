@@ -1,0 +1,208 @@
+# 地址映射登记表 —— 「单一真相」护栏的输入（ADR-083 D1-a / D5 · 本 change 的 design.md §1）
+#
+# ⚠️⚠️ **本表 MUST NOT 由 `--render` / 任何生成器产出** ⇒ ⇒ 期望值**逐条手写**
+#    （人工誊写自 `include/cpu/riscv/rv32i_mem_map.h` 的段定义）⇒ ⇒ 若它由表自动生成
+#    ⇒ 表一改期望值跟着改 ⇒ ⇒ **护栏恒绿** ⇒ ⇒ 手推性消失。
+# ⚠️ 期望值列 MUST 是**纯整数字面量**（`0x80102000` 形态）⇒ 出现标识符 / `+` / `.base` / `.size` ⇒ 红。
+# ⚠️ 第 5 列按 `kind` **条件必填**：`derived` / `literal` = 对应库层表表达式（可带**显式偏移**）；
+#    `size_exempt` / `none` = 理由；`definition` / `guard` = **留空**（只登记文件）。
+# ⚠️ `kind=definition`（库层表自身）与 `kind=guard`（探针 TU）是**派生排除**
+#    ⇒ ⇒ **MUST NOT** 用脚本参数排除（与 ADR-083 D5 纪律 4 冲突）。
+# ⚠️ **字面量站点的完整性不由本表保证**（P2″ 仅 advisory）⇒ 裸字面量依赖仍是**已知盲区**
+#    （ADR-083 事实 ⑫ / ⑬：固件指令字与寄存器内偏移在原理上不可分）。
+kind	文件	站点锚	期望值	对应库层表表达式
+definition	include/cpu/riscv/rv32i_mem_map.h			
+guard	scripts/fixtures/address_map_single_truth/table_values.cpp			
+derived	examples/riscv-mini/src/rv32i_core_top.h	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/riscv-mini/src/rv32i_core_top.h	kMmioBase	0x80100000	riscv::kMmioBase
+size_exempt	examples/riscv-mini/src/rv32i_core_top.h	kMmioBytes		尺寸用途（MMIO 窗口总长）
+literal	examples/riscv-mini/tests/test_axil_mmio_master.cpp	0x80100000	0x80100000	riscv::kClint.base
+literal	examples/riscv-mini/tests/test_axil_mmio_master.cpp	0x80102000	0x80102000	riscv::kGpio.base
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80100000	0x80100000	riscv::kClint.base
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80100000	0x80100000	riscv::kClint.base
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80101000	0x80101000	riscv::kUart.base
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80102000	0x80102000	riscv::kGpio.base
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80102000	0x80102000	riscv::kGpio.base
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80103000	0x80103000	riscv::kSpi.base
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80104000	0x80104000	riscv::kI2c.base
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80105000	0x80105000	riscv::kPwm.base
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80106000	0x80106000	riscv::kDma.base
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80106FFF	0x80106FFF	riscv::kDma.base + 0xFFF
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80107000	0x80107000	riscv::kTimer.base
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80107FFF	0x80107FFF	riscv::kTimer.base + 0xFFF
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_CLINT_SIZE		尺寸用途（别名 · 派生自 riscv::kClint.size）
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_DMA_BASE	0x80106000	riscv::kDma.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_DMA_BASE	0x80106000	riscv::kDma.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_DMA_BASE	0x80106000	riscv::kDma.base
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_DMA_SIZE		尺寸用途（别名 · 派生自 riscv::kDma.size）
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_GPIO_BASE	0x80102000	riscv::kGpio.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_GPIO_BASE	0x80102000	riscv::kGpio.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_GPIO_BASE	0x80102000	riscv::kGpio.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_GPIO_BASE	0x80102000	riscv::kGpio.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_I2C_BASE	0x80104000	riscv::kI2c.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_I2C_BASE	0x80104000	riscv::kI2c.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_I2C_BASE	0x80104000	riscv::kI2c.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_PWM_BASE	0x80105000	riscv::kPwm.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_PWM_BASE	0x80105000	riscv::kPwm.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_PWM_BASE	0x80105000	riscv::kPwm.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_SPI_BASE	0x80103000	riscv::kSpi.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_SPI_BASE	0x80103000	riscv::kSpi.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_SPI_BASE	0x80103000	riscv::kSpi.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_TIMER_BASE	0x80107000	riscv::kTimer.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_TIMER_BASE	0x80107000	riscv::kTimer.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_TIMER_BASE	0x80107000	riscv::kTimer.base
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_TIMER_SIZE		尺寸用途（别名 · 派生自 riscv::kTimer.size）
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_UART_BASE	0x80101000	riscv::kUart.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_UART_BASE	0x80101000	riscv::kUart.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_UART_BASE	0x80101000	riscv::kUart.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_UART_BASE	0x80101000	riscv::kUart.base
+none	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	in_mmio		riscv::in_mmio（谓词调用 · 无常量取值）
+none	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	in_mmio		riscv::in_mmio（谓词调用 · 无常量取值）
+none	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	in_mmio		riscv::in_mmio（谓词调用 · 无常量取值）
+none	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	in_mmio		riscv::in_mmio（谓词调用 · 无常量取值）
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kClint.base	0x80100000	riscv::kClint.base
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kClint.size		尺寸用途（段长）
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kDma.base	0x80106000	riscv::kDma.base
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kDma.size		尺寸用途（段长）
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kGpio.base	0x80102000	riscv::kGpio.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kGpio.base	0x80102000	riscv::kGpio.base
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kGpio.size		尺寸用途（段长）
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kI2c.base	0x80104000	riscv::kI2c.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kI2c.base	0x80104000	riscv::kI2c.base
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kI2c.size		尺寸用途（段长）
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kMmioBase	0x80100000	riscv::kMmioBase
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kMmioBytes		尺寸用途（MMIO 窗口总长）
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kMmioBytes		尺寸用途（MMIO 窗口总长）
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kMmioBytes		尺寸用途（MMIO 窗口总长）
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kPwm.base	0x80105000	riscv::kPwm.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kPwm.base	0x80105000	riscv::kPwm.base
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kPwm.size		尺寸用途（段长）
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kSpi.base	0x80103000	riscv::kSpi.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kSpi.base	0x80103000	riscv::kSpi.base
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kSpi.size		尺寸用途（段长）
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kTimer.base	0x80107000	riscv::kTimer.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kUart.base	0x80101000	riscv::kUart.base
+derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kUart.base	0x80101000	riscv::kUart.base
+size_exempt	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	kUart.size		尺寸用途（段长）
+literal	examples/riscv-mini/tests/test_rv32i_core_mmio.cpp	0x80102000	0x80102000	riscv::kGpio.base
+literal	examples/riscv-mini/tests/test_rv32i_core_mmio.cpp	0x80102004	0x80102004	riscv::kGpio.base + 0x4
+none	examples/riscv-mini/tests/test_rv32i_core_mmio.cpp	in_mmio		riscv::in_mmio（谓词调用 · 无常量取值）
+none	examples/riscv-mini/tests/test_rv32i_core_mmio.cpp	in_mmio		riscv::in_mmio（谓词调用 · 无常量取值）
+none	examples/riscv-mini/tests/test_rv32i_core_mmio.cpp	in_mmio		riscv::in_mmio（谓词调用 · 无常量取值）
+derived	examples/riscv-mini/tests/test_rv32i_core_mmio.cpp	kGpio.base	0x80102000	riscv::kGpio.base
+derived	examples/riscv-mini/tests/test_rv32i_core_mmio.cpp	kGpio.base	0x80102000	riscv::kGpio.base
+literal	examples/riscv-mini/tests/test_rv32i_hier_rtl.cpp	0x80102000	0x80102000	riscv::kGpio.base
+literal	examples/riscv-mini/tests/test_rv32i_hier_rtl.cpp	0x80102004	0x80102004	riscv::kGpio.base + 0x4
+none	examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp	in_mmio		riscv::in_mmio（谓词调用 · 无常量取值）
+none	examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp	in_mmio		riscv::in_mmio（谓词调用 · 无常量取值）
+derived	examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp	kGpio.base	0x80102000	riscv::kGpio.base
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kClint.base	0x80100000	riscv::kClint.base
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kClint.base	0x80100000	riscv::kClint.base
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kClint.size		尺寸用途（段长）
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kClint.size		尺寸用途（段长）
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kDma.base	0x80106000	riscv::kDma.base
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kDma.size		尺寸用途（段长）
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kDma.size		尺寸用途（段长）
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kGpio.base	0x80102000	riscv::kGpio.base
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kGpio.base	0x80102000	riscv::kGpio.base
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kGpio.size		尺寸用途（段长）
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kGpio.size		尺寸用途（段长）
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kI2c.base	0x80104000	riscv::kI2c.base
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kI2c.base	0x80104000	riscv::kI2c.base
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kI2c.size		尺寸用途（段长）
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kI2c.size		尺寸用途（段长）
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kPwm.base	0x80105000	riscv::kPwm.base
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kPwm.base	0x80105000	riscv::kPwm.base
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kPwm.size		尺寸用途（段长）
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kPwm.size		尺寸用途（段长）
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kSpi.base	0x80103000	riscv::kSpi.base
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kSpi.base	0x80103000	riscv::kSpi.base
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kSpi.size		尺寸用途（段长）
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kSpi.size		尺寸用途（段长）
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kTimer.base	0x80107000	riscv::kTimer.base
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kTimer.base	0x80107000	riscv::kTimer.base
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kTimer.size		尺寸用途（段长）
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kTimer.size		尺寸用途（段长）
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kUart.base	0x80101000	riscv::kUart.base
+derived	examples/riscv-soc/src/rv32i_soc_top.h	kUart.base	0x80101000	riscv::kUart.base
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kUart.size		尺寸用途（段长）
+size_exempt	examples/riscv-soc/src/rv32i_soc_top.h	kUart.size		尺寸用途（段长）
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kGpio.base	0x80102000	riscv::kGpio.base
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kGpio.base	0x80102000	riscv::kGpio.base
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kI2c.base	0x80104000	riscv::kI2c.base
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kI2c.base	0x80104000	riscv::kI2c.base
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kPwm.base	0x80105000	riscv::kPwm.base
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kPwm.base	0x80105000	riscv::kPwm.base
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kPwm.base	0x80105000	riscv::kPwm.base
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kSpi.base	0x80103000	riscv::kSpi.base
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kSpi.base	0x80103000	riscv::kSpi.base
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kTimer.base	0x80107000	riscv::kTimer.base
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kTimer.base	0x80107000	riscv::kTimer.base
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kUart.base	0x80101000	riscv::kUart.base
+derived	examples/riscv-soc/tb_riscv_soc.cpp	kUart.base	0x80101000	riscv::kUart.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_CLINT_SIZE		尺寸用途（别名 · 派生自 riscv::kClint.size）
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_CLINT_SIZE		尺寸用途（别名 · 派生自 riscv::kClint.size）
+derived	include/cpu/riscv/address_decoder.h	ADDR_DMA_BASE	0x80106000	riscv::kDma.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_DMA_BASE	0x80106000	riscv::kDma.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_DMA_BASE	0x80106000	riscv::kDma.base
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_DMA_SIZE		尺寸用途（别名 · 派生自 riscv::kDma.size）
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_DMA_SIZE		尺寸用途（别名 · 派生自 riscv::kDma.size）
+derived	include/cpu/riscv/address_decoder.h	ADDR_GPIO_BASE	0x80102000	riscv::kGpio.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_GPIO_BASE	0x80102000	riscv::kGpio.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_GPIO_BASE	0x80102000	riscv::kGpio.base
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_GPIO_SIZE		尺寸用途（别名 · 派生自 riscv::kGpio.size）
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_GPIO_SIZE		尺寸用途（别名 · 派生自 riscv::kGpio.size）
+derived	include/cpu/riscv/address_decoder.h	ADDR_I2C_BASE	0x80104000	riscv::kI2c.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_I2C_BASE	0x80104000	riscv::kI2c.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_I2C_BASE	0x80104000	riscv::kI2c.base
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_I2C_SIZE		尺寸用途（别名 · 派生自 riscv::kI2c.size）
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_I2C_SIZE		尺寸用途（别名 · 派生自 riscv::kI2c.size）
+derived	include/cpu/riscv/address_decoder.h	ADDR_PWM_BASE	0x80105000	riscv::kPwm.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_PWM_BASE	0x80105000	riscv::kPwm.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_PWM_BASE	0x80105000	riscv::kPwm.base
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_PWM_SIZE		尺寸用途（别名 · 派生自 riscv::kPwm.size）
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_PWM_SIZE		尺寸用途（别名 · 派生自 riscv::kPwm.size）
+derived	include/cpu/riscv/address_decoder.h	ADDR_SPI_BASE	0x80103000	riscv::kSpi.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_SPI_BASE	0x80103000	riscv::kSpi.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_SPI_BASE	0x80103000	riscv::kSpi.base
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_SPI_SIZE		尺寸用途（别名 · 派生自 riscv::kSpi.size）
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_SPI_SIZE		尺寸用途（别名 · 派生自 riscv::kSpi.size）
+derived	include/cpu/riscv/address_decoder.h	ADDR_TIMER_BASE	0x80107000	riscv::kTimer.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_TIMER_BASE	0x80107000	riscv::kTimer.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_TIMER_BASE	0x80107000	riscv::kTimer.base
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_TIMER_SIZE		尺寸用途（别名 · 派生自 riscv::kTimer.size）
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_TIMER_SIZE		尺寸用途（别名 · 派生自 riscv::kTimer.size）
+derived	include/cpu/riscv/address_decoder.h	ADDR_UART_BASE	0x80101000	riscv::kUart.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_UART_BASE	0x80101000	riscv::kUart.base
+derived	include/cpu/riscv/address_decoder.h	ADDR_UART_BASE	0x80101000	riscv::kUart.base
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_UART_SIZE		尺寸用途（别名 · 派生自 riscv::kUart.size）
+size_exempt	include/cpu/riscv/address_decoder.h	ADDR_UART_SIZE		尺寸用途（别名 · 派生自 riscv::kUart.size）
+derived	include/cpu/riscv/address_decoder.h	kClint.base	0x80100000	riscv::kClint.base
+size_exempt	include/cpu/riscv/address_decoder.h	kClint.size		尺寸用途（段长）
+derived	include/cpu/riscv/address_decoder.h	kDma.base	0x80106000	riscv::kDma.base
+size_exempt	include/cpu/riscv/address_decoder.h	kDma.size		尺寸用途（段长）
+derived	include/cpu/riscv/address_decoder.h	kGpio.base	0x80102000	riscv::kGpio.base
+size_exempt	include/cpu/riscv/address_decoder.h	kGpio.size		尺寸用途（段长）
+derived	include/cpu/riscv/address_decoder.h	kI2c.base	0x80104000	riscv::kI2c.base
+size_exempt	include/cpu/riscv/address_decoder.h	kI2c.size		尺寸用途（段长）
+derived	include/cpu/riscv/address_decoder.h	kPwm.base	0x80105000	riscv::kPwm.base
+size_exempt	include/cpu/riscv/address_decoder.h	kPwm.size		尺寸用途（段长）
+derived	include/cpu/riscv/address_decoder.h	kSpi.base	0x80103000	riscv::kSpi.base
+size_exempt	include/cpu/riscv/address_decoder.h	kSpi.size		尺寸用途（段长）
+derived	include/cpu/riscv/address_decoder.h	kTimer.base	0x80107000	riscv::kTimer.base
+size_exempt	include/cpu/riscv/address_decoder.h	kTimer.size		尺寸用途（段长）
+derived	include/cpu/riscv/address_decoder.h	kUart.base	0x80101000	riscv::kUart.base
+size_exempt	include/cpu/riscv/address_decoder.h	kUart.size		尺寸用途（段长）

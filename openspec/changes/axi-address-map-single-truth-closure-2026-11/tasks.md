@@ -30,35 +30,37 @@ BASELINE = 7aabd1c                                  # change 起点的父（创�
 
 ## 2. T0 —— 登记表（`.rddf/checks/address-map-sites.tsv`）
 
-- [ ] T0.1 **表头 + schema**：列 = `kind, 文件, 符号/行锚, 期望值, 对应库层表表达式`
+- [x] T0.1 **表头 + schema**：列 = `kind, 文件, 符号/行锚, 期望值, 对应库层表表达式`
       ⇒ ⇒ 表头 MUST 写明「MUST NOT 由 `--render` / 任何生成器产出」
       ⇒ ⇒ `kind` 取值 ⊆ {`derived`, `literal`, `size_exempt`, `none`, `definition`, `guard`}
-- [ ] T0.2 **首建内容 = 站点级**（**每处引用一行**）⇒ ⇒ **MUST NOT** 退化到「每文件一行」
-      ⇒ ⇒ 规模 ≈120+ 行（实测 S2 = 148 站点行，扣两条**派生**排除后仍 >120）
-- [ ] T0.3 **两条派生排除行**：`kind=definition`（`include/cpu/riscv/rv32i_mem_map.h`）
+- [x] T0.2 **首建内容 = 站点级**（**每处引用一行**）⇒ ⇒ **MUST NOT** 退化到「每文件一行」
+      ⇒ ⇒ 规模 ≈120+ 行（**实测 = 195 行**：175 符号行 + 18 字面量行 + 2 条派生排除行）
+      ⇒ ⇒ ⚠️ **粒度裁决（实测 · 见 `design.md §4.1` 的 M8）**：同一 `(文件, 站点锚)` 在表里**可有多行**
+      ⇒ ⇒ 它们与该文件的**多处 occurrence 按顺序一一对位** ⇒ ⇒ 「登记行数」MUST == 「occurrence 数」
+- [x] T0.3 **两条派生排除行**：`kind=definition`（`include/cpu/riscv/rv32i_mem_map.h`）
       + `kind=guard`（分析器自身）⇒ ⇒ **MUST NOT** 用脚本参数排除
-- [ ] T0.4 **期望值列 MUST 纯整数字面量**（`0x80102000` 形态）⇒ 禁标识符 / `+` / `.base` / `.size`
-- [ ] T0.5 **第 5 列按 `kind` 条件必填**：仅 `none` / `definition` / `guard` 可省
+- [x] T0.4 **期望值列 MUST 纯整数字面量**（`0x80102000` 形态）⇒ 禁标识符 / `+` / `.base` / `.size`
+- [x] T0.5 **第 5 列按 `kind` 条件必填**：仅 `none` / `definition` / `guard` 可省
       （`derived` MUST 填 —— 见 `design.md §1.4` 的口径澄清）
-- [ ] T0.6 **`ADDR_*` 别名口径**：只登记**由 MMIO 段派生**的那些；
+- [x] T0.6 **`ADDR_*` 别名口径**：只登记**由 MMIO 段派生**的那些；
       `ADDR_NULL_BASE` / `ADDR_ITCM_*` / `ADDR_DTCM_*` **MUST NOT** 入符号清单
       ⇒ ⇒ `ADDR_NULL_BASE` 的登记行用 `kind=none` + 理由
 
 ## 3. T1 —— 分析器 + 护栏（`scripts/lib/address_map_single_truth.py` + `scripts/verify_address_map_single_truth.sh`）
 
-- [ ] T1.1 **分析器骨架**：读登记表（TSV）⇒ **fail-closed**（缺失 / 为空 / `kind` 列缺失 ⇒ 红 + 明确消息）
-- [ ] T1.2 **P1**（站点取值 == 登记的期望值）· **P1-b**（期望值 == 对应库层表值）
+- [x] T1.1 **分析器骨架**：读登记表（TSV）⇒ **fail-closed**（缺失 / 为空 / `kind` 列缺失 ⇒ 红 + 明确消息）
+- [x] T1.2 **P1**（站点取值 == 登记的期望值）· **P1-b**（期望值 == 对应库层表值）
       ⇒ ⇒ **两条独立检查**（不是一条）
-- [ ] T1.3 **P2′**（库层地址符号引用扫描）⇒ **符号集是显式清单**（MUST NOT 用 glob）
+- [x] T1.3 **P2′**（库层地址符号引用扫描）⇒ **符号集是显式清单**（MUST NOT 用 glob）
       ⇒ ⇒ 扫描路径集 = `include/**` + `src/**` + `examples/**` + `tests/**`（不含 `.rddf/checks/**`）
-- [ ] T1.4 **P3 真判据**：按 `kind` 判**站点文本**（`derived` 含第 5 列原文 / `literal` 含第 4 列原文 /
+- [x] T1.4 **P3 真判据**：按 `kind` 判**站点文本**（`derived` 含第 5 列原文 / `literal` 含第 4 列原文 /
       `size_exempt` 只允许尺寸符号）⇒ ⚠️ **「格式校验」不算判据**
-- [ ] T1.5 **R-a 双向 1:1**（命中但未登记 ⇒ 红 / 已登记但不再命中 ⇒ 红）
+- [x] T1.5 **R-a 双向 1:1**（命中但未登记 ⇒ 红 / 已登记但不再命中 ⇒ 红）
       + **R-b 站点存活**（登记行指向的站点 MUST 存在）
-- [ ] T1.6 **排除只经 `kind` 列** ⇒ 分析器 **MUST NOT** 暴露 `--exclude` 类参数
-- [ ] T1.7 **护栏脚本（bash 壳）**：前置检查（工具存在）+ 派发 + 汇总 + **`--self-test` 入口**
+- [x] T1.6 **排除只经 `kind` 列** ⇒ 分析器 **MUST NOT** 暴露 `--exclude` 类参数
+- [x] T1.7 **护栏脚本（bash 壳）**：前置检查（工具存在）+ 派发 + 汇总 + **`--self-test` 入口**
       ⇒ ⇒ 首建即**真跑绿**（否则 C0 提交站不住）
-- [ ] T1.8 ⚠️ **不新增 ctest target** ⇒ ⇒ **`CTEST_TOTAL` 不变**（ADR-083 L0 裁决）
+- [x] T1.8 ⚠️ **不新增 ctest target** ⇒ ⇒ **`CTEST_TOTAL` 不变**（ADR-083 L0 裁决）
 
 ## 4. T2 —— `AddressDecoder` 的状态标注（`public-api-surface.md`）
 
