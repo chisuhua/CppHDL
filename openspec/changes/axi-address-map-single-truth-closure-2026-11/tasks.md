@@ -73,15 +73,15 @@ BASELINE = 7aabd1c                                  # change 起点的父（创�
 
 ## 5. T3 —— CI 接线 + `--self-test`（两张表）
 
-- [ ] T3.1 `.github/workflows/ci.yml` 引用新护栏（**真 executed** ⇒ skipped 不算）
-- [ ] T3.2 `.rddf/checks/guard-reachability.md` **由 `scripts/verify_guard_reachability.sh --render` 生成**
+- [x] T3.1 `.github/workflows/ci.yml` 引用新护栏（**真 executed** ⇒ skipped 不算）
+- [x] T3.2 `.rddf/checks/guard-reachability.md` **由 `scripts/verify_guard_reachability.sh --render` 生成**
       ⇒ ⇒ **禁手改** ⇒ ⇒ 跑 `--render` 后 `verify_guard_reachability.sh` 双向 1:1 绿
-- [ ] T3.3 **`--self-test` 表 A（夹具投毒 · `/tmp/opencode/` 合成夹具树 · 不动真仓）**：
+- [x] T3.3 **`--self-test` 表 A（夹具投毒 · `/tmp/opencode/` 合成夹具树 · 不动真仓）**：
       M1（未登记派生式引用 ⇒ 红）· M3（登记项改成通配 ⇒ 红）· M4（删登记项 ⇒ 红）
       + **schema 正反例**（缺列 / 第 5 列按 `kind` 缺失 ⇒ 红）
-- [ ] T3.4 **`--self-test` 表 B（一次性真仓变异 · `cp -a` 到 `/tmp/opencode/` · 不进 `--self-test`）**：
-      M2 / M5 / M6 / M7 / M8 ⇒ ⇒ 生产路径 `REPO_ROOT` **硬编码**
-- [ ] T3.5 **`--self-test` MUST NOT** 依赖网络 / `HEAD~1` / verilator
+- [x] T3.4 **表 B（一次性真仓变异 · **不进** `--self-test`）**：**M2 / M5 / M6 / M8 已在 C0 批实测**
+      （结论落 `design.md §4.1`）⇒ ⇒ **M7（编译期断言）留 C3 批** ⇒ ⇒ 生产路径 `REPO_ROOT` **硬编码**
+- [x] T3.5 **`--self-test` MUST NOT** 依赖网络 / `HEAD~1` / verilator
 
 ## 6. T4 —— 变异实测（**不改代码** · 结论落 `design.md §4.1`）
 

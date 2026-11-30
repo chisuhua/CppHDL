@@ -1,0 +1,9 @@
+# 合成夹具（**仅供 `--self-test` 的表 A 用**）—— 「好」的登记表。
+#
+# ⚠️ 本文件**不是**真仓的登记表（真仓的 = `.rddf/checks/address-map-sites.tsv`）。
+# ⚠️ 它只登记合成树里的 3 个站点 + 1 条**派生排除**（库层表自身）。
+kind	文件	站点锚	期望值	对应库层表表达式
+derived	examples/soc/src/top.h	kGpio.base	0x80102000	riscv::kGpio.base
+derived	examples/soc/src/top.h	kClint.base	0x80100000	riscv::kClint.base
+derived	examples/soc/src/top.h	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
+definition	include/cpu/riscv/rv32i_mem_map.h			

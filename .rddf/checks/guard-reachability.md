@@ -46,10 +46,13 @@ evidence: probe:scripts/verify_guard_reachability.sh
 
 ## 护栏清单（**由 `scripts/verify_guard_reachability.sh --render` 生成** ⇒ ⇒ 禁手改）
 
+── R0：必需文件齐备（fail-closed）
+  [0;32m✅ R0 派生器 + CI 配置 + 登记表 齐备[0m
 | 脚本 | 调用入口 | 排除类型 | 最近一次 executed+绿 |
 |---|---|---|---|
 | `run_all_ported_tests.sh` | `examples-runtime:Run examples runtime guard` | `none` | — |
 | `scripts/run_all_samples.sh` | `samples-regression:Run samples regression guard` | `none` | — |
+| `scripts/verify_address_map_single_truth.sh` | `build-and-test:Verify address map single truth (registry guard)`, `build-and-test:Verify address map single truth (self-test)` | `none` | — |
 | `scripts/verify_agents_size.sh` | `build-and-test:Verify root AGENTS.md size cap`, `build-and-test:Verify root AGENTS.md size cap guard self-test`, `pr-verilator-fast:Verify root AGENTS.md size cap`, `pr-verilator-fast:Verify root AGENTS.md size cap guard self-test` | `none` | — |
 | `scripts/verify_arch_ledger_residuals.sh` | `build-and-test:Verify arch ledger residual registry`, `build-and-test:Verify arch ledger residual registry (self-test)` | `none` | — |
 | `scripts/verify_assertion_quality_fixtures.sh` | `build-and-test:Verify assertion quality fixtures (spec)`, `pr-verilator-fast:Verify assertion quality fixtures (spec)` | `none` | — |

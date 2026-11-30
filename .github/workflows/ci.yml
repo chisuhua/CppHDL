@@ -724,6 +724,43 @@ jobs:
       shell: bash
       run: scripts/verify_axi_window_overlap_guard.sh --self-test
 
+    - name: Verify address map single truth (registry guard)
+      # Contract: capability `axi-interconnect-routing` + ADR-083 (D1-a / D5).
+      # The address-map registry `.rddf/checks/address-map-sites.tsv` lists EVERY
+      # downstream site that depends on the library address table
+      # (`include/cpu/riscv/rv32i_mem_map.h`), with a HAND-WRITTEN expected value.
+      # Criteria:
+      #   schema  the registry's own shape (kind enum / expected value MUST be a
+      #            plain integer literal / 5th column conditional / header forbids
+      #            generator provenance)
+      #   P1      every site's value MUST equal its registered expected value
+      #            (the baseline is the HAND-WRITTEN expectation, NOT the table)
+      #   P1-b    every registered expected value MUST equal the value of its
+      #            corresponding library-table expression (an INDEPENDENT check)
+      #   P2'     discovery scan of the library address symbols (explicit symbol
+      #            list, NEVER a glob) over include/ src/ examples/ tests/
+      #   P3      the site's TEXT is judged per `kind` (a real criterion, not a
+      #            format check)
+      #   R-a     registered set == P2' hit set (BOTH directions)
+      #   R-b     every registered site MUST still exist (stale row => RED)
+      # Table values come from a COMPILED probe (the compiler is the only source
+      # of truth => no second copy of the table inside the analyser).
+      # Needs only a C++23 compiler (`$CXX`, default g++) and python3;
+      # no verilator, no network, no git history. Missing tool => fail-closed.
+      shell: bash
+      run: scripts/verify_address_map_single_truth.sh
+
+    - name: Verify address map single truth (self-test)
+      # Table A poisons a SYNTHETIC fixture tree under the temp dir (the repo
+      # tree is untouched): M1 an unregistered downstream => RED (R-a);
+      # M3 a wildcard registry entry => RED (schema); M4 a deleted registry row
+      # => RED (R-a); S1/S2 schema counter-examples (header column missing /
+      # literal row missing its 5th column) => RED. Baseline and post-restore
+      # MUST be green => the criteria are neither tautologically green nor
+      # tautologically red.
+      shell: bash
+      run: scripts/verify_address_map_single_truth.sh --self-test
+
     - name: Verify public API removal visibility (issue #28)
       # The Zero-Debt rule "zero consumers => delete immediately" has a
       # REPO-LOCAL evidence source (a grep) => it is structurally blind to

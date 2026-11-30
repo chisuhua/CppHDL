@@ -69,7 +69,6 @@ SCAN_SUFFIXES = {".h", ".hpp", ".cpp", ".cc", ".cxx"}
 
 MEM_MAP = "include/cpu/riscv/rv32i_mem_map.h"
 ADDR_DECODER = "include/cpu/riscv/address_decoder.h"
-
 INT_RE = re.compile(r"^(?:0[xX][0-9a-fA-F]+|[0-9]+)$")
 
 _SEG_ALT = "|".join(SEGMENTS)
@@ -146,9 +145,14 @@ def normalize(expr: str) -> str:
 
 
 class Analyzer:
-    def __init__(self, repo: pathlib.Path, table_values: dict[str, int] | None):
+    def __init__(self, repo: pathlib.Path, table_values: dict[str, int] | None,
+                 alias_source: str = ""):
         self.repo = repo
         self.table_values = table_values or {}
+        # 别名定义源（默认 = <repo>/include/cpu/riscv/address_decoder.h）
+        # ⇒ ⇒ `--self-test` 的**合成夹具树**可把它放在**扫描路径集之外**（否则它自己的
+        #      16 个别名定义会变成 P2′ 命中 ⇒ 合成树也得登记 16 行 ⇒ 夹具失去可读性）
+        self.alias_source = alias_source or (repo / ADDR_DECODER).as_posix()
         self.violations: list[tuple[str, str]] = []   # (检查名, 消息)
         self.alias_map: dict[str, str] = {}          # 别名 → 库层表表达式（归一化）
         self.scan_cache: dict[str, str] = {}
@@ -171,9 +175,9 @@ class Analyzer:
 
     # ── 别名宇宙（显式清单 ⇔ address_decoder.h 的实际定义 · 双向 1:1）────────────
     def load_aliases(self) -> None:
-        raw = self.read(ADDR_DECODER)
+        raw = self.read(self.alias_source)
         if raw is None:
-            self.fail("schema", f"别名定义文件不存在：{ADDR_DECODER}")
+            self.fail("schema", f"别名定义文件不存在：{self.alias_source}")
             return
         found: dict[str, str] = {}
         for m in _ALIAS_DEF_RE.finditer(raw):
@@ -506,6 +510,8 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description="地址映射「单一真相」登记表的护栏分析器")
     ap.add_argument("--repo", required=True, help="仓库根目录")
     ap.add_argument("--table-values", default="", help="探针输出（`name=value` 每行一条）")
+    ap.add_argument("--alias-source", default="",
+                    help="别名定义源（默认 = <repo>/include/cpu/riscv/address_decoder.h）")
     ap.add_argument("--list-sites", action="store_true",
                     help="只列站点（**不产出期望值** ⇒ 登记表 MUST NOT 由本模式生成）")
     args = ap.parse_args(argv)
@@ -526,7 +532,10 @@ def main(argv: list[str]) -> int:
             except ValueError:
                 continue
 
-    a = Analyzer(repo, values)
+    alias_source = args.alias_source
+    if alias_source and not pathlib.Path(alias_source).is_absolute():
+        alias_source = str(repo / alias_source)
+    a = Analyzer(repo, values, alias_source)
     if args.list_sites:
         return a.list_sites()
     rc = a.run()
