@@ -4,9 +4,9 @@ priority: P0
 phase: phase-6
 category: axi4
 type: bugfix
-状态: draft
-进度: '**2026-11-30 立项**（架构依据 = ADR-084 **D3** · Accepted）· **metis 第 1 轮已闭**（14 条 finding 全部处置）
-  ⇒ **待用户批准**。硬前置 = 无（本项本身就是 C-B3 的硬前置）。'
+状态: approved
+进度: '**2026-11-30 立项 + 同日批准**（架构依据 = ADR-084 **D3** · Accepted）· metis 第 1 轮已闭（14 条 finding 全部处置）
+  ⇒ **用户 2026-11-30 批准**（口令：批准 C-B1′，然后 builder 建 change 并实施 1 批）。硬前置 = 无。'
 主题: 已知功能缺口清零
 依赖: ADR-084（D3）· ADR-078 D11/D12 · capability `axi4-full-slave-burst`
 来源: ADR-084 审稿（oracle 第 1 轮）挖出的**既有缺陷** —— `TcmAxiSlave.bvalid` 是**组合单拍脉冲**
@@ -23,7 +23,7 @@ roadmap_ref:
 
 **主题**: 已知功能缺口清零
 
-- **Status**: 📝 **draft**（2026-11-30 立项 · metis 第 1 轮已闭 · **待用户批准**）
+- **Status**: ✅ **approved**（2026-11-30 立项 · metis 第 1 轮已闭 · 用户 2026-11-30 批准）
 
 ---
 
