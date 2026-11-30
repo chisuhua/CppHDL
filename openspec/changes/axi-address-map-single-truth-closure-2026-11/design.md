@@ -186,7 +186,7 @@ schema 表说 `derived` 行的**第 5 列「可省 —— 与站点同文」**�
 | **M5** | 把库层表的 `kMmioBase` 改掉（`0x80100000` → `0x80200000`）| **必红** | ✅ **红 242 项**（P1 + P1-b 批量）| **P1**（派生式站点取值随表变、期望值手写未变）|
 | **M6** | 改一个字面量站点（`test_rv32i_core_mmio.cpp` 的 `0x80102004u` → `0x80103004u`）| **必红** | ✅ **红 4 项**（P1 + P3 + R-b×2）| **P1**（字面量站点独有）|
 | **M8** | 让某条**已登记**的站点**不再命中** P2′（`rv32i_soc_top.h` 的一处 `riscv::kGpio.base` → 字面量）| **必红** | ✅ **红 1 项**（R-a②）| **R-a②** |
-| **M7** | 把 `SocCrossbarMap` 的**窗口值改成 ≠ 库层表值** | **编译必红** | ⏳ **C3 批实测**（既有 8 条 `static_assert` ⇒ 不由本护栏判）| 8 条 `static_assert` |
+| **M7** | 把 `SocCrossbarMap` 的**窗口值改成 ≠ 库层表值** | **编译必红** | ✅ **红**（`cmake --build build --target tb_riscv_soc` ⇒ exit 2）⇒ 诊断：`rv32i_soc_top.h:71:47: error: static assertion failed: 窗口 0 MUST 等于库层表 kClint` ⇒ ⇒ **连带**命中 ADR-081 的两个守卫（`axi-window-single-guard` + `axi-window-overlap-guard` —— 因为 `base + 1` 同时破坏了 4 KiB 对齐与「两两不重叠」）| 8 条 `static_assert` |
 
 ⚠️ **M8 是本批的粒度裁决依据**：在 **(文件, 表达式)** 粒度下，M8 **恒绿**（同一文件里该表达式
 还有第二处引用 ⇒ 命中集不变 ⇒ R-a② 不触发）⇒ ⇒ **粒度 MUST 是「逐处引用」**

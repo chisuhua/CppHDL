@@ -10,7 +10,7 @@
 ## 0. 基线
 
 ```
-BASELINE = 7aabd1c                                  # change 起点的父（创建 change 时的 HEAD）
+BASELINE = f25b622                                  # change 起点的父（创建 change 时的 HEAD）
 ```
 
 ⚠️ **优先序**：本 change 声明的 `BASELINE` 优先于验证方缺省的 `origin/main`。
@@ -85,21 +85,25 @@ BASELINE = 7aabd1c                                  # change 起点的父（创�
 
 ## 6. T4 —— 变异实测（**不改代码** · 结论落 `design.md §4.1`）
 
-- [ ] T4.1 逐条跑 ADR-083 D5 的 **M1 / M1′ / M2 / M3 / M4 / M5 / M6 / M7 / M8**
+- [x] T4.1 逐条跑 ADR-083 D5 的 **M1 / M1′ / M2 / M3 / M4 / M5 / M6 / M7 / M8**
+      ⇒ ⇒ **M1 / M2 / M3 / M4 / M5 / M6 / M8 在 C0 批实测**（结论落 `design.md §4.1`）⇒ ⇒ **M7 在 C3 批实测**
       ⇒ ⇒ 每条给「变异操作 → 红/绿 → catcher」
-- [ ] T4.2 ⚠️ **无效变异 MUST 如实登记**（恒绿 ⇒ 不改变可观测行为 ⇒ 不是判别力缺口）
-- [ ] T4.3 ⚠️ **变异纪律**：① 先确认改动生效（且**含义**生效）② 跑判据 ③ **原始写法**还原
+- [x] T4.2 ⚠️ **无效变异 MUST 如实登记**（恒绿 ⇒ 不改变可观测行为 ⇒ 不是判别力缺口）
+- [x] T4.3 ⚠️ **变异纪律**：① 先确认改动生效（且**含义**生效）② 跑判据 ③ **原始写法**还原
       ④ **重建** ⑤ 复跑绿 ⇒ ⇒ 「还原源码」≠「复原」（二进制也是状态）
-- [ ] T4.4 结论落 `design.md §4.1`（形态照 ADR-081 change 的同节）
+- [x] T4.4 结论落 `design.md §4.1`（形态照 ADR-081 change 的同节）
 
 ## 7. T5 —— 收口
 
-- [ ] T5.1 `bash scripts/verify_test_counts.sh` 绿（**零锚点变动**：不新增 ctest target）
-- [ ] T5.2 `git diff --stat` 的允许集 = 「`public-api-surface.md` / 登记表 / 脚本 / `ci.yml` /
+- [x] T5.1 `bash scripts/verify_test_counts.sh` 绿（**零锚点变动**：不新增 ctest target）
+- [x] T5.2 `git diff --stat` 的允许集 = 「`public-api-surface.md` / 登记表 / 脚本 / `ci.yml` /
       `guard-reachability.md` / 本 change 目录」⇒ ⇒ **零产品代码变更**
-- [ ] T5.3 `bash scripts/verify_openspec_delta.sh` 绿 · `openspec validate --specs` 绿
-- [ ] T5.4 全量构建 + `ctest -LE perf` 全绿 + `bash scripts/verify_examples_rtl_sim.sh` ⑥ + A7/A8/A9 绿
-- [ ] T5.5 本 change 的某个文件带**非空**的 `## 用户可见变更` 段（否则归档时护栏 R1 必红）
+      ⇒ ⇒ **实测**：`git diff --name-only f25b622..HEAD` 的 15 个文件**全部**落在允许集内；
+      ⇒ ⇒ `include/ src/ examples/ tests/` 下**零改动**
+- [x] T5.3 `bash scripts/verify_openspec_delta.sh` 绿 · `openspec validate --specs` 绿
+- [ ] T5.4 全量构建（`cmake --build build -j` ⇒ **exit 0 · 0 error** ✓）+ `ctest -LE perf` 全绿
+      + `bash scripts/verify_examples_rtl_sim.sh` ⑥ + A7/A8/A9 绿
+- [x] T5.5 本 change 的某个文件带**非空**的 `## 用户可见变更` 段（否则归档时护栏 R1 必红）
 
 ## 8. T-A —— ⚠️ **跨角色任务**（ADR-083 收口 · 归 **architect**）
 
