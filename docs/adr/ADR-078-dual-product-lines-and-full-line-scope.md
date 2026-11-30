@@ -129,6 +129,12 @@
 
 ### 2.11 **D11** = `AxiDma` 的**数据面**在本批 = **直连 `TcmAxiSlave` → I-TCM**（不经 full 互连）
 
+> ⚠️ **2026-11-30 · 已被 ADR-084「部分取代」**（`docs/adr/ADR-084-d4prime-i-tcm-port-sharing.md`）：
+> **失效** = 本条论证「1 master × 1 slave ⇒ 无需互连 IP」—— 因为 `ba66c70` 让 **I-L1 也有了 AXI 读 master**
+> ⇒ ⇒ 两个 master 争同一从口 ⇒ ⇒ **I-TCM 从口共享形态 = ADR-084 的 D1（B：2:1 单事务串行 mux）**；
+> **保留** = 「**DMA 目标 = I-TCM**」与「**不经 full 互连**」（mux 不是 full 互连）。
+> ⇒ ⇒ 本条其余文本作为**历史论证**保留（只读 D11 的读者**不会**知道自己看到的是旧论证 ⇒ 故此处必须留注记）。
+
 事实 ⑩ ⇒ 1 master × 1 slave **无需互连 IP** ⇒ ⇒ full 互连留到 S4c-3。
 
 ### 2.12 **D12** = `AxiDma` 的**行为测试** MUST 补齐（事实 ⑨ 零判别力）
@@ -302,3 +308,18 @@ MUST NOT 把 `AxiDma` 的任何行为写进 AC**。
 - **实现按其改造**：change `rv32i-full-fetch-bus-2026-11`（b1）· `include/cpu/cache/i_cache_sync.h`（**与本条同批提交**）。
 - **不受影响**：§7.1 与 §7.2 的**其余结论**（11 根读通道 / 无 ID / `i_cache_async.h` 零 diff）与
   §2 的任何决策条目（D1/D2/D3/D4/D8/D11/D13）**全部不变** —— 本条只订正「`ready` 是什么」这一描述。
+
+### 7.4 2026-11-30 · ADR-084（D-4′）—— I-TCM 从口共享形态 = **2:1 单事务串行 mux**（dated 订正 + 部分取代）
+
+- **订正对象**（**实现形态**）：§7.1「I-L1 的 AXI 侧 = full 读通道 11 根（无 ID）」的**上游拓扑前提**
+  —— 原文隐含「I-TCM 从口只被 I-L1 占用」。**前值**：DMA 与 I-L1 的关系未定义（D11 只写 DMA 直连）。
+  **后值**：I-TCM 的 `TcmAxiSlave` 由 **I-L1 读**（AR/R）与 **DMA 写**（AW/W/B）**共 5 通道共享**，
+  中间放一个 **2:1 单事务串行 mux**（grant 持到完成握手；每 burst 切换；fetch 停摆 ≤ 1 burst）。
+- **决策面变化**：仅 **D11 的论证**（见 §2.11 的版本化注记）—— **D1/D2/D3/D4/D8/D10/D13 不变**，
+  D11 的「DMA 目标 = I-TCM」「不经 full 互连」**保留**。
+- **端口面**：§7.1 的「11 根 · 无 ID」**逐字不变**（B 路径不引入 ID）。
+- **硬前置**（ADR-084 D3）：`TcmAxiSlave` 的 `bvalid` MUST 保持到 `bready`（现状是单拍脉冲 ⇒ 与
+  `AxiDma.bready` 晚一拍组合 = **写死锁**）；并扩展 `openspec/specs/axi-slave-conformance/spec.md`
+  覆盖 full `TcmAxiSlave`。
+- **载体**：`docs/adr/ADR-084-d4prime-i-tcm-port-sharing.md`（Accepted · 审稿
+  `.rddf/reviews/ADR-084-d4prime-i-tcm-port-sharing.md`）。

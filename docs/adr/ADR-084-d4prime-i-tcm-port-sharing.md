@@ -1,13 +1,12 @@
-# ADR-084 —— D-4′：取指 master 与 DMA master 的 **I-TCM 从口共享形态**（**草案 · 待用户裁决**）
+# ADR-084 —— D-4′：取指 master 与 DMA master 的 **I-TCM 从口共享形态**（**采纳 B：串行 mux**）
 
-- **Status**: **Draft**（**未决定任何事** —— 本 ADR 只提供 ADR-079 AC-12 的「裁决 + 影响面清单 + 修订工具」**三件套草案**；待用户裁决后才转 Proposed/Accepted）
+- **Status**: **Accepted**（2026-11-30 · **用户裁决 = B**：共口 + 单事务串行 mux）—— **决策面 = D1–D3**（D1 = 走 B · D2 = mux 合同 · D3 = 先修 `TcmAxiSlave` 的 B 保持 + 载体顺序）；**审稿链** = oracle 1 轮（REJECT · 7 项）+ critic 1 轮（APPROVE_WITH_CONDITIONS · 0 BLOCKER）；**轮次流水与 finding 处置见 `.rddf/reviews/ADR-084-d4prime-i-tcm-port-sharing.md`**
 - **Date**: 2026-11-30
 - **Author**: architect 角色（build agent）
 - **Parent**: **ADR-079 的 AC-12 / N5**（D-4′ 三件套）· **ADR-078 的 D11 + D12 + 事实 ⑩⑪** · capability **`rv32i-i-l1-timing`** / **`axi-slave-conformance`**
-- **关联 change**: **未立项**（落地载体 = roadmap 的 **C-B3 / C-B4**；本 ADR 裁决前 **MUST NOT** 实施）
-- **取代关系（**计划** · 裁决后才生效）**: **部分取代 ADR-078 D11** —— 失效范围**随裁决路径参数化**：
-  A/B/C ⇒ 失效「1 master × 1 slave」这一论证；**E ⇒ 同句 `+`「不经 full 互连」一并失效**；
-  四条路径**共同保留** = 「DMA 目标 = I-TCM」（C 除外：C 改的正是这一条 ⇒ 完整取代）
+- **关联 change**: **未立项**（落地载体 = roadmap 的 **C-B3 / C-B4**）⇒ **实施前置** = D3 的「先修 `TcmAxiSlave` 的 B 保持」批
+- **取代关系**: **部分取代 ADR-078 D11** —— **失效** = 「1 master × 1 slave」这一论证（及由其推出的「无需互连 IP」）；
+  **保留** = 「DMA 目标 = I-TCM」**与**「**不经 full 互连**」（B 用一个 2:1 串行 mux，不是 full 互连）
 - **超长自检**: 正文 < 250 行 · 无外置载体（本篇**即**裁决面）
 
 ---
@@ -40,37 +39,55 @@ ADR-078 **D11**：「`AxiDma` 的**数据面** = **直连 `TcmAxiSlave` → I-TC
 | ⑩ | **mini 线不实例化 `ICacheSync`**（I 侧 ITCM 直连）⇒ 端口面变化的回归面只在**测试 + full 线** | `grep ICacheSync examples/riscv-mini/src/rv32i_core_top.h` = 空 |
 | ⑪ | **full 线 SoC 顶层尚未装配** cache/slave（C-B3 才做）⇒ 端口面变化此刻无既有产物基线可破坏 | `examples/riscv-full-soc/src/rv32i_full_soc_top.h` |
 
-### 1.3 为什么现在必须裁
+### 1.3 为什么必须现在定（已于 2026-11-30 裁决）
 
 C-B2（b1）在飞、C-B3（b2 核装配 + 两级顶层）等这一裁：**端口面在 b2 定稿**，之后再改 = 改产物顶层端口表 +
 双后端 parity + 层次化 R8 基线 ⇒ ⇒ 越晚越贵。且事实 ⑨ 意味着**必须先修 slave 才谈得上 D11 的任何形态**。
 
 ---
 
-## 2. 候选路径（**待裁决 · 本 ADR 不选**）
+## 2. 决策（D1–D3）
 
-| # | 路径 | 机制 | I-L1 端口面 | 真实并发度 | 结论（**供裁决参考，非已决**）|
+> **D1 = 采纳 B**（共口 + 单事务串行 mux）· **D2 = mux 合同**（§2.2）· **D3 = 先修 `TcmAxiSlave` 的 B 保持**（硬前置批，§2.3）。
+> 裁决记录：用户 2026-11-30 —— Q0 = 写目标 I-TCM / 源在外部 · Q1 = 是 · Q2 = 不需要并发（接受先修 slave）· Q3 = 每 burst · 停摆 ≤ 1 burst · Q4 = 接受。
+
+### 2.1 候选路径与裁决
+
+| # | 路径 | 机制 | I-L1 端口面 | 真实并发度 | 裁决 |
 |---|---|---|---|---|---|
-| **A** | 共口 + **ID 路由** | 2:1 mux，按 `ar_id` / `rid` 路由 | **11 → 13** | ❌ **仍串行**（事实 ⑤：slave 单 outstanding）⇒ A = 「B + 2 根端口 + 一段无路由对象的 ID 逻辑」 | **不推荐**（除非**同批**把 slave 升级为多 outstanding —— 那是另一个量级的改动）|
-| **B** | 共口 + **单事务串行 mux** | 2:1 mux，grant 持到**完成握手** | **11 不变** | = slave 固有串行度（不多也不少） | **推荐** |
-| **C** | **不共口** | DMA 不写 I-TCM（改 D-TCM / 外部 RAM） | 11 不变 | 各有其口 | 仅在 **Q1 = 否** 时成立（改 boot 装载路径 + 地址映射）|
+| **A** | 共口 + **ID 路由** | 2:1 mux，按 `ar_id` / `rid` 路由 | **11 → 13** | ❌ **仍串行**（事实 ⑤：slave 单 outstanding）⇒ A = 「B + 2 根端口 + 一段无路由对象的 ID 逻辑」 | ❌ **未采纳**（Q2 = 不需要并发 ⇒ 无收益；除非同批升级 slave 为多 outstanding —— 另一个量级）|
+| **B** | 共口 + **单事务串行 mux** | 2:1 mux，grant 持到**完成握手** | **11 不变** | = slave 固有串行度 | ✅ **采纳（D1）** |
+| **C** | **不共口** | DMA 不写 I-TCM（改 D-TCM / 外部 RAM） | 11 不变 | 各有其口 | ❌ **未采纳**（Q1 = 是 ⇒ 需改 boot 装载路径 + 地址映射）|
 | **D** | **TCM 双从口 / 双实例** | 给 I-TCM 两个 AXI 从口 | 11 不变 | 真并发 | ❌ **排除**：双实例 = 两份内存（语义错误）；真双口要改 `ch_mem`（无多口 API）+ 全部 TCM 消费者 |
-| **E** | **复用 `AxiInterconnect4x4`**（⚠️ **可行性待实测**）| 两 master 映射到同一 slave、其余端口 tie-off | 11 不变 | = slave 固有串行度 | **与 B 并列的候选**：语义同 B，但有**既有 23 对双后端测试**背书；代价 = 面积 + tie-off + 层次化 module 集变化；⚠️ 复用**走 full 互连** ⇒ 取代范围须连同「不经 full 互连」一起失效（见元数据）|
+| **E** | **复用 `AxiInterconnect4x4`**（⚠️ 可行性未实测）| 两 master 映射到同一 slave、其余端口 tie-off | 11 不变 | = slave 固有串行度 | ❌ **未采纳**（B 已满足 Q1–Q3 且不引入 full 互连；E 会连「不经 full 互连」一并失效 ⇒ 取代面更大）|
 
-### 2.1 为什么 B（或 E）是推荐 —— 以及 A 为什么不是
+### 2.2 D1 的论证 —— 以及 A / C / E 为什么不采纳
 
 1. **功能充分**：D-4′ 的目的 = 「DMA 装镜像进 I-TCM ⇒ 核启动」⇒ 该流程**天然串行**。
 2. **事实 ⑤ 决定了 A 没有收益**：slave 单 outstanding ⇒ ID 不会带来第二笔并行；只在「mux 层少等一次 grant 切换」。
 3. **0 端口面变化**（B/E）⇒ 不动 `ICacheSync` 的公开面、不动 parity、不动未来 R8 基线。
 4. ⚠️ **B 引入一条新的时序不变量**（「同一时刻至多一个 master 有 outstanding」）
    ⇒ MUST 有探针 + 变异（§6 V2/V6），否则「串行被静默破坏」不可观测。
+5. **A**：Q2 = 不需要并发 ⇒ ID 无收益（且事实 ⑤ 让它在内存侧无路由对象）；
+   **C**：Q1 = 是 ⇒ 改 boot 装载路径与地址映射，代价更大；
+   **E**：语义与 B 相同但引入 full 互连 ⇒ 让「不经 full 互连」这条**已签批**的保留项失效，取代面更大。
 
-**mux 合同（裁决为 B/E 后 MUST 写进 design）**：
+### 2.3 D2 = mux 合同（MUST 写进 design）
+
+
 - **grant 区间** = 从**首个有效握手**持到**完成握手**：读 = `r_valid & r_ready & r_last`；写 = `bvalid & bready`。
   ⚠️ **MUST NOT 用 `w_last` 当代替完成条件**（会丢 B 响应，且正好踩中事实 ⑧）。
 - **未授予侧的 `*_valid` / `*_ready` MUST 双向 mask** ⇒ 否则共享 ready 会造成**双 master 幻影握手**。
 - **`rst_n` 与下游 slave 同窗口复位**（互连层规范：未接线 = 永久复位）。
-- **仲裁粒度 + 饥饿上界 MUST 显式写**（见 Q3）：仓内**无总线超时/watchdog** ⇒ 不能靠超时兜底。
+- **仲裁粒度 + 饥饿上界 MUST 显式写**：**裁决 = 每 burst 切换**（Q3）· fetch 的**停摆上界 ≤ 1 burst**；
+  ⚠️ 仓内**无总线超时/watchdog** ⇒ 上界 MUST 由设计（burst 长度）保证，不能靠超时兜底。
+
+### 2.4 D3 = 硬前置批（**先修 `TcmAxiSlave` 的 B 保持**）
+
+**理由**（事实 ⑧⑨）：`bvalid` 单拍脉冲 + `AxiDma.bready` 晚一拍 ⇒ **任何**「DMA 写 I-TCM」路径都**死锁**。
+⇒ ⇒ **顺序 MUST 是**：① 修 `bvalid` 保持到 `bready` + 补 `axi-slave-conformance` 的 full-slave Requirement
++ 让 `tests/test_tcm_axi_slave.cpp` 在「`bready` 延迟 1–2 拍」下设防（修复前**必红**，V7）
+⇒ ② 再做 mux 与 SoC 装配。
 
 ---
 
@@ -84,12 +101,12 @@ C-B2（b1）在飞、C-B3（b2 核装配 + 两级顶层）等这一裁：**端�
 | `tests/test_tcm_axi_slave.cpp` | 现 `bready` 恒 1（`:146`）**掩盖**事实 ⑧ ⇒ MUST 加「`bready` 延迟 1–2 拍」的用例 |
 | `d_cache_sync.h:314` | `b_ready <<= true` 也是掩盖项 ⇒ 至少登记为已知前提 |
 | `include/axi4/peripherals/axi_dma.h` | `bready = is_wr_resp` 与 slave 的 B 保持时序 MUST **同批验证**（否则 ADR-078 **D12** 的行为测试写不出来）|
-| `docs/adr/ADR-078` | **§2.11 D11** 加**版本化注记** + **§7.4 dated 订正**（见 §4）|
+| `docs/adr/ADR-078` | **§2.11 D11** 加**版本化注记** + **§7.4 dated 订正**（**2026-11-30 已执行**，见 §4）|
 | `docs/adr/ADR-079` | AC-12 / N5 的**闭环载体**（§7.x dated addendum）|
 | `openspec/specs/axi-slave-conformance/spec.md` | 现只有 **Lite slave** 的「写响应 MUST 保持到 BREADY」（`:147`）⇒ ⇒ 需**扩展/新增**覆盖 **full `TcmAxiSlave`** 的同一要求（缺这条 delta ⇒ Q4 的修复无 spec 载体）|
 | `.rddf/checks/public-api-surface.md` + `docs/CHANGELOG.md` | 若 A：`ICacheSync` 的 **+2 公开端口** = 公开面变更，MUST 登记 |
 
-**按路径的差异**：
+**按路径的差异**（⚠️ **已采纳 B** ⇒ 实施只需 B 列 + 共性必修；A/C/E 列保留作**未采纳记录**，供日后重开时不必重新推导）：
 
 | 文件 / 载体 | A（ID）| B（串行 mux）| E（复用 4×4）| C（不共口）|
 |---|---|---|---|---|
@@ -114,38 +131,36 @@ C-B2（b1）在飞、C-B3（b2 核装配 + 两级顶层）等这一裁：**端�
 
 ---
 
-## 4. 修订工具选择（AC-12 第三件）
+## 4. 修订工具（AC-12 第三件 · **2026-11-30 已执行**）
 
-⚠️ **`AxiInterconnect4x4` 是否真能 tie-off 成 1-slave** 需实施前实测（`Map` 模板的 slave 数）；本表只写**契约形态**。
-
-- **D11 = 决策** ⇒ **MUST 走「部分取代」**，照 **ADR-071 v1.3 的先例**（`ADR-071:13` + `:90`）：两处都留注记，缺一不可。
-  1. 本 ADR 转 `Accepted` 时，头部写
-     `取代关系: 部分取代 ADR-078 D11（失效 = 「1 master × 1 slave」这一论证 [+ 若选 E ⇒ 连「不经 full 互连」一并失效]；保留 = 「DMA 目标 = I-TCM」；⚠️ 若选 C ⇒ 完整取代，不是部分取代）`；
-  2. **ADR-078 §2.11 D11 处**加一行**版本化注记**指向 ADR-084。
-     ⚠️ 只在**新 ADR** 里写「我取代它」**不算**——`grep D11` 会继续命中旧决策文本 ⇒ ⇒ 判据见 §6 V3。
-- **§7.1 = 实现形态** ⇒ 在 ADR-078 加 **`§7.4 dated 订正`**（照 §7.2 / §7.3 形态：日期 + 前值 + 后值），**不触** §2 决策文本。
-- **ADR-079 AC-12 / N5** ⇒ 在 ADR-079 加 §7.x dated addendum 记「三件套已闭」。
-- ⚠️ **不需要另立 ADR-085**（并列载体 = 载体分裂）。
+- **D11 = 决策** ⇒ 走「部分取代」（照 **ADR-071 v1.3 先例** `:13` + `:90`，两处都留注记）：
+  ① 本 ADR 头部已写 `取代关系: 部分取代 ADR-078 D11`（失效 = 「1 master × 1 slave」论证；保留 = 「DMA 目标 = I-TCM」+「不经 full 互连」）；
+  ② **ADR-078 §2.11 D11 处已加版本化注记**指向本篇。
+  ⚠️ 只在**新 ADR** 里写「我取代它」**不算**——`grep D11` 会继续命中旧决策文本 ⇒ ⇒ 判据 = §6 V3。
+- **§7.1 = 实现形态** ⇒ 已在 ADR-078 加 **`§7.4 dated 订正`**（日期 + 前值 + 后值），**未触** §2 决策文本。
+- **ADR-079 AC-12 / N5** ⇒ 已在 ADR-079 加 **`§7.2` dated addendum** 记「三件套已闭」。
+- ⚠️ **未另立 ADR-085**（并列载体 = 载体分裂）。
+- **E 的 tie-off 可行性**随「未采纳」作废（不再需要实测）。
 
 ---
 
-## 5. 裁决项清单（**按依赖顺序**，Q0 未答则 Q1–Q3 不成立）
+## 5. 裁决记录（2026-11-30 · 用户）
 
 | # | 问题 | 影响 |
 |---|---|---|
-| **Q0** | **DMA 的源与目标分别是谁**？（D11 只写目标 = I-TCM；**源**是否也在 I-TCM？）| mux 的通道账：fetch **必占** AR/R（2）· DMA 写 I-TCM 占 AW/W/B（3）⇒ **共 5 通道**；若 DMA **也从** I-TCM 读 ⇒ 再加 AR/R ⇒ **7 通道**（端口/tie-off/仲裁都要重估）。是 Q1–Q4 的前提 |
-| **Q1** | **I-TCM 是否必须由 DMA 写入**（boot 镜像装载）？ | 否 ⇒ **C** 变可行且最省；是 ⇒ 只剩 A / B / E |
-| **Q2** | fetch 与 DMA **是否需要并发**（稳态同时有 outstanding）？ | 需要 ⇒ **必须先升级 `TcmAxiSlave` 为多 outstanding**（事实 ⑤）⇒ 那是独立大项；不需要 ⇒ **B / E** |
-| **Q3** | 若 Q2 = 不需要：**仲裁粒度 = 每 burst 还是每 DMA 命令**？**fetch 可接受的最大停摆拍数**？ | 仓内**无总线超时** ⇒ 停摆上界 MUST 由设计给出（整幅镜像装载 = 4 GiB 级上限，**不可接受**；每 burst ≤ 16 beats 才可判）|
-| **Q4** | 是否接受「**先修 `TcmAxiSlave` 的 B 保持**」作为本项的前置批（事实 ⑧⑨）？ | 修法 = `bvalid` 保持到 `bready` ⇒ 触 `axi-slave-conformance` capability + 其测试 |
+| **Q0** | **DMA 的源与目标分别是谁**？（D11 只写目标 = I-TCM；**源**是否也在 I-TCM？）| **裁决 = 写目标 I-TCM · 源在外部** ⇒ mux = **5 通道**（fetch AR/R + DMA AW/W/B）|
+| **Q1** | **I-TCM 是否必须由 DMA 写入**（boot 镜像装载）？ | **裁决 = 是** ⇒ C 不可行 |
+| **Q2** | fetch 与 DMA **是否需要并发**（稳态同时有 outstanding）？ | **裁决 = 不需要** ⇒ B（ID 路径对内存侧无收益）|
+| **Q3** | **仲裁粒度 = 每 burst 还是每 DMA 命令**？**fetch 可接受的最大停摆拍数**？ | **裁决 = 每 burst 切换 · 停摆 ≤ 1 burst**（→ D2 合同）；仓内无总线超时 ⇒ 上界靠 burst 长度保证 |
+| **Q4** | 是否接受「**先修 `TcmAxiSlave` 的 B 保持**」作为本项的前置批（事实 ⑧⑨）？ | **裁决 = 接受** ⇒ 升级为 **D3**（§2.4 的强制顺序）|
 
-⇒ ⇒ **我的推荐**：Q0 = 写目标 I-TCM / 源在外部；Q1 = 是；Q2 = 不需要（并接受 **先修 slave**）；Q3 = 每 burst、停摆 ≤ 1 burst；Q4 = 接受 ⇒ **B（或 E）**。
+⇒ ⇒ **结论**：四项全部按上述裁决记录落定 ⇒ **D1 = B**。（本条为**裁决记录**，不再是「推荐」。）
 
 ---
 
 ## 6. Verification（**裁决后**落地的前瞻判据）
 
-- [ ] **V1（端口面）**：`ICacheSync` AXI 面根数 = **11**（B/E/C）或 **13**（A）；`i_cache_prefetch.h` 转发面一致。
+- [ ] **V1（端口面 · 采纳 B）**：`ICacheSync` AXI 面根数 MUST 仍为 **11**；`i_cache_prefetch.h` 转发面不变（**零 diff**）。
 - [ ] **V2（串行不变量 · B/E）**：同一拍**至多一个** master 有 outstanding；**未授予侧的 `*_valid` MUST 被 mask 成 0**
       （否则共享 ready ⇒ 双 master 幻影握手）⇒ 探针 MUST 用**寄存器驱动**（TB 直驱受仿真时序陷阱 T2 限制）。
 - [ ] **V3（D11 有可见取代注记）**：`grep -n 'ADR-084' docs/adr/ADR-078-*.md` MUST 命中 **§2.11 D11 处**那一行
@@ -162,11 +177,11 @@ C-B2（b1）在飞、C-B3（b2 核装配 + 两级顶层）等这一裁：**端�
 
 ---
 
-## 7. 未决项与边界（**如实登记**）
+## 7. 已决项与边界（**如实登记**）
 
-1. ⚠️ **本 ADR = Draft**：**未裁决、未实施**；据此开工 = 越权。
+1. ✅ **本 ADR 已于 2026-11-30 裁决（D1 = B）** ⇒ 实施可开工，**但 MUST 按 D3 的顺序**（先修 slave 的 B 保持）。
 2. ⚠️ **事实 ⑨ 的推论**：ADR-078 D11 描述的路径**从未跑通** ⇒ ⇒ 「D11 已定所以只差接线」是**错的**；
-   真正的第一批是 **`TcmAxiSlave` 的 B 保持修复 + 其行为测试**（与 D12 同精神）。
-3. **E 路径的可行性未实测**：`AxiInterconnect4x4` 的 `Map` 是否能表达「2 master → 1 slave」需在决策后实测；
-   不成立则 E 退化为 B。
+   第一批 = **`TcmAxiSlave` 的 B 保持修复 + 其行为测试**（D3 · 与 D12 同精神）。
+3. **E 未采纳 ⇒ 无待实测项**（原「E 的可行性」随裁决作废；如实登记以免后人重开时误以为未评估）。
 4. **事实 ⑩ 的代价**：mini 线不覆盖本次改动 ⇒ 判别力 MUST 由 V2 / V6 / V7 / V8 的探针承担，不能靠 mini 回归绿自证。
+5. **D3 的载体**：B 保持修复触 `openspec/specs/axi-slave-conformance/spec.md`（现只有 **Lite slave** 的 BREADY 保持 Requirement）⇒ MUST 扩展/新增覆盖 full `TcmAxiSlave`。

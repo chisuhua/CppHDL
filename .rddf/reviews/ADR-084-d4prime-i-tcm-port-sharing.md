@@ -59,3 +59,28 @@ oracle 的建议中「必须先修 `TcmAxiSlave` 才谈 D11 任何形态」已�
 | 待用户裁决 | **Q0 → Q1 → Q2 → Q3 → Q4**（§5；Q0 未答则 Q1–Q4 不成立）|
 | 裁决后 | 转 `Proposed`/`Accepted` 并按 §4 写 D11 部分取代（ADR-078 §2.11 注记 + §7.4 dated）+ ADR-079 §7.x addendum |
 | 尚未实测的两条（如实登记） | ① **E 的可行性**（`AxiInterconnect4x4` 的 `Map` 能否表达 2 master → 1 slave）② fact ⑦ 的真实故障形态（critic 的复核建议：W burst 中撤销 `awvalid` 后启 AR，逐拍核写入完整性）|
+
+---
+
+## 4. 裁决（2026-11-30 · 用户）与收口
+
+| 项 | 裁决 |
+|---|---|
+| **Q0** DMA 源/目标 | 目标 = I-TCM · **源在外部** ⇒ mux = 5 通道（fetch AR/R + DMA AW/W/B）|
+| **Q1** 是否必须 DMA 写 I-TCM | **是** ⇒ C 不可行 |
+| **Q2** 是否需要并发 | **不需要** ⇒ B（ID 路径对内存侧无收益）|
+| **Q3** 仲裁粒度 / 停摆上界 | **每 burst 切换 · fetch 停摆 ≤ 1 burst**（仓内无总线超时 ⇒ 靠 burst 长度保证）|
+| **Q4** 是否接受先修 slave | **接受** ⇒ 升级为 **D3 硬前置批** |
+| **结论** | **D1 = B（共口 + 2:1 单事务串行 mux）** |
+
+**收口动作（architect · 已执行）**：
+1. `ADR-084` 转 **Accepted**（决策面 D1–D3；A/C/E 标「未采纳」并留理由；Q0–Q4 转「裁决记录」）。
+2. `ADR-078 §2.11 D11` 处加**版本化注记**（部分取代：失效 = 「1 master × 1 slave」论证；保留 = 「DMA 目标 = I-TCM」+「不经 full 互连」）。
+3. `ADR-078 §7.4` 新增 **dated 订正**（实现形态；不改 §2 决策文本）。
+4. `ADR-079 §7.2` 新增 **dated addendum**：AC-12 / N5 **闭环**（并登记「端口面仍 11 根」）。
+5. ADR-084 §4 改写为「已执行」，并删去「E 的 tie-off 可行性待实测」（随未采纳作废）。
+
+**残余（跨角色）**：
+- **planner**：roadmap 的 C-B1 状态回填（未裁 → **已裁 = B**）+ C-B3/C-B4 的前置更新；
+  另需为 **D3（`TcmAxiSlave` B 保持修复 + `axi-slave-conformance` spec 扩展）** 立项（它现在是 C-B3 的**硬前置**）。
+- **builder**：实施按 **D3 → mux/装配** 顺序；V1–V8 的判据在 change 内落实。

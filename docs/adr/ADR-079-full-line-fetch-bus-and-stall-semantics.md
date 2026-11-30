@@ -271,3 +271,14 @@ ADR-078 的 D3/D14 已把「**怎么改**」裁死（fork 独立取指变体 · 
   ⚠️ **dated 订正（2026-11-29 · rev.4）**：该「快照口径」的不变量**归 `ADR-080` D6**（同一份 `cpu-cache-subsystem` Requirement 的**唯一**编辑面）⇒ ⇒ 本 ADR 的 **D4** 只保留「**outstanding 期间保持 `addr` 不变**」（ε 下仍成立：PC 在 outstanding 窗内冻结）⇒ ⇒ **两篇 MUST NOT 各写一版同一 Requirement**。
 - **AC-5 ⑤ 的可执行形态**（**禁**用 TB 直接驱动 `addr` —— 受 T2 限制 ⇒ 恒绿）：(a) **寄存器驱动 `addr`**（或装配 `IfStage → ICacheSync`）· (b) **差分双跑**（合规者退休序列 == 手推；变异者 MUST 退休出**上一条 line 的字**）· (c) **不变量检查**（`index(addr_d1) == index(addr)` ∧ `data == word(line(addr_d1), lane(addr))`）。
 - **探针的载体**：**探针路径**属过程日志 ⇒ 已外移到 `.rddf/reviews/ADR-079-full-line-fetch-bus-and-stall-semantics.md` §5（两次探针为何结论相反、逐拍表与被推翻判断的清单）；本节保留的「实测 / 被推翻 / 根因」三段是**决策依据**（不是流水）⇒ ⇒ **MUST** 在 b1 落成正式用例 + 投毒（还原 T2 读数形态 ⇒ 必红）。
+
+### 7.2 2026-11-30 · D-4′ 已裁（ADR-084 = B）⇒ **AC-12 / N5 闭环**
+
+- **裁决**：**共口 + 2:1 单事务串行 mux**（I-L1 读 AR/R + DMA 写 AW/W/B · 5 通道 · 每 burst 切换 ·
+  fetch 停摆 ≤ 1 burst）· 用户 2026-11-30 拍板。
+- **AC-12 三件套的落点**：① 裁决 = ADR-084 D1；② 影响面清单 = ADR-084 §3（18 类载体）；③ 修订工具 =
+  ADR-084 §4 —— **ADR-078 §2.11 D11 已加版本化注记**（部分取代）+ **§7.4 dated 订正**已落。
+- **N5 的处置**：本条（§7.1 / 140 行）「共口 ⇒ I-L1 端口面 11 → 13」的**条件分支不成立**
+  （Q2 = 不需要并发 ⇒ 无 ID）⇒ ⇒ **端口面仍 11 根**。
+- ⚠️ **新发现的硬前置**（归 ADR-084 D3，不属本条决策面）：`TcmAxiSlave.bvalid` 单拍脉冲 ⇒
+  DMA 写会**死锁** ⇒ MUST 先修（含 `axi-slave-conformance` 的 full-slave Requirement）。
