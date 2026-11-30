@@ -1,3 +1,15 @@
+## 2026-11-30 — `TcmAxiSlave` 的写响应**保持到 `bready`**（修 DMA 写死锁）
+
+change `axi-tcm-slave-b-response-hold-2026-11`（ADR-084 **D3** · Accepted）。
+
+- `include/axi4/tcm_axi_slave.h`：`bvalid` 由**组合单拍脉冲**改为 **`b_valid` 寄存器保持到 `bready`**
+  （置 1 优先于清 0）⇒ ⇒ 合规 master（`AxiDma` 的 `bready` 在 `w_last` 之后一拍才拉高）**不再死锁**。
+- `aw_ready` 增加 **`!b_valid`** 门控 ⇒ 写方向**单 outstanding 跨 B 握手**（否则新 AW 会插进未取走的 B
+  ⇒ 响应丢失 / `bid` 中途变化）。
+- **端口面零变化**；读侧零改动；`DCacheSync`（恒 `bready=1`）语义不变（B 相位后移 1 拍）。
+- spec：capability `axi4-full-slave-burst` **ADDED**「`TcmAxiSlave` MUST 遵守同一相位分离与响应保持形态」。
+- 新护栏 `scripts/verify_tcm_axi_slave_bvalid.sh`（组合 `bvalid` / 缺保持寄存器 / 缺 `aw_ready` 门控 ⇒ 红）。
+
 ## 2026-11-30 — AXI 互连窗口表**两两不重叠**（编译期拒收）
 
 change `axi-interconnect-window-overlap-guard-2026-11`（ADR-081 · Accepted rev.4）。

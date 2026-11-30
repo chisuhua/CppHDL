@@ -189,7 +189,12 @@ set_tests_properties(test_rv32i_soc_dual_parity PROPERTIES
     LABELS "base;verilator_e2e"
     RESOURCE_LOCK "verilator_backend"
     ENVIRONMENT "${_soc_vl_path_env}"
-    TIMEOUT 600
+    # ⚠️ 600 → 900（2026-11-30 · change `axi-tcm-slave-b-response-hold-2026-11`）：
+    #    实测**暖缓存** 388 s（改前 344 s —— 每笔写多 1 拍，D 路径 B 保持的代价）；
+    #    **冷缓存** +~108 s Verilator 编译 ⇒ 实测 496 s，已逼平 600 s 上限
+    #    （同目录的 `test_rv32i_hier_rtl` 本就是 900）。
+    #    ⚠️ 这只是**时限**，判据（60311 断言 / 18 用例）不变 —— 不是放宽判据。
+    TIMEOUT 900
 )
 
 # === RV32I **层次化产物交付物**（诉求 ④ · ADR-070 D1/D2 · R21-C）===

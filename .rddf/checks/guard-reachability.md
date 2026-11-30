@@ -49,7 +49,6 @@ evidence: probe:scripts/verify_guard_reachability.sh
 ── R0：必需文件齐备（fail-closed）
   [0;32m✅ R0 派生器 + CI 配置 + 登记表 齐备[0m
 | 脚本 | 调用入口 | 排除类型 | 最近一次 executed+绿 |
-|---|---|---|---|
 | `run_all_ported_tests.sh` | `examples-runtime:Run examples runtime guard` | `none` | — |
 | `scripts/run_all_samples.sh` | `samples-regression:Run samples regression guard` | `none` | — |
 | `scripts/verify_address_map_single_truth.sh` | `build-and-test:Verify address map single truth (registry guard)`, `build-and-test:Verify address map single truth (self-test)` | `none` | — |
@@ -109,6 +108,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_rv32i_official_rtl.sh` | `pr-verilator-fast:Verify official riscv-tests on RTL products (subset)`, `nightly-verilator:Verify official riscv-tests on RTL products (full)` | `gate-event-only` | — |
 | `scripts/verify_stream_domain_closure.sh` | `build-and-test:Verify stream domain closure checklist`, `build-and-test:Verify stream domain closure checklist (self-test)` | `none` | — |
 | `scripts/verify_stream_ready_ownership.sh` | `build-and-test:Verify stream ready ownership`, `build-and-test:Verify stream ready ownership (self-test)` | `none` | — |
+| `scripts/verify_tcm_axi_slave_bvalid.sh` | `build-and-test:Verify TcmAxiSlave B-response hold (AXI4 guard)`, `build-and-test:Verify TcmAxiSlave B-response hold (self-test)` | `none` | — |
 | `scripts/verify_test_counts.sh` | `build-and-test:Verify AGENTS.md test counts`, `pr-verilator-fast:Verify AGENTS.md test counts` | `none` | — |
 | `scripts/verify_verif_migration_state.sh` | `build-and-test:Verify verif migration state (R13 closure probe)`, `build-and-test:Verify verif migration state (self-test)` | `none` | — |
 | `scripts/verify_verilator_pch.sh` | `pr-verilator-fast:Verify verilator PCH toolchain (split-capable models)`, `pr-verilator-fast:Verify verilator PCH toolchain (self-test)` | `gate-event-only` | — |

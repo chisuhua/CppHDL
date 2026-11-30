@@ -145,9 +145,14 @@ public:
         ch_reg<ch_bool>     w_active{false, "w_active"};
         ch_reg<ch_uint<ADDR_WIDTH>> w_addr{0_d, "w_addr"};
         ch_reg<ch_uint<ID_WIDTH>> w_id_reg{0_d, "w_id_reg"};
+        // ⚠️ 写响应保持（AXI4 要求 `bvalid` 保持到 `bready` 握手；组合脉冲会被合规 master 等死）
+        //    置位 = 最后一拍 W **被接受**；清除 = 已握手；**置 1 优先于清 0**。
+        ch_reg<ch_bool>     b_valid{false, "b_valid"};
 
         ch_bool aw_fire = io().aw_valid & io().aw_ready;
-        io().aw_ready <<= !r_active & !w_active;
+        // ⚠️ `!b_valid` 门控 = 写方向**跨 B 握手**的单 outstanding：
+        //    否则旧 B 未被取走时新 AW 会进来 ⇒ 两笔写共用 B 通道（响应丢失 + `bid` 中途变化）。
+        io().aw_ready <<= !r_active & !w_active & !b_valid;
 
         ch_bool w_fire = io().w_valid & io().w_ready;
         io().w_ready <<= w_active;
@@ -157,6 +162,11 @@ public:
         w_addr->next = select(aw_fire, io().aw_addr,
                               select(w_fire, w_addr + ch_uint<ADDR_WIDTH>(4_d), w_addr));
         w_id_reg->next = select(aw_fire, io().aw_id, w_id_reg);
+
+        ch_bool b_handshake = b_valid & io().bready;
+        ch_bool b_set       = w_active & w_fire & io().w_last;
+        b_valid->next = select(b_set, ch_bool(true),
+                               select(b_handshake, ch_bool(false), b_valid));
 
         // TCM 写（每 beat 一次；与读互斥 ⇒ 读优先）
         auto tcm_wr_valid = w_active & w_fire & !r_active;
@@ -173,9 +183,9 @@ public:
         io().tcm_strbe <<= io().w_strb;
 
         // =====================================================================
-        // B 通道
+        // B 通道：`bvalid` **保持到 `bready` 握手**（见上方 `b_valid` 寄存器）
         // =====================================================================
-        io().bvalid <<= w_active & w_fire & io().w_last;
+        io().bvalid <<= b_valid;
         io().bresp  <<= ch_uint<2>(0_d);   // OKAY
         io().bid    <<= w_id_reg;
     }

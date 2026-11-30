@@ -761,6 +761,29 @@ jobs:
       shell: bash
       run: scripts/verify_address_map_single_truth.sh --self-test
 
+    - name: Verify TcmAxiSlave B-response hold (AXI4 guard)
+      # Contract: capability `axi4-full-slave-burst` (the `TcmAxiSlave`
+      # applicability Requirement) + `include/axi4/AGENTS.md` ANTI-PATTERNS
+      # + ADR-084 D3.
+      # A combinational `bvalid` pulse makes a compliant master (e.g. `AxiDma`,
+      # whose `bready = is_wr_resp` rises one cycle AFTER `w_last`) wait
+      # forever => silent write deadlock. Criteria:
+      #   R1 `io().bvalid` MUST be driven by the `b_valid` register only
+      #   R2 the holding register MUST exist (otherwise deleting `bvalid`
+      #      would satisfy R1)
+      #   R3 `aw_ready` MUST carry the `!b_valid` gate (write-direction
+      #      single-outstanding ACROSS the B handshake; without it a new AW
+      #      slips in before the old B is taken => lost response / `bid` churn)
+      shell: bash
+      run: scripts/verify_tcm_axi_slave_bvalid.sh
+
+    - name: Verify TcmAxiSlave B-response hold (self-test)
+      # Three poisons (combinational bvalid / deleted holding register /
+      # aw_ready without the gate) => each MUST turn the guard RED; the
+      # unpoisoned baseline MUST be green.
+      shell: bash
+      run: scripts/verify_tcm_axi_slave_bvalid.sh --self-test
+
     - name: Verify public API removal visibility (issue #28)
       # The Zero-Debt rule "zero consumers => delete immediately" has a
       # REPO-LOCAL evidence source (a grep) => it is structurally blind to

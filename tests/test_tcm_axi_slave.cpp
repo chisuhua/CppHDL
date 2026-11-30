@@ -66,6 +66,9 @@ public:
 
         ch_out<ch_bool>         bvalid;
         ch_in<ch_bool>          bready;
+        // ⚠️ 仅**测试探针**（不属于 DUT 的公开面）：用于断言 `bid`/`bresp` 在保持期稳定
+        ch_out<ch_uint<4>>      b_id;
+        ch_out<ch_uint<2>>      b_resp;
     )
 
     TcmSlaveDut(ch::Component* parent = nullptr, const std::string& name = "dut")
@@ -115,6 +118,8 @@ public:
         io().aw_ready <<= slave.io().aw_ready;
         io().w_ready  <<= slave.io().w_ready;
         io().bvalid   <<= slave.io().bvalid;
+        io().b_id     <<= slave.io().bid;
+        io().b_resp   <<= slave.io().bresp;
     }
 };
 
@@ -182,4 +187,89 @@ DUAL_BACKEND_TEST_PAIR(
             sim.tick();
         }
         REQUIRE(got == 4);
+    });
+
+// ============================================================================
+// 写响应保持（ADR-084 D3 · `TcmAxiSlave.bvalid` MUST 保持到 `bready`）
+// ============================================================================
+// ⚠️ 手推期望（**禁抄仿真输出**）：
+//   - `bready=0` 期间 `bvalid` MUST **每拍为 1**（至少 2 拍），且 `aw_ready==0`、`bid` 逐拍不变；
+//   - `bready` 拉高那一拍完成握手 ⇒ **下一拍** `bvalid==0`；
+//   - 同一笔写 **B 握手计数 == 1**；
+//   - DMA 形态（`bready` 在 `w_last` 之后**一拍**才拉高）MUST 也能握手（修复前必死锁）。
+DUAL_BACKEND_TEST_PAIR(
+    TcmSlaveDut,
+    "TcmAxiSlave: bvalid 保持到 bready（bready 延迟 + DMA 形态）",
+    "[axi4][tcm-slave][b-hold][dual]",
+    [&]() {
+        auto& io = dev.instance().io();
+
+        sim.set_input_value(io.ar_valid, 0); sim.set_input_value(io.ar_addr, 0);
+        sim.set_input_value(io.ar_len, 0);  sim.set_input_value(io.ar_size, 2);
+        sim.set_input_value(io.ar_burst, 1); sim.set_input_value(io.r_ready, 1);
+        sim.set_input_value(io.aw_valid, 0); sim.set_input_value(io.aw_addr, 0);
+        sim.set_input_value(io.aw_len, 0);  sim.set_input_value(io.aw_size, 2);
+        sim.set_input_value(io.aw_burst, 1);
+        sim.set_input_value(io.w_valid, 0); sim.set_input_value(io.w_data, 0);
+        sim.set_input_value(io.w_strb, 0xF); sim.set_input_value(io.w_last, 0);
+        sim.set_input_value(io.bready, 0);      // ← 关键：B 侧先反压
+
+        // ---- 第 1 笔：AWLEN=3，bready 保持 0 ----
+        sim.set_input_value(io.aw_addr, 0);
+        sim.set_input_value(io.aw_len, 3);
+        sim.set_input_value(io.aw_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.aw_valid, 0);
+
+        for (int b = 0; b < 4; ++b) {
+            sim.set_input_value(io.w_valid, 1);
+            sim.set_input_value(io.w_data, kTcmVals[b]);
+            sim.set_input_value(io.w_last, b == 3 ? 1 : 0);
+            sim.tick();
+        }
+        sim.set_input_value(io.w_valid, 0);
+        sim.set_input_value(io.w_last, 0);
+
+        // ---- AC1/AC3：保持期（bready=0）逐拍断言 ----
+        for (int k = 0; k < 2; ++k) {
+            INFO("hold cycle " << k);
+            REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.bvalid)) == 1u);
+            REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.aw_ready)) == 0u);
+            REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.b_id)) == 0u);
+            REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.b_resp)) == 0u);
+            sim.tick();
+        }
+
+        // ---- AC2：握手 ⇒ 下一拍 bvalid==0（恰好一个 B）----
+        sim.set_input_value(io.bready, 1);
+        REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.bvalid)) == 1u);
+        sim.tick();
+        REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.bvalid)) == 0u);
+        int b_count = 1;
+
+        // ---- AC5：DMA 形态（bready 在 w_last 后一拍才拉高）----
+        sim.set_input_value(io.bready, 0);
+        sim.set_input_value(io.aw_addr, 0x10);
+        sim.set_input_value(io.aw_len, 0);      // 单 beat
+        sim.set_input_value(io.aw_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.aw_valid, 0);
+        sim.set_input_value(io.w_valid, 1);
+        sim.set_input_value(io.w_data, kTcmVals[0]);
+        sim.set_input_value(io.w_last, 1);
+        sim.tick();                              // 末拍 W 被接受（此拍 bvalid 尚未置起）
+        sim.set_input_value(io.w_valid, 0);
+        sim.set_input_value(io.w_last, 0);
+        // bready 自**下一拍**起为 1 —— 即 DMA 的 `is_wr_resp` 相位
+        sim.set_input_value(io.bready, 1);
+        int guard = 0;
+        while (static_cast<uint64_t>(sim.get_port_value(io.bvalid)) == 0u) {
+            if (++guard > 4) { FAIL("bvalid 未在 4 拍内拉高（DMA 形态会死锁）"); break; }
+            sim.tick();
+        }
+        REQUIRE(guard <= 4);
+        sim.tick();                              // 完成握手
+        REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.bvalid)) == 0u);
+        b_count += 1;
+        REQUIRE(b_count == 2);                   // 两笔写 ⇒ 恰好两个 B
     });

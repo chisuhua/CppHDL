@@ -478,15 +478,20 @@ bash scripts/rv32i_rtl_sim_env.sh
      **也**带 verilator_e2e 标签 ⇒ ⇒ 标签数**看不见** parity 缩面。
      计数口径 = 「剥注释与字符串后含 `DUAL_BACKEND_TEST_PAIR(` **调用**的
      测试源文件」+ 「hand-crafted 真 dual 白名单（1 个）」。
-     任何增减 MUST 显式更新本行。Do not reformat. -->
+     任何增减 MUST 显式更新本行。Do not reformat.
+-->
 - DUAL_BACKEND_PARITY_TOTAL: riscv-mini=68, riscv-full=0
 <!-- CI anchor: 「**双后端 parity macro 调用数**」= 上一个锚点的**深度**维度。
      ⚠️ 为什么两个锚点都要：只钉「文件数」的话，**从有多个 dual pair 的文件里
      删掉 1 个 pair** ⇒ 该文件仍被计数 ⇒ 护栏**看不见**（实测：变异 M1 恒绿）
      ⇒ ⇒ 深度锚点补上这个盲区。
      计数口径 = 剥注释与字符串后 `DUAL_BACKEND_TEST_PAIR(` 的**调用**总数。
-     任何增减 MUST 显式更新本行。Do not reformat. -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=307, riscv-full=0
+     任何增减 MUST 显式更新本行。Do not reformat.
+     ⚠️ 2026-11-30（change `axi-tcm-slave-b-response-hold-2026-11`）307 → 310：
+     = **本批 +1**（`test_tcm_axi_slave.cpp` 新增「bvalid 保持」双后端用例）
+     + **既有漂移 +2**（本批之前在 HEAD 上 analyzer 已报 309 而锚点是 307 ⇒
+       那 2 条不是本批引入，来源未查；如实登记，避免被误当成「本批涨了 3」）。 -->
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=310, riscv-full=0
 <!-- CI anchor: examples 内测试源文件数的**单一真相**（护栏
      scripts/verify_example_test_wiring.sh 的 C2 与之比对）。
      ⚠️ 它防的是「源文件与其 CMake 声明**一起**被删除」的静默缩面 ——

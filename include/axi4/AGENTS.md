@@ -10,6 +10,7 @@ AXI4 bus protocol (Full/Lite) + 7 peripherals. All header-only, `ch::Component` 
 include/axi4/
 ├── axi4_full.h              # AXI4 Full slave (5 channels, burst)
 ├── axi4_lite_slave.h        # Simplified Lite slave (4-register state machine)
+├── tcm_axi_slave.h         # AXI4 Full slave wrapper over TCM（B 响应保持到 bready · ADR-084 D3）
 ├── axi4_lite_matrix.h       # 2x2 AXI4-Lite crossbar (544 lines)
 ├── axi_interconnect_4x4.h   # 4x4 full AXI crossbar (1094 lines — most complex)
 ├── interconnect_common.h    # 互连层共用契约类型（地址窗口 + 默认映射 + 合法性校验）
@@ -31,6 +32,7 @@ include/axi4/
 |------|------|
 | AXI4-Lite slave（4 寄存器状态机） | `axi4_lite_slave.h` |
 | 5-channel AXI4 slave | `axi4_full.h` |
+| TCM 的 AXI4 Full 从口包装（B 响应**保持到 `bready`** · 写方向单 outstanding **跨 B**） | `tcm_axi_slave.h` |
 | 2x2 crossbar（AXI4-Lite） | `axi4_lite_matrix.h` |
 | 4x4 crossbar (full) | `axi_interconnect_4x4.h` |
 | 互连层共用契约类型（地址窗口 / 默认映射 / 合法性校验） | `interconnect_common.h` |
