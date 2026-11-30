@@ -97,31 +97,43 @@ BASELINE = f25b622                                  # change 起点的父（创�
 
 - [x] T5.1 `bash scripts/verify_test_counts.sh` 绿（**零锚点变动**：不新增 ctest target）
 - [x] T5.2 `git diff --stat` 的允许集 = 「`public-api-surface.md` / 登记表 / 脚本 / `ci.yml` /
-      `guard-reachability.md` / 本 change 目录」⇒ ⇒ **零产品代码变更**
-      ⇒ ⇒ **实测**：`git diff --name-only f25b622..HEAD` 的 15 个文件**全部**落在允许集内；
-      ⇒ ⇒ `include/ src/ examples/ tests/` 下**零改动**
+      `guard-reachability.md` / 本 change 目录」**+ T-A 批的**「`docs/adr/ADR-083-…md` /
+      `.rddf/reviews/ADR-083-…md` / `.rddf/reviews/<本 change>-verify.md`」
+      ⇒ ⇒ **零产品代码变更**
+      ⇒ ⇒ **实测**：`git diff --name-only f25b622..HEAD`（含 T-A 批）的**全部**文件
+      **均**落在上述允许集内 ⇒ ⇒ `include/ src/ examples/ tests/` 下**零改动**
+      （T-A 批只改 ADR 正文形态 + 审稿报告 ⇒ 归 architect，见 §8）
 - [x] T5.3 `bash scripts/verify_openspec_delta.sh` 绿 · `openspec validate --specs` 绿
-- [ ] T5.4 全量构建（`cmake --build build -j` ⇒ **exit 0 · 0 error** ✓）+ `ctest -LE perf` 全绿
-      + `bash scripts/verify_examples_rtl_sim.sh` ⑥ + A7/A8/A9 绿
+- [x] T5.4 全量构建（`cmake --build build -j$(nproc)` ⇒ **exit 0 · 0 error**）+ `ctest -LE perf` 全绿
+      （**276/276 passed** · 2148.37 s · 含 `verilator_e2e` 82 项）+ `bash scripts/verify_examples_rtl_sim.sh` ⑥
+      + A7/A8/A9 绿（`PASS（18 项）` · `tb_riscv_soc: RESULT: checks=16 fails=0`）
+      ⇒ ⇒ 证据流水见 `.rddf/reviews/axi-address-map-single-truth-closure-2026-11-verify.md` §2
 - [x] T5.5 本 change 的某个文件带**非空**的 `## 用户可见变更` 段（否则归档时护栏 R1 必红）
 
 ## 8. T-A —— ⚠️ **跨角色任务**（ADR-083 收口 · 归 **architect**）
 
-> ADR-083 §6.7 强制：其 **change 建立时** MUST 把 ① §1.1 的 14 条事实表 ② D1-a 的登记表 schema 表
+> ADR-083 §6 第 7 条强制：其 **change 建立时** MUST 把 ① §1.1 的 14 条事实表 ② D1-a 的登记表 schema 表
 > ③ P2′ 的符号清单表 ④ 变异表 下沉到**本 change 的 `design.md`** ⇒ ⇒ **ADR-083 只留决策摘要 + 指针**
-> ⇒ ⇒ ADR 正文回到 **≤250 行**（现 403 行）。
+> ⇒ ⇒ ⚠️ 「≤250 行」目标**已由用户 2026-11-30 裁决放弃**（变体 A）⇒ ⇒ ADR 定稿 **402 行**，残余登记为已接受。
 > ⚠️ **本任务归 architect**（已签批 ADR 的正文修订 ⇒ 走 §审查配对 的 **oracle → critic**）；
 > ⚠️ **必须在本 change 归档前完成** ⇒ ⇒ builder 在 T5 之后**停下并交回 architect**。
 
-- [ ] T-A.1 把 ADR-083 的四处可枚举清单替换为**指向本 `design.md` 的指针**
-      （`design.md §2` / `§1.2` / `§1.3` / `§4`）
-- [ ] T-A.2 ADR-083 正文 **≤250 行**；**决策面 D1–D6 不变**（只搬证据与推导，不改结论）
-- [ ] T-A.3 顺带订正 ADR-083 的两处**陈旧引用**（**不改决策**）：
-      ① 主 spec 行号 `:382-387` ⇒ **`:383-388`**（C-A1 归档合并 4 条 ADDED ⇒ 行号 +1）；
+- [x] T-A.1 把 ADR-083 的四处可枚举清单替换为**指向本 `design.md` 的指针**
+      （`design.md §2` / `§1.2` / `§1.3` / `§4`）⇒ ⇒ **已完成**（commit `e6e4ac7`；
+      四张表行内容按行比对一致：facts 15/15 · schema 8/8 · symbols 6/6 · mutation 11/11）
+- [x] T-A.2 **决策面 D1–D6 不变**（只搬证据与推导，不改结论）⇒ ⇒ **已达成**（diff 的 12 个 hunk
+      全落在「表格下沉 / 指针 / 陈旧引用 / 元数据 / §6 第 7 条」）。
+      ⚠️ 「ADR ≤250 行」**已由用户 2026-11-30 裁决放弃**（变体 A：不追加 V1–V10 下沉之刀）
+      ⇒ ⇒ 定稿 **402 行**，残余见 ADR §6 第 7 条（**已接受的当前态**，非未消解违规）
+- [x] T-A.3 顺带订正 ADR-083 的**三处**陈旧引用（**不改决策**）：
+      ① 主 spec 行号 `:382-387` ⇒ **`:383-388`**（C-A1 归档合并 4 条 ADDED ⇒ 行号 +1；ADR 内 3 处）
       ② **V6③** 的「`CTEST_TOTAL` 仍 **283**」⇒ **284**（C-A1 已加 1 个 ctest target）
+      ③ **D3 退役代价**的 `lib 283→282` ⇒ **284→283**（同一事实的锚点脱同步）
+      ⚠️ **本文件的 §2 第 ③ 行**亦为同一陈旧引用 ⇒ **已同步**为 `:383-388`（+ 作用域引用加 `ADR-083` 前缀）
 
 ## 9. 验收与归档（**不在 builder 批次内** —— 走独立流程）
 
-- [ ] **验收**：verifier 角色 · 逐条核 **ADR-083 的 V1–V10**（⚠️ **V10 = R-a / R-b** 别漏）
+- [x] **验收**：verifier 角色 · 逐条核 **ADR-083 的 V1–V10**（⚠️ **V10 = R-a / R-b** 别漏）
       ⇒ ⇒ 报告落 `.rddf/reviews/axi-address-map-single-truth-closure-2026-11-verify.md`
+      ⇒ ⇒ **已完成**：**PASS（AC1–AC8 + V1–V10 全过 · 轮次 1/3）**（commit `eb7797e`）
 - [ ] **归档**：`openspec archive`（**零 delta** ⇒ 主 spec **逐字不变**）+ `rddf archive-sync`

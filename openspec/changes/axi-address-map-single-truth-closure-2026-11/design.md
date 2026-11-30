@@ -6,10 +6,14 @@
 > **契约源**：`proposal.md` 的 **AC1–AC8** ↔ ADR-083 的 **V1–V10**（映射见 §5）
 > **性质**：**纯 tooling**（不改任何产品代码 · 零运行期行为变化 · 零公开符号变化）
 >
-> ⚠️ **本文件是 ADR-083 的「证据与推导」载体**（ADR §6.7 强制搬家）：
-> ADR-083 建立本 change 时 MUST 把 ① §1.1 的 **14 条实测事实表** ② D1-a 的**登记表 schema 表**
-> ③ P2′ 的**符号清单表** ④ **变异表** 下沉到本文件 ⇒ ⇒ **ADR-083 只留决策摘要 + 指针**（≤250 行）。
-> ⇒ ⇒ **本文件的 §1.2 / §1.3 / §2 / §4 是这四处的单一真相**；ADR 同名段落仅作**指针**（迁移窗口内并存）。
+> ⚠️ **本文件是 ADR-083 的「证据与推导」载体**（ADR §6 第 7 条强制搬家 · **2026-11-30 已执行**）：
+> ADR-083 的四处可枚举清单 —— ① §1.1 的 **14 条实测事实表** ② D1-a 的**登记表 schema 表**
+> ③ P2′ 的**符号清单表** ④ **变异表** —— **已下沉到本文件**（`§2` / `§1.2` / `§1.3` / `§4`），
+> ADR 侧**只留决策摘要 + 指针**（原四张表**已从 ADR 删除**，不再并存）。
+> ⇒ ⇒ **本文件的 §1.2 / §1.3 / §2 / §4 是这四处的单一真相**。
+> ⚠️ **行数目标已由用户 2026-11-30 裁决放弃**（变体 A：只搬上述四处，不追加「V1–V10 下沉」之刀）
+> ⇒ ⇒ ADR-083 定稿 **402 行**（> 250），残余**经裁决接受**；该取舍记录在 ADR §6 第 7 条与
+> `.rddf/reviews/ADR-083-axi-address-map-single-truth-closure.md` §7。
 
 ---
 
@@ -112,7 +116,7 @@ schema 表说 `derived` 行的**第 5 列「可省 —— 与站点同文」**�
 |---|---|---|
 | ① | **生产路径的「单一真相」已存在**：`rv32i_mem_map.h` 是基址/容量的唯一字面量来源（`kMmioBase` + `kMmioSegmentBytes` ⇒ 8 段**顺延派生** + **11 条**编译期断言） | `include/cpu/riscv/rv32i_mem_map.h:90-130` |
 | ② | 核的 **MMIO 分流判据**也是派生的（`kMmioLo`/`kMmioHi` 由表常量构造出硬件比较器，注释明写「边界仍派生自库层表 ⇒ 没有第二份口径」） | `examples/riscv-mini/src/rv32i_core_top.h:225-241` |
-| ③ | **`SocCrossbarMap` 的 8 个窗口是手写的 8 行**（值派生自库层表）**+ 16 条 `static_assert`**（**8 条 base/size 相等 + 8 条 target 意图**（含 2 条 `kErr`））⇒ ⇒ 那 8 条 base/size 断言的**实际判别力** = 「**窗口值 ≠ 表值 ⇒ 编译失败**」（⚠️ **不是**「防换成同值字面量」—— 换成**同值**字面量时断言仍成立）⇒ ⇒ ⚠️ **主 spec `axi-interconnect-routing:382-387` 的 Scenario 字面（WHEN = 「只改了 `rv32i_mem_map.h` 的某段 base/size」AND「没有同步 SoC 窗口表」）在派生形态下第二合取不可达 ⇒ 属「不可满足 Scenario」⇒ ⇒ 本篇 MUST NOT 声称「口径 = 该 Scenario」**（该 spec 侧的不精确**另登记为独立项**，见 §6.6） | `examples/riscv-soc/src/rv32i_soc_top.h:55-106`（8+8 条）· 主 spec `:382-387` |
+| ③ | **`SocCrossbarMap` 的 8 个窗口是手写的 8 行**（值派生自库层表）**+ 16 条 `static_assert`**（**8 条 base/size 相等 + 8 条 target 意图**（含 2 条 `kErr`））⇒ ⇒ 那 8 条 base/size 断言的**实际判别力** = 「**窗口值 ≠ 表值 ⇒ 编译失败**」（⚠️ **不是**「防换成同值字面量」—— 换成**同值**字面量时断言仍成立）⇒ ⇒ ⚠️ **主 spec `axi-interconnect-routing:383-388` 的 Scenario 字面（WHEN = 「只改了 `rv32i_mem_map.h` 的某段 base/size」AND「没有同步 SoC 窗口表」）在派生形态下第二合取不可达 ⇒ 属「不可满足 Scenario」⇒ ⇒ 本篇 MUST NOT 声称「口径 = 该 Scenario」**（该 spec 侧的不精确**另登记为独立项**，见 **ADR-083 §6 第 6 条**） | `examples/riscv-soc/src/rv32i_soc_top.h:55-106`（8+8 条）· 主 spec `:383-388` |
 | ④ | **`address_decoder.h` 有 11 个片选类输出**（其中 **5 个具名** `spi_cs`/`i2c_cs`/`pwm_cs`/`dma_cs`/`timer_cs`，其余 6 个在 `port-naming-exempt.tsv` **基线豁免**里未具名）+ 10 个 `in_*` 比较 + 手写嵌套 `select` 链 + **`local_addr`（段内偏移）** | `include/cpu/riscv/address_decoder.h:105-218` · `port-naming-exempt.tsv:1314-1321` |
 | ⑤ | ⚠️ **`AddressDecoder` 的生产消费者 = 0**：全仓只在 **1 个测试文件**里实例化（7 处） | `examples/riscv-mini/tests/test_riscv_tests_soc.cpp:22,38,51,64,77,118,301` |
 | ⑥ | ⚠️ **「无护栏 ⇒ 漂移不可见」是错的**：**复算口径** = `git ls-files "*.cpp" "*.h" "*.sv"` + grep `0x8010` ⇒ 命中 **12 个文件** ⇒ **3 个仅注释** ⇒ **9 个含代码** ⇒ 减**库层表自身** + 减**假阳性**（`tests/test_rv32i_stage_dual.cpp:467` 的 `0x80102023` 是 **S 型指令编码**）⇒ ⇒ **真实地址依赖 = 7 个文件**：`tb_riscv_soc.sv` · `tb_riscv_soc.cpp` · `test_rv32i_soc_dual_parity.cpp` · `test_rv32i_hier_rtl.cpp` · `test_rv32i_core_mmio.cpp` · `test_riscv_tests_soc.cpp` · `test_axil_mmio_master.cpp`。<br>**且它们已被既有判据部分覆盖**（6 处）：`test_riscv_tests_soc.cpp:141-149,235-236,220` · `test_rv32i_core_mmio.cpp:143-145,453` · `tb_riscv_soc.cpp:424` · `test_rv32i_soc_dual_parity.cpp:3100` · `test_axil_mmio_master.cpp:127-128` · `test_rv32i_hier_rtl.cpp:654-655` ⇒ ⇒ **真实缺口只有两条**：**(a)「无登记」**（新增下游无人拦）** (b)「检测偶然」**（只有被某条判据观测到的地址才有保护） | 同左 |
@@ -168,7 +172,7 @@ schema 表说 `derived` 行的**第 5 列「可省 —— 与站点同文」**�
 | **M4（反向面）** | 删掉一条登记项 | **必红** | P2′ |
 | **M5** | 把表里的 `kMmioBase` 改掉 | **必红**（既有判据 + **P1**：派生式站点值随表变而期望值手写未变）⇒ ⚠️ 但**既有** `test_riscv_tests_soc.cpp:235` 也已红 ⇒ ⇒ 本护栏**无独有增量**；⇒ 如实登记：**既有判据已覆盖「表被改」这一类** | P1 + 既有判据 |
 | **M6** | 把某个**字面量站点**的字面量改成**另一个段的地址**（如 `test_rv32i_core_mmio.cpp:143` 的 `0x80102004u` → `0x80103004u`） | **必红** | **P1（字面量站点独有）** |
-| **M7（V5 的载体）** | 把 `SocCrossbarMap` 的**窗口值改成 ≠ 库层表值**（如 `rv32i_soc_top.h:57` 的 `riscv::kClint.base` → `riscv::kClint.base + 1`） | **编译必红**（8 条 base/size 断言）⇒ 结论落 change 的 `design.md §4` | 8 条 `static_assert` |
+| **M7（V5 的载体）** | 把 `SocCrossbarMap` 的**窗口值改成 ≠ 库层表值**（如 `rv32i_soc_top.h:57` 的 `riscv::kClint.base` → `riscv::kClint.base + 1`） | **编译必红**（8 条 base/size 断言）⇒ **实测结论见 §4.1** | 8 条 `static_assert` |
 | **M8（反向面 · R-a 的正面）** | 让某条**已登记**的站点**不再命中** P2′（如把该行引用的库层符号换成字面量） | **必红**（双向 1:1 的「已登记但不再命中」）| R-a |
 
 ### 4.1 实测结论（2026-11-30 · C0 批 · 基线 `1815fee` + C0 工作树）
