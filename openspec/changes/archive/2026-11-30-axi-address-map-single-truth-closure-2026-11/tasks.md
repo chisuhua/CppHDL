@@ -136,4 +136,5 @@ BASELINE = f25b622                                  # change 起点的父（创�
 - [x] **验收**：verifier 角色 · 逐条核 **ADR-083 的 V1–V10**（⚠️ **V10 = R-a / R-b** 别漏）
       ⇒ ⇒ 报告落 `.rddf/reviews/axi-address-map-single-truth-closure-2026-11-verify.md`
       ⇒ ⇒ **已完成**：**PASS（AC1–AC8 + V1–V10 全过 · 轮次 1/3）**（commit `eb7797e`）
-- [ ] **归档**：`openspec archive`（**零 delta** ⇒ 主 spec **逐字不变**）+ `rddf archive-sync`
+- [x] **归档**：`openspec archive`（**零 delta** ⇒ 主 spec **逐字不变**）+ `rddf archive-sync`
+      ⇒ ⇒ **已完成**：归档为 `openspec/changes/archive/2026-11-30-axi-address-map-single-truth-closure-2026-11`（`--yes`，因「归档」自身为最后一个 checkbox）；主 spec `axi-interconnect-routing` **逐字未变**（`git status` 无 spec 改动）
