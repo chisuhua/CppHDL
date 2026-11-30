@@ -161,6 +161,18 @@ evidence: probe:scripts/verify_hierarchical_p8.sh
 | `riscv::kTimer`（`include/cpu/riscv/rv32i_mem_map.h`）· `riscv::ADDR_TIMER_BASE` / `ADDR_TIMER_SIZE` / `ADDR_TIMER_END`（`include/cpu/riscv/address_decoder.h`） | `include/cpu/riscv/rv32i_mem_map.h` · `include/cpu/riscv/address_decoder.h` | 2026-11-27 | change `rv32i-soc-peripherals-interconnect-2026-11`（**D-1** · S4b-P2：TIMER 段**追加在末尾** ⇒ ⇒ **既有 7 段零移动**）| **新增**（无迁移）：`kTimer.base = 0x80107000` · `size = 4 KB` ⇒ ⇒ **全部派生**（`kMmioBase + 7 × kMmioSegmentBytes`）⇒ ⇒ 禁手写第二份 |
 | `axi4::axi_window_overlap` / `axi4::axi_windows_non_overlapping` / `axi4::axi_first_overlapping_pair` | `include/axi4/interconnect_common.h` | 2026-11-30 | change `axi-interconnect-window-overlap-guard-2026-11` · ADR-081（Accepted rev.4）| **新增**（无迁移）：**纯 constexpr** 编译期判据（窗口重叠 / 整表两两不重叠 / 首个重叠窗口对）⇒ 只在 `static_assert` 上下文求值 ⇒ **不产生运行期代码**、端口面与运行期行为**零变化**；泛型 ⇒ `AxiAddrWindow` 与 `AxiLiteMapWindow` 同型可用（禁写两份） |
 
+## ⚠️ **状态标注**（**既非移除、亦非新增** · 2026-11-30 起登记）
+
+> **为什么需要这一节**：有些公开符号**既没有被移除、也不是新增**，但其**使用状态**需要登记
+> （典型 = 「仅测试使用」）⇒ ⇒ 落进「已移除 / 已改名」章会触发 **R5**（该章校验登记为已移除的符号
+> **必须真的不存在**）⇒ ⇒ 落进「新增公开符号」章**语义不对** ⇒ ⇒ 故单开本节。
+> ⚠️ **本节的行 MUST NOT 含粗体 `**移除**` / `**改名**` / `**物理删除**` 三个 token**
+> ⇒ ⇒ 否则 R2 的行数锚点（统计区间 = 本章 → `^## 维护规则`）会破。
+
+| 符号 | 归属头 | 状态 | 依据 | 说明 |
+|---|---|---|---|---|
+| `riscv::AddressDecoder` | `include/cpu/riscv/address_decoder.h` | **仅测试使用**（test-only）| ADR-083 **D3**（用户 2026-11-29 裁决 = ②「保留并登记为 test-only」）| **零生产消费者**（全仓只在 `examples/riscv-mini/tests/test_riscv_tests_soc.cpp` 里实例化）⇒ ⇒ **保留组件 + 登记状态** ⇒ ⇒ **不退役**（退役 = 跨仓编译失败 + 覆盖缩面：`local_addr` 段内偏移消失 ⇒ 「某分支减错基址」一族缺陷不可观测）⇒ ⇒ 本行**不含**「移除 / 改名 / 物理删除」粗体 token |
+
 ## 维护规则
 
 - **新增**顶层公共头 ⇒ ⇒ **MUST** 在上表加一行（否则护栏 R4② **红**）。
