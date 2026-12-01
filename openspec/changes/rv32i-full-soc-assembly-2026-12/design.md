@@ -153,6 +153,33 @@ b1 的三个测试文件（smoke 5 / A4 8 / A5 10 用例）**零改动全绿** �
 
 ⚠️ **反向判据 MUST 保留**：分组后若「新线忘了登记 marker」⇒ C1 发现集差异红（不被分组掩盖）。
 
+### 5b. C4 批的**口径订正**（**与立项稿 AC5 的字面差异** · 逐条登记）
+
+⚠️ **立项稿 AC5 写的是「C1/C4/C6 按 marker 分组（同线内同名才红；跨线同名允许）」**
+⇒ ⇒ **本批的实现口径与 ADR-078（Accepted）不一致 ⇒ ⇒ 按 ADR-078 执行**，理由三条：
+
+| # | ADR-078 的口径 | 出处 | 为什么与立项稿不同 |
+|---|---|---|---|
+| ① | 「**C1 无需按产品线分组**；仍需分组的是：**C6**（核自有快照）与 `verify_riscv_soc_core_ports.sh` 的 **V1/V2**」 | ADR-078 D8 / N1 | ADR-078 **AC13** 已判定「full 线的核组件 / 头文件 basename 与 mini 线**全不相同** ⇒ ⇒ C1 判据**天然绿**」⇒ ⇒ C1 的问题是**扫描面**（full 线的头**根本不在扫描面内** ⇒ 「漏检即绿」），不是**分组** ⇒ ⇒ 改法 = **扫描面按 marker 派生**（scope 表「C6 的 per-line 快照 + **扫描面按 marker**」逐字要求） |
+| ② | scope 表两行的 `grouped_when` = 「**C6 的 per-line 快照 + 扫描面按 marker**」/「**53 行表的 per-line 版本**」 | `scripts/product_line_scope.tsv` | scope 表是 ADR-078 D8 的**逐个处置登记面** ⇒ ⇒ 它比立项稿的 AC 更具体 ⇒ ⇒ 以它为准 |
+| ③ | 「加一条线的成本 = **该线自有文件 + 登记条目（per-line marker）**」 | ADR-078 AC3 / P3 | 「跨线同名允许」会**削弱** ADR-046 D3/D4 的消歧纪律（`-I` 顺序消歧）⇒ ⇒ **不引入**跨线同名豁免 |
+
+⇒ ⇒ **本批的落地口径**（与 ADR-078 逐字一致）：
+
+| 护栏 | 落地 |
+|---|---|
+| `verify_no_duplicate_rv32i_headers.sh` | ① **C1 / C4 的 example 侧扫描面按 marker 派生**（`examples/*/.rddf-line.yaml` 的 `members:`）**∪** 磁盘实际存在的 `examples/**/src/` ⇒ ⇒ full 线的 8 个头从「结构性不可见」变为**在扫描面内**；② **C6 逐线快照**（`CH_PORT_SNAPSHOTS`：mini 51 / full 32）⇒ ⇒ 两线**互不串扰**；③ **C1b 反向判据**（新增）：未登记进任何 marker 的 example 侧目录 ⇒ **判红 + 点名** ⇒ ⇒ 「新线忘了登记 marker」**既不静默漏检**（扫描面含它）**也不被掩盖**（C1b 点名） |
+| `verify_riscv_soc_core_ports.sh` | **逐线参数表** + **`--line <产品线>`** ⇒ ⇒ mini（`examples/riscv-mini/AGENTS.md` · `Rv32iCoreTop` · **53**）与 full（`examples/riscv-full/AGENTS.md` · `Rv32iFullCoreTop` · **34**）**各自**与各自产物比对；**未知线 ⇒ exit 2**（fail-closed） |
+
+⇒ ⇒ ⚠️ **契约表归位**（ADR-077 R3e「契约表跟随被描述的对象」）：
+full 线的核端口契约表建在 **`examples/riscv-full/AGENTS.md`**（核的家）⇒ ⇒
+SoC 侧只引用 ⇒ ⇒ **不复制第二份**。
+
+⇒ ⇒ ⚠️ **判别力自证**（护栏自带 `--self-test`）：
+`verify_no_duplicate_rv32i_headers.sh` 新增 **2 条**用例（㉚ full 线端口面翻转 ⇒ **只**红 full 线；
+㉛ 未登记目录 ⇒ C1b 红）· `verify_riscv_soc_core_ports.sh` 新增 **3 条**（P8 full 线基线独立通过 /
+P9 两线的核 module 互不串扰 / P10 未知线 fail-closed）⇒ ⇒ **无无效变异**。
+
 ## 6. 判据（AC7 的探针）
 
 | # | 场景 | 判据 |

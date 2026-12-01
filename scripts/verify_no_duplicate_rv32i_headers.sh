@@ -8,14 +8,19 @@
 # 本护栏把 ADR-046 D1/D4/D7/D9/D10/D11 机械化。
 #
 # 六条检查：
-#   C1  同 basename 双副本：include/cpu/** 与 examples/riscv-mini/src/** 之下
+#   C1  同 basename 双副本：include/cpu/** 与 **example 侧扫描面**之下
 #       同一 basename 的头文件数 MUST ≤ 1
+#       ⚠️ **扫描面按 marker 派生**（ADR-078 D8 · scope 表「扫描面按 marker」）：
+#          = 各产品线 marker（`examples/<line>/.rddf-line.yaml`）的 `members:` 下的
+#          `src/` **∪** 磁盘上实际存在的 `examples/**/src/`（深度 ≤ 3）
+#          ⇒ ⇒ 后者就是**反向判据**（T4.3）：**新线忘了登记 marker** ⇒ ⇒
+#             它的头**仍**在扫描面内（C1 仍红）**且**被 C1b 单独点名。
 #   C2  反向 -I：根 tests/CMakeLists.txt MUST NOT 出现指向 **examples/** 的 -I
 #       （2026-11-18 起匹配面从 `examples/riscv-mini/src` 扩到 `examples/`；
 #        **注释**里的路径不算 —— CMake 注释先剥掉）
 #       （**跨行续行也 MUST 抓到** —— CMake 的多行命令靠**括号配平**判定结束）
 #   C3  反向 include：根 tests/** 的任何 TU MUST NOT #include examples/** 路径
-#   C4  硬死头：include/cpu/** 与 examples/riscv-mini/src/** 下的头文件若
+#   C4  硬死头：include/cpu/** 与 **example 侧扫描面**（同 C1）下的头文件若
 #       **两个独立证据源都判定无 includer**、**且源② 可信** ⇒ MUST 删除，
 #       不得「提升回来」
 #       ⚠️ 源① = **basename 原文提及**（**不做** include 形态识别）
@@ -26,8 +31,11 @@
 #       （无幽灵条目 + **每一处**自述计数与实测一致）—— ADR-046 D9
 #       ⚠️ **fail-closed**：解析不出条目（表被清空 / 措辞变更 / 解析器坏了）
 #          ⇒ MUST 视为违规，不得静默放行（否则「删掉文档表」可让护栏静默失效）。
-#   C6  SoC 顶层端口冻结：Rv32iCoreTop 的端口集合（**名 + 方向 + 位宽**）
-#        ⚠️ **自检 fixture 的端口面 MUST 从上面的 `SOC_TOP_PORTS` 生成**（不得硬编码第二份）
+#   C6  **逐线**端口冻结：每条产品线的**核顶层**端口集合（**名 + 方向 + 位宽**）
+#        ⇒ ⇒ **per-line 快照**（`CH_PORT_SNAPSHOTS`）⇒ ⇒ 两线**互不串扰**
+#           （ADR-078 AC4）⇒ ⇒ mini = `Rv32iCoreTop`（51 核自有）·
+#           full = `Rv32iFullCoreTop`（32 核自有）
+#        ⚠️ **自检 fixture 的端口面 MUST 从快照生成**（不得硬编码第二份）
 #           ⇒ ⇒ 改快照时若 fixture 没跟上 ⇒ C6 在**每个** fixture 都违规 ⇒ ⇒
 #           ⇒ ⇒ 一批用例红 + 一批「期望 exit=1」的用例**假绿**（= R24 的形状）
 #   C7  库 → example 源文件耦合：根 tests/CMakeLists.txt MUST NOT 编译
@@ -127,7 +135,59 @@ sed_inplace() {
 }
 
 LIB_DIR="include/cpu"
-EX_DIR="examples/riscv-mini/src"
+
+# ---------------------------------------------------------------------------
+# **example 侧扫描面按 marker 派生**（ADR-078 D8 · scope 表「扫描面按 marker」）
+#
+# ⚠️ **为什么不再写死 `examples/riscv-mini/src`**：双产品线后 example 侧有**四个**
+#    `src/` 目录（`riscv-mini` / `riscv-soc` / `riscv-full` / `riscv-full-soc`）
+#    ⇒ ⇒ 写死一个 ⇒ ⇒ 另三条线**结构性不可见** ⇒ ⇒ 「漏检即绿」。
+#
+# ⚠️ **扫描面 = marker 登记的 ∪ 磁盘上实际存在的** ⇒ ⇒ 两条纪律同时成立：
+#    ① **marker 派生**（`examples/<line>/.rddf-line.yaml` 的 `members:`）
+#       ⇒ ⇒ 加一条线 = 加一个 marker（登记面本身就是纪律）。
+#    ② **实际存在**（`examples/**/src/`，深度 ≤ 3）
+#       ⇒ ⇒ **反向判据**（T4.3）：新线**忘了登记 marker** ⇒ ⇒ 它的头**仍**在
+#          C1 / C4 的扫描面内 ⇒ ⇒ 「忘了登记」**不会**让重复检查被静默跳过
+#          ⇒ ⇒ 且 C1b 额外判红并**点名**该目录 ⇒ ⇒ 纪律可见。
+# ---------------------------------------------------------------------------
+
+# marker 登记的成员目录（每行一个 · 跨 marker 去重）
+registered_members() {
+    local m
+    for m in examples/*/.rddf-line.yaml; do
+        [ -f "$m" ] || continue
+        awk '
+            /^members:[[:space:]]*$/ { f = 1; next }
+            f && /^[^[:space:]-]/ { f = 0 }
+            f && /^[[:space:]]*-[[:space:]]*/ {
+                line = $0
+                sub(/^[[:space:]]*-[[:space:]]*/, "", line)
+                gsub(/[[:space:]]/, "", line)
+                if (line != "") print line
+            }
+        ' "$m"
+    done | sort -u
+}
+
+REGISTERED_MEMBERS="$(registered_members)"
+
+# 扫描面 = marker 登记的成员目录下的 `src/` ∪ 磁盘上实际存在的 `examples/**/src/`
+EX_DIRS="$(
+    {
+        for d in $REGISTERED_MEMBERS; do
+            [ -d "$d/src" ] && echo "$d/src"
+        done
+        find examples -mindepth 2 -maxdepth 3 -type d -name src 2>/dev/null
+    } | sort -u
+)"
+
+# 未登记进任何 marker 的扫描面目录（⇒ C1b 的判红对象）
+UNREGISTERED_EX_DIRS="$(
+    for d in $EX_DIRS; do
+        printf '%s\n' "$REGISTERED_MEMBERS" | grep -qx -- "$(dirname "$d")" || echo "$d"
+    done
+)"
 
 # ---------------------------------------------------------------------------
 # 允许清单（两张）
@@ -166,8 +226,24 @@ EXPECTED_DEAD_ALLOWANCES=0
 #    对下游 DUT 而言，方向翻转的破坏力等同改名）。
 # ---------------------------------------------------------------------------
 SOC_TOP_HEADER="examples/riscv-mini/src/rv32i_core_top.h"
-SOC_TOP_PORTS="axil_araddr:ch_out:ch_uint<32> axil_arprot:ch_out:ch_uint<2> axil_arready:ch_in:ch_bool axil_arvalid:ch_out:ch_bool axil_awaddr:ch_out:ch_uint<32> axil_awprot:ch_out:ch_uint<2> axil_awready:ch_in:ch_bool axil_awvalid:ch_out:ch_bool axil_bready:ch_out:ch_bool axil_bresp:ch_in:ch_uint<2> axil_bvalid:ch_in:ch_bool axil_rdata:ch_in:ch_uint<32> axil_rready:ch_out:ch_bool axil_rresp:ch_in:ch_uint<2> axil_rvalid:ch_in:ch_bool axil_wdata:ch_out:ch_uint<32> axil_wready:ch_in:ch_bool axil_wstrb:ch_out:ch_uint<4> axil_wvalid:ch_out:ch_bool dbg_branch_taken:ch_out:ch_bool dbg_exmem_alu_result:ch_out:ch_uint<32> dbg_exmem_imm:ch_out:ch_uint<32> dbg_exmem_rs2_data:ch_out:ch_uint<32> dbg_exmem_valid:ch_out:ch_bool dbg_id_instr:ch_out:ch_uint<32> dbg_id_is_branch:ch_out:ch_bool dbg_id_is_load:ch_out:ch_bool dbg_id_is_store:ch_out:ch_bool dbg_id_pc:ch_out:ch_uint<32> dbg_id_valid:ch_out:ch_bool dbg_illegal_reason:ch_out:ch_uint<2> dbg_load_use_detected:ch_out:ch_bool dbg_mem_valid_out:ch_out:ch_bool dbg_wb_rd_addr:ch_out:ch_uint<5> dbg_wb_write_data:ch_out:ch_uint<32> dbg_wb_write_en:ch_out:ch_bool ext_rst:ch_in:ch_bool obs_data_addr:ch_out:ch_uint<32> obs_data_rdata:ch_out:ch_uint<32> obs_data_write_data:ch_out:ch_uint<32> obs_data_write_en:ch_out:ch_bool obs_instr_addr:ch_out:ch_uint<32> obs_perf_branch_count:ch_out:ch_uint<32> obs_perf_branch_mispredict:ch_out:ch_uint<32> obs_perf_control_stalls:ch_out:ch_uint<32> obs_perf_cycles:ch_out:ch_uint<48> obs_perf_instructions:ch_out:ch_uint<48> obs_perf_load_use_stalls:ch_out:ch_uint<32> prog_addr:ch_in:ch_uint<32> prog_data:ch_in:ch_uint<32> prog_we:ch_in:ch_bool"
+# ---------------------------------------------------------------------------
+# C6 —— **逐线**端口快照（ADR-046 D10 · ADR-078 AC4）
+#
+# ⚠️ **格式**：`<产品线>|<核顶层头路径>|<端口列表>`（每行一条）
+#   ⇒ ⇒ 两线的快照**互不串扰** ⇒ ⇒ 改一线的端口面**不会**误伤另一线。
+#   ⇒ ⇒ 端口列表的**名 + 方向 + 位宽**三者都在冻结范围内。
+#
+# ⚠️ **为什么 `SOC_TOP_PORTS` 保留**：它是 **mini 线**的快照，且被 `--self-test`
+#    的 fixture 生成器直接引用（改快照时 fixture MUST 跟着改 ⇒ 失同步结构性不可能）
+#    ⇒ ⇒ 故 `CH_PORT_SNAPSHOTS` 的 mini 行**复用**它（**不复制第二份**）。
+# ---------------------------------------------------------------------------
 
+CH_PORT_SNAPSHOTS="riscv-mini|examples/riscv-mini/src/rv32i_core_top.h|axil_araddr:ch_out:ch_uint<32> axil_arprot:ch_out:ch_uint<2> axil_arready:ch_in:ch_bool axil_arvalid:ch_out:ch_bool axil_awaddr:ch_out:ch_uint<32> axil_awprot:ch_out:ch_uint<2> axil_awready:ch_in:ch_bool axil_awvalid:ch_out:ch_bool axil_bready:ch_out:ch_bool axil_bresp:ch_in:ch_uint<2> axil_bvalid:ch_in:ch_bool axil_rdata:ch_in:ch_uint<32> axil_rready:ch_out:ch_bool axil_rresp:ch_in:ch_uint<2> axil_rvalid:ch_in:ch_bool axil_wdata:ch_out:ch_uint<32> axil_wready:ch_in:ch_bool axil_wstrb:ch_out:ch_uint<4> axil_wvalid:ch_out:ch_bool dbg_branch_taken:ch_out:ch_bool dbg_exmem_alu_result:ch_out:ch_uint<32> dbg_exmem_imm:ch_out:ch_uint<32> dbg_exmem_rs2_data:ch_out:ch_uint<32> dbg_exmem_valid:ch_out:ch_bool dbg_id_instr:ch_out:ch_uint<32> dbg_id_is_branch:ch_out:ch_bool dbg_id_is_load:ch_out:ch_bool dbg_id_is_store:ch_out:ch_bool dbg_id_pc:ch_out:ch_uint<32> dbg_id_valid:ch_out:ch_bool dbg_illegal_reason:ch_out:ch_uint<2> dbg_load_use_detected:ch_out:ch_bool dbg_mem_valid_out:ch_out:ch_bool dbg_wb_rd_addr:ch_out:ch_uint<5> dbg_wb_write_data:ch_out:ch_uint<32> dbg_wb_write_en:ch_out:ch_bool ext_rst:ch_in:ch_bool obs_data_addr:ch_out:ch_uint<32> obs_data_rdata:ch_out:ch_uint<32> obs_data_write_data:ch_out:ch_uint<32> obs_data_write_en:ch_out:ch_bool obs_instr_addr:ch_out:ch_uint<32> obs_perf_branch_count:ch_out:ch_uint<32> obs_perf_branch_mispredict:ch_out:ch_uint<32> obs_perf_control_stalls:ch_out:ch_uint<32> obs_perf_cycles:ch_out:ch_uint<48> obs_perf_instructions:ch_out:ch_uint<48> obs_perf_load_use_stalls:ch_out:ch_uint<32> prog_addr:ch_in:ch_uint<32> prog_data:ch_in:ch_uint<32> prog_we:ch_in:ch_bool
+riscv-full|examples/riscv-full/src/rv32i_full_core_top.h|dbg_branch_taken:ch_out:ch_bool dbg_exmem_alu_result:ch_out:ch_uint<32> dbg_exmem_imm:ch_out:ch_uint<32> dbg_exmem_rs2_data:ch_out:ch_uint<32> dbg_exmem_valid:ch_out:ch_bool dbg_id_instr:ch_out:ch_uint<32> dbg_id_is_branch:ch_out:ch_bool dbg_id_is_load:ch_out:ch_bool dbg_id_is_store:ch_out:ch_bool dbg_id_pc:ch_out:ch_uint<32> dbg_id_valid:ch_out:ch_bool dbg_illegal_reason:ch_out:ch_uint<2> dbg_load_use_detected:ch_out:ch_bool dbg_mem_valid_out:ch_out:ch_bool dbg_wb_rd_addr:ch_out:ch_uint<5> dbg_wb_write_data:ch_out:ch_uint<32> dbg_wb_write_en:ch_out:ch_bool ext_rst:ch_in:ch_bool obs_data_addr:ch_out:ch_uint<32> obs_data_rdata:ch_out:ch_uint<32> obs_data_write_data:ch_out:ch_uint<32> obs_data_write_en:ch_out:ch_bool obs_instr_addr:ch_out:ch_uint<32> obs_perf_branch_count:ch_out:ch_uint<32> obs_perf_branch_mispredict:ch_out:ch_uint<32> obs_perf_control_stalls:ch_out:ch_uint<32> obs_perf_cycles:ch_out:ch_uint<48> obs_perf_instructions:ch_out:ch_uint<48> obs_perf_load_use_stalls:ch_out:ch_uint<32> prog_addr:ch_in:ch_uint<32> prog_data:ch_in:ch_uint<32> prog_we:ch_in:ch_bool"
+
+# ⚠️ **`SOC_TOP_PORTS` 从登记表**派生**（**不复制第二份**）⇒ ⇒ 单一真相 ⇒ 失同步不可能。
+#    （它被 `--self-test` 的 fixture 生成器直接引用。）
+SOC_TOP_PORTS="$(printf '%s\n' "$CH_PORT_SNAPSHOTS" | awk -F'|' '$1=="riscv-mini"{print $3}')"
 # ---------------------------------------------------------------------------
 # 7) C7 —— 根 tests/CMakeLists.txt MUST NOT 编译 examples/ 目录的**源文件**
 #
@@ -302,16 +378,43 @@ AGEOF
         #    ⇒ ⇒ **这正是 R24 的形状**（2026-11-14 · D-1 落地 `1156563` 改了快照
         #    却没改 fixture ⇒ 9 红 + 假绿；`a2f5075` 的自检还是全绿的）
         #    ⇒ ⇒ 从快照生成 ⇒ **失同步结构性不可能**。
-        {
-            printf '#pragma once\n#include "ch.hpp"\nclass Rv32iCoreTop : public ch::Component {\npublic:\n    __io(\n'
-            for spec in $SOC_TOP_PORTS; do
-                pname="${spec%%:*}"; prest="${spec#*:}"
-                pdir="${prest%%:*}"; pwidth="${prest#*:}"
-                # ⚠️ 快照的「方向」字段已是 `ch_in` / `ch_out`（**含前缀**）⇒ ⇒ 直接用
-                printf '        %s<%s> %s;\n' "$pdir" "$pwidth" "$pname"
-            done
-            printf '    )\n};\n'
-        } > "$root/examples/riscv-mini/src/rv32i_core_top.h"
+        # ⚠️ **逐线生成**（per-line C6）：每条线的核顶层头都从**该线**的快照生成
+        #    ⇒ ⇒ 改任一线的快照时 fixture 必然跟上 ⇒ ⇒ 失同步结构性不可能。
+        #    ⇒ ⇒ 且 marker 一并生成（扫描面按 marker 派生 ⇒ marker 缺失 ⇒
+        #       该线的目录会落进「未登记」集合 ⇒ C1b 判红 ⇒ ⇒ fixture 必须带 marker）。
+        while IFS='|' read -r fx_line fx_header fx_ports; do
+            [ -z "${fx_line:-}" ] && continue
+            fx_dir="${fx_header%/*}"
+            mkdir -p "$root/$fx_dir"
+            {
+                printf '#pragma once\n#include "ch.hpp"\nclass FxCore : public ch::Component {\npublic:\n    __io(\n'
+                for spec in $fx_ports; do
+                    pname="${spec%%:*}"; prest="${spec#*:}"
+                    pdir="${prest%%:*}"; pwidth="${prest#*:}"
+                    # ⚠️ 快照的「方向」字段已是 `ch_in` / `ch_out`（**含前缀**）⇒ ⇒ 直接用
+                    printf '        %s<%s> %s;\n' "$pdir" "$pwidth" "$pname"
+                done
+                printf '    )\n};\n'
+            } > "$root/$fx_header"
+            # marker（成员目录 = 核顶层头所在目录的上一级）
+            fx_anchor="$(dirname "$fx_dir")"
+            mkdir -p "$root/$fx_anchor"
+            {
+                printf 'line: %s\n' "$fx_line"
+                printf 'layer: ip\n'
+                printf 'members:\n'
+                printf '  - %s\n' "$fx_anchor"
+            } > "$root/$fx_anchor/.rddf-line.yaml"
+        done <<EOF
+$CH_PORT_SNAPSHOTS
+EOF
+        # ⚠️ **full 线核顶层头必须有消费者**（否则 C4 判它是硬死头 ⇒ fixture 全红）
+        #    ⇒ ⇒ 在 **example 侧**放一个真实 includer（C3 只扫**根** tests/** ⇒ 不触发）
+        mkdir -p "$root/examples/riscv-full-soc/tests"
+        cat > "$root/examples/riscv-full-soc/tests/use_full_core.cpp" <<'UFEOF'
+#include "rv32i_full_core_top.h"
+int main() { return 0; }
+UFEOF
         cat > "$root/include/cpu/pipeline/alpha.h" <<'ALEOF'
 #pragma once
 ALEOF
@@ -664,6 +767,27 @@ CMEOF
     sed_inplace "$F/examples/riscv-mini/src/rv32i_core_top.h" 's|ch_in<ch_uint<32>> *prog_data;|ch_in<ch_uint<64>> prog_data;|'
     st_check "SoC 顶层端口位宽变化 MUST 被抓" 1 "$(run_guard "$F")" 1
 
+    # ㉚ **per-line C6**：full 线的核顶层端口面 MUST **独立**于 mini 线被冻结
+    #    （ADR-078 AC4：两线互不串扰 ⇒ ⇒ 改 full 线 MUST 红，**且只**红 full 线）
+    F="$WORK/fx_ports_full_line"; mk_fixture "$F"
+    sed_inplace "$F/examples/riscv-full/src/rv32i_full_core_top.h" \
+        's|ch_out<ch_bool> dbg_id_valid;|ch_in<ch_bool> dbg_id_valid;|'
+    st_check_out "full 线核顶层端口方向翻转 MUST 被抓（且**只**红 full 线）" 1 \
+        "[riscv-full] 核顶层端口集合与快照不一致" \
+        "[riscv-mini] 核顶层端口集合与快照不一致" "$F"
+
+    # ㉛ **C1b 反向判据**（T4.3）：example 侧目录**未登记**进任何 marker ⇒ MUST 被抓
+    #    ⚠️ 新目录的头**必须有消费者**（否则 C4 会先判它硬死头 ⇒ 成因混淆 ⇒ 假绿）
+    F="$WORK/fx_unregistered_line"; mk_fixture "$F"
+    mkdir -p "$F/examples/riscv-new/src" "$F/examples/riscv-new/tests"
+    : > "$F/examples/riscv-new/src/gamma.h"
+    cat > "$F/examples/riscv-new/tests/use_gamma.cpp" <<'GEOF'
+#include "gamma.h"
+int main() { return 0; }
+GEOF
+    st_check_out "未登记进 marker 的 example 侧目录 MUST 被抓" 1 \
+        "example 侧目录未登记进任何产品线 marker" "" "$F"
+
     # ⑰ C7 库 → example 源文件耦合 MUST 被抓到（单行形态）
     #    ⚠️ 增量归因：fixture 是**干净树**（① 已验证 PASS）⇒ ⇒ 只加这一行
     #    ⇒ ⇒ exit=1 **只可能**来自 C7。
@@ -900,7 +1024,13 @@ echo "=== verify_no_duplicate_rv32i_headers: RV32I 单源化护栏 ==="
 # 1) 枚举两个目录下的头文件
 # ---------------------------------------------------------------------------
 LIB_HEADERS="$(find "$LIB_DIR" -type f -name '*.h' 2>/dev/null | sort || true)"
-EX_HEADERS="$(find "$EX_DIR" -type f -name '*.h' 2>/dev/null | sort || true)"
+# ⚠️ **扫描面 = marker 派生 ∪ 磁盘实际存在**（见上方「扫描面按 marker 派生」）
+EX_HEADERS="$(
+    for d in $EX_DIRS; do
+        [ -d "$d" ] || continue
+        find "$d" -type f -name '*.h' 2>/dev/null
+    done | sort -u
+)"
 
 lib_n="$(printf '%s\n' "$LIB_HEADERS" | grep -c . || true)"
 ex_n="$(printf '%s\n' "$EX_HEADERS" | grep -c . || true)"
@@ -909,11 +1039,11 @@ if [ -z "$LIB_HEADERS" ] || [ "$lib_n" -eq 0 ]; then
     violation "$LIB_DIR 下未枚举到任何头文件（目录结构异常？）—— 空集合 MUST 视为违规"
 fi
 if [ -z "$EX_HEADERS" ] || [ "$ex_n" -eq 0 ]; then
-    violation "$EX_DIR 下未枚举到任何头文件（目录结构异常？）—— 空集合 MUST 视为违规"
+    violation "example 侧扫描面下未枚举到任何头文件（目录结构异常？）—— 空集合 MUST 视为违规"
 fi
 
 note "include/cpu 头文件数：$lib_n"
-note "example/src 头文件数：$ex_n"
+note "example 侧头文件数：$ex_n（扫描面 = $(printf '%s\n' $EX_DIRS | tr '\n' ' '))"
 
 # ---------------------------------------------------------------------------
 # 2) C1 —— 同 basename 双副本 MUST ≤ 1
@@ -939,6 +1069,26 @@ $EX_HEADERS
 EOF
 if [ "$dup_found" -eq 0 ]; then
     note "  OK：无同 basename 双副本"
+fi
+
+# ---------------------------------------------------------------------------
+# 2b) C1b —— **反向判据**（T4.3）：未登记进任何 marker 的 example 侧目录
+# ---------------------------------------------------------------------------
+# ⚠️ **为什么必须有这条**：扫描面已含「磁盘实际存在」的目录 ⇒ ⇒ 「忘了登记
+#    marker」的目录**仍**被 C1 / C4 覆盖 ⇒ ⇒ 不会静默漏检 ⇒ ⇒ 但**纪律本身**
+#    不可见 ⇒ ⇒ C1b 把它**点名**判红 ⇒ ⇒ 「加一条线 = 加一个 marker」可见。
+echo ""
+note "--- C1b: example 侧目录 MUST 登记进某条产品线的 marker（ADR-078 D8）---"
+c1b_bad=0
+while IFS= read -r d; do
+    [ -z "$d" ] && continue
+    violation "example 侧目录未登记进任何产品线 marker：$d（父目录 $(dirname "$d") 不在任何 .rddf-line.yaml 的 members 里）⇒ ⇒ 「新线忘了登记 marker」MUST 补登记（ADR-078 D8）"
+    c1b_bad=1
+done <<EOF
+$UNREGISTERED_EX_DIRS
+EOF
+if [ "$c1b_bad" -eq 0 ]; then
+    note "  OK：全部 example 侧目录均已登记进某条产品线的 marker"
 fi
 
 dup_allow_n="$(printf '%s\n' "$CH_DUP_ALLOWANCE" | grep -c . || true)"
@@ -1713,25 +1863,24 @@ fi
 # 7) C6 —— SoC 顶层端口集合 MUST 与快照一致（ADR-046 D10）
 # ---------------------------------------------------------------------------
 echo ""
-note "--- C6: SoC 顶层端口集合 MUST 与快照一致（ADR-046 D10）---"
-if [ ! -f "$SOC_TOP_HEADER" ]; then
-    violation "$SOC_TOP_HEADER 不存在 —— SoC 顶层头 MUST 存在（ADR-046 D10）"
-else
-    # ⚠️ 快照含**方向与位宽** ⇒ 需从源里一并抽出
-    # ⚠️ **嵌套泛型**（`ch_in<ch_uint<32>>`）⇒ MUST 用「**最后一个** `>`」定位类型
-    #    的结束，否则 `[^>]*` 会在第一个 `>` 处停下 ⇒ 端口被整条漏掉。
-    actual_ports2="$(awk '
+note "--- C6: **逐线**核顶层端口集合 MUST 与快照一致（ADR-046 D10 · ADR-078 AC4）---"
+
+# ⚠️ 快照含**方向与位宽** ⇒ 需从源里一并抽出
+# ⚠️ **嵌套泛型**（`ch_in<ch_uint<32>>`）⇒ MUST 用「**最后一个** `>`」定位类型
+#    的结束，否则 `[^>]*` 会在第一个 `>` 处停下 ⇒ 端口被整条漏掉。
+# ⚠️ **注释行 MUST 先跳过**（2026-11-13 修）：旧判据是
+#    `inb && /\)/ { exit }` ⇒ ⇒ 任何**含 `)` 的行**都终止解析
+#    ⇒ ⇒ 一旦端口块里出现注释（实测：`ext_clk` 的说明段含
+#    `always_ff @(posedge default_clock …)`）⇒ ⇒ 解析在**第一条
+#    注释**就退出 ⇒ ⇒ 一个端口都抽不到 ⇒ ⇒ C6 **假红**
+#    （「未能解析出端口集合」）。⇒ ⇒ 跳过注释 + 只在**收尾行**
+#    （行内容就是 `)`）终止。
+parse_io_ports() {  # $1 = 头文件路径 ⇒ ⇒ 「名:方向:位宽」列表（空格分隔 · 已排序）
+    awk '
         /__io\(/ { inb = 1; next }
         inb {
             line = $0
             sub(/^[[:space:]]*/, "", line)
-            # ⚠️ **注释行 MUST 先跳过**（2026-11-13 修）：旧判据是
-            #    `inb && /\)/ { exit }` ⇒ ⇒ 任何**含 `)` 的行**都终止解析
-            #    ⇒ ⇒ 一旦端口块里出现注释（实测：`ext_clk` 的说明段含
-            #    `always_ff @(posedge default_clock …)`）⇒ ⇒ 解析在**第一条
-            #    注释**就退出 ⇒ ⇒ 一个端口都抽不到 ⇒ ⇒ C6 **假红**
-            #    （「未能解析出端口集合」）。⇒ ⇒ 跳过注释 + 只在**收尾行**
-            #    （行内容就是 `)`）终止。
             if (line ~ /^\/\//) next
             if (line ~ /^\)/) exit
             sub(/;.*$/, "", line)
@@ -1758,15 +1907,31 @@ else
             sub(/>$/, "", ty)
             print namepart ":" d ":" ty
         }
-    ' "$SOC_TOP_HEADER" 2>/dev/null | sort | tr '\n' ' ' | sed 's/ *$//' || true)"
-    expected_ports="$(printf '%s\n' $SOC_TOP_PORTS | sort | tr '\n' ' ' | sed 's/ *$//' || true)"
-    if [ -z "$actual_ports2" ]; then
-        violation "未能从 $SOC_TOP_HEADER 解析出端口集合 —— 解析器失效 MUST 视为违规"
-    elif [ "$actual_ports2" != "$expected_ports" ]; then
-        violation "SoC 顶层端口集合与快照不一致：\n      期望：$expected_ports\n      实际：$actual_ports2\n    ⇒ ADR-046 D10 冻结端口列表（名 + 方向 + 位宽）⇒ 任何增删改 MUST 显式改脚本里的 SOC_TOP_PORTS"
-    else
-        note "  OK：端口集合与快照一致（$(printf '%s\n' $SOC_TOP_PORTS | wc -l | tr -d ' ') 个）"
+    ' "$1" 2>/dev/null | sort | tr '\n' ' ' | sed 's/ *$//' || true
+}
+
+c6_lines=0
+while IFS='|' read -r c6_line c6_header c6_ports; do
+    [ -z "${c6_line:-}" ] && continue
+    c6_lines=$((c6_lines + 1))
+    if [ ! -f "$c6_header" ]; then
+        violation "[$c6_line] $c6_header 不存在 —— 该线的核顶层头 MUST 存在（ADR-046 D10）"
+        continue
     fi
+    actual_ports2="$(parse_io_ports "$c6_header")"
+    expected_ports="$(printf '%s\n' $c6_ports | sort | tr '\n' ' ' | sed 's/ *$//' || true)"
+    if [ -z "$actual_ports2" ]; then
+        violation "[$c6_line] 未能从 $c6_header 解析出端口集合 —— 解析器失效 MUST 视为违规"
+    elif [ "$actual_ports2" != "$expected_ports" ]; then
+        violation "[$c6_line] 核顶层端口集合与快照不一致（$c6_header）：\n      期望：$expected_ports\n      实际：$actual_ports2\n    ⇒ ADR-046 D10 冻结端口列表（名 + 方向 + 位宽）⇒ 任何增删改 MUST 显式改脚本里的 CH_PORT_SNAPSHOTS"
+    else
+        note "  OK：[$c6_line] 端口集合与快照一致（$(printf '%s\n' $c6_ports | wc -l | tr -d ' ') 个）"
+    fi
+done <<EOF
+$CH_PORT_SNAPSHOTS
+EOF
+if [ "$c6_lines" -eq 0 ]; then
+    violation "CH_PORT_SNAPSHOTS 为空 ⇒ ⇒ C6 无对象 ⇒ MUST 视为违规（fail-closed）"
 fi
 
 # ---------------------------------------------------------------------------

@@ -15,6 +15,7 @@
 include/axi4/axi4_lite_matrix.h	库组件的 tests 用法（库侧零消费者）
 include/axi4/axi4_lite_slave.h	库组件的 tests 用法（库侧零消费者）
 include/axi4/axi_interconnect_4x4.h	库组件的 tests 用法（库侧零消费者）
+include/axi4/axi_lite_crossbar.h	库组件的 tests 用法（库侧零消费者：消费者是 tests/ + examples/riscv-soc 的 SoC 顶层）
 include/axi4/axi_to_axilite.h	示例用法（库侧零消费者）
 include/axi4/peripherals/axi_dma.h	库组件的 tests 用法（库侧零消费者）
 include/axi4/peripherals/axi_gpio.h	库组件的 tests 用法（库侧零消费者）
@@ -23,6 +24,8 @@ include/axi4/peripherals/axi_pwm.h	库组件的 tests 用法（库侧零消费�
 include/axi4/peripherals/axi_spi.h	库组件的 tests 用法（库侧零消费者）
 include/axi4/peripherals/axi_timer.h	库组件的 tests 用法（库侧零消费者）
 include/axi4/peripherals/axi_uart.h	库组件的 tests 用法（库侧零消费者）
+include/axi4/tcm_axi_port_mux.h	库组件的 tests 用法（库侧零消费者：消费者是 tests/ + examples/riscv-full 的核顶层）
+include/axi4/tcm_axi_slave.h	示例用法（库侧零消费者：消费者是 examples/riscv-mini 的核顶层 + tests）
 include/bundle/axi_bundle.h	库组件的 tests 用法（库侧零消费者）
 include/bundle/axi_lite_bundle.h	库组件的 tests 用法（库侧零消费者）
 include/bundle/axi_protocol.h	库组件的 tests 用法（库侧零消费者）
@@ -39,15 +42,13 @@ include/cpu/cache/i_cache_async.h	库组件的 tests 用法（库侧零消费者
 include/cpu/cache/i_cache_prefetch.h	示例用法（库侧零消费者）
 include/cpu/pipeline/branch_predictor_v2.h	库组件的 tests 用法（库侧零消费者）
 include/cpu/pipeline/rv32i_branch_predict.h	库组件的 tests 用法（库侧零消费者）
+include/cpu/pipeline/rv32i_full_pipeline.h	库组件的 tests 用法（库侧零消费者：消费者是 tests/ + examples/riscv-full 的核顶层）
 include/cpu/pipeline/rv32i_pc.h	库组件的 tests 用法（库侧零消费者）
 include/cpu/pipeline/rv32i_pipeline.h	库组件的 tests 用法（库侧零消费者）
 include/cpu/pipeline/rv32i_regfile.h	库组件的 tests 用法（库侧零消费者）
 include/cpu/riscv/address_decoder.h	示例用法（库侧零消费者）
 include/cpu/riscv/clint.h	库组件的 tests 用法（库侧零消费者）
 include/cpu/riscv/rv32i_asm_encode.h	库组件的 tests 用法（库侧零消费者）
-include/cpu/riscv/rv32i_csr.h	库组件的 tests 用法（库侧零消费者）
-include/cpu/riscv/rv32i_exception.h	示例用法（库侧零消费者）
 include/rtl_emit/product_check.h	公开 API（src 实现 TU + tests 用法）⇒ R2：实现 ≠ 使用
 include/utils/format_utils.h	库组件的 tests 用法（库侧零消费者）
 include/utils/source_info.h	库组件的 tests 用法（库侧零消费者）
-include/axi4/tcm_axi_slave.h	示例用法（库侧零消费者：消费者是 examples/riscv-mini 的核顶层 + tests）

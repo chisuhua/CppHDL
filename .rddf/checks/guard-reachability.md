@@ -101,7 +101,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_port_naming.sh` | `build-and-test:Verify port naming ratchet`, `build-and-test:Verify port naming ratchet (self-test)` | `none` | — |
 | `scripts/verify_product_lines.sh` | `build-and-test:Verify product lines registry (ADR-078 · S4c-0)`, `build-and-test:Verify product lines registry guard self-test` | `none` | — |
 | `scripts/verify_public_api_visibility.sh` | `build-and-test:Verify public API removal visibility (issue`, `build-and-test:Verify public API removal visibility (self-test)` | `none` | — |
-| `scripts/verify_riscv_soc_core_ports.sh` | `pr-verilator-fast:Verify RV32I SoC core-complex port contract (ADR-077 V5)`, `pr-verilator-fast:Verify RV32I SoC core-complex port contract self-test` | `gate-event-only` | — |
+| `scripts/verify_riscv_soc_core_ports.sh` | `pr-verilator-fast:Verify RV32I core-complex port contract (ADR-077 V5 · ADR-078 AC4 · both product lines)`, `pr-verilator-fast:Verify RV32I core-complex port contract self-test` | `gate-event-only` | — |
 | `scripts/verify_roadmap_fragments.sh` | `build-and-test:Verify roadmap fragments consistency`, `build-and-test:Verify roadmap fragments consistency (self-test)`, `pr-verilator-fast:Verify roadmap fragments consistency`, `pr-verilator-fast:Verify roadmap fragments consistency (self-test)` | `none` | — |
 | `scripts/verify_rst_n_wiring.sh` | `build-and-test:Verify rst_n wiring`, `pr-verilator-fast:Verify rst_n wiring` | `none` | — |
 | `scripts/verify_rv32i_elf_e2e.sh` | `build-and-test:Verify RV32I ELF to init_data end-to-end chain`, `build-and-test:Verify RV32I ELF to init_data end-to-end chain (self-test)` | `none` | — |

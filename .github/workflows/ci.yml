@@ -2144,13 +2144,19 @@ jobs:
     # ⚠️ 判据的三方闭环：`examples/riscv-soc/AGENTS.md` 的 34 行表（单一真相源）
     #    == 产物里 `Rv32iCoreComplex` 的 module 端口表 == C6 快照（去前缀后）
     #    ⇒ ⇒ `manifest.port_table[]` **不覆盖**子 module（ADR-072 D1-c）⇒ 这一格否则无人核。
-    - name: Verify RV32I SoC core-complex port contract (ADR-077 V5)
+    - name: Verify RV32I core-complex port contract (ADR-077 V5 · ADR-078 AC4 · both product lines)
+      # ⚠️ **逐线**（ADR-078 AC4）：两条产品线的端口快照**各自**与各自产物比对、
+      #    **互不串扰** ⇒ ⇒ 两行都 MUST 跑 ⇒ ⇒ 任一行被改（端口面 / 契约表 /
+      #    C6 快照）⇒ ⇒ **对应那一行**红 ⇒ ⇒ 另一行不受影响。
+      # ⚠️ **默认线 = `riscv-mini`**（保持既有调用语义不变）⇒ ⇒ 显式写出 `--line`。
       if: matrix.shard == 1
       shell: bash
-      run: bash scripts/verify_riscv_soc_core_ports.sh
+      run: |
+        bash scripts/verify_riscv_soc_core_ports.sh --line riscv-mini
+        bash scripts/verify_riscv_soc_core_ports.sh --line riscv-full
 
-    - name: Verify RV32I SoC core-complex port contract self-test
-      # ⚠️ 必须挂：负向判别力（6 条投毒各自必红）只在 `--self-test` 里
+    - name: Verify RV32I core-complex port contract self-test
+      # ⚠️ 必须挂：负向判别力（10 条投毒各自必红）只在 `--self-test` 里
       #    ⇒ 不挂 ⇒ 「判据被改成恒绿」这条回归路径**静默假绿**
       #    （实测本仓已发生过同型：V4 的 `find | grep -q` 在 pipefail 下恒绿 ⇒ 被 P6 抓到）。
       if: matrix.shard == 1

@@ -33,7 +33,8 @@ C2 = full 线核顶层（I-L1 + 共口 mux + I/D-TCM · 端到端 smoke）**含�
 mux 的 R/W mask 改寄存态 `holder`（结构性组合环）· b1 的 `FullIfStage` 补 `!ready_d1`；
 C3 = SoC 级顶层接核（根端口面 9 · 端到端 `store_count==1`/`writeback_count==1`）；
 C5 = RTL 产物面（扁平 + 层次化 · 独立 Verilog TB · 8 条手推判据 · 三条变异各自必红）；
-**剩余 C4（per-line 护栏）· C6（收口）** | **C-B1 裁决** + C-B2 归档（均已满足） | **C1–C3 + C5 已落地 · C4 / C6 待做** |
+C4 = per-line 护栏（`--line` 逐线参数 + C6 逐线快照 + 扫描面按 marker + C1b 反向判据）；
+**剩余 C6（收口）** | **C-B1 裁决** + C-B2 归档（均已满足） | **C1–C5 已落地 · C6 待做** |
 | **C-B4** | **S4c-2**（DMA boot 闭环 + `AxiLiteCrossbar` 2×6→**2×7**） | 未建 | C-B3 + **C-B1 裁决**（若共口 ⇒ 影响面反转） | 待建 |
 | **C-B5** | **S4c-3**（full-soc 全互连 `AxiInterconnect4x4` + `AxiToAxiLite` + L2/DRAM） | 未建 | C-B4 | 待建（内容另立 · ADR-078 D5）|
 | **C-C1** | `rv32i_soc_top.h:68-70` 注释口径订正（「窗口值 ≠ 表值」） | 未立项（ADR-083 §6.6① 登记） | 无 | 1 批 |

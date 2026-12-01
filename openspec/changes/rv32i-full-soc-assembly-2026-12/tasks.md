@@ -89,10 +89,51 @@ BASELINE = 866aac7e  # C-B2 归档提交（父）
 
 ## 4. C4 —— per-line 护栏参数化（AC5）
 
-- [ ] T4.1 `verify_no_duplicate_rv32i_headers.sh` 按 marker 分组（同线内同名才红）
-- [ ] T4.2 `verify_riscv_soc_core_ports.sh --line` + per-line 端口表
-- [ ] T4.3 反向判据保留：新线未登记 marker ⇒ C1 仍红
-- [ ] T4.4 登记：`guard-reachability.md` + `ci.yml` + `product_line_scope.tsv`
+> ⚠️ **口径订正**（ADR-078 D8 / N1 + scope 表）⇒ ⇒ **C1 不按线分组**（ADR-078 AC13：
+> full 线 basename 与 mini 全不相同 ⇒ C1 天然绿）⇒ ⇒ 要改的是**扫描面**与**C6 快照**
+> ⇒ ⇒ 逐条登记见 `design.md` §5b。
+
+- [x] T4.1 `verify_no_duplicate_rv32i_headers.sh`（**扫描面按 marker** + **C6 逐线快照**）
+      · **C1 / C4 的 example 侧扫描面** = marker（`examples/*/.rddf-line.yaml` 的 `members:`）
+        派生 **∪** 磁盘实际存在的 `examples/**/src/`（深度 ≤ 3）
+        ⇒ ⇒ 实测：example 侧头文件数 3 → **8**（full 线的 5 个头**从「结构性不可见」变为在扫描面内**）
+      · **C6 逐线快照**（`CH_PORT_SNAPSHOTS`）：mini 51 / full 32 ⇒ ⇒ 两条**互不串扰**
+        （`SOC_TOP_PORTS` 改为**从登记表派生** ⇒ 单一真相 ⇒ 失同步结构性不可能）
+- [x] T4.2 `verify_riscv_soc_core_ports.sh --line` + per-line 端口表
+      · **逐线参数表**（`AGENTS_MD` / 发射器 / 核 module / 端口数 / 核自有数 / V4 的目录）
+      · mini：`examples/riscv-mini/AGENTS.md` · `Rv32iCoreTop` · **53**（核自有 51）
+      · full：`examples/riscv-full/AGENTS.md`（**新建** · 34 行表）· `Rv32iFullCoreTop` · **34**（核自有 32）
+      · **V3 的 C6 快照取「该线」那一行**（`c6_registry()` 跨行解析 `CH_PORT_SNAPSHOTS`）
+      · **未知线 ⇒ exit 2**（fail-closed）· `--line` 缺值 / 未知参数 ⇒ exit 2
+      · ⚠️ **契约表归位**（ADR-077 R3e）：full 线的表建在**核的家** `examples/riscv-full/AGENTS.md`
+        ⇒ ⇒ SoC 侧只引用 ⇒ ⇒ 不复制第二份
+- [x] T4.3 反向判据保留：新线未登记 marker ⇒ C1 仍红
+      · **C1b（新增）**：未登记进任何 marker 的 example 侧目录 ⇒ **判红 + 点名**
+      · 且该目录**仍在扫描面内** ⇒ ⇒ C1 / C4 **不会**静默漏检它
+      · 自检用例 ㉛ 实测：造未登记目录 ⇒ 必红
+- [x] T4.4 登记：`guard-reachability.md` + `ci.yml` + `product_line_scope.tsv`
+      · `ci.yml`：`pr-verilator-fast` 的两条 step 改为**逐线**（`--line riscv-mini` +
+        `--line riscv-full`）· step 名同步（登记面随之更新）
+      · `guard-reachability.md`：引用列同步新 step 名（`verify_guard_reachability` PASS）
+      · `product_line_scope.tsv`：两行 class-B 的 `action` / `grouped_when` 改为「**已落实**」
+        ⇒ ⇒ 派生登记面 `.rddf/checks/product-lines.md` 已重生成（`--check` PASS）
+- [x] T4.6 顺带收口 `verify_example_only_headers.sh` 的**存量红**（§5b ⑤）
+      · **基线取证**：在 `866aac7`（C-B2 归档基线）的临时 worktree 上跑同一脚本
+        ⇒ ⇒ **同样 4 处红** ⇒ ⇒ 与本 change 零因果（**如实登记**）
+      · 处置：3 处**补登记**（`tcm_axi_port_mux.h` ← 本 change C1 批新增的公开头 ·
+        `rv32i_full_pipeline.h` ← C-B2 的 · `axi_lite_crossbar.h` ← SoC 外设批的）
+        + 2 处**移除 stale 登记**（`rv32i_csr.h` / `rv32i_exception.h` ⇒ 已被
+        `include/cpu/pipeline/rv32i_pipeline.h` 消费 ⇒ ⇒ 不再是 example-only）
+      · ⇒ `EXPECTED_EXEMPT_HEADERS` **39 → 40** ⇒ ⇒ 护栏**全绿**（含 6 条投毒自检全绿）
+      ⚠️ **为什么这不算「趁机清理范围外历史遗留」**：登记表是**当前状态的声明**
+        ⇒ ⇒ stale 条目是**错误数据**（不是「可选项」）⇒ ⇒ 移除它 = **纠正**；
+        ⇒ ⇒ 而 3 处未登记的头**只有登记这一条合法出路**（护栏的既定豁免通道）
+- [x] T4.5 判别力自证（护栏自带 `--self-test` ⇒ **无无效变异**）
+      · `verify_no_duplicate_rv32i_headers.sh`：㉚（full 线端口方向翻转 ⇒ **只**红 full 线）
+        · ㉛（未登记进 marker 的目录 ⇒ C1b 红）
+      · `verify_riscv_soc_core_ports.sh`：P8（full 线基线独立通过 ⇒ `--line` 真切了参数）
+        · P9（两线的核 module 互不串扰）· P10（未知线 ⇒ exit 2）
+      ⇒ ⇒ 两个 `--self-test` 全绿（前者 全部用例 · 后者 **10 条**投毒各自必红）
 
 ## 5. C5 —— 产物面（AC6）
 
@@ -140,6 +181,7 @@ C2 批跑护栏时命中 3 处**与本批无关**的红 —— 取证结论：
 | ② | `verify_example_test_wiring` C3 · `test_rv32i_soc_dual_parity` | 同上（124）· 日志末尾 `13 \| 12 passed \| 1 failed` | 同上：**直跑该二进制 = `All tests passed (60311 assertions in 18 test cases)`**（实测） |
 | ③ | `verify_example_assertion_quality` · `examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp` | 「逐用例计数（14）≠ 字面用例数（15）」 | **pre-existing**：该文件最后改动 = `1190a6f`（**93 个提交之前**），而本批未触碰它；分析器/脚本自那以来也未改 ⇒ 与本批无因果 |
 | ④ | `run_all_ported_tests.sh` · `tb_riscv_soc`（**mini 线的 SoC 级产品单元**） | `TIMEOUT (>30s)`（护栏的 `EXAMPLE_TIMEOUT_SECONDS` 默认 30）⇒ 退出码 **124** | **环境（机器慢）+ pre-existing**：实测本机 `tb_riscv_soc` 耗时 **94.6 s**（`time` 实测）⇒ ⇒ 超时；该文件最后改动 = `7617081c`（**2026-11-27** · checks 10 → 16）⇒ ⇒ 与本 change **零因果**（见下方「mini 零回归的源码级取证」）。⚠️ **本批的 `tb_riscv_full_soc` 实测 15.5 s** ⇒ ⇒ 30 s 门限内有余量 |
+| ⑤ | `verify_example_only_headers.sh`（C4 批跑护栏时命中） | **4 处红**：R4 ×2（`include/axi4/axi_lite_crossbar.h` · `include/cpu/pipeline/rv32i_full_pipeline.h` 未登记）+ R5 ×2（`include/cpu/riscv/rv32i_csr.h` · `rv32i_exception.h` 已出现库侧消费者 ⇒ 可移出登记表） | **pre-existing（基线取证）**：在 `git worktree add --detach /tmp/opencode/base 866aac7`（C-B2 归档基线）上跑同一脚本 ⇒ ⇒ **同样 4 处红** ⇒ ⇒ 与本 change 零因果。⚠️ **本批已收口**（见 C4 批 T4.6）：3 处补登记 + 2 处 stale 移除 ⇒ ⇒ `EXPECTED_EXEMPT_HEADERS` 39 → **40** ⇒ ⇒ 该护栏**恢复全绿**（并顺带修掉一条 **CI 既存红**）|
 
 ⇒ ⇒ ①②④ = **环境（机器慢）**，③ = **pre-existing 分析器限制**；四者都**不掩盖**：本批自己的判据
 （`test_rv32i_full_core` + `test_riscv_full_soc` + `tb_riscv_full_soc` + `test_tcm_axi_port_mux` +
