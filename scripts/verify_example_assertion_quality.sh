@@ -94,6 +94,7 @@ examples/riscv-mini/tests/test_rv32i_pipeline.cpp|流水寄存器 latch/stall/fl
 examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp|SoC 级双路 parity（200 拍 × 27 观测值逐拍全等）+ 3 个 store 的 ISA 语义 golden + 分支/停顿计数 + 指令与 pc 对齐 + 编码器 × 手算常量交叉校验|24
 examples/riscv-mini/tests/test_rv32i_hier_rtl.cpp|RV32I 层次化产物交付物（粒度/确定性/单连接不变式/顶层端口表/lint 门）+ 扁平≡层次化逐拍等价（198 拍 × 9 观测）+ 手推写回序列与 sw 地址 + 判别性自证（篡改一条 assign 必红）+ 19 根 axil_* 端口逐拍等价（MMIO 通道）与该面的变异自证|78
 examples/riscv-mini/tests/test_soc_hello_world.cpp|SoC 顶层 hello-world|8
+examples/riscv-full/tests/test_rv32i_full_core.cpp|full 线核顶层端到端取指（固件装 NOP ⇒ I-L1 + 共口 mux + AXI 从口 → I-TCM 取到 NOP ⇒ 退休指令；装载期计数器不污染 / 取指与 ID 级 PC 落在装载区 / 无非法指令）|6
 examples/riscv-mini/tests/test_wrapper_ifstage.cpp|IfStage 的 PC 复位/IF-ID 锁存/stall 冻结|4
 examples/riscv-mini/tests/test_wrapper_pipeline.cpp|Rv32iPipeline 直接包裹的周期行为|3
 examples/riscv-mini/tests/test_wrapper_simple.cpp|HazardUnit 的 stall / EX 前推选择|4

@@ -45,92 +45,92 @@ class TcmAxiPortMux : public ch::Component {
 public:
     __io(
         // ---- m0：fetch 侧（**只读**）----
-        ch_in<ch_uint<ADDR_WIDTH>>  m0_ar_addr;
-        ch_in<ch_uint<ID_WIDTH>>    m0_ar_id;
-        ch_in<ch_uint<4>>           m0_ar_len;
-        ch_in<ch_uint<3>>           m0_ar_size;
-        ch_in<ch_uint<2>>           m0_ar_burst;
-        ch_in<ch_bool>              m0_ar_valid;
-        ch_out<ch_bool>             m0_ar_ready;
-        ch_out<ch_uint<ID_WIDTH>>   m0_r_id;
-        ch_out<ch_uint<DATA_WIDTH>> m0_r_data;
-        ch_out<ch_uint<2>>          m0_r_resp;
-        ch_out<ch_bool>             m0_r_last;
-        ch_out<ch_bool>             m0_r_valid;
-        ch_in<ch_bool>              m0_r_ready;
+        ch_in<ch_uint<ADDR_WIDTH>>  m0_ar_addr{"m0_ar_addr"};
+        ch_in<ch_uint<ID_WIDTH>>    m0_ar_id{"m0_ar_id"};
+        ch_in<ch_uint<4>>           m0_ar_len{"m0_ar_len"};
+        ch_in<ch_uint<3>>           m0_ar_size{"m0_ar_size"};
+        ch_in<ch_uint<2>>           m0_ar_burst{"m0_ar_burst"};
+        ch_in<ch_bool>              m0_ar_valid{"m0_ar_valid"};
+        ch_out<ch_bool>             m0_ar_ready{"m0_ar_ready"};
+        ch_out<ch_uint<ID_WIDTH>>   m0_r_id{"m0_r_id"};
+        ch_out<ch_uint<DATA_WIDTH>> m0_r_data{"m0_r_data"};
+        ch_out<ch_uint<2>>          m0_r_resp{"m0_r_resp"};
+        ch_out<ch_bool>             m0_r_last{"m0_r_last"};
+        ch_out<ch_bool>             m0_r_valid{"m0_r_valid"};
+        ch_in<ch_bool>              m0_r_ready{"m0_r_ready"};
 
         // ---- m1：DMA 侧（**五通道**）----
-        ch_in<ch_uint<ADDR_WIDTH>>  m1_aw_addr;
-        ch_in<ch_uint<ID_WIDTH>>    m1_aw_id;
-        ch_in<ch_uint<4>>           m1_aw_len;
-        ch_in<ch_uint<3>>           m1_aw_size;
-        ch_in<ch_uint<2>>           m1_aw_burst;
-        ch_in<ch_bool>              m1_aw_valid;
-        ch_out<ch_bool>             m1_aw_ready;
+        ch_in<ch_uint<ADDR_WIDTH>>  m1_aw_addr{"m1_aw_addr"};
+        ch_in<ch_uint<ID_WIDTH>>    m1_aw_id{"m1_aw_id"};
+        ch_in<ch_uint<4>>           m1_aw_len{"m1_aw_len"};
+        ch_in<ch_uint<3>>           m1_aw_size{"m1_aw_size"};
+        ch_in<ch_uint<2>>           m1_aw_burst{"m1_aw_burst"};
+        ch_in<ch_bool>              m1_aw_valid{"m1_aw_valid"};
+        ch_out<ch_bool>             m1_aw_ready{"m1_aw_ready"};
 
-        ch_in<ch_uint<DATA_WIDTH>>     m1_w_data;
-        ch_in<ch_uint<DATA_WIDTH / 8>> m1_w_strb;
-        ch_in<ch_bool>                 m1_w_last;
-        ch_in<ch_bool>                 m1_w_valid;
-        ch_out<ch_bool>                m1_w_ready;
+        ch_in<ch_uint<DATA_WIDTH>>     m1_w_data{"m1_w_data"};
+        ch_in<ch_uint<DATA_WIDTH / 8>> m1_w_strb{"m1_w_strb"};
+        ch_in<ch_bool>                 m1_w_last{"m1_w_last"};
+        ch_in<ch_bool>                 m1_w_valid{"m1_w_valid"};
+        ch_out<ch_bool>                m1_w_ready{"m1_w_ready"};
 
-        ch_out<ch_uint<ID_WIDTH>>   m1_b_id;
-        ch_out<ch_uint<2>>          m1_b_resp;
-        ch_out<ch_bool>             m1_b_valid;
-        ch_in<ch_bool>              m1_b_ready;
+        ch_out<ch_uint<ID_WIDTH>>   m1_b_id{"m1_b_id"};
+        ch_out<ch_uint<2>>          m1_b_resp{"m1_b_resp"};
+        ch_out<ch_bool>             m1_b_valid{"m1_b_valid"};
+        ch_in<ch_bool>              m1_b_ready{"m1_b_ready"};
 
-        ch_in<ch_uint<ADDR_WIDTH>>  m1_ar_addr;
-        ch_in<ch_uint<ID_WIDTH>>    m1_ar_id;
-        ch_in<ch_uint<4>>           m1_ar_len;
-        ch_in<ch_uint<3>>           m1_ar_size;
-        ch_in<ch_uint<2>>           m1_ar_burst;
-        ch_in<ch_bool>              m1_ar_valid;
-        ch_out<ch_bool>             m1_ar_ready;
-        ch_out<ch_uint<ID_WIDTH>>   m1_r_id;
-        ch_out<ch_uint<DATA_WIDTH>> m1_r_data;
-        ch_out<ch_uint<2>>          m1_r_resp;
-        ch_out<ch_bool>             m1_r_last;
-        ch_out<ch_bool>             m1_r_valid;
-        ch_in<ch_bool>              m1_r_ready;
+        ch_in<ch_uint<ADDR_WIDTH>>  m1_ar_addr{"m1_ar_addr"};
+        ch_in<ch_uint<ID_WIDTH>>    m1_ar_id{"m1_ar_id"};
+        ch_in<ch_uint<4>>           m1_ar_len{"m1_ar_len"};
+        ch_in<ch_uint<3>>           m1_ar_size{"m1_ar_size"};
+        ch_in<ch_uint<2>>           m1_ar_burst{"m1_ar_burst"};
+        ch_in<ch_bool>              m1_ar_valid{"m1_ar_valid"};
+        ch_out<ch_bool>             m1_ar_ready{"m1_ar_ready"};
+        ch_out<ch_uint<ID_WIDTH>>   m1_r_id{"m1_r_id"};
+        ch_out<ch_uint<DATA_WIDTH>> m1_r_data{"m1_r_data"};
+        ch_out<ch_uint<2>>          m1_r_resp{"m1_r_resp"};
+        ch_out<ch_bool>             m1_r_last{"m1_r_last"};
+        ch_out<ch_bool>             m1_r_valid{"m1_r_valid"};
+        ch_in<ch_bool>              m1_r_ready{"m1_r_ready"};
 
         // ---- s：共享侧（→ 下游 TcmAxiSlave）----
-        ch_out<ch_uint<ADDR_WIDTH>>     s_aw_addr;
-        ch_out<ch_uint<ID_WIDTH>>       s_aw_id;
-        ch_out<ch_uint<4>>              s_aw_len;
-        ch_out<ch_uint<3>>              s_aw_size;
-        ch_out<ch_uint<2>>              s_aw_burst;
-        ch_out<ch_bool>                 s_aw_valid;
-        ch_in<ch_bool>                  s_aw_ready;
+        ch_out<ch_uint<ADDR_WIDTH>>     s_aw_addr{"s_aw_addr"};
+        ch_out<ch_uint<ID_WIDTH>>       s_aw_id{"s_aw_id"};
+        ch_out<ch_uint<4>>              s_aw_len{"s_aw_len"};
+        ch_out<ch_uint<3>>              s_aw_size{"s_aw_size"};
+        ch_out<ch_uint<2>>              s_aw_burst{"s_aw_burst"};
+        ch_out<ch_bool>                 s_aw_valid{"s_aw_valid"};
+        ch_in<ch_bool>                  s_aw_ready{"s_aw_ready"};
 
-        ch_out<ch_uint<DATA_WIDTH>>     s_w_data;
-        ch_out<ch_uint<DATA_WIDTH / 8>> s_w_strb;
-        ch_out<ch_bool>                 s_w_last;
-        ch_out<ch_bool>                 s_w_valid;
-        ch_in<ch_bool>                  s_w_ready;
+        ch_out<ch_uint<DATA_WIDTH>>     s_w_data{"s_w_data"};
+        ch_out<ch_uint<DATA_WIDTH / 8>> s_w_strb{"s_w_strb"};
+        ch_out<ch_bool>                 s_w_last{"s_w_last"};
+        ch_out<ch_bool>                 s_w_valid{"s_w_valid"};
+        ch_in<ch_bool>                  s_w_ready{"s_w_ready"};
 
-        ch_in<ch_uint<ID_WIDTH>>    s_b_id;
-        ch_in<ch_uint<2>>           s_b_resp;
-        ch_in<ch_bool>              s_b_valid;
-        ch_out<ch_bool>             s_b_ready;
+        ch_in<ch_uint<ID_WIDTH>>    s_b_id{"s_b_id"};
+        ch_in<ch_uint<2>>           s_b_resp{"s_b_resp"};
+        ch_in<ch_bool>              s_b_valid{"s_b_valid"};
+        ch_out<ch_bool>             s_b_ready{"s_b_ready"};
 
-        ch_out<ch_uint<ADDR_WIDTH>> s_ar_addr;
-        ch_out<ch_uint<ID_WIDTH>>   s_ar_id;
-        ch_out<ch_uint<4>>          s_ar_len;
-        ch_out<ch_uint<3>>          s_ar_size;
-        ch_out<ch_uint<2>>          s_ar_burst;
-        ch_out<ch_bool>             s_ar_valid;
-        ch_in<ch_bool>              s_ar_ready;
+        ch_out<ch_uint<ADDR_WIDTH>> s_ar_addr{"s_ar_addr"};
+        ch_out<ch_uint<ID_WIDTH>>   s_ar_id{"s_ar_id"};
+        ch_out<ch_uint<4>>          s_ar_len{"s_ar_len"};
+        ch_out<ch_uint<3>>          s_ar_size{"s_ar_size"};
+        ch_out<ch_uint<2>>          s_ar_burst{"s_ar_burst"};
+        ch_out<ch_bool>             s_ar_valid{"s_ar_valid"};
+        ch_in<ch_bool>              s_ar_ready{"s_ar_ready"};
 
-        ch_in<ch_uint<ID_WIDTH>>    s_r_id;
-        ch_in<ch_uint<DATA_WIDTH>>  s_r_data;
-        ch_in<ch_uint<2>>           s_r_resp;
-        ch_in<ch_bool>              s_r_last;
-        ch_in<ch_bool>              s_r_valid;
-        ch_out<ch_bool>             s_r_ready;
+        ch_in<ch_uint<ID_WIDTH>>    s_r_id{"s_r_id"};
+        ch_in<ch_uint<DATA_WIDTH>>  s_r_data{"s_r_data"};
+        ch_in<ch_uint<2>>           s_r_resp{"s_r_resp"};
+        ch_in<ch_bool>              s_r_last{"s_r_last"};
+        ch_in<ch_bool>              s_r_valid{"s_r_valid"};
+        ch_out<ch_bool>             s_r_ready{"s_r_ready"};
 
         // ---- 复位（低有效 · 时钟沿生效）----
         // ⚠️ MUST 与下游 slave **同窗口**（ADR-084 §2.2）；未接线 = 读 0 = 永久复位
-        ch_in<ch_bool>              rst_n;
+        ch_in<ch_bool>              rst_n{"rst_n"};
     )
 
     explicit TcmAxiPortMux(ch::Component* parent = nullptr,
@@ -193,7 +193,9 @@ public:
         io().m1_aw_ready <<= !busy & g1 & io().s_aw_ready;
 
         // ---- W（只有 m1 有；只在「授予 m1 且在写模式」时驱动）----
-        ch_bool w_grant = busy & wr_mode & g1;
+        // ⚠️ MUST 用**寄存态** `holder`（不是组合 grant `g1`）—— 见下方 R 通道的
+        //    「组合环」说明（同一理由）。
+        ch_bool w_grant = busy & wr_mode & holder;
         io().s_w_valid <<= w_grant & io().m1_w_valid;
         io().s_w_data  <<= io().m1_w_data;
         io().s_w_strb  <<= io().m1_w_strb;
@@ -207,8 +209,17 @@ public:
         io().s_b_ready  <<= w_grant & io().m1_b_ready;
 
         // ---- R（只有「授予方且在读模式」能收到）----
-        ch_bool r_grant_m0 = busy & !wr_mode & g0;
-        ch_bool r_grant_m1 = busy & !wr_mode & g1;
+        // ⚠️⚠️ **MUST 用寄存态 `holder`，MUST NOT 用组合 grant `g0`/`g1`** ——
+        //    否则**结构上**成环（拓扑排序直接报 `Cycle detected in IR graph`）：
+        //      `ar_valid → pick_m1 → g1 → r_valid(mask) → r_fire → fill_complete
+        //       → ready_now → miss_now → ar_issue → ar_valid`
+        //    ⇒ 即：master 的 `r_valid` 若被组合 grant 门控 ⇒ ⇒ master 自己的
+        //    「miss 判定」就经由 grant 回到自己的 `ar_valid` ⇒ ⇒ 环。
+        //    ⇒ 而**地址通道**（AR/AW）用组合 grant 是**安全**的：master 的
+        //    `ar_valid` → AR 握手只喂**寄存器**（`ar_active->next`）⇒ 不成环。
+        //    ⇒ 语义等价性：`busy = 1` 时 `g1 == holder` ⇒ ⇒ 行为与改前**逐拍相同**。
+        ch_bool r_grant_m0 = busy & !wr_mode & !holder;
+        ch_bool r_grant_m1 = busy & !wr_mode & holder;
         io().m0_r_id    <<= io().s_r_id;
         io().m0_r_data  <<= io().s_r_data;
         io().m0_r_resp  <<= io().s_r_resp;

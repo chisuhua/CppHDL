@@ -294,12 +294,23 @@ public:
         // - 不 flush（**也不在 flush 的下一拍** —— 见 `flush_d1`）
         // [full-fetch] 站点 ①（design.md §4.3）：**+ `fetch_stall`**
         //   真反压期间不得装载流上指令（现状落点是 skid，见站点 ③）
+        // ⚠️⚠️ **C2 批（core 装配）实测补充：**MUST 再 **+ `!ready_d1`**：
+        //    I-L1（ε 形态）的契约是 `data` = `ready` + 1（ADR-080 D3）⇒ ⇒
+        //    `ready` **上升沿那一拍** `instr_data` 仍是**上一条 line 的陈旧值**
+        //    （fill_complete 那拍 `hit_r` 被屏蔽、`miss_data_r` 要到下一拍才有效）。
+        //    ⇒ 若在上升沿也装载 ⇒ 把**陈旧指令**塞进 IF/ID ⇒ 实测：取到 `0x0000_0000`
+        //    ⇒ 解码成未知 opcode ⇒ 伪 trap ⇒ PC 跑飞（core 端到端 smoke 抓到的）。
+        //    ⇒ 而 `ready_d1` 恰是「上一拍请求被接受 ⇒ 本拍 data 与它同源」的判据。
+        //    ⚠️ 与站点 ③ 的 `advance_d1` **不同**：后者还含 `!stall_d1`（排除重复对），
+        //    而**流上装载**在 hazard 释放那一拍 MUST 能装（`!stall_d1` 会多插一拍气泡）
+        //    ⇒ ⇒ 这里只加 `!ready_d1`。
         auto if_id_update_en = select(
             io().rst,
             ch_bool(false),
             select(
                 // ⚠️ **四个 kill 站点之 ①**（ADR-048 §8 DA3）：在途指令不得进 ID
-                io().stall | fetch_stall | io().flush | flush_d1 |
+                io().stall | fetch_stall | !ready_d1 |
+                io().flush | flush_d1 |
                 io().trap_flush | trap_flush_d1,
                 ch_bool(false),
                 ch_bool(true)

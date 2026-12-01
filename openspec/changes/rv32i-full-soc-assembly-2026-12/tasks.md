@@ -45,17 +45,37 @@ BASELINE = 866aac7e  # C-B2 归档提交（父）
 
 ## 2. C2 —— 核装配（AC2）
 
-- [ ] T2.1 `examples/riscv-full/src/rv32i_full_core_top.h`（`Rv32iFullCoreTop`）
-- [ ] T2.2 取指：`ICacheSync` 的 11 根读通道 → mux m0；`icache.req` 由「本拍有取指请求」驱动（**不是恒 1**）
-- [ ] T2.3 I 侧：mux 共享侧 → `TcmAxiSlave`(I) → `InstrTCM`；`rst_n` 同源
-- [ ] T2.4 D 侧：`DCacheSync → TcmAxiSlave → DataTCM`（与 mini 逐字同型）
-- [ ] T2.5 DMA 侧 5 通道**引出为核端口**并 tie 成无请求（C-B4 接入）
-- [ ] T2.6 最小 smoke（核可构建 + 取指可跑几条指令）
+- [x] T2.1 `examples/riscv-full/src/rv32i_full_core_top.h`（`riscv_full::Rv32iFullCoreTop`）
+      · I 侧 = `ICacheSync` → `TcmAxiPortMux`(m0) → `TcmAxiSlave`(I) → **`DataTCM`**
+        ⚠️ I-TCM 用 `DataTCM`（**不是** `InstrTCM`）：后者无 AXI 写口 ⇒ ADR-084 Q0 无落点
+      · D 侧 = `DCacheSync` → `TcmAxiSlave`(D) → `DataTCM`（与 mini 同型 · **本批无 MMIO 旁路**）
+      · 观测/诊断面与 mini 线**同名同义**（28 根输出）⇒ 两条线可直接对比
+- [x] T2.2 取指 11 根读通道 → mux m0 ✓（`ar_id` tie 0 · I-L1 无 ID）
+      ⚠️ **`icache.req` = `!ext_rst`**（**订正立项稿**「按本拍有取指请求驱动」）⇒ 三条论证（`design.md` §3）：
+      ① 复位期 MUST 为 0（否则装载期就把陈旧 line 缓存下来 ⇒ 固件永远看不见）·
+      ② **MUST NOT** 按「流水线停顿」门控（停顿期当前 line 仍可能 miss ⇒ `req=0` ⇒ **死锁**）·
+      ③ 停顿时 `instr_addr` 冻结 ⇒ 同一 line ⇒ `fill_active` 期间不重复发 AR ⇒ 无 AR 风暴
+- [x] T2.3 mux 共享侧（AR/R/AW/W/B 五通道）→ `TcmAxiSlave`(I) → I-TCM ✓
+      · `rst_n` 同源：mux 与从口都用 `!ext_rst`（**同一表达式** ⇒ 不可能错位 · ADR-084 §2.2）
+      · 固件装载优先：`prog_*` 复用到 I-TCM 写口（`strbe = 0xF`）· 装载期从口被背压（`tcm_ready = 0`）
+- [x] T2.4 D 侧与 mini **逐字同型**（D-L1 + 从口 + `DataTCM`）· `data_ready` = `!data_req | dcache.ready`
+      ⚠️ 本批**无 MMIO 旁路**（full 线尚无外设 ⇒ 无 MMIO 窗口 · `design.md` §3b ③）
+- [x] T2.5 DMA 侧 5 通道 = **核内 tie-off**（恒无请求）⇒ ⇒ **不引成核端口**（`design.md` §3b ②）
+      ⚠️ 订正立项稿：引成端口就得由 SoC 级驱动，而 SoC 级本批无 DMA ⇒ 未驱动输入读到未定义值
+      ⇒ ⇒ **零死端口**（ZERO-DEBT）优先；C-B4 接入时改本文件
+- [x] T2.6 `examples/riscv-full/tests/test_rv32i_full_core.cpp`（端到端取指 · 1 用例 / 7 断言）
+      · 装载 64 个 NOP ⇒ 释放复位 ⇒ 40 拍：**每个 `dbg_id_valid=1` 的拍 `dbg_id_instr` MUST == NOP**（承重）
+        · ID 级有效 ≥ 8 拍 · 退休 ≥ 8 条 · 取指地址与 ID 级 PC 落在装载区 · `dbg_illegal_reason == 0`
+      · 装载期：性能计数器 MUST 仍为 0（核在复位）
+      ⚠️ **该 smoke 查出一条 b1 缺陷**（`FullIfStage` 的 IF/ID 流上装载漏 `!ready_d1`）
+      ⇒ 已修（`design.md` §3c）· 变异（去掉 `!ready_d1`）⇒ 本 smoke **红** · b1 的三个测试文件零改动全绿
 
 ## 3. C3 —— SoC 顶层 + 构建面（AC3 / AC4）
 
 - [ ] T3.1 `examples/riscv-full-soc/src/rv32i_full_soc_top.h` 接核 + `kFullSocTopPorts`
-- [ ] T3.2 `examples/riscv-full/CMakeLists.txt`（`tb_rv32i_full`）+ `examples/CMakeLists.txt` 增子目录
+- [x] T3.2a `examples/riscv-full/CMakeLists.txt` 已建（**本批**：`test_rv32i_full_core` 进 CTest）
+      + `examples/CMakeLists.txt` 已增 `add_subdirectory(riscv-full)` ⇒ 否则 T2.6 的 smoke 无法编译
+      ⚠️ 产品级可执行 `tb_rv32i_full` 仍归 T3.2（SoC 级接线那批）
 - [ ] T3.3 `verify_product_lines` C3 覆盖完备性（新 target 归 `riscv-full`）
 
 ## 4. C4 —— per-line 护栏参数化（AC5）
@@ -71,6 +91,19 @@ BASELINE = 866aac7e  # C-B2 归档提交（父）
 - [ ] T5.2 `examples-rtl-sim-targets.tsv` / `exclusions.tsv` 登记
 - [ ] T5.3 锚点重算（`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` / `EXAMPLES_TEST_SOURCES`）
 - [ ] T5.4 `examples-rtl-expectations.md` 的 full 线小节
+
+## 5b. **预存红（非本批引入 · 如实登记）**
+
+C2 批跑护栏时命中 3 处**与本批无关**的红 —— 取证结论：
+
+| # | 护栏 / 条目 | 现象 | 判定 |
+|---|---|---|---|
+| ① | `verify_example_test_wiring` C3 · `test_rv32i_official_suite_g3` | 退出码 **124**（护栏内置 `timeout 300` 到点被杀）· 日志末尾 `9 \| 8 passed \| 1 failed` | **机器速度 / 超时**，非判据失败：该条目在 `ctest` 下的 TIMEOUT 已是 **600**（commit `f5e7723`），直跑二进制可过 |
+| ② | `verify_example_test_wiring` C3 · `test_rv32i_soc_dual_parity` | 同上（124）· 日志末尾 `13 \| 12 passed \| 1 failed` | 同上：**直跑该二进制 = `All tests passed (60311 assertions in 18 test cases)`**（实测） |
+| ③ | `verify_example_assertion_quality` · `examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp` | 「逐用例计数（14）≠ 字面用例数（15）」 | **pre-existing**：该文件最后改动 = `1190a6f`（**93 个提交之前**），而本批未触碰它；分析器/脚本自那以来也未改 ⇒ 与本批无因果 |
+
+⇒ ⇒ ①② = **环境（机器慢）**，③ = **pre-existing 分析器限制**；三者都**不掩盖**：本批自己的判据
+（`test_rv32i_full_core` + `test_tcm_axi_port_mux` + b1 三个测试文件）在本机全绿。
 
 ## 6. C6 —— 回归 + 收口（AC8 / AC9）
 

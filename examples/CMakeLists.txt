@@ -132,6 +132,12 @@ add_subdirectory(riscv-soc)
 #    `tb_riscv_full_soc` 是产品级可执行（进跟踪集合）· `test_rv32i_full_soc` 是 Catch2 判据（进 CTest）。
 add_subdirectory(riscv-full-soc)
 
+# RV32I 平台 · **full 产品线** · **IP 级目录**（ADR-078 · change
+# `rv32i-full-soc-assembly-2026-12` · C2 批）
+# ⚠️ 当前只有**核装配的端到端 smoke**（`test_rv32i_full_core` · 进 CTest）；
+#    产品级可执行（`tb_rv32i_full`）在 C3 批随 SoC 级顶层接线一起落地。
+add_subdirectory(riscv-full)
+
 # ---------------------------------------------------------------------------
 # 聚合 target：一次构建全部**被跟踪**的 example。
 #

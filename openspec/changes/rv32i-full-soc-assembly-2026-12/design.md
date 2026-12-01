@@ -44,6 +44,24 @@
 | ④ | **每 burst 轮转** | 完成握手后 `grant` 指向**另一个** master（若其有请求）；否则保持 | 探针：连续两笔请求 ⇒ grant 交替 |
 | ⑤ | **停摆上界 ≤ 1 burst** | 核内**无 watchdog** ⇒ 上界由「grant 一旦给出即持到完成」+「burst 长度有限（I-L1 的 `ar_len=3`）」共同保证；被饿死的一侧最多等 **一个完整 burst** | `design.md §2.4` 的推导 + 探针 |
 
+### 2.2b **结构性约束（C1 实测补充 · 拓扑排序的硬约束）**
+
+**数据通道（R/W/B）的 mask MUST 用寄存态 `holder`，MUST NOT 用组合 grant `g1`。**
+
+理由 = 否则**结构上**成环（IR 拓扑排序直接报 `Cycle detected in IR graph`）：
+
+```
+ar_valid → pick_m1 → g1 → r_valid(mask) → r_fire → fill_complete
+         → ready_now → miss_now → ar_issue → ar_valid        ← 环
+```
+
+即：master 的 `r_valid` 若被**组合** grant 门控，master 自己的「miss 判定」就经由
+grant 回到自己的 `ar_valid` ⇒ ⇒ 环。**地址通道（AR/AW）用组合 grant 是安全的**：
+master 的 `ar_valid` → AR 握手只喂**寄存器**（`ar_active->next`）⇒ 不成环。
+
+⚠️ **语义等价性**：`busy = 1` 时 `g1 == holder` ⇒ ⇒ 改前/改后**逐拍行为相同**
+（C1 的 P1–P4 判据零改动、全绿）。
+
 ### 2.3 grant 的持有点（承重）
 
 ```
@@ -84,9 +102,41 @@ grant 持有到完成 ⇒ 被饿死的一侧最多等 **对面一个完整 burst
 | `InstrTCM` / `DataTCM` | 与 mini 同型（`init_words` 可选） |
 | `DCacheSync` + `TcmAxiSlave`(D) | 与 mini **逐字同型**（D 侧不改） |
 
-⚠️ **`ICacheSync.req` 的驱动**：b1 的 `FullIfStage` 用 `instr_ready` 承载 `ready` ⇒ 核顶层
-`instr_ready = icache.ready`；`icache.req` 必须由「本拍有取指请求」驱动（**不是恒 1** —— 恒 1 会在流水线停顿期
-持续发 AR，浪费带宽并可能触发 miss 风暴）。取法 = `pipeline` 的 `instr_addr` 有效拍（与 mini 的 `data_req` 同型）。
+⚠️ **`ICacheSync.req` 的驱动 = `!ext_rst`**（C2 批实测订正 —— 原稿「按本拍有取指请求驱动」**是错的**）：
+
+- **MUST NOT 用「流水线停顿」门控**：停顿（hazard / 访存等待）时当前 line 仍可能 miss
+  ⇒ ⇒ 此时 `req = 0` ⇒ **不发 AR** ⇒ 流水线等的那条指令**永远不来** ⇒ ⇒ **死锁**。
+- **MUST 在复位期屏蔽**（`ext_rst = 1` ⇒ `req = 0`）：否则装载期就会对「装载前的 I-TCM 内容」
+  发 AR ⇒ I-L1 缓存下陈旧 line ⇒ 固件**永远看不见**。
+- 「按呈现的地址取指」不会产生 AR 风暴：流水线停顿时 `instr_addr` **冻结**（`pc_update_en`
+  含 `fetch_stall`）⇒ 同一 line ⇒ `fill_active` 期间**不会**重复发 AR。
+
+
+
+### 3b. C2 批的三个落地选择（**与立项稿的字面差异，逐条登记**）
+
+| # | 立项稿 | 实际落地 | 理由 |
+|---|---|---|---|
+| ① | I-TCM 未指定类型 | **`DataTCM`**（不是 `InstrTCM`）| `InstrTCM` **没有 AXI 写口** ⇒ ADR-078 D11 / ADR-084 Q0（「DMA 写目标 = I-TCM」）**无落点**；`DataTCM` 有写口 ⇒ C-B4 的 DMA boot 有落点。固件装载（`prog_*`）与 AXI 写**共用**写口 ⇒ 装载优先、AXI 写被背压；装载期（`ext_rst=1`）AXI 路径完全静止 ⇒ 不争用 |
+| ② | 「DMA 侧 5 通道**引出为核端口**并 tie 成无请求」| **核内 tie-off，不引成核端口** | 引成端口就得由 SoC 级驱动，而 SoC 级本批**没有 DMA** ⇒ 未驱动的输入端口读到未定义值 ⇒ **零死端口**（ZERO-DEBT）优先。C-B4 接入时改本文件（把 tie-off 换成 DMA 主口驱动） |
+| ③ | D 侧沿用 mini（含 MMIO 旁路）| **本批无 MMIO 旁路**（D 侧全走 D-L1 → D-TCM）| full 线**还没有外设**（ADR-078 D8：S4c-2 = DMA boot · S4c-3 = 互连 + L2/DRAM）⇒ 无 MMIO 窗口 ⇒ 无误路由。接外设的批次 MUST 补旁路 + 核级 AXI4-Lite 主口（**不得**复用 mini 的 example-only 头 `axil_mmio_master.h`）|
+
+### 3c. C2 批查出的 **b1 缺陷**（已修复 · 属「实现漏」⇒ 不切角色）
+
+**现象**：核装配后取指拿到 `0x0000_0000` ⇒ 解码成未知 opcode ⇒ 伪 trap ⇒ PC 跑飞
+（端到端 smoke 的 `all_nop` 断言抓到）。
+
+**根因**：`FullIfStage` 的 IF/ID 流上装载（站点 ①）只排除了 **`fetch_stall`（= 本拍 `ready=0`）**，
+而 I-L1（ε 形态）的契约是 **`data` = `ready` + 1**（ADR-080 D3）⇒ ⇒
+**`ready` 上升沿那一拍 `instr_data` 仍是上一条 line 的陈旧值**
+（`fill_complete` 那拍 `hit_r` 被屏蔽、`miss_data_r` 要到下一拍才有效）⇒ 装载即注入陈旧指令。
+
+**修法**：站点 ① 的 kill 集 **+ `!ready_d1`**（= 「上一拍请求被接受 ⇒ 本拍 data 与它同源」）。
+⚠️ **不用 `advance_d1`**：它还含 `!stall_d1` ⇒ 会让 hazard 释放那一拍多插一拍气泡（那是 skid 的判据，不是流上的）。
+
+**判别力（变异）**：去掉 `!ready_d1` ⇒ 端到端 smoke **红**（`core smoke` 的 `all_nop` 失败）；
+b1 的三个测试文件（smoke 5 / A4 8 / A5 10 用例）**零改动全绿** —— 因为它们的 `ready` 序列
+从不含「0→1 上升沿 + 装载」（b1 的用例缺口，**如实登记**）。
 
 ## 4. SoC 顶层与构建面
 
