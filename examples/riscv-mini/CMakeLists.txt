@@ -148,6 +148,11 @@ riscv_mini_catch_test(test_rv32i_trap_entry tests/test_rv32i_trap_entry.cpp)
 riscv_mini_catch_test(test_rv32i_official_suite_g1 tests/test_rv32i_official_suite.cpp)
 riscv_mini_catch_test(test_rv32i_official_suite_g2 tests/test_rv32i_official_suite.cpp)
 riscv_mini_catch_test(test_rv32i_official_suite_g3 tests/test_rv32i_official_suite.cpp)
+# ⚠️ 2026-12-01：该 target 实测 **202–204 s**（统一 `TIMEOUT 300` 的余量仅 ~32%），
+# 高负载下会偶发 `Timeout`（实测一次：ctest 总耗时 3329 s / load 15min 3.55）。
+# 因果已判定为环境 flaky（基线 8949540 同二进制 202 s · 本树 204 s ⇒ 增量 1%）⇒
+# 单独抬到 600（其余 `official_suite_g*` 保持 300，不动共享宏的默认值）。
+set_tests_properties(test_rv32i_official_suite_g3 PROPERTIES TIMEOUT 600)
 riscv_mini_catch_test(test_rv32i_official_suite_g4 tests/test_rv32i_official_suite.cpp)
 foreach(_grp 1 2 3 4)
     target_compile_definitions(test_rv32i_official_suite_g${_grp} PRIVATE
