@@ -4,20 +4,24 @@ priority: P1
 phase: phase-6
 category: cpu
 type: feature
-状态: draft
-进度: '**2026-11-29 立项**（架构依据 = ADR-079 Accepted）⇒ 按 D-2 裁定的**两批**：b1（取指 fork + 握手契约
-  + 逐拍 golden + 共享件零 diff 护栏 · 前置 = X-1）／ b2（核装配 + 两级顶层 + 产物面 + per-line 护栏化）⇒ **未开工**；b1
-  有 2 个 P0 实测（D-6 / S6），b2 有 1 个前置裁决（D-4′）'
+状态: partial
+进度: '**b1 已实施并归档**（2026-12-01 · change `rv32i-full-fetch-bus-2026-11` ⇒
+  `openspec/changes/archive/2026-12-01-rv32i-full-fetch-bus-2026-11` · 验收 PASS 轮次 1/3）；
+  **b2 未开工**（= SoC 总线路线 C-B3：核装配 + 两级顶层 + 产物面 + per-line 护栏化 + D-4′ 的 2:1 串行 mux）'
 主题: 已知功能缺口清零
 依赖: ADR-079 · ADR-078 · ADR-046 · ADR-048 · ADR-070 · ADR-077 · ADR-069 · rv32i-i-l1-ready-semantics-correction-2026-11（X-1）
 来源: ADR-078 的 S4c-1 批 + 归档 change 2026-11-29-rv32i-i-l1-axi-full-2026-11 的 design.md
   §6「S4c-1b 接手」+ §4 F5
 生成时间: 2026-11-29
-evidence: test:tests/test_cache_pipeline.cpp
+evidence: test:tests/test_full_fetch_backpressure.cpp
+evidence_2: test:tests/test_full_fetch_golden.cpp
+evidence_3: probe:scripts/verify_full_fetch_isolation.sh
 roadmap_ref:
   project_id: 已知功能缺口清零
   phase: phase-6
 last_feedback_id: feedback-20261129-001
+残余: b2（核装配 + 两级顶层 + 产物面 + per-line 护栏化）未开工 ⇒ 由 SoC 总线路线 C-B3 承接；
+  b1 的实现口径偏差（ADR-079 D1② 的「inline」字面 vs capability 的 8-module 面）已登记在验收报告 §3，待 architect 决定是否补 ADR addendum
 last_feedback_at: '2026-11-29T03:23:32+00:00'
 feedback_status: noted
 ---
@@ -81,7 +85,14 @@ feedback_status: noted
 
 ## 范围
 
-### ✅ b1（取指 fork + 契约 + 判据）
+### ✅ b1（取指 fork + 契约 + 判据）—— **已实施并归档 2026-12-01**
+
+落地摘要：`stages/full_if_stage.h`（`FullIfStage` · 5 站点 + 排空独立 + `ready_d1`/`stall_d1`）·
+`rv32i_full_pipeline.h`（`Rv32iFullPipeline` · 7 个 `ch_layer` 逐字保留）·
+`tests/test_full_fetch_smoke.cpp`（5 用例）· `tests/test_full_fetch_backpressure.cpp`（4 pair / 8 用例）·
+`tests/test_full_fetch_golden.cpp`（5 pair / 10 用例）· `scripts/verify_full_fetch_isolation.sh`（R1–R3 + 三投毒）。
+验收报告 = `.rddf/reviews/rv32i-full-fetch-bus-2026-11-verify.md`。
+
 
 1. **X-1 口径订正**（前置 · 独立 change）：五处同批订正 `ready` 口径（详见 `rv32i-i-l1-ready-semantics-correction-2026-11`）。
 2. **取指 fork 落地**：full 线专属取指组件 + full 线 pipeline 顶层变体，**落库层 `include/cpu/pipeline/`**（D1），**共享件 `src-diff == 0`**。

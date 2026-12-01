@@ -1,3 +1,20 @@
+## 2026-12-01 — full 线取指 fork + I-L1 形态 ε（b1）
+
+change `rv32i-full-fetch-bus-2026-11`（ADR-079 · ADR-080 · ADR-078 D14）。
+
+- `include/cpu/cache/i_cache_sync.h`（**形态 ε**）：判定读口 `tag`/`valid` 改 **`aread`**（与当拍 `addr` 同快照）
+  ⇒ 修「跨 line 边界首字假命中」；`line` 保持 `sread`；命中路径只寄存**控制信号**（`hit_r`/`hit_way1_r`/`lane_sel_r`）
+  ⇒ `data` = `ready` + 1；AR 载荷在**断言拍**锁存（AXI 地址稳定）；删 `fill_done_r`；`miss ≡ req & ¬ready`。
+- 新增 `include/cpu/pipeline/stages/full_if_stage.h` 的 `riscv::FullIfStage`（取指 fork · 真反压：
+  `fetch_stall ≡ ¬ready`；5 站点改写 + `ready_d1`/`stall_d1` + 排空条件独立 + 排空拍 `valid` 直置 1）。
+- 新增 `include/cpu/pipeline/rv32i_full_pipeline.h` 的 `riscv::Rv32iFullPipeline`（7 个 `ch_layer` 逐字保留，
+  取指换 `ch_layer<FullIfStage>{"if_stage","IfStage"}`）。
+- **共享件零 diff**：`stages/if_stage.h` / `rv32i_pipeline.h` 逐字未变 ⇒ mini 线行为与产物面不受影响。
+- 新增判据：`tests/test_full_fetch_smoke.cpp`（5）· `tests/test_full_fetch_backpressure.cpp`（4 dual pair）
+  · `tests/test_full_fetch_golden.cpp`（5 dual pair）。
+- 新护栏 `scripts/verify_full_fetch_isolation.sh`（R1 `portset-eq` / R2 白名单 / R3 共享件零 diff + 三投毒）。
+- spec：新建 capability `rv32i-full-fetch-timing`（5 条）+ `rv32i-i-l1-timing`（+1/~2）+ `cpu-cache-subsystem`（~3）。
+
 ## 2026-12-01 — `TcmAxiSlave` 的**低有效复位** `rst_n`（D-4′ 的硬前置）
 
 change `axi-tcm-slave-rst-n-2026-12`（ADR-084 **D3 / §2.2** · Accepted 2026-11-30）。

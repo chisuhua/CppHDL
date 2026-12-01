@@ -26,7 +26,7 @@
 | **C-A2** | `axi-address-map-single-truth-closure-2026-11`（地址映射**登记护栏**） | ✅ **已归档**（2026-11-30 · C0–C3 + **T-A** 收口 · 验收 **PASS** 轮次 1/3 · **零 delta** ⇒ 主 spec 逐字未变 · 零产品代码改动）| 无（C-A1 已落地 ⇒ V9 满足）| **C0–C3**（4 批）+ **T-A**（architect）· **已完成** |
 | **C-B1** | **D-4′ 共口裁决**（fetch / DMA 是否同一 AXI 从口） | ✅ **已裁 = B**（2026-11-30 用户 · **ADR-084 Accepted**）⇒ 共口 + **2:1 单事务串行 mux**（5 通道 · 每 burst 切换 · fetch 停摆 ≤ 1 burst）| 无 | **已闭**（草案 + 审稿 2 轮 + 裁决 + ADR 收口）|
 | **C-B1′** | `axi-tcm-slave-b-response-hold-2026-11`（`TcmAxiSlave` 的 **B 保持** + `aw_ready` 门控）| ✅ **已归档**（2026-12-01 · 1 批 · 验收 **PASS** 轮次 1/3 · 主 spec `axi4-full-slave-burst` **+1 requirement**）| 无 | **1 批**（已完成）|
-| **C-B2** | `rv32i-full-fetch-bus-2026-11`（b1：取指 fork + 握手契约 + 逐拍 golden） | **在飞 · 11 done / 24 pending**（C0 已提交 `91daeac`） | X-1 已归档 | **C1–C6**（5 批剩余）|
+| **C-B2** | `rv32i-full-fetch-bus-2026-11`（b1：取指 fork + 握手契约 + 逐拍 golden） | ✅ **已归档**（2026-12-01 · C1–C6 全落地 · 验收 **PASS** 轮次 1/3 · 主 spec：新建 `rv32i-full-fetch-timing`（+5）+ `rv32i-i-l1-timing`（+1/~2）+ `cpu-cache-subsystem`（~3））| X-1 已归档 | **C1–C6**（6 批 · **已完成**）|
 | **C-B3** | full 线 **b2**（核装配 + 两级顶层 + 产物面 + per-line 护栏化） | 未建 | **C-B1 裁决** + C-B2 归档 | 待建 |
 | **C-B4** | **S4c-2**（DMA boot 闭环 + `AxiLiteCrossbar` 2×6→**2×7**） | 未建 | C-B3 + **C-B1 裁决**（若共口 ⇒ 影响面反转） | 待建 |
 | **C-B5** | **S4c-3**（full-soc 全互连 `AxiInterconnect4x4` + `AxiToAxiLite` + L2/DRAM） | 未建 | C-B4 | 待建（内容另立 · ADR-078 D5）|
@@ -58,7 +58,7 @@
           ▲                          │
           │                          ▼
   ┌───────┴────────┐        ┌──────────────────┐
-  │ C-B2 b1（在飞） │───────▶│ C-B4 S4c-2（2×7） │
+  │ C-B2 b1（✅ 归档）│───────▶│ C-B4 S4c-2（2×7） │
   └────────────────┘        └────────┬─────────┘
                                      ▼
                             ┌──────────────────┐
@@ -195,7 +195,7 @@
 **内容**（来自 b1 的 Out of Scope）：核装配 `ICacheSync` + `TcmAxiSlave`、两级顶层接线、
 `examples/riscv-full` 进构建（当前**无 `CMakeLists.txt`** ⇒ 新建的头 = 零护栏覆盖的死代码面）、
 per-line 护栏化、D-4′ 裁决成果落地（**B**：2:1 单事务串行 mux · 5 通道 · 每 burst 切换）。
-**前置**：C-B1 **已裁**（ADR-084 Accepted = **B**：2:1 单事务串行 mux）· **C-B1′ 已完成**（2026-12-01 归档）· C-B2 归档。
+**前置**：C-B1 **已裁**（ADR-084 Accepted = **B**：2:1 单事务串行 mux）· **C-B1′ 已完成**（2026-12-01 归档）· **C-B2 已归档**（2026-12-01）⇒ ⇒ **三项前置全部满足，可立项**。
 ⚠️ **不得**先做 mux 后修 slave —— 顺序反了会在装配期撞「写死锁」（ADR-084 事实 ⑧⑨ / V7）。
 
 ⚠️ **C-B1′ 留下的前置缺口（必须在本 change 的第一批处理）**：**`TcmAxiSlave` 无 `rst_n`**

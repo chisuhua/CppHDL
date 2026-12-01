@@ -130,11 +130,13 @@ BASELINE = d77c560db882fb5cc9c9b46687084390d856efea     # change 起点的父（
 
 ## 7. T6 —— 收口（C6）
 
-- [ ] T6.1 锚点终检：`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` / `EXAMPLES_TEST_SOURCES`
-- [ ] T6.2 AC-14 残留 grep（「数据此刻可用 / `ready` 与 `data` 同拍」，缺陷记载/dated 除外）
-- [ ] T6.3 遗留清扫：TODO / 半截实现 / 临时日志 / skip 的测试 / 临时 fallback
-- [ ] T6.4 **P2.5 评审（HARD pause → 用户裁决）**
-- [ ] T6.5 `rddf rdd-verify`（verifier 最多 3 轮）→ `openspec archive`
+- [x] T6.1 锚点终检：`CTEST_TOTAL lib=287` · `VERILATOR_E2E_TOTAL lib=83` · `PARITY_TOTAL 70`
+      · `PARITY_PAIRS 320` · `EXAMPLES_TEST_SOURCES 26/1`（不变）⇒ 与 analyzer 全匹配
+- [x] T6.2 AC-14 残留 grep ⇒ `i_cache_sync.h` 与 `include/cpu/AGENTS.md` 命中 **0**（缺陷记载/dated 已排除）
+- [x] T6.3 遗留清扫 6 类全为空（详见验收报告 §4）；范围外三项只登记不清理
+- [x] T6.4 **P2.5 用户裁决 = 继续归档**（2026-12-01 口令「继续推进 C-B2 归档和 C-B3 实施」）
+- [x] T6.5 走**本地验收**（`rdd-verifier` 分流条件 ② 未满足：P3 gate 要求 tasks 全勾而报告写作时未全勾）
+      ⇒ 报告 PASS（轮次 1/3）⇒ `openspec archive rv32i-full-fetch-bus-2026-11`
 
 ## 8. 交接（2026-11-29 · 会话状态）
 
@@ -163,3 +165,18 @@ BASELINE = d77c560db882fb5cc9c9b46687084390d856efea     # change 起点的父（
 
 ⚠️ **动工前先读** `design.md §4.3`（五站点）与 `§6`（白名单四要素）**原文** —— 凭记忆写会把
 站点④ 退化成 `fetch_stall`（应为 `fetch_stall & !hazard_stall`）或漏掉站点⑤ 的 `pc_update_en`。
+
+## 10. T7 —— 收口（C6 批）
+
+- [x] T7.1 全量重建 **0 error** · 本 change 头/测试 **0 warning**
+- [x] T7.2 `ctest -LE perf` ⇒ **279/279 全绿**（含 84 项 `verilator_e2e`，无 timeout）
+- [x] T7.3 mini 零回归：`tb_rv32i_soc` `checks=24 fails=0` · `rv32i_rtl_sim_env.sh` PASS（flat+hier）
+      · `verify_rv32i_official_rtl.sh` PASS=10 · `verify_full_fetch_isolation.sh` PASS
+- [x] T7.4 护栏组：`verify_test_counts` / `verify_dual_backend_parity` / `verify_public_api_visibility`
+      / `verify_docs_links` / `verify_roadmap_fragments` / `verify_no_duplicate_rv32i_headers`
+      / `verify_agents_size` / `verify_openspec_delta` / `verify_openspec_purpose`
+      / `verify_product_lines` / `verify_guard_reachability` ⇒ **全部 PASS**
+- [x] T7.5 **验收 PASS（轮次 1/3）** · 报告落 `.rddf/reviews/rv32i-full-fetch-bus-2026-11-verify.md`
+      ⇒ AC-S4c1b-1..5 / 11(b1) / 12 / 13(b1) / 14 全过；§3 登记 ADR-079 D1② 的实现口径偏差
+- [x] T7.6 **归档**（delta 合并：`rv32i-full-fetch-timing` 新建 + `rv32i-i-l1-timing` / `cpu-cache-subsystem` MODIFIED）
+- [x] T7.7 回填：improvement 终态 + roadmap C-B2 → 「✅ 已归档」+ C-B3 前置解除

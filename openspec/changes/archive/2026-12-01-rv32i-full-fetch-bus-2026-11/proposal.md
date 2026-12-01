@@ -174,3 +174,20 @@ per-line 护栏参数化 · 产物面与锚点重算 · D-4′ 共口裁决 ⇒ 
 - **ε 改造的半途**：只改判定读口而不改 `data` 的活 mux ⇒ 假命中换形态复现 ⇒ ADR-080 D2/D4 的禁形态清单是验收面。
 - **fork 分叉风险**：白名单之外的差异 = 缺陷；AC-3 的四要素登记是唯一判据。
 - **登记面漂移**：新护栏必须同批进 `guard-reachability.md` + `ci.yml` + `product_line_scope.tsv`，否则护栏存在但不可达（AC-11 b1 部分）。
+
+## 用户可见变更
+
+**新增公开符号（非破坏性）**：
+
+- `riscv::FullIfStage`（`include/cpu/pipeline/stages/full_if_stage.h`）—— full 线取指变体，
+  端口面与 `riscv::IfStage` **逐字相同**（9 入 / 4 出）；`instr_ready` 在此组件内表示
+  「请求已被接受」（`data` = `ready` + 1）。
+- `riscv::Rv32iFullPipeline`（`include/cpu/pipeline/rv32i_full_pipeline.h`）—— full 线流水线顶层，
+  7 个 `ch_layer` 成员与类型名与共享顶层相同；取指换成 `FullIfStage`。
+
+**行为变更（`chlib::ICacheSync` · 形态 ε）**：`ready` = 「本拍请求已被接受」·`data` = `ready` + 1；
+命中判定改 `aread`（与当拍 `addr` 同快照）；AR 载荷在**断言拍**锁存；`miss ≡ req & ¬ready`。
+⇒ 修「跨 line 边界首字假命中」（旧实现用上一拍的 `sread` tag/valid 判定）。
+
+**共享件零 diff**：`stages/if_stage.h` 与 `rv32i_pipeline.h` **逐字未变** ⇒ mini 线行为与产物面不受影响
+（`tb_rv32i_soc` `checks=24 fails=0` · `verify_full_fetch_isolation.sh` R3）。
