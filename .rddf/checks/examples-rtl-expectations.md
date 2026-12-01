@@ -1802,3 +1802,114 @@ VERIF-CHECKS: 38
 把 TB 的 `TOHOST_ADDR` 由 `32'h8001_0000` 改为 `32'h8000_0000` ⇒ ⇒
 门禁 **exit 1**（负向对照阶段即红：读不到 `tohost=3`）⇒ ⇒ 还原后复绿。
 ⇒ ⇒ 证明「地址判据」与「值判据」**都在起作用**，不是恒绿。
+
+---
+
+## riscv-full-rv32i-soc {#riscv-full-rv32i-soc}
+
+> `kind=target`（**自发行**）+ `kind=hier`（**同一份 TB**）—— 发射入口 = TB 自身
+> （`tb_riscv_full_soc` 的 `--emit-rtl` / `--emit-rtl --hierarchical` 模式）
+> ⇒ ⇒ change `rv32i-full-soc-assembly-2026-12` · **C5 批**（ADR-077 D1 两级顶层 · ADR-078）
+>
+> ⚠️ **本节是 C++ 侧（解释器路径）与 `.sv` 侧（Verilog 路径）的共同期望源**
+> ⇒ ⇒ 两侧期望值**各自独立手推**同一组字面量 ⇒ ⇒ **两侧一致 ≠ 正确**
+> （仓内 `AGENTS.md` §ANTI-PATTERNS：解释器与 codegen 由**同一份 C++** 生成
+> ⇒ ⇒ 同构缺陷两后端一致地错）。
+
+### 产品形态（**手推** · 禁从 `ch_layer` 调用点派生）
+
+| 项 | 值 | 出处 |
+|---|---|---|
+| 被测组件 | `Rv32iFullSocTop`（**SoC 级**根） | `examples/riscv-full-soc/src/rv32i_full_soc_top.h` |
+| 顶层端口 | **9** = 框架 2（`default_clock` / `default_reset`）+ 根自有 **7** | `kFullSocTopPorts`（C++ 常量）+ manifest `port_table[]` |
+| 根自有 7 | `ext_rst` · `prog_we` / `prog_addr` / `prog_data` · `store_count` / `writeback_count` · `line_id` | ADR-077 D1「根自有语义」 |
+| 产物 module 集（层次化） | **10** = `top` · `Rv32iFullCoreTop` · `SocTraceCounter` · `IfStage` · `IdStage` · `ExStage` · `MemStage` · `WbStage` · `HazardUnit` · `ForwardingMux_32_` | 实测发射（`--hierarchical`） |
+| 变化观测量 | **3**（`store_count` / `writeback_count` / `line_id`） | ADR-072 D1「后代 `ch_out` 不得直接成为顶层端口」 |
+
+> ⚠️ **观测面窄**：核的 28 根 `dbg_*` / `obs_*` **不是**顶层端口 ⇒ ⇒ SoC 级只能靠
+> **两个计数 + 产品线标识** ⇒ ⇒ 核内部缺陷（取指 / 译码 / 冒险）**结构性不可观测**
+> ⇒ ⇒ 核级判据归 `examples/riscv-full/tests/test_rv32i_full_core.cpp`（C2 批）。
+
+### 小程序（3 个字 + NOP 填充 · 编码**手推**）
+
+| 字 | 指令 | 编码 | 编码推导 |
+|---|---|---|---|
+| 0 | `addi x1, x0, 42` | `0x02A00093` | imm[11:0]=0x02A · rs1=0 · funct3=000 · rd=1 · opcode=0010011 |
+| 1 | `sw x1, 0(x0)` | `0x00102023` | imm[11:5]=0 · **rs2=1** · rs1=0 · funct3=010 · imm[4:0]=0 · opcode=0100011 |
+| 2 | `jal x0, 0` | `0x0000006F` | imm=0 · **rd=0** · opcode=1101111（自环） |
+| 3..63 | `nop` | `0x00000013` | 尾部填充（**G1 纪律**：填 0 ⇒ opcode `0x00` = 未知 ⇒ 流水线冻结） |
+
+⇒ ⇒ 与仓内 `rv32i-isa-semantics` capability 的编码规则交叉核对过
+（`addi x21, x0, -8` = `0xFF800A93` ⇒ 同一套 imm/rs1/funct3/rd/opcode 排布）✓
+
+### 判据（**8** 条 · 期望值全部手推）
+
+| # | 形态 | 期望 | 级别 |
+|---|---|---|---|
+| **C1** | 复位后 `store_count` | **0** | impl-contract（`SocTraceCounter` 的 `ch_reg` INIT） |
+| **C2** | 复位后 `writeback_count` | **0** | impl-contract（同上） |
+| **C3** | **装载全程**两计数保持 0 | **是** | impl-contract（`ext_rst` 高有效 ⇒ 装载期核在复位 ⇒ 装载动作**不产生**事件） |
+| **C4** | 终值 `store_count` | **1** | **spec-derived**（程序只有**一条** `sw` ⇒ 一条 store 提交事件） |
+| **C5** | 终值 `writeback_count` | **1** | **spec-derived**（只有 x1 写回；`jal x0, 0` 的 **rd = x0 ⇒ 不写寄存器**） |
+| **C6** | 两计数**单调不减** | **是** | impl-contract（饱和计数器只增） |
+| **C7** | **尾段**不再增长 | **是** | impl-contract（自环 `jal x0,0` ⇒ 之后再无事件） |
+| **C8** | `line_id` | **2** | impl-contract（产品线序号 · `kFullLineId`；mini = 1） |
+
+> ⚠️ **C4 与 C5 的值在本程序下恰好相同（都 = 1）** ⇒ ⇒ 仓内既有纪律
+> 「两个计数 MUST 不同，否则事件源接反时观测值不变 ⇒ 判据恒绿」**在本 TB 上
+> 不适用** ⇒ ⇒ **如实登记**：两个计数器的**事件源不同**（store 提交 vs 寄存器写回），
+> 但本程序只有**一条** `sw` 且只写**一个**寄存器 ⇒ ⇒ 两者次数**恰好相等**
+> ⇒ ⇒ **「事件源接反」在本 TB 上结构性失明** ⇒ ⇒ 该缺口由**核级**判据承担
+> （`examples/riscv-full/tests/test_rv32i_full_core.cpp` 分别观测 store 与写回）。
+
+### ✅ C++ 侧 vs `.sv` 侧（**两侧各自登记**）
+
+| 形态 | `.sv` 侧（手写 TB） | C++ 侧（`tb_riscv_full_soc` 默认模式） | 条数 |
+|---|---|---|---:|
+| **C1 / C2** | 复位后两计数 == 0（2 条） | `C1` / `C2` 同值（2 条） | 2 |
+| **C3** | 装载全程 clean（聚合 1 条） | `C3` 装载期逐拍采样 ⇒ 聚合（1 条） | 1 |
+| **C4 / C5** | 终值 `store_count==1` / `writeback_count==1` | 同（2 条） | 2 |
+| **C6** | 逐拍单调不减 | 同（1 条） | 1 |
+| **C7** | 尾段（拍 160）计数 == 终值 | 同（1 条） | 1 |
+| **C8** | `line_id == 2` | 同（1 条） | 1 |
+| **合计** | **8**（`RESULT: checks=8 fails=0`） | **8**（`RESULT: checks=8 fails=0`） | **8** |
+
+⇒ ⇒ `interp_checks == min_checks == 8`（两侧**等式**判据，护栏 ⑥ / ⑨ 各判一边）。
+
+⚠️ **观测窗口**（两侧**同值** ⇒ 终值可直接对照）：**200 拍** · 尾段基准 = **第 160 拍**。
+⇒ ⇒ 依据：首条 line 的取指（I-L1 miss → AXI-full burst fill）≈ 9 拍 +
+D-L1 首次写（写地址握手 → D-TCM）≈ 7 拍 + 流水线 5 级 ⇒ ⇒ 200 拍余量充足。
+
+### 产物形态（**手推** · 扁平 vs 层次化）
+
+| 形态 | 发射参数 | module 数 | 顶层端口表 |
+|---|---|---:|---|
+| 扁平 | `--emit-rtl` | 1（`top`） | **9**（与 manifest `port_table[]` **逐字逐序**一致） |
+| 层次化 | `--emit-rtl --hierarchical` | **10** | **9**（**同源** ⇒ 同一份独立 TB 连线**逐字相同**） |
+
+⇒ ⇒ 护栏 ⑧（manifest 端口表 == 产物端口表 · 逐字逐序）与 ⑧'（层次化 ≥ 2 module
+且含根 `top`）在本行**生效** ⇒ ⇒ 「层次化静默退化成扁平」会被 ⑧' 抓住。
+
+### 变异自证（**判别力自证** · 打在**临时产物**上 ⇒ 仓内产物零改动）
+
+三条变异全部打在**发射产物**的 `assign` 上（不改仓内源码 ⇒ 零污染）：
+
+| 变异 | 改法 | 实测 |
+|---|---|---|
+| **M1** | `top_trace_retire_event` ← `1'b1`（写回事件恒高） | `RESULT: checks=8 fails=3` ⇒ **红** |
+| **M2** | `top_line_id` ← `32'd3` | `RESULT: checks=8 fails=1` ⇒ **红** |
+| **M3** | `top_trace_store_event` ← `1'b0`（store 事件恒低） | `RESULT: checks=8 fails=1` ⇒ **红** |
+
+⇒ ⇒ **无无效变异**（三条都把判据从绿转红 ⇒ ⇒ 判据**不是恒绿**）。
+
+### 诚实边界（**盲区**）
+
+- **观测盲区**：核内部（取指 / 译码 / 冒险 / cache）**不可观测** ⇒ ⇒ 顶层 TB 只证明
+  「固件真的跑完了」+「事件计数符合 ISA 语义」⇒ ⇒ 核级判据在
+  `examples/riscv-full/tests/test_rv32i_full_core.cpp`（C2 批）。
+- **「两后端一致」不是正确性证据**：本节两侧由**同一份 C++** 生成 ⇒ ⇒ 同构缺陷两侧一致地错。
+- **事件源接反失明**：本程序下 store 事件与写回事件**次数恰好相同**（都 = 1）
+  ⇒ ⇒ 「接反」在本 TB 上**不可判别** ⇒ ⇒ 由核级判据承担。
+- **层次化盲区**：逐拍等价只覆盖**顶层可见行为**（成层子树的 `ch_out` 被移出顶层）。
+- **本线无 MMIO / 无 DMA**：full 线尚无外设（C-B4 = DMA boot · C-B5 = full 互连）
+  ⇒ ⇒ D 侧全部访问走 D-L1 → D-TCM ⇒ ⇒ 程序里的 `sw` **不**经 MMIO 窗口。

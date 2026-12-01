@@ -1,15 +1,17 @@
 # examples/riscv-full-soc/CMakeLists.txt
 #
-# full 产品线的 SoC 级产品单元（ADR-078 · change `rv32i-full-product-line-2026-11` · S4c-0）
+# full 产品线的 SoC 级产品单元（ADR-077 D1 两级顶层 · ADR-078 ·
+# change `rv32i-full-product-line-2026-11` S4c-0 → `rv32i-full-soc-assembly-2026-12` C5 批）
 #
-# ⚠️ **S4c-0 是「空壳」**（零功能）⇒ ⇒ 本目录只有两个 target：
+# ⚠️ **S4c-0 的「空壳」已结束**（C3 批接真核 · C5 批补产物面）⇒ ⇒ 本目录两个 target：
 #    · `tb_riscv_full_soc`     —— 产品级可执行（有 main · **进运行护栏的跟踪集合**）
+#      · **C5 批起兼作 RTL 发射入口**（`--emit-rtl` 扁平 / `--emit-rtl --hierarchical` 层次化）
+#      ⇒ ⇒ 登记在 `.rddf/checks/examples-rtl-sim-targets.tsv`
+#      （`kind=target` + `kind=hier` 两行）⇒ ⇒ **已从**
+#      `.rddf/checks/examples-rtl-sim-exclusions.tsv` 的**落选登记**里移出
 #    · `test_rv32i_full_soc`   —— Catch2 判据（**进 CTest** · `LABELS "base"`）
-#    ⚠️ **不发 RTL** ⇒ ⇒ `tb_riscv_full_soc` 在
-#    `.rddf/checks/examples-rtl-sim-exclusions.tsv` 的**落选登记**里（理由 = 无 RTL 产物）
-#    ⇒ ⇒ RTL 发射（`--emit-rtl` / `--check-products`）从 **S4c-1** 起。
 #
-# ⚠️ **为什么空壳也要有 target**：新线 MUST **立即进入**全部清单与护栏的扫描面
+# ⚠️ **为什么当初空壳也要有 target**：新线 MUST **立即进入**全部清单与护栏的扫描面
 #    ⇒ ⇒ 「漏登记」当场红（而不是静默不覆盖）⇒ ⇒ 空壳就是那把探针。
 
 # ── 产品级可执行（有 main）──

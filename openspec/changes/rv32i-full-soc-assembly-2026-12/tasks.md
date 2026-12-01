@@ -96,10 +96,39 @@ BASELINE = 866aac7e  # C-B2 归档提交（父）
 
 ## 5. C5 —— 产物面（AC6）
 
-- [ ] T5.1 full 线 `--emit-rtl`（扁平 + 层次化）+ 独立 Verilog TB
-- [ ] T5.2 `examples-rtl-sim-targets.tsv` / `exclusions.tsv` 登记
-- [ ] T5.3 锚点重算（`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` / `EXAMPLES_TEST_SOURCES`）
-- [ ] T5.4 `examples-rtl-expectations.md` 的 full 线小节
+- [x] T5.1 full 线 `--emit-rtl`（扁平 + 层次化）+ 独立 Verilog TB
+      · `examples/riscv-full-soc/tb_riscv_full_soc.cpp` = **发射入口 = TB 自身**（自发行）
+        （默认 = 验证模式 · `--emit-rtl` = 扁平 · `--emit-rtl --hierarchical` = 层次化）
+        ⚠️ fail-closed：默认模式收到任何未知参数 ⇒ exit 2；发射模式缺 `--out` ⇒ exit 2
+      · `examples/riscv-full-soc/tb_riscv_full_soc.sv` = **独立 Verilog TB**（手写 · `generated=no`）
+        · 顶层端口 **9**（框架 2 + 根自有 7）⇒ ⇒ 与 manifest `port_table[]` **逐字逐序**一致
+        · **8 条手推判据**（C1/C2 复位后两计数 == 0 · C3 装载全程 clean ·
+          C4 `store_count == 1` · C5 `writeback_count == 1` · C6 单调不减 ·
+          C7 尾段不再增长 · C8 `line_id == 2`）⇒ ⇒ 与 C++ 侧**同 8 条**（`interp_checks == min_checks == 8`）
+        · ⚠️ **fail-closed**：有断言失败 ⇒ `$fatal(1)` ⇒ 退出码非零
+      · **变异自证**（打在**发射产物**上 ⇒ 仓内产物零改动）：M1（`retire_event` ← `1'b1`）
+        ⇒ 3 条红 · M2（`line_id` ← `32'd3`）⇒ 1 条红 · M3（`store_event` ← `1'b0`）⇒ 1 条红
+        ⇒ ⇒ **无无效变异**
+      · 两种形态的 lint 均**零告警零错误**（`verilator --lint-only`）
+- [x] T5.2 `examples-rtl-sim-targets.tsv` / `exclusions.tsv` 登记
+      · 覆盖表 **+2 行**：`tb_riscv_full_soc`（`kind=target`）+ `riscv-full-rv32i-soc-hier`（`kind=hier`）
+        ⇒ ⇒ 锚点 `REGISTERED_TARGETS` 15 → **16** · `REGISTERED_HIER` 1 → **2**
+      · 落选表 **−1 行**：`tb_riscv_full_soc` 移出 ⇒ ⇒ 落选 13 → **12**
+      · ⇒ ⇒ 守恒等式更新为 **`30 == 18 ∪ 12`**（`verify_examples_rtl_sim_coverage` ① PASS）
+      · ⇒ ⇒ `verify_examples_rtl_sim.sh` **20 项全绿**（含 ⑧ 端口表逐字逐序 + ⑧' 层次化 ≥ 2 module
+        + ⑧⁗ 顶层端口身份 1:1 + ⑥ 断言等式 + ⑨ 解释器条数等式）
+- [x] T5.3 锚点重算（`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` / `EXAMPLES_TEST_SOURCES`）
+      ⇒ ⇒ **四个锚点均无变化**（本批**未新增** CTest 条目 / `verilator_e2e` 标签 /
+      dual pair / 测试源文件 ⇒ ⇒ RTL 产物面**不进 CTest**，与 mini 线同型）
+      ⇒ ⇒ `verify_test_counts.sh` PASS（实测复核，非推定）
+      ⚠️ 覆盖表的两个桶锚点（`REGISTERED_TARGETS` / `REGISTERED_HIER`）**已按 T5.2 更新**
+- [x] T5.4 `examples-rtl-expectations.md` 的 full 线小节
+      · `## riscv-full-rv32i-soc {#riscv-full-rv32i-soc}`（产品形态 / 小程序编码推导 /
+        8 条判据 + 级别 / C++ 侧 vs `.sv` 侧对照 / 产物形态 / 变异自证 / 诚实边界）
+      · ⚠️ **spec_checks = 2**（只有 C4 / C5 是 ISA 语义可推）⇒ ⇒ 护栏 ②'' 的「< 3」
+        软告警属**如实登记**（SoC 根只有两个计数可观测量 ⇒ 第三个 ISA 派生判据**无处安放**）
+      · ⚠️ **如实登记盲区**：本程序下 store 事件与写回事件**次数恰好相等**（都 = 1）
+        ⇒ ⇒ 「事件源接反」在本 TB 上**结构性失明** ⇒ ⇒ 由核级判据承担
 
 ## 5b. **预存红（非本批引入 · 如实登记）**
 
@@ -110,9 +139,22 @@ C2 批跑护栏时命中 3 处**与本批无关**的红 —— 取证结论：
 | ① | `verify_example_test_wiring` C3 · `test_rv32i_official_suite_g3` | 退出码 **124**（护栏内置 `timeout 300` 到点被杀）· 日志末尾 `9 \| 8 passed \| 1 failed` | **机器速度 / 超时**，非判据失败：该条目在 `ctest` 下的 TIMEOUT 已是 **600**（commit `f5e7723`），直跑二进制可过 |
 | ② | `verify_example_test_wiring` C3 · `test_rv32i_soc_dual_parity` | 同上（124）· 日志末尾 `13 \| 12 passed \| 1 failed` | 同上：**直跑该二进制 = `All tests passed (60311 assertions in 18 test cases)`**（实测） |
 | ③ | `verify_example_assertion_quality` · `examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp` | 「逐用例计数（14）≠ 字面用例数（15）」 | **pre-existing**：该文件最后改动 = `1190a6f`（**93 个提交之前**），而本批未触碰它；分析器/脚本自那以来也未改 ⇒ 与本批无因果 |
+| ④ | `run_all_ported_tests.sh` · `tb_riscv_soc`（**mini 线的 SoC 级产品单元**） | `TIMEOUT (>30s)`（护栏的 `EXAMPLE_TIMEOUT_SECONDS` 默认 30）⇒ 退出码 **124** | **环境（机器慢）+ pre-existing**：实测本机 `tb_riscv_soc` 耗时 **94.6 s**（`time` 实测）⇒ ⇒ 超时；该文件最后改动 = `7617081c`（**2026-11-27** · checks 10 → 16）⇒ ⇒ 与本 change **零因果**（见下方「mini 零回归的源码级取证」）。⚠️ **本批的 `tb_riscv_full_soc` 实测 15.5 s** ⇒ ⇒ 30 s 门限内有余量 |
 
-⇒ ⇒ ①② = **环境（机器慢）**，③ = **pre-existing 分析器限制**；三者都**不掩盖**：本批自己的判据
-（`test_rv32i_full_core` + `test_tcm_axi_port_mux` + b1 三个测试文件）在本机全绿。
+⇒ ⇒ ①②④ = **环境（机器慢）**，③ = **pre-existing 分析器限制**；四者都**不掩盖**：本批自己的判据
+（`test_rv32i_full_core` + `test_riscv_full_soc` + `tb_riscv_full_soc` + `test_tcm_axi_port_mux` +
+b1 三个测试文件）在本机全绿。
+
+### mini 零回归的**源码级取证**（AC8 · 相对本 change 的 `BASELINE = 866aac7`）
+
+```bash
+git diff --name-only 866aac7 HEAD | grep -E "^include/cpu|^examples/riscv-mini|^examples/riscv-soc|^src/"
+```
+
+⇒ ⇒ 实测输出**只有两行**：`include/cpu/AGENTS.md`（文档）与
+`include/cpu/pipeline/stages/full_if_stage.h`（**full 线专属**的 IF stage · 与 mini 用的
+`stages/if_stage.h` 是**两个文件**）⇒ ⇒ **mini 线的核 / SoC 顶层 / `src/**` / `include/cpu/**`
+共享件零改动** ⇒ ⇒ ④ 的超时**不可能**由本 change 引入。
 
 ## 6. C6 —— 回归 + 收口（AC8 / AC9）
 
