@@ -1,0 +1,120 @@
+# Design: RV32I full 线 SoC 装配（b2 · C-B3）
+
+> **权威链**：ADR-084（D1/D2/D3）> ADR-078（D5/D8）> ADR-079（取指）> 本文。
+> 本文只给「**实现必须长成这样**」与「**判据怎么判**」；不引入新决策。
+
+## 1. 拓扑（D-4′ = B 的落地形态）
+
+```
+              ┌──────────── fetch 侧（ICacheSync 的 AXI4-full 读通道 11 根）────────────┐
+  Rv32iFullPipeline ── instr_addr/instr_data ──▶ ICacheSync ──AR/R(11)──▶ ┐
+                                                                          │ 2:1
+              ┌──────────── DMA 侧（**本批 tie-off**，C-B4 接入）──────────▶│ TcmAxiPortMux
+              │                                                           │
+              └───────────────────────────────────────────────────────────┘
+                                    ▼ 共享 11 根（只读）
+                             TcmAxiSlave(I) ──▶ InstrTCM
+                                    ▲ rst_n（与 mux 同窗口）
+
+  D 侧沿用 mini 的形态：DCacheSync ──AXI4 full──▶ TcmAxiSlave(D) ──▶ DataTCM
+```
+
+**为什么 mux 在核内而不是 SoC 层**：I-TCM 是**核内**存储（mini 的 D 侧 `TcmAxiSlave → DataTCM` 就在核内）
+⇒ I 侧对称放置；且 DMA 的 boot 装载目标是**同一个 I-TCM 实例**（ADR-084 Q0：写目标 I-TCM / 源在外部）⇒ 共口必须在核内。
+
+## 2. `TcmAxiPortMux` 合同（ADR-084 §2.3 的**可执行展开**）
+
+### 2.1 端口面（两主一从）
+
+| 侧 | 通道 | 方向 | 说明 |
+|---|---|---|---|
+| fetch（m0） | AR/R | in/out | 只读主口 —— 与 `ICacheSync` 的 11 根一一对应 |
+| dma（m1） | AW/W/B/AR/R | in/out | 完整主口（本批 tie-off；C-B4 接入） |
+| 共享（s） | AR/R/AW/W/B | out/in | 与 `TcmAxiSlave` 一一对应 |
+
+⇒ ⇒ **fetch 侧无 AW/W/B**（`ICacheSync` 只读）；`dma` 侧五通道齐全 ⇒ 共享侧按 **m1 需要**引出五通道。
+
+### 2.2 五条硬约束（逐条可测）
+
+| # | 约束 | 实现要点 | 判据 |
+|---|---|---|---|
+| ① | **grant 区间 = 首个有效握手 → 完成握手** | 读的完成 = `r_valid & r_ready & r_last`；写的完成 = `bvalid & bready`。**MUST NOT** 用 `w_last`（会丢 B 响应） | 变异 M1：改成 `w_last` ⇒ AC7 必红 |
+| ② | **未授予侧双向 mask** | `s_arvalid = grant==m0 ? m0_arvalid : m1_arvalid`；`m0_arready = (grant==m0) & s_arready`（**反向也 mask**） | 变异 M2：只 mask 正向 ⇒ 双 master 幻影握手 ⇒ AC7 必红 |
+| ③ | `rst_n`（低有效 · 时钟沿生效） | 全部状态寄存器 `select(!rst_n, <init>, ...)`；**复位优先于所有分支** | `verify_rst_n_wiring.sh` + 本 mux 的复位用例 |
+| ④ | **每 burst 轮转** | 完成握手后 `grant` 指向**另一个** master（若其有请求）；否则保持 | 探针：连续两笔请求 ⇒ grant 交替 |
+| ⑤ | **停摆上界 ≤ 1 burst** | 核内**无 watchdog** ⇒ 上界由「grant 一旦给出即持到完成」+「burst 长度有限（I-L1 的 `ar_len=3`）」共同保证；被饿死的一侧最多等 **一个完整 burst** | `design.md §2.4` 的推导 + 探针 |
+
+### 2.3 grant 的持有点（承重）
+
+```
+grant_next = 完成握手 ? (另一侧有请求 ? 另一侧 : 空)
+           : 首个有效握手 ? 请求方
+           : grant                       // 空闲时保持（避免抖动）
+```
+
+- **「首个有效握手」**：读 = `mX_arvalid & mX_arready`；写 = `m1_awvalid & m1_awready`（fetch 无写）。
+- **空闲时保持**：否则同一 burst 的下一个 beat 会换 grant（`ar_valid` 只在首拍握手）。
+- ⚠️ **写方向的 grant 必须覆盖 AW→W→B 全程**：`w_last` 不是完成条件；B 握手才是（ADR-084 §2.3 明写）。
+
+### 2.4 停摆上界的推导（无 watchdog 时的唯一保证）
+
+设两侧 burst 长度分别为 `L0`（fetch，固定 4 beat）与 `L1`（DMA，`aw_len+1`）。
+grant 持有到完成 ⇒ 被饿死的一侧最多等 **对面一个完整 burst** + 当前 burst 的剩余拍
+⇒ ⇒ **上界 = 1 burst**（ADR-084 Q3 的「停摆 ≤ 1 burst」）。
+⚠️ 若某侧 burst 中途**永不完成**（从端不应答）⇒ 两侧都冻结 —— 这是 ADR-084 §7 已登记的**已知边界**（无超时）。
+
+## 3. 核装配（`rv32i_full_core_top.h`）
+
+| 组件 | 说明 |
+|---|---|
+| `Rv32iFullPipeline` | b1 产物（取指 = `FullIfStage`） |
+| `ICacheSync` | I-L1；`req` = 流水线的 `instr_req`（**不是** 恒 1 —— 见下） |
+| `TcmAxiPortMux` | 2:1 串行 mux |
+| `TcmAxiSlave`(I) | 与 `rst_n` 同窗口；`ar_id` 由 mux tie 0 |
+| `InstrTCM` / `DataTCM` | 与 mini 同型（`init_words` 可选） |
+| `DCacheSync` + `TcmAxiSlave`(D) | 与 mini **逐字同型**（D 侧不改） |
+
+⚠️ **`ICacheSync.req` 的驱动**：b1 的 `FullIfStage` 用 `instr_ready` 承载 `ready` ⇒ 核顶层
+`instr_ready = icache.ready`；`icache.req` 必须由「本拍有取指请求」驱动（**不是恒 1** —— 恒 1 会在流水线停顿期
+持续发 AR，浪费带宽并可能触发 miss 风暴）。取法 = `pipeline` 的 `instr_addr` 有效拍（与 mini 的 `data_req` 同型）。
+
+## 4. SoC 顶层与构建面
+
+- `rv32i_full_soc_top.h`：接核 + `kFullSocTopPorts`（按实际端口数更新）。
+- `examples/riscv-full/CMakeLists.txt`：`tb_rv32i_full`（有 main ⇒ 进运行护栏跟踪集合）。
+- `examples/CMakeLists.txt`：`add_subdirectory(riscv-full)`。
+
+## 5. per-line 护栏参数化（AC5）
+
+| 护栏 | 现状 | 本批改法 |
+|---|---|---|
+| `verify_no_duplicate_rv32i_headers.sh` | 把 `include/cpu/**` 与 `examples/*/src/**` 的同名头当重复 | 按 `.rddf-line.yaml` 的 `members` **分组**：**同线内**同名才红；跨线同名允许（两线各自一份核顶层） |
+| `verify_riscv_soc_core_ports.sh` | 只判 mini 的 53 端口表 | 加 `--line <name>` + per-line 期望表（full 线单独一张） |
+
+⚠️ **反向判据 MUST 保留**：分组后若「新线忘了登记 marker」⇒ C1 发现集差异红（不被分组掩盖）。
+
+## 6. 判据（AC7 的探针）
+
+| # | 场景 | 判据 |
+|---|---|---|
+| P1 | fetch 单笔 + dma 单笔并发请求 | `grant` **交替**（每 burst 一次切换）；同一时刻**至多一个** master 的 `*_valid` 被转发到共享侧 |
+| P2 | 未授予侧持续拉 `arvalid` | 该侧的 `arready` **恒 0**（反向 mask 生效）；授予侧的 `arready` 跟随共享侧 |
+| P3 | 写方向 grant 持到 B | `bvalid & bready` 之前 `grant` **不变**（用 `w_last` 实现的变异会提前释放） |
+| P4 | 复位中途 | `grant` / 在途标志清零；`rst_n` 释放后能重新工作 |
+
+## 7. 已知边界（如实登记）
+
+1. **无并发**：mux 是串行的（ADR-084 D1 = B）⇒ 第二笔只能等第一笔的**完成握手**；上界 = 1 burst。
+2. **无 watchdog**：从端不应答 ⇒ 两侧冻结（ADR-084 §7 已登记）。
+3. **DMA 侧本批 tie-off**：`*_valid` 恒 0 ⇒ mux 的 grant 永远给 fetch（C-B4 才有真实 DMA 请求）。
+4. **不经 full 互连**：I/D 两路都直连 TCM（ADR-078 D5）。
+5. **`rst_n` 同窗口**：mux / `TcmAxiSlave`(I) / `ICacheSync` 必须同源复位（否则在途标志与锁存不一致 ⇒ 死锁）。
+
+## 8. 实施顺序（每批必须自身可站住）
+
+1. **C1**：`TcmAxiPortMux`（组件 + 判据 P1–P4 + 变异 M1/M2）
+2. **C2**：`rv32i_full_core_top.h`（装配）+ 最小 smoke
+3. **C3**：SoC 顶层 + 构建面（`CMakeLists.txt`）
+4. **C4**：per-line 护栏参数化 + 两处登记
+5. **C5**：产物面（`--emit-rtl` + 独立 TB + tsv + 锚点）
+6. **C6**：全量回归 + 收口（验收 → 归档）
