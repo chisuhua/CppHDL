@@ -206,10 +206,12 @@ per-line 护栏化、D-4′ 裁决成果落地（**B**：2:1 单事务串行 mux
 `verify_input_port_additions.sh` 的**全部实例化点**核对：`rv32i_core_top.h:186` · `tests/test_tcm_axi_slave.cpp`）
 ⇒ ⇒ **建议作为 C-B3 的第一批**（不另立 change）—— 登记载体 = C-B1′ 的验收报告 §4.4 + ADR-084 §7.2。
 
-> ✅ **该缺口已关闭**（2026-12-01 · change **`axi-tcm-slave-rst-n-2026-12`** · 归档待 C-B3 立项前完成）：
+> ✅ **该缺口已关闭**（2026-12-01 · change **`axi-tcm-slave-rst-n-2026-12`** · **已归档**
+> `openspec/changes/archive/2026-12-01-axi-tcm-slave-rst-n-2026-12` · 验收 PASS 轮次 1/3）：
 > `TcmAxiSlave` 现有 `ch_in<ch_bool> rst_n`（低有效 · 时钟沿生效）+ 9 个状态寄存器全部复位 pattern；
 > 生产实例化点 `rv32i_core_top.h` 已接线（`ext_rst` 高有效 ⇒ 取反）；护栏
-> `scripts/verify_tcm_axi_slave_rst_n.sh`（R1–R4 + `--self-test` 四投毒）。
+> `scripts/verify_tcm_axi_slave_rst_n.sh`（R1–R4 + `--self-test` 四投毒）；主 spec
+> `axi4-full-slave-burst` 已合并该 requirement（330 → 378 行）。
 > ⚠️ **对原文「不另立 change」的偏离（如实登记）**：C-B3 本体被 **C-B2 归档**阻塞，
 > 而本项文件面与判据都独立 ⇒ 另立独立 change 以便先验收归档；C-B3 立项时 MUST 复述
 > 「`rst_n` 已就位」并把它当作装配前提（不再作为第一批任务）。
