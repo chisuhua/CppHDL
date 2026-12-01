@@ -100,7 +100,7 @@ examples/riscv-mini/tests/test_wrapper_pipeline.cpp|Rv32iPipeline 直接包裹�
 examples/riscv-mini/tests/test_wrapper_simple.cpp|HazardUnit 的 stall / EX 前推选择|4
 examples/riscv-mini/tests/test_rv32i_trap_entry.cpp|核级 trap 入口（非法/ECALL/EBREAK/SRET/WFI/MRET + flush 优先 + 单写口仲裁）|23
 examples/riscv-mini/tests/test_rv32i_csr_instructions.cpp|CSR 指令 6 种 funct3 语义 + 相邻有序 + funct3=0 译码面|15
-examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp|full 产品线**空壳**的端口面 + 恒定输出（ADR-078 · S4c-0 · 4 用例：根端口面 == 框架 2 + 2 · `line_id` == 产品线序号 2 · `line_ready` == 1 · 两根输出跨 8 拍**恒定**（负向对照：若被误接状态则第二拍不同）· 端口**具名** == C++ 成员名）|9"
+examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp|full 产品线 **SoC 级顶层**（C3 批起接入真核）：根端口面 == 框架 2 + 根自有 7 = 9 · `line_id` == 2 · 端到端固件（addi/sw/jal + NOP 填充）⇒ `store_count` == 1 且 `writeback_count` == 1（装载期两者仍为 0）· 根端口具名 == C++ 成员名|8"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 源文件静态分析（`analyze_source`）与 **fail-closed 判定**已抽到共享 lib：

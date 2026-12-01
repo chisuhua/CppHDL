@@ -1,12 +1,20 @@
 // examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp
 //
-// **full 产品线空壳的判据**（ADR-078 · S4c-0）
+// **full 产品线 SoC 级顶层**的判据（ADR-077 D1 两级顶层 · ADR-078 ·
+// change `rv32i-full-soc-assembly-2026-12` · C3 批）
 //
-// ⚠️ **本文件只判「空壳形态」**（端口面 + 恒定输出）—— **不**判任何功能
-//    （功能分属 S4c-1 取指/I-L1 · S4c-2 DMA · S4c-3 互连/L2）。
+// ⚠️ **空壳期已结束**：S4c-0 的两条「空壳恒定」判据（`line_ready == 1` / 输出跨拍恒定）
+//    已随 `line_ready` 端口一起**删除** —— 它们在新形态下必然为假/无判别力。
 //
-// ⚠️ **为什么空壳也要有判据**：新线的存在意义 = 「**立即进入**所有护栏的扫描面」
-//    ⇒ ⇒ 本文件的断言是那把探针的**自证**（它证明空壳可构建、可运行、端口面如登记）。
+// ⚠️ **观测面 = 根自有的两个计数**（`store_count` / `writeback_count`）：
+//    核的 `dbg_*` / `obs_*` 28 根**不是**顶层端口（ADR-077 D1「根自有语义」）⇒ ⇒
+//    端到端必须靠这两个计数。
+//
+// ⚠️ **期望值手推**（禁抄仿真输出）：
+//   固件 = `addi x1, x0, 42` · `sw x1, 0(x0)` · `jal x0, 0`（自环）+ NOP 填充
+//   ⇒ `writeback_count` = **1**（只有 x1；`jal x0` 不写寄存器）
+//   ⇒ `store_count`     = **1**（只有那条 `sw`）
+//   ⇒ 且两者 MUST **稳定**（自环后不再增长）—— 这是「计数不是噪声」的反向判据。
 
 #include "catch_amalgamated.hpp"
 #include "ch.hpp"
@@ -15,63 +23,114 @@
 #include "rv32i_full_soc_top.h"
 #include "simulator.h"
 
+#include "cpu/riscv/rv32i_asm_encode.h"
+
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 
 using riscv_full_soc::Rv32iFullSocTop;
 using riscv_full_soc::kFullLineId;
 using riscv_full_soc::kFullSocTopPorts;
 
-TEST_CASE("full-soc 空壳：端口面是框架 2 + 根自有 2", "[full-soc]") {
-    // ⚠️ **期望值手推**（不是抄实现）：`__io` 声明了 2 根 `ch_out` ⇒ ⇒ 根端口面
-    // = 框架 2（`default_clock` / `default_reset`）+ 2 = **4**。
-    REQUIRE(kFullSocTopPorts == 4u);
+namespace {
 
-    auto dev = std::make_unique<ch::ch_device<Rv32iFullSocTop>>();
-    Simulator sim(dev->context());
-    auto &io = dev->instance().io();
+/// I-TCM 装载字数（G1 纪律：I-TCM 初值 0 ⇒ 错指令 ⇒ MUST 填满 NOP）
+constexpr std::size_t kFillWords = 64;
 
-    // ⚠️ `line_ready` 恒 true（空壳无输入 ⇒ 无复位态差异 ⇒ 恒定）
-    sim.tick(1);
-    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.line_ready)) == 1u);
-}
+/// 观测窗口（拍）—— 手推：首条 line 的取指 ≈ 9 拍 + D-L1 的首次写 ≈ 7 拍 + 余量
+constexpr std::size_t kCycles = 120;
 
-TEST_CASE("full-soc 空壳：line_id == 产品线序号 2", "[full-soc]") {
-    auto dev = std::make_unique<ch::ch_device<Rv32iFullSocTop>>();
-    Simulator sim(dev->context());
-    auto &io = dev->instance().io();
+/// 手推：写回数（x1）
+constexpr std::uint64_t kExpectWritebacks = 1u;
 
-    // ⚠️ **手推**：`kFullLineId = 2`（`riscv-mini` = 1 · `riscv-full` = 2）⇒ ⇒ 读回 2。
-    sim.tick(1);
-    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.line_id)) == 2u);
-}
+/// 手推：store 数（那条 `sw`）
+constexpr std::uint64_t kExpectStores = 1u;
 
-TEST_CASE("full-soc 空壳：输出**跨拍恒定**（空壳无状态）", "[full-soc]") {
-    auto dev = std::make_unique<ch::ch_device<Rv32iFullSocTop>>();
-    Simulator sim(dev->context());
-    auto &io = dev->instance().io();
+std::uint64_t u64(auto&& v) { return static_cast<std::uint64_t>(v); }
 
-    // ⚠️ **负向对照**：若空壳被误接了状态（寄存器 / 计数），本用例会在第二拍读到不同值
-    //   ⇒ ⇒ 它证明「空壳确实无状态」⇒ ⇒ 未来加功能时**本用例 MUST 同步改写**
-    //   （否则它会变成一条恒绿的无判别力断言）。
-    sim.tick(1);
-    const uint64_t id1 = static_cast<uint64_t>(sim.get_port_value(io.line_id));
-    const uint64_t ready1 = static_cast<uint64_t>(sim.get_port_value(io.line_ready));
-    REQUIRE(id1 == static_cast<uint64_t>(kFullLineId));
-    REQUIRE(ready1 == 1u);
-
-    for (int i = 0; i < 7; ++i) {
+/// 装载固件（`ext_rst` 保持 1 ⇒ 计数器不被装载污染）
+template <typename Sim, typename Io>
+void load_firmware(Sim& sim, Io& io) {
+    const std::uint32_t prog[] = {
+        riscv::ADDI(1, 0, 42),   // x1 = 42          ⇒ 写回 1
+        riscv::SW(1, 0, 0),      // mem[0] = x1      ⇒ store 1
+        riscv::JAL(0, 0),        // 自环（x0 不写）  ⇒ 写回 0
+    };
+    sim.set_input_value(io.ext_rst, 1u);
+    sim.set_input_value(io.prog_we, 1u);
+    for (std::size_t i = 0; i < kFillWords; ++i) {
+        const std::uint32_t w =
+            (i < sizeof(prog) / sizeof(prog[0])) ? prog[i] : riscv::NOP;
+        sim.set_input_value(io.prog_addr, static_cast<std::uint64_t>(i));
+        sim.set_input_value(io.prog_data, w);
         sim.tick(1);
     }
-    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.line_id)) == id1);
-    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.line_ready)) == ready1);
+    sim.set_input_value(io.prog_we, 0u);
+    sim.set_input_value(io.prog_addr, 0u);
+    sim.set_input_value(io.prog_data, 0u);
 }
 
-TEST_CASE("full-soc 空壳：端口**具名**（ADR-075 E1）", "[full-soc]") {
-    // ⚠️ **端口名 MUST 可解析到 C++ 成员名**（ADR-075 E1）⇒ ⇒ 具名构造给出字符串字面量
-    //   ⇒ ⇒ 本用例断言「端口名 == 成员名」，而不是「端口存在」。
-    auto dev = std::make_unique<ch::ch_device<Rv32iFullSocTop>>();
-    auto &io = dev->instance().io();
+}  // namespace
 
+// ----------------------------------------------------------------------------
+// S1：根端口面 == 框架 2 + 根自有 7 = 9（手推，不是抄实现）
+// ----------------------------------------------------------------------------
+// `__io` 声明：4 根 `ch_in`（ext_rst / prog_we / prog_addr / prog_data）
+//              + 3 根 `ch_out`（store_count / writeback_count / line_id）= **7**
+//              ⇒ ⇒ 根端口面 = 框架 2 + 7 = **9**
+TEST_CASE("full-soc: 根端口面 == 框架 2 + 根自有 7", "[full-soc]") {
+    REQUIRE(kFullSocTopPorts == 9u);
+}
+
+// ----------------------------------------------------------------------------
+// S2：`line_id` == 产品线序号 2（与 mini 线的 1 区分）
+// ----------------------------------------------------------------------------
+TEST_CASE("full-soc: line_id == 产品线序号 2", "[full-soc]") {
+    auto dev = std::make_unique<ch::ch_device<Rv32iFullSocTop>>();
+    Simulator sim(dev->context());
+    auto& io = dev->instance().io();
+
+    sim.tick(1);
+    REQUIRE(u64(sim.get_port_value(io.line_id)) == 2u);
+    REQUIRE(u64(sim.get_port_value(io.line_id)) == u64(kFullLineId));
+}
+
+// ----------------------------------------------------------------------------
+// S3：端到端 —— 固件真的在 SoC 级跑起来（两个根自有计数 == 手推值）
+// ----------------------------------------------------------------------------
+TEST_CASE("full-soc: 端到端固件 ⇒ store_count == 1 且 writeback_count == 1",
+          "[full-soc][end-to-end]") {
+    auto dev = std::make_unique<ch::ch_device<Rv32iFullSocTop>>();
+    Simulator sim(dev->context());
+    auto& io = dev->instance().io();
+
+    load_firmware(sim, io);
+    // 装载期：核在复位 ⇒ 两个计数 MUST 仍为 0
+    REQUIRE(u64(sim.get_port_value(io.store_count)) == 0u);
+    REQUIRE(u64(sim.get_port_value(io.writeback_count)) == 0u);
+
+    sim.set_input_value(io.ext_rst, 0u);
+    for (std::size_t c = 0; c < kCycles; ++c) {
+        sim.eval_combinational();
+        sim.tick(1);
+    }
+    sim.eval_combinational();
+
+    INFO("store_count=" << u64(sim.get_port_value(io.store_count)));
+    INFO("writeback_count=" << u64(sim.get_port_value(io.writeback_count)));
+    REQUIRE(u64(sim.get_port_value(io.store_count)) == kExpectStores);
+    REQUIRE(u64(sim.get_port_value(io.writeback_count)) == kExpectWritebacks);
+}
+
+// ----------------------------------------------------------------------------
+// S4：端口**具名**（ADR-075 E1）
+// ----------------------------------------------------------------------------
+TEST_CASE("full-soc: 根端口具名（ADR-075 E1）", "[full-soc]") {
+    auto dev = std::make_unique<ch::ch_device<Rv32iFullSocTop>>();
+    auto& io = dev->instance().io();
+
+    REQUIRE(io.ext_rst.name() == "ext_rst");
+    REQUIRE(io.store_count.name() == "store_count");
     REQUIRE(io.line_id.name() == "line_id");
-    REQUIRE(io.line_ready.name() == "line_ready");
 }

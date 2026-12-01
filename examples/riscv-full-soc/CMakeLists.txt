@@ -15,8 +15,14 @@
 # ── 产品级可执行（有 main）──
 add_executable(tb_riscv_full_soc tb_riscv_full_soc.cpp)
 target_link_libraries(tb_riscv_full_soc PRIVATE cpphdl)
+# ⚠️ 核复合体住 `examples/riscv-full/src/`（ADR-078 D14 的 fork 落点）
+#    ⇒ 本目录以**局部** include 注入该路径（不是全局 `-I` ⇒ 不影响根 tests 的 C2 判据）。
+#    ⚠️ SoC 级观测基建 `SocTraceCounter` 住 `examples/riscv-soc/src/`（通用件 · 跨线复用）
+#       ⇒ 同样以**局部** include 注入（顶层头用相对路径，这里给测试/TB 兜底）。
 target_include_directories(tb_riscv_full_soc PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-full/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-soc/src
     ${PROJECT_SOURCE_DIR}/include
 )
 set_target_properties(tb_riscv_full_soc PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
@@ -32,6 +38,8 @@ target_sources(test_rv32i_full_soc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../tes
 target_link_libraries(test_rv32i_full_soc PRIVATE cpphdl)
 target_include_directories(test_rv32i_full_soc PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-full/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-soc/src
     ${PROJECT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../../tests
 )

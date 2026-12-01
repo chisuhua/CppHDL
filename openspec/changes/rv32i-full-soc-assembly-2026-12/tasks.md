@@ -72,11 +72,20 @@ BASELINE = 866aac7e  # C-B2 归档提交（父）
 
 ## 3. C3 —— SoC 顶层 + 构建面（AC3 / AC4）
 
-- [ ] T3.1 `examples/riscv-full-soc/src/rv32i_full_soc_top.h` 接核 + `kFullSocTopPorts`
+- [x] T3.1 `examples/riscv-full-soc/src/rv32i_full_soc_top.h` 接核（`ch_layer<Rv32iFullCoreTop>`）
+      · 根端口面 = 框架 2 + 根自有 **7** = **9**：`ext_rst` · `prog_we/addr/data` ·
+        `store_count` / `writeback_count`（`SocTraceCounter` 的**根自有语义**）· `line_id`
+      · ⚠️ 空壳期端口 `line_ready` **已删**（接真核后它恒为 1 会是**假话**）
+      · ⚠️ 跨线复用 `SocTraceCounter`（住 `examples/riscv-soc/src/`）⇒ 用**相对路径**
+        显式复用（不加跨线 `-I`）；第二处复用时上移 `include/chlib/`（本批不做）
 - [x] T3.2a `examples/riscv-full/CMakeLists.txt` 已建（**本批**：`test_rv32i_full_core` 进 CTest）
       + `examples/CMakeLists.txt` 已增 `add_subdirectory(riscv-full)` ⇒ 否则 T2.6 的 smoke 无法编译
       ⚠️ 产品级可执行 `tb_rv32i_full` 仍归 T3.2（SoC 级接线那批）
-- [ ] T3.3 `verify_product_lines` C3 覆盖完备性（新 target 归 `riscv-full`）
+- [x] T3.3 `verify_product_lines` C3 覆盖完备性 PASS（两 target 均归 `riscv-full`）
+      · `test_rv32i_full_soc`（CTest · 4 用例 / 10 断言）⇒ 端到端：装载 `addi/sw/jal` + NOP 填充
+        ⇒ `store_count == 1` 且 `writeback_count == 1`（**手推**；装载期两者仍为 0）
+      · `tb_riscv_full_soc`（产品级可执行）⇒ `RESULT: checks=5 fails=0`
+        + `SOC-FIRMWARE-TRACE: store_count=1 writeback_count=1`
 
 ## 4. C4 —— per-line 护栏参数化（AC5）
 
