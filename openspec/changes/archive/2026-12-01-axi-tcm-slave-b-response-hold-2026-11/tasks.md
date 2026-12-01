@@ -54,4 +54,6 @@
 - [x] T8.2 `TcmAxiSlave` 无 `rst_n` 的边界登记为 C-B3 缺口（AC11①）
 - [x] T9.1 **验收**（verifier）· 报告落 `.rddf/reviews/axi-tcm-slave-b-response-hold-2026-11-verify.md`
       ⇒ ⇒ **PASS（AC1–AC11 全过 · 轮次 1/3）**（AC8 的四条 mini 线/产物级判据全绿；AC9 变异由 verifier 独立复现）
-- [ ] T9.2 **归档** + `rddf archive-sync`
+- [x] T9.2 **归档** + `rddf archive-sync`
+      ⇒ ⇒ **已完成**（2026-12-01）：归档为 `openspec/changes/archive/2026-12-01-axi-tcm-slave-b-response-hold-2026-11`；
+      delta **合并进主 spec** `axi4-full-slave-burst`（**+1 requirement** ·「`TcmAxiSlave` MUST 遵守同一相位分离与响应保持形态」）
