@@ -28,7 +28,7 @@
 | **C-B1′** | `axi-tcm-slave-b-response-hold-2026-11`（`TcmAxiSlave` 的 **B 保持** + `aw_ready` 门控）| ✅ **已归档**（2026-12-01 · 1 批 · 验收 **PASS** 轮次 1/3 · 主 spec `axi4-full-slave-burst` **+1 requirement**）| 无 | **1 批**（已完成）|
 | **C-B2** | `rv32i-full-fetch-bus-2026-11`（b1：取指 fork + 握手契约 + 逐拍 golden） | ✅ **已归档**（2026-12-01 · C1–C6 全落地 · 验收 **PASS** 轮次 1/3 · 主 spec：新建 `rv32i-full-fetch-timing`（+5）+ `rv32i-i-l1-timing`（+1/~2）+ `cpu-cache-subsystem`（~3））| X-1 已归档 | **C1–C6**（6 批 · **已完成**）|
 | **C-B3** | `rv32i-full-soc-assembly-2026-12`（full 线 **b2**：核装配 + 两级顶层 + 产物面 + per-line 护栏化） | ✅ **已归档**（2026-12-01 · `openspec/changes/archive/2026-12-01-rv32i-full-soc-assembly-2026-12` · 验收 PASS 轮次 1/3）· C1 = `TcmAxiPortMux`（8 用例）· C2 = full 线核顶层（端到端 smoke）**含两处缺陷修复**（mux 的 R/W mask 改寄存态 `holder` · b1 的 `FullIfStage` 补 `!ready_d1`）· C3 = SoC 级顶层接核（根端口面 9）· C4 = per-line 护栏（`--line` + C6 逐线快照 + 扫描面按 marker + C1b）· C5 = RTL 产物面（扁平 + 层次化 + 独立 TB · 8 条手推判据）· **C6 = 收口**（全量 `ctest -LE perf` 282/282 · mini 零回归四条 · 验收报告 · 归档 + 回填）· **另补做** AC-S4c1b-10（两线取指分叉的可观测性 · 4 用例 / 88 断言 · 2 条变异各自必红）⇒ ⇒ **查出并登记** full 线取指的**周期性停顿**（性能性质 · 非缺陷） | **C-B1 裁决** + C-B2 归档（均已满足） | ✅ **已归档**（C-B4 的前置解除） |
-| **C-B4** | **S4c-2**（DMA boot 闭环 + `AxiLiteCrossbar` 2×6→**2×7**） | 未建 | C-B3 + **C-B1 裁决**（若共口 ⇒ 影响面反转） | 待建 |
+| **C-B4** | `rv32i-full-dma-boot-2026-12`（**S4c-2**：DMA boot 闭环 + `AxiLiteCrossbar` 2×6→**2×7**） | 🔵 **在飞**（2026-12-02 立项 · 用户裁决 = **完整闭环**：full 核加 19 根 AXI4-Lite 主口 + pre-cache 旁路 + full-soc 实例化 2×7 crossbar）| C-B3 ✅ + C-B1 裁决 ✅ | **C1–C7**（7 批）|
 | **C-B5** | **S4c-3**（full-soc 全互连 `AxiInterconnect4x4` + `AxiToAxiLite` + L2/DRAM） | 未建 | C-B4 | 待建（内容另立 · ADR-078 D5）|
 | **C-C1** | `rv32i_soc_top.h:68-70` 注释口径订正（「窗口值 ≠ 表值」） | 未立项（ADR-083 §6.6① 登记） | 无 | 1 批 |
 | **C-C2** | 主 spec `axi-interconnect-routing:383-388` 的**不可满足 Scenario**（⚠️ 行号因 C-A1 归档合并 4 条 ADDED 而 **+1**）| 未立项（ADR-083 §6.6② 登记） | 无 | 1 批 |
@@ -242,7 +242,22 @@ per-line 护栏化、D-4′ 裁决成果落地（**B**：2:1 单事务串行 mux
 
 ---
 
-### 3.6 C-B4 —— S4c-2（DMA boot 闭环 · **待建**）
+### 3.6 C-B4 —— `rv32i-full-dma-boot-2026-12`（S4c-2 · DMA boot 闭环 · 🔵 **在飞** 2026-12-02）
+
+**立项（2026-12-02）**：change `openspec/changes/rv32i-full-dma-boot-2026-12`（`openspec validate --strict` **valid** ·
+delta 4 条 = `axi-interconnect-routing` MODIFIED ×1 + 新 capability `axi-dma-boot` ADDED ×5 requirement）。
+**用户裁决（2026-12-02）= 完整闭环**：full 核加 19 根 AXI4-Lite 主口 + pre-cache MMIO 旁路（`AxilMmioMaster` 上移到库层两线共用）
++ full-soc 实例化 **2×7** crossbar（s0..s5 tie-off · s6 = `AxiDmaLiteRegs`）⇒ ⇒ **DMA 寄存器由 CPU 固件配置**。
+
+**批次（C1–C7）**：C1 `AxiDma` 行为判据（D12 · **行为测试先行**，ADR-078 R4）→ C2 crossbar 2×7 + mini 的 s6 tie-off（D10）→
+C3 `AxiDmaLiteRegs`（D6）→ C4 核 MMIO 通道（核端口 34 → 53）→ C5 装配（mux `m1` → 核端口 53 → 69 + full-soc 接
+crossbar / `AxiDma` / **源内存**）→ C6 端到端「DMA 装载后核能取指」→ C7 收口。
+
+**端口面账（可复算）**：核 34 → **53**（+19 `axil_*`）→ **69**（+16 DMA 写通道）· full-soc 根 **9 不变**（源内存住 SoC 内，
+理由见该 change 的 `design.md §3f`：引成根端口要 16 根且 C-B5 还要拆一次）。
+**已登记的推导**（`design.md §3a`，C1 用判据实测确认）：`AxiDma` 的 FSM 在 `DONE` 态落回 `WR_RESP`（可能永久停摆）、
+`curr_raddr/curr_waddr` 取寄存器**旧值**（地址慢一事务）、数据相位 `arvalid/awvalid` 仍高而地址被驱成 0（幻影请求）。
+
 
 **内容**（ADR-078 D8 + D6/D10 + N3/N4）：
 

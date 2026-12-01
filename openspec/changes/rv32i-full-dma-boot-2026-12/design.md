@@ -1,0 +1,171 @@
+# Design — full 线 DMA boot 闭环（C-B4）
+
+## 1. 口径与事实（开工前已核）
+
+| # | 事实 | 证据 |
+|---|---|---|
+| F1 | `AxiLiteCrossbar` 是**共享库组件**，`kNumSlaves = 6` 是**类内硬编码**（不是模板参数） | `include/axi4/axi_lite_crossbar.h:57` |
+| F2 | 唯一实例化点是 **mini 的 SoC 顶层**（+ 它自己的单测）；full 线**尚未**实例化 | `examples/riscv-soc/src/rv32i_soc_top.h:161` · `tests/test_axi_lite_crossbar.cpp:54` |
+| F3 | full 核 **无任何 AXI4-Lite 主口**（34 端口 = 框架 2 + 自有 32 = 4 IN + 28 OUT） | `examples/riscv-full/AGENTS.md:59-110` |
+| F4 | mini 核**有** 19 根 `axil_*` 主口 + pre-cache MMIO 分流（G-9），其实现在 example-only 头里 | `examples/riscv-mini/src/rv32i_core_top.h:115-149` · `examples/riscv-mini/src/axil_mmio_master.h` |
+| F5 | `AxiDma` 是 AXI4 **full master**（46 端口 · 7 态 FSM），控制面是**裸线** `reg_*`/`status_*`/`irq` | `include/axi4/peripherals/axi_dma.h:22-45` |
+| F6 | `AxiDma` 的测试 **11 个断言全部只查 `name()`** ⇒ 零行为判别力 | `tests/test_axi_dma.cpp:36-171` |
+| F7 | `AxiDmaLiteRegs` **不存在** | `grep -rn AxiDmaLiteRegs` 零命中 |
+| F8 | 库层地址表已有 `kDma` 段（mini 的 `SocCrossbarMap` 已把它映射到 `kErr`，注释写「设备在 S4c」） | `include/cpu/riscv/rv32i_mem_map.h:102` · `examples/riscv-soc/src/rv32i_soc_top.h:63,99` |
+| F9 | 核复合体的 I-TCM 是 **`DataTCM`**（带 AXI 写口）⇒ DMA 写 I-TCM 有落点 | `examples/riscv-full/src/rv32i_full_core_top.h:133-135` |
+
+> **口径订正（相对我上一条口头表述）**：`AxiLiteCrossbar` **不属于 riscv-mini** —— 它是 `include/axi4/` 的共享组件。
+> ADR-078 说的「D10 是 mini 线的唯一回归面」指的是**回归面**（mini 的 SoC 产物端口表会变），**不是归属**。
+
+## 2. 分批（C1 → C7，每批一个提交且各自站住绿）
+
+| 批 | 内容 | 判据锚点 | 依赖 |
+|---|---|---|---|
+| **C1** | **D12**：`AxiDma` 行为判据（+ 判据暴露的缺陷修在同批） | AC1 | — |
+| **C2** | **D10**：`AxiLiteCrossbar` 2×6 → **2×7** + mini 的 s6 tie-off + capability | AC2 · AC7 | — |
+| **C3** | **D6**：`AxiDmaLiteRegs`（新外设）+ 单测 | AC3 | — |
+| **C4** | 核 MMIO 通道：`AxilMmioMaster` 上移 + full 核 pre-cache 分流 + 19 根主口（34 → 53） | AC4 | — |
+| **C5** | 装配：mux `m1` → 核端口（53 → 69）+ full-soc 接 crossbar/`AxiDma`/源内存 + 端口面登记 | AC5 · AC7 | C2 C3 C4 |
+| **C6** | 端到端：一级固件配置 DMA ⇒ 搬运 ⇒ 核取指执行 | AC6 | C5 |
+| **C7** | 收口：全量验证 + 验收 + 文档 + 归档 | AC8 · AC9 | C1..C6 |
+
+> **为什么 C1/C2/C3/C4 互不依赖**：C1 只动 `AxiDma` 与其测试；C2 只动 crossbar 与其测试 + mini 的实例化点；
+> C3 只加一个新外设；C4 只动 full 核 + 一个头的位置。⇒ ⇒ 四批可任意顺序，但**必须各自绿**再进 C5。
+
+## 3. 关键设计决策
+
+### 3a. `AxiDma` 的现状推导与 C1 的目标契约
+
+**从源码逐步推**（`include/axi4/peripherals/axi_dma.h` · 参数 `ADDR=32 DATA=32 ID=4 MAX_BURST_LEN=16`）：
+
+1. `addr_inc` 恒为 `MAX_BURST_BYTES`（= 64）⇒ 每 burst 推进 64 字节，与「本 burst 实际字节数」无关；
+2. `bytes_in_burst = (burst_len + 1) * NUM_BYTES`，`bytes_rem` 只在 `b_hs` 时递减 ⇒ 语义是「按**写完成**消费」；
+3. `state` 的下一值链在 **`DONE` 态落到默认分支 `5`（`WR_RESP`）** ⇒ 推导：完成一次事务后回到 `WR_RESP`，
+   而该态只有 `b_hs` 才能离开 ⇒ ⇒ **若从设备不再回 B（典型情况：B 已被消费）⇒ FSM 永久停在 `WR_RESP`**，
+   `status_busy` 恒 1、第二次事务永远起不来；
+4. `curr_raddr->next = select(start, src_addr, …)` 而 `src_addr->next = select(start, reg_src_addr, …)`
+   ⇒ **同一拍取的是 `src_addr` 的旧值** ⇒ 推导：首次事务的读地址 = 复位值 **0**（不是 `reg_src_addr`），
+   之后每条事务都用**上一条**的地址 ⇒ ⇒ 地址「慢一事务」；
+5. `arvalid` / `awvalid` 在**数据相位**仍为高（`select(is_rd_data, select(rlast, false, true), false)`），
+   而 `araddr` / `awaddr` 在非地址相位被驱成 **0** ⇒ 推导：从设备可能接受一个 **地址 0 的幻影 AR/AW**；
+6. `rready` 在出错时被拉低（`select(err_flag, false, true)`）⇒ `rlast` 永不到 ⇒ 读相位停在 `RD_DATA`
+   （这是「出错由 `rvalid & rresp!=0` 触发后**不再收数据**」的设计，需要在契约里写清它如何退出）。
+
+> ⚠️ 以上是**源码推导**，C1 MUST 用判据实测确认。**实测与推导不一致时以实测为准**（本项目既有纪律：
+> 「两后端一致不是正确性证据」⇒ 推导也是）。凡实测确认的缺陷 ⇒ 修在同批，并在 tasks.md 登记「实测 vs 推导」。
+
+**C1 要落的目标契约**（写入 `axi-dma-boot` capability）：
+
+- 地址在 **`start` 拍就位**（`curr_raddr = reg_src_addr` / `curr_waddr = reg_dst_addr`），不慢一事务；
+- **无幻影**：`arvalid` 只在读地址相、`awvalid` 只在写地址相为高；`wvalid` 只在写数据相；
+- FSM **完成即回 `IDLE`**；`status_done` / `status_error` 为**粘滞位**（下一次 `start` 清零）；
+  `status_busy` = 事务进行中；
+- 出错（`rresp`/`bresp != OKAY`）⇒ **不再写目标**（读错误时不得把脏数据写进 `dst`）且 `status_error` 置位；
+- `reg_stop` ⇒ 事务终止并置 `status_error`（= 「被中止」），FSM 回 `IDLE`；
+- 复位（`rst_n` 低）⇒ FSM 回 `IDLE`、全部状态寄存器回复位值，**不影响** `reg_*` 之外的接口面。
+
+### 3b. `AxiDmaLiteRegs` 的寄存器映射（**手推** · 落 capability）
+
+基址 = crossbar 的 `s6` 窗口基址（库层 `riscv::kDma.base`）；窗口内的**字偏移**：
+
+| 偏移 | 名字 | 写 | 读 |
+|---|---|---|---|
+| `0x00` | `CTRL` | bit0 = **start**（写 1 产生**单拍**脉冲）、bit1 = **stop**（写 1 产生单拍脉冲）；其余位忽略 | 恒 **0**（控制位不可回读 ⇒ 无「写进去却没生效」的假象） |
+| `0x04` | `STATUS` | 忽略（**写不改变任何状态，读回 0 语义见下**）⇒ 写 `STATUS` 回 **OKAY** 且无副作用 | `{27'b0, irq, error, done, busy}`（bit0 busy · bit1 done · bit2 error · bit3 irq） |
+| `0x08` | `SRC_ADDR` | 32 位整字写（`wstrb` 按字节生效） | 读回最近写入值 |
+| `0x0C` | `DST_ADDR` | 同上 | 同上 |
+| `0x10` | `LENGTH` | 同上（字节数） | 同上 |
+| `0x14`–`0x1F` | — | **DECERR**（不写） | **DECERR**（`rdata` 不提供语义） |
+
+- **写副作用**只落在 `CTRL` 的 start/stop 两位（**单拍脉冲**，由 AW+W 握手时锁存的地址与数据决定）；
+- `reg_start` 的脉冲必须在 `AxiDma` 处于 `IDLE` 时**至少被看到一拍** ⇒ 脉冲宽度 = 1 个时钟；
+- **未映射 ⇒ DECERR** 而不是静默忽略（`axi-slave-conformance` 的同族要求）。
+
+### 3c. crossbar 2×7 的内部改动点（**逐点清点**）
+
+| # | 位置 | 改动 |
+|---|---|---|
+| 1 | `kNumSlaves` | 6 → 7 |
+| 2 | `kNumRoutes` / `kErrRoute` / `kRouteW` | 派生（`kErrRoute = 7` · `kRouteW = compute_idx_width(8) = 3`） |
+| 3 | 端口面 | 追加 **19 根** `s6_*`（11 输出 + 8 输入，与 s0..s5 逐字同型） |
+| 4 | 内部数组 / 循环 | 所有 `std::array<…, kNumSlaves>` 与 `for (i < kNumSlaves)` 自动覆盖（逐个核对无硬编码 6） |
+| 5 | 文档头 | 「2×6」→「2×7」 |
+| 6 | 测试 fixture | `set7/get7` · `slv_*` 助手扩到 7 · `CrossTestMap` **8 窗口**（s0..s6 @ `0x0000..0x6000`，ERR @ `0x7000`）· 判据 12 → **14 对** |
+| 7 | 变异 | 新增「s6 窗口 target 指向 s5」⇒ 14 对里 s6 的那一对必红 |
+
+### 3d. full 核的 MMIO 旁路（复刻 mini 的 G-9，**不复制实现**）
+
+1. `AxilMmioMaster` 从 `examples/riscv-mini/src/` **上移到 `include/axi4/`**（第二处复用 ⇒ 升为库组件；
+   与 `SocTraceCounter` 的上移触发条件同型）。mini 侧只改 `#include` 路径 ⇒ 端口面与行为逐字不变。
+2. full 核：`addr_in_mmio`（**派生自 `riscv::kMmioBase` / `kMmioBytes` 的硬件比较器**，与 mini 同源）、
+   `data_req & !addr_in_mmio` 才进 D-L1、`data_ready` 是**两条路径的 mux 后的单节点**、
+   **读数据 mux 的选择线 MUST 是与 M2 元数据同门控锁存的寄存器**（mini 在 2026-11-24 critic BLOCKER
+   修过的那个「用当拍 `addr_in_mmio` ⇒ 静默错值」的坑 —— 本批**直接照抄结论**，不重踩）。
+3. 核级 TB MUST 把 19 根 `axil_*` 的 8 根输入显式 tie 0（`verify_rst_n_wiring` / 输入端口纪律）。
+
+### 3e. 端口面账（**逐个数字可复算**）
+
+**核复合体（`Rv32iFullCoreTop`）**
+
+| 阶段 | 自有 IN | 自有 OUT | 自有小计 | 含框架 2 |
+|---|---:|---:|---:|---:|
+| 现在 | 4 | 28 | 32 | **34** |
+| + `axil_*` 19（IN 8 / OUT 11） | 12 | 39 | 51 | **53** |
+| + DMA 写通道 16（IN 11 / OUT 5） | 23 | 44 | 67 | **69** |
+
+- DMA 侧 16 根 = `mux.m1` 的 AW(6 IN + 1 OUT) + W(4 IN + 1 OUT) + B(3 OUT + 1 IN)；
+  **`m1_ar_*` / `m1_r_*` 仍核内 tie-off**（ADR-084 Q0：DMA 的读源不指向 I-TCM）。
+
+**full-soc 根**：`9 → 9`（**不变**）—— DMA 的源与目标都在 SoC 内，不新增根端口（见 §3f）。
+
+### 3f. 「源内存」为什么放 SoC 内而不是根端口
+
+ADR-084 **Q0** 的裁决是「写目标 I-TCM · 源在 **I-TCM 之外**」。两种落法：
+
+| 方案 | 代价 | 判定 |
+|---|---|---|
+| A：DMA 的 AR/R 引成**根端口**（16 根） | 根端口 9 → 25；独立 Verilog TB 与 RTL 期望源同批大改；C-B5 又要拆掉 | ❌ 代价高且**两次**改产物面 |
+| **B：SoC 内「源内存」= `TcmAxiSlave` + `DataTCM`（`init_data` = 源镜像）** | 2 个 module（~30 行接线）；根端口**不变** | ✅ **采用** |
+
+- B 的 `DataTCM` 是**独立于 I-TCM 的另一块内存** ⇒ 满足「源不在 I-TCM」；
+- C-B5 上线 L2/DRAM 时 MUST **用 full 互连 + L2/DRAM 取代源内存**（在 C-B5 的 change 里登记取代关系）；
+- 风险：`TcmAxiSlave` 把地址掩到低 `kTcmAddrWidth` 位 ⇒ `SRC_ADDR` 的**高位不参与译码** —— 在本批
+  无害（SoC 内只有一块源内存），但 MUST 在 capability 里写成**已知边界**（否则读者会以为高位有意义）。
+
+### 3g. boot 链（两级固件）与判据手推
+
+```
+itcm_init（内存初值）= 一级固件（bootloader，~10 条）
+        │  ① sw CTRL.start 之前先写 SRC/DST/LENGTH
+        ▼
+   AxiDmaLiteRegs ──reg_*──▶ AxiDma ──AR/R──▶ 源内存（DataTCM，init = 二级镜像）
+                                 └──AW/W/B──▶ 核的 DMA 口 → mux.m1 → TcmAxiSlave(I) → I-TCM
+        │  ② 轮询 STATUS.busy（或 done）
+        ▼
+   一级固件 jal 到二级镜像的入口 ⇒ 二级固件执行（写一个可观测的 store / 写回）
+```
+
+**判据手推**（C6）：
+
+- 一级固件必须先把 `SRC_ADDR` / `DST_ADDR` / `LENGTH` 写完，**再**写 `CTRL.start`（写序即是语义）；
+- `LENGTH` > 0 且 ≤ 二级镜像长度 ⇒ 二级固件全部就位；
+- 二级固件写一次 `sw` ⇒ `store_count == 一级的 store 数 + 1`（**按事件次数**口径，手推具体值）；
+- `writeback_count` == 两条固件的写回指令数之和（`jal` 的 rd = x0 ⇒ 不计）。
+
+## 4. 风险 / 缓解
+
+| 风险 | 缓解 |
+|---|---|
+| `AxiDma` 的推导缺陷不止 §3a 列出的 4 条 ⇒ C1 失控 | C1 的判据**先写**（ADR-078 R4），逐类观测；实测优先于推导；发现的缺陷逐条登记 |
+| 改共享 crossbar 打坏 mini | AC7 的**源码级取证**（四条既有判据全绿）+ 全量 ctest + `verify_examples_rtl_sim` |
+| 核端口 34 → 69 的登记面漏项 | 端口面锚点有多条护栏（C6 快照 / V1/V2/V3 / 契约表 / `public-api-surface`）⇒ 漏一项必红 |
+| 4 个批次的判据互不覆盖 ⇒ 装配批才暴露 | C5 之前每批各自带单测；C6 端到端是**独立**判据（不依赖前面各批的单测通过） |
+| 「源内存」被误当成 C-B5 的最终形态 | §3f 明文登记取代关系 + capability 的已知边界 |
+
+## 5. 已知边界（**写给读者，不是欠账**）
+
+- **DMA 读源高位不参与译码**（§3f）—— 本批 SoC 内只有一块源内存 ⇒ 无歧义；C-B5 换成 L2/DRAM 时重新定义；
+- **无 bus timeout / watchdog**（ADR-084 Q3）—— 停摆上界由 burst 长度保证；
+- **`irq` 只到核边界外**（S5 才实施），本批 `AxiDma.irq` 只在 `STATUS.irq` 位可读；
+- **full 线的取指仍走「I-L1 → 共口 mux」**（ADR-084 D1=B）—— DMA 写入期间取指被串行阻塞，
+  这是**已裁的代价**（ADR-084 §2.5 ⑥「读被写挡」），不是缺陷。
