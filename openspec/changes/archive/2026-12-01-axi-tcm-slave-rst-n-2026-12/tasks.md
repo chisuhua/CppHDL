@@ -66,7 +66,7 @@ scripts/verify_guard_reachability.sh
 bash scripts/verify_rst_n_wiring.sh
 ```
 
-- [ ] T5.4 提交后复核 `verify_input_port_additions.sh`（按 HEAD 判 ⇒ 必须提交后才看得见 `rst_n`）
+- [x] T5.4 提交后复核 `verify_input_port_additions.sh` ⇒ 列出 **1 个新增输入端口 / 2 个实例化点**（`rv32i_core_top.h:186` 内部驱动 · `tests/test_tcm_axi_slave.cpp:82` 内部驱动/TB）
 
 ```bash
 bash scripts/verify_input_port_additions.sh
@@ -113,7 +113,10 @@ bash scripts/verify_rv32i_official_rtl.sh
 
 ## 9. T9 —— 收口
 
-- [ ] T9.1 提交（1 批 · 逐路径 `git add`，禁 `-A`；`git commit` 单独成一次调用）
-- [ ] T9.2 **验收**（verifier）· 报告落 `.rddf/reviews/axi-tcm-slave-rst-n-2026-12-verify.md`
-- [ ] T9.3 **归档** ⇒ delta 合并进主 spec `axi4-full-slave-burst`（+1 requirement）
-- [ ] T9.4 回填：roadmap C-B3 前置段 + `improvement` 索引（若有）+ `docs/CHANGELOG.md` 指针复核
+- [x] T9.1 提交 `344c3b2`（1 批 · 17 文件 · 逐路径 `git add`）
+- [x] T9.2 **验收 PASS（轮次 1/3）** · 报告落 `.rddf/reviews/axi-tcm-slave-rst-n-2026-12-verify.md`
+      （AC1–AC10 全过；AC8 带边界注记 = g3 超时属环境 flaky，基线 202 s / 本批 204 s / ctest 单跑 202.76 s 复绿）
+- [x] T9.3 **归档完成**（2026-12-01）⇒ `openspec/changes/archive/2026-12-01-axi-tcm-slave-rst-n-2026-12`；
+      主 spec `axi4-full-slave-burst` **330 → 378 行**（`+1` requirement · 4 Scenario）
+- [x] T9.4 回填：roadmap C-B3 前置段（已写「缺口已关闭」+ 偏离登记）· `docs/CHANGELOG.md` 条目已随 `344c3b2` 落地 ·
+      本 change 无 improvement 草稿（按裁决 A 直接从 roadmap 立项）⇒ 索引无变更
