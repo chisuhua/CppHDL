@@ -1,3 +1,30 @@
+## 2026-12-02 — 新增 `AxiDmaLiteRegs`（`AxiDma` 的 AXI4-Lite 寄存器窗口 · D6）
+
+change `rv32i-full-dma-boot-2026-12` 的 **C3 批**（ADR-078 **D6**）。
+
+- 新增 `include/axi4/peripherals/axi_dma_lite_regs.h` 的 `axi4::AxiDmaLiteRegs`：
+  把 `AxiDma` 的**裸线**控制面（`reg_start` / `reg_stop` / `reg_src_addr` /
+  `reg_dst_addr` / `reg_length` + `status_*` / `irq`）包装成一个 AXI4-Lite 从口窗口
+  （ADR-078 事实 ⑧「CPU 无法经 MMIO 访问」的直接修补）。
+  · 映射（**手推**）：`0x00 CTRL`（bit0 start / bit1 stop ⇒ **单拍脉冲**；读恒 0）·
+    `0x04 STATUS`（`{27'b0, irq, error, done, busy}`，写无副作用）·
+    `0x08 SRC_ADDR` · `0x0C DST_ADDR` · `0x10 LENGTH` · **其它一律 DECERR**
+  · 地址解码用**全字比较**（不用「取低位」）：4 KiB 窗口内 `0x20` 若按低位比较会**别名到
+    `CTRL`** ⇒ 写 `0x20` 就会意外启动 DMA（新增用例专项判它）
+  · 形态 = `axi-slave-conformance` 五件套（AW/W 相位分离 · 地址锁存 · `bvalid`/`rvalid`
+    保持到 `bready`/`rready` · `rst_n` 低有效 · 未映射 DECERR）
+- 新增 `tests/test_axi_dma_lite_regs.cpp`（双后端 · **5 组判据 / 10 TEST_CASE / 88 断言**）：
+  数据寄存器写读回（含 `wstrb` 字节写）· CTRL 单拍脉冲与 STATUS 位读回 ·
+  未映射 DECERR（含 `0x20` 别名反向判据）· AW/W 相位分离 + B 保持 · 复位清零。
+- 踩坑登记（写进测试文件头）：**驱动 `valid` MUST 在时钟沿之后撤销** —— 沿之前撤
+  ⇒ 沿上采样到 `valid=0` ⇒ 握手不发生（实测 `aw_done` 永不置位、`wready` 恒 0）。
+- 变异 2 条（均转红）：`reg_start` 由「握手 & 位」退化为「地址比较 & 位」（电平）⇒
+  脉冲计数用例红；地址比较改「取低位」⇒ `0x20` 别名用例红。
+- 登记：`public-api-surface.md`（新公开符号）· `input-port-required-registry.md`
+  （`rst_n` 永久复位类 + 判别性用例）· `example-only-headers.tsv`（40 → 41）·
+  根 `AGENTS.md` 四锚点（`CTEST_TOTAL` 288→289 · `VERILATOR_E2E` 85→86 ·
+  parity 72→73 · pairs 332→337）。
+
 ## 2026-12-02 — `AxiLiteCrossbar` 扩到 **2×7**（D10 · mini 线唯一回归面）
 
 change `rv32i-full-dma-boot-2026-12` 的 **C2 批**（ADR-078 **D10** / **N2**）。

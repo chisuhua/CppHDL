@@ -154,6 +154,7 @@ evidence: probe:scripts/verify_hierarchical_p8.sh
 
 | 符号 | 归属头 | 日期 | 依据 | 迁移指引 |
 |---|---|---|---|---|
+| `axi4::AxiDmaLiteRegs` | `include/axi4/peripherals/axi_dma_lite_regs.h` | 2026-12-02 | change `rv32i-full-dma-boot-2026-12`（ADR-078 D6）| **新增**（无迁移）：`AxiDma` 的 AXI4-Lite 寄存器窗口（`CTRL`/`STATUS`/`SRC_ADDR`/`DST_ADDR`/`LENGTH`，未映射 ⇒ DECERR）|
 | `axi4::TcmAxiPortMux` | `include/axi4/tcm_axi_port_mux.h` | 2026-12-01 | change `rv32i-full-soc-assembly-2026-12`（ADR-084 D1 = B · D2 合同）| **新增**（无迁移）：共享 AXI4 从口的 2:1 单事务串行 mux；m0 = 只读（AR/R）· m1 = 五通道 · `rst_n` 低有效 |
 | `riscv::FullIfStage` | `include/cpu/pipeline/stages/full_if_stage.h` | 2026-12-01 | change `rv32i-full-fetch-bus-2026-11`（ADR-079 D1 · fork）| **新增**（无迁移）：full 线取指变体，端口面与 `riscv::IfStage` 逐字相同；`instr_ready` 语义 = 「请求已被接受」（`data` = `ready` + 1）|
 | `riscv::Rv32iFullPipeline` | `include/cpu/pipeline/rv32i_full_pipeline.h` | 2026-12-01 | 同上 | **新增**（无迁移）：full 线流水线顶层；7 个 `ch_layer` 与类型名与共享顶层相同，取指换 `FullIfStage` |

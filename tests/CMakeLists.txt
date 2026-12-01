@@ -1022,6 +1022,11 @@ add_dual_backend_test(test_axi_dma
     SOURCES test_axi_dma.cpp
     TIMEOUT 300
 )
+# `AxiDmaLiteRegs`：AXI4-Lite 从口形态 + 寄存器映射（change `rv32i-full-dma-boot-2026-12` C3 批）
+add_dual_backend_test(test_axi_dma_lite_regs
+    SOURCES test_axi_dma_lite_regs.cpp
+    TIMEOUT 300
+)
 # 字节道（WSTRB）写语义 —— axi4-peripheral-deferred-2026-10 D1
 # 双后端：窄寄存器截断（ch_uint<8>/<16>）在 Verilog codegen 路径上与
 # interpreter 不同，必须跑 verilator 半边。

@@ -66,14 +66,17 @@ BASELINE = c6964806  # C-B3 归档提交（本 change 的父）
 
 ## 3. C3 —— `AxiDmaLiteRegs`（AC3 · D6）
 
-- [ ] T3.1 `include/axi4/peripherals/axi_dma_lite_regs.h`：AXI4-Lite 从口（19 根 · `rst_n` 低有效）
+- [x] T3.1 `include/axi4/peripherals/axi_dma_lite_regs.h`：AXI4-Lite 从口（19 根 · `rst_n` 低有效）
       · 寄存器 `CTRL` / `STATUS` / `SRC_ADDR` / `DST_ADDR` / `LENGTH`（映射 = `design.md §3b` 的手推表）
       · `CTRL` 的 start/stop = **单拍脉冲**；未映射偏移 ⇒ **DECERR**
       · 状态寄存器 MUST 单处 `->next` 赋值（`axi-slave-conformance` 的既有要求）
-- [ ] T3.2 `tests/test_axi_dma_lite_regs.cpp`：逐寄存器（写副作用 / 读回 / DECERR）+ AW-W 相位分离 +
+- [x] T3.2 `tests/test_axi_dma_lite_regs.cpp`：逐寄存器（写副作用 / 读回 / DECERR）+ AW-W 相位分离 +
       `bvalid`/`rvalid` 保持到 `bready`/`rready` + `rst_n` 复位值
-- [ ] T3.3 登记：`public-api-surface.md` · `input-port-required-registry.md`（`rst_n` + 判别性用例）
-- [ ] T3.4 变异 ≥ 1 条（如「`STATUS` 读回把 `busy/error` 位置反」⇒ 对应判据必红）
+- [x] T3.3 登记：`public-api-surface.md` · `input-port-required-registry.md`（`rst_n` + 判别性用例）
+- [x] T3.4 变异 ≥ 1 条（如「`STATUS` 读回把 `busy/error` 位置反」⇒ 对应判据必红）
+      ⇒ **实测 2 条**：M5「`reg_start` 退化成电平」⇒ 脉冲计数红 ·
+      M6「地址比较改取低位（0x20 别名到 CTRL）」⇒ 未映射判据红 ⇒ 均先确认编译 0 error、
+      还原后**重建**复绿（10 用例 / 88 断言）
 
 ## 4. C4 —— full 核的 MMIO 通道（AC4）
 
