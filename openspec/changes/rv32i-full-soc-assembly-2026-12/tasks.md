@@ -173,7 +173,7 @@ BASELINE = 866aac7e  # C-B2 归档提交（父）
 
 ## 5b. **预存红（非本批引入 · 如实登记）**
 
-C2 批跑护栏时命中 3 处**与本批无关**的红 —— 取证结论：
+各批跑护栏时命中 **6 处与本批无关**的红 —— 取证结论（①–④ 命中于 C2 批 · ⑤ 命中于 C4 批 · ⑥ 命中于 C6 批）：
 
 | # | 护栏 / 条目 | 现象 | 判定 |
 |---|---|---|---|
@@ -182,8 +182,10 @@ C2 批跑护栏时命中 3 处**与本批无关**的红 —— 取证结论：
 | ③ | `verify_example_assertion_quality` · `examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp` | 「逐用例计数（14）≠ 字面用例数（15）」 | **pre-existing**：该文件最后改动 = `1190a6f`（**93 个提交之前**），而本批未触碰它；分析器/脚本自那以来也未改 ⇒ 与本批无因果 |
 | ④ | `run_all_ported_tests.sh` · `tb_riscv_soc`（**mini 线的 SoC 级产品单元**） | `TIMEOUT (>30s)`（护栏的 `EXAMPLE_TIMEOUT_SECONDS` 默认 30）⇒ 退出码 **124** | **环境（机器慢）+ pre-existing**：实测本机 `tb_riscv_soc` 耗时 **94.6 s**（`time` 实测）⇒ ⇒ 超时；该文件最后改动 = `7617081c`（**2026-11-27** · checks 10 → 16）⇒ ⇒ 与本 change **零因果**（见下方「mini 零回归的源码级取证」）。⚠️ **本批的 `tb_riscv_full_soc` 实测 15.5 s** ⇒ ⇒ 30 s 门限内有余量 |
 | ⑤ | `verify_example_only_headers.sh`（C4 批跑护栏时命中） | **4 处红**：R4 ×2（`include/axi4/axi_lite_crossbar.h` · `include/cpu/pipeline/rv32i_full_pipeline.h` 未登记）+ R5 ×2（`include/cpu/riscv/rv32i_csr.h` · `rv32i_exception.h` 已出现库侧消费者 ⇒ 可移出登记表） | **pre-existing（基线取证）**：在 `git worktree add --detach /tmp/opencode/base 866aac7`（C-B2 归档基线）上跑同一脚本 ⇒ ⇒ **同样 4 处红** ⇒ ⇒ 与本 change 零因果。⚠️ **本批已收口**（见 C4 批 T4.6）：3 处补登记 + 2 处 stale 移除 ⇒ ⇒ `EXPECTED_EXEMPT_HEADERS` 39 → **40** ⇒ ⇒ 该护栏**恢复全绿**（并顺带修掉一条 **CI 既存红**）|
+| ⑥ | `verify_openspec_purpose.sh`（C6 批跑护栏时命中） | `openspec/specs/rv32i-full-fetch-timing/spec.md` 的 **Purpose 仍是占位符**，但登记表无 `kind=placeholder` 行 ⇒ ⇒ 漏登记 ⇒ ⇒ 红 | **pre-existing**：该 spec 由 **C-B2 的归档**（`866aac7`）创建 ⇒ ⇒ `git show 866aac7:…` 实测其 Purpose 已是 `TBD - created by archiving change …` ⇒ ⇒ 与本 change 零因果。⚠️ **本批已收口**：补写该 capability 的 **Purpose**（只描述其**已有**的 5 条 Requirement + 两线取指时序不等价（ADR-078 R3）⇒ ⇒ **不新增任何断言** ⇒ ⇒ 不构成「改已签批 capability」）⇒ ⇒ 护栏恢复「占位符 **0** 个 ⟷ 登记表一致 · 登记债 27 条完整性全绿」|
 
-⇒ ⇒ ①②④ = **环境（机器慢）**，③ = **pre-existing 分析器限制**；四者都**不掩盖**：本批自己的判据
+⇒ ⇒ ①②④ = **环境（机器慢）**，③ = **pre-existing 分析器限制**，⑤⑥ = **pre-existing**
+（**均已由本 change 收口** ⇒ ⇒ 相应护栏恢复全绿）；六者都**不掩盖**：本批自己的判据
 （`test_rv32i_full_core` + `test_riscv_full_soc` + `tb_riscv_full_soc` + `test_tcm_axi_port_mux` +
 b1 三个测试文件）在本机全绿。
 
@@ -205,8 +207,37 @@ cmake --build build -j"$(nproc)"
 cd build && ctest -LE perf
 ```
 
-- [ ] T6.1 全量 `ctest -LE perf` 绿
-- [ ] T6.2 mini 零回归四条（`tb_rv32i_soc` / `rv32i_rtl_sim_env.sh` / `verify_rv32i_official_rtl.sh` / `verify_full_fetch_isolation.sh`）
-- [ ] T6.3 与 mux 串行性相关的探针与变异结论落 `design.md` §6
-- [ ] T6.4 验收（verifier · 本地验收或 `rdd-verifier`）→ 报告落 `.rddf/reviews/rv32i-full-soc-assembly-2026-12-verify.md`
-- [ ] T6.5 `openspec archive` + `rddf archive-sync` + 回填（roadmap C-B3 → 已归档 · improvement b2 终态）
+- [x] T6.1 全量 `ctest -LE perf` 绿 ⇒ **282/282 全绿**（含 **85** 项 `verilator_e2e` · 无 timeout）
+      · ⚠️ `ctest -N` 的**总**条数 = **293**（= 非 perf 282 + perf 11）⇒ ⇒ 锚点 `CTEST_TOTAL` 记的是**总**数
+      · ⚠️ 锚点同步：`CTEST_TOTAL` `riscv-full=2 → 3`（总 292 → **293**）·
+        `EXAMPLES_TEST_SOURCES` `riscv-full=2 → 3` · 派生表 `non-perf` 281 → **282**
+        ⇒ ⇒ `verify_test_counts.sh` PASS（实测复核，非推定）
+- [x] T6.2 mini 零回归四条 ⇒ **全绿**
+      · `tb_rv32i_soc` ⇒ `RESULT: checks=24 fails=0`
+      · `rv32i_rtl_sim_env.sh` ⇒ **PASS**（flat + hier 各 24/0）
+      · `verify_rv32i_official_rtl.sh` ⇒ **PASS=10 FAIL=0**（flat 8 + hier 2）
+      · `verify_full_fetch_isolation.sh` ⇒ **PASS**（R1 portset-eq · R2 白名单 · R3 共享件零 diff）
+      · **源码级取证**：`git diff --name-only 866aac7 HEAD` 触及 `include/cpu/**` 的只有
+        `AGENTS.md`（文档）与 `stages/full_if_stage.h`（**full 线专属** fork；
+        mini 用 `stages/if_stage.h` ⇒ `grep` 确认）⇒ ⇒ mini 零改动
+- [x] T6.3 与 mux 串行性相关的探针与变异结论落 `design.md` §6
+      · 新增 **§6b**（探针的实测结论 ⇒ 逐条对应 AC7 的三项 + 复位语义）
+        ⇒ ⚠️ **第 ③ 项如实登记**：「停摆 ≤ 1 burst」= **语义实测（P3）+ §2.4 推导**
+        ⇒ 仓内**无**「停摆拍数 ≤ N」的直接计时判据
+      · 新增 **§6c**（变异结论 ⇒ M1 2 用例红 · M2 4 用例红 ⇒ **无无效变异**）
+        + C2 批查出的第三处缺陷（组合 grant ⇒ 结构成环 ⇒ 改用寄存态 `holder`）
+- [x] T6.4 验收（verifier · **本地验收**）→ 报告落 `.rddf/reviews/rv32i-full-soc-assembly-2026-12-verify.md`
+      · **分流依据**：`rddf rdd-verify --dry-run` 实测「no change has all tasks checked
+        (1 change(s) incomplete: rv32i-full-soc-assembly-2026-12)」⇒ ⇒ 分流条件 ②
+        （P3 archive gate）**未满足** ⇒ ⇒ 走本地验收（与 C-B2 的 T6.5 同一口径）
+      · **判据来源**：`proposal.md` 的 AC1–AC9 **+** 母 improvement 的 b2 段
+        **AC-S4c1b-6 / 7 / 8 / 9 / 10 / 11 / 13 / 15**（与 C-B2 报告的 b1 段同型）
+      · **结论**：**PASS（轮次 1/3）** ⇒ ⇒ 逐条证据见报告 §1–§2
+      · ⇒ 报告 §4 登记 **4 条口径偏差**（AC5 分组口径 / AC-6「引出」字面 /
+        AC-8 字节级等式豁免 / AC-10 期望值初稿订正）⇒ ⇒ **均未改 ADR / capability**
+- [x] T6.5 `openspec archive` + `rddf archive-sync` + 回填（roadmap C-B3 → 已归档 · improvement b2 终态）
+      · `openspec archive rv32i-full-soc-assembly-2026-12`（delta 合并：
+        `axi-interconnect-routing` **ADDED ×1**（3 个 Scenario））
+      · `rddf archive-sync`
+      · 回填：improvement `rv32i-full-fetch-bus-2026-11` 的 `状态` / `进度` / `残余`
+        + roadmap **C-B3 → ✅ 已归档**

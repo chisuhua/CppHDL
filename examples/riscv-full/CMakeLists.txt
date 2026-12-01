@@ -2,8 +2,8 @@
 #
 # **full 产品线**的 IP 级目录（ADR-078 · change `rv32i-full-soc-assembly-2026-12` · C2 批）
 #
-# ⚠️ **本目录的产品级可执行在 C3 批落地**（SoC 级顶层接线）⇒ ⇒ 本目录当前只有
-#    **一个 Catch2 判据 target**（核装配的端到端 smoke）。
+# ⚠️ **本目录的产品级可执行在 C3 批落地**（SoC 级顶层接线）⇒ ⇒ 本目录当前有
+#    **两个 Catch2 判据 target**（核装配的端到端 smoke + 两线取指分叉的可观测性）。
 #
 # ⚠️ **为什么 smoke 住在 examples/**（而不是根 `tests/`）：
 #   根 `tests/CMakeLists.txt` **MUST NOT** 出现指向 `examples/**` 的 `-I`
@@ -25,3 +25,23 @@ target_include_directories(test_rv32i_full_core PRIVATE
 set_target_properties(test_rv32i_full_core PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 add_test(NAME test_rv32i_full_core COMMAND test_rv32i_full_core)
 set_tests_properties(test_rv32i_full_core PROPERTIES LABELS "base" TIMEOUT 300)
+
+# ── 两线取指**行为分叉**的可观测性（improvement 的 AC-S4c1b-10 · ADR-078 R3）──
+# ⚠️ **为什么跨线引用 mini 的核顶层**：本用例要**对比**两条线的取指时序 ⇒ ⇒ 必须
+#   同时看到两个核顶层 ⇒ ⇒ mini 的用**相对路径**引入（测试源内）⇒ ⇒ CMake 侧
+#   额外注入 mini 的 `src/`（仅为满足它的 `#include "axil_mmio_master.h"`）。
+#   ⇒ ⇒ **只影响本 target**（局部 include）⇒ ⇒ 不建立全局 `-I` 耦合。
+# ⚠️ **不是双后端用例**：本判据是**设计级**的结构性质（I-L1 miss vs TCM 直连）⇒ ⇒
+#   解释器路径即可 ⇒ ⇒ 双后端 parity 锚点**不变**。
+add_executable(test_full_line_fetch_divergence tests/test_full_line_fetch_divergence.cpp)
+target_sources(test_full_line_fetch_divergence PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/catch_amalgamated.cpp)
+target_link_libraries(test_full_line_fetch_divergence PRIVATE cpphdl)
+target_include_directories(test_full_line_fetch_divergence PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-mini/src
+    ${PROJECT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../tests
+)
+set_target_properties(test_full_line_fetch_divergence PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+add_test(NAME test_full_line_fetch_divergence COMMAND test_full_line_fetch_divergence)
+set_tests_properties(test_full_line_fetch_divergence PROPERTIES LABELS "base" TIMEOUT 300)

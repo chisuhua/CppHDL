@@ -1,3 +1,25 @@
+## 2026-12-01 — full 线核装配 + 两级顶层 + RTL 产物面（b2）
+
+change `rv32i-full-soc-assembly-2026-12`（ADR-084 D1/D2 · ADR-078 · ADR-077 D1 两级顶层）。
+
+- 新增 `include/axi4/tcm_axi_port_mux.h` 的 `axi4::TcmAxiPortMux`（**2:1 单事务串行 mux**）：
+  m0 = 只读（AR/R）· m1 = 五通道（AW/W/B/AR/R）· grant 持到**完成握手**（读 = `r_valid & r_ready & r_last`；
+  写 = `bvalid & bready`，**禁**用 `w_last`）· 未授予侧 `*_valid` / `*_ready` **双向 mask** ·
+  `rst_n` 低有效（时钟沿生效）· 每 burst 轮转 · 停摆上界 ≤ 1 burst（推导见 change 的 `design.md` §2.4）。
+- 新增 `examples/riscv-full/src/rv32i_full_core_top.h` 的 `riscv_full::Rv32iFullCoreTop`
+  （full 线**核复合体**：I-L1 → 共口 mux → `TcmAxiSlave`(I) → `DataTCM`；D 侧 `DCacheSync` →
+  `TcmAxiSlave` → `DataTCM`）⇒ ⚠️ I-TCM 用 `DataTCM`（`InstrTCM` 无 AXI 写口 ⇒ ADR-084 Q0 无落点）。
+- 新增 `examples/riscv-full-soc/src/rv32i_full_soc_top.h` 的 `riscv_full_soc::Rv32iFullSocTop`
+  （SoC 级根 · 端口面 **9** = 框架 2 + 根自有 7）· 新增 `examples/riscv-full/AGENTS.md`
+  （**核 IP 的 34 端口契约表** · 契约表归位到核的家）。
+- 新增 RTL 产物面：`tb_riscv_full_soc` 兼作**发射入口**（`--emit-rtl` 扁平 / `--emit-rtl --hierarchical`
+  层次化 ⇒ 10 module）+ 独立 Verilog TB `tb_riscv_full_soc.sv`（手写 · 8 条手推判据 · 两形态共用）。
+- **per-line 护栏**：`verify_no_duplicate_rv32i_headers.sh` 的 example 侧**扫描面按 marker 派生**
+  （+ **C6 逐线快照** + **C1b 反向判据**）· `verify_riscv_soc_core_ports.sh` 加 **`--line <产品线>`**
+  （mini 53 端口 / full 34 端口 · 各自与各自产物比对 · 未知线 exit 2）。
+- ⚠️ **观测到 full 线的取指周期性停顿**（每条 I-L1 line 一次 miss ⇒ 顺序取指下该 I-L1 不命中）
+  ⇒ 属 **b1 / S4c-1a 的 I-L1 设计**的**性能**后果（非缺陷）⇒ 如实登记，不改设计。
+
 ## 2026-12-01 — full 线取指 fork + I-L1 形态 ε（b1）
 
 change `rv32i-full-fetch-bus-2026-11`（ADR-079 · ADR-080 · ADR-078 D14）。

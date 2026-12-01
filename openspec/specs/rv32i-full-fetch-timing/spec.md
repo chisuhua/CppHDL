@@ -1,7 +1,16 @@
 # rv32i-full-fetch-timing Specification
 
 ## Purpose
-TBD - created by archiving change rv32i-full-fetch-bus-2026-11. Update Purpose after archive.
+定义 **full 线取指**（`Rv32iFullPipeline` 的 fork 取指变体）的**握手与反压契约**：
+`ready` 的相位语义、真反压的三态、skid 缓冲的填充 / 排空判据，以及取指链的已知边界。
+
+取指是「**请求 → 停顿 → 指令**」这条链上**最容易被误读的一拍**：本线的取指不连 TCM，
+而是走 **AXI4-full 总线**（I-L1 ⇒ 必有 miss ⇒ 必有停顿）⇒ ⇒ 若把 `ready` 读成
+「数据此刻可用」，PC 与指令就会**错开一个字** ⇒ ⇒ 这是**静默的功能错误**（不报错、
+只是取到错位的指令）⇒ ⇒ 故本 capability 把「**接受拍**」与「**数据拍**」逐条钉死。
+
+⚠️ **本 capability 只覆盖 full 线**（共享件 `stages/if_stage.h` / `rv32i_pipeline.h`
+一字不改 ⇒ ⇒ mini 线的取指仍是「TCM 直连 + 零反压」⇒ ⇒ **两线的取指时序不要求等价**）。
 
 ## Requirements
 
