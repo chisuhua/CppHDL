@@ -1339,6 +1339,16 @@ add_dual_backend_test(test_rv32i_pipeline_behavior
 target_include_directories(test_rv32i_pipeline_behavior PRIVATE
     ${PROJECT_SOURCE_DIR}/include/cpu/pipeline
 )
+# `FullIfStage`（C1 批的最小 smoke · change `rv32i-full-fetch-bus-2026-11`）：
+# 新 fork 头 MUST 同批有消费者（ZERO-DEBT「no orphan」）⇒ ⇒ 本 target 证明
+# `stages/full_if_stage.h` 与 `rv32i_full_pipeline.h` 可编译且基本行为成立。
+# ⚠️ **单后端**（`add_catch_test`）：smoke 不承担 AC-4 / AC-5 的判别力 ⇒
+#    故**不动** `DUAL_BACKEND_PARITY_*` / `VERILATOR_E2E_TOTAL` 锚点（只 +1 `CTEST_TOTAL`）。
+add_catch_test(test_full_fetch_smoke test_full_fetch_smoke.cpp)
+# 与 `stages/*.h` 同款：兄弟头 include 走 `include/cpu/pipeline`
+target_include_directories(test_full_fetch_smoke PRIVATE
+    ${PROJECT_SOURCE_DIR}/include/cpu/pipeline
+)
 # test_simplified_creation 已删除 — easy_nodes.h 不再存在
 add_catch_test(test_trace test_trace.cpp)
 add_catch_test(test_user_tracking test_user_tracking.cpp)

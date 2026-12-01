@@ -460,7 +460,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      scripts/verify_test_counts.sh and the CI step in .github/workflows/ci.yml
      parse this line. Update this number (and the matching ctest -N output)
      together when adding/removing tests. Do not reformat. -->
-- CTEST_TOTAL: lib=284, riscv-mini=2, riscv-full=1
+- CTEST_TOTAL: lib=285, riscv-mini=2, riscv-full=1
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -515,7 +515,7 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 275 | `cd build && ctest -N -LE perf \| tail -1` |
+  | 其中 non-perf | 277 | `cd build && ctest -N -LE perf \| tail -1` |
   | `tests/test_*.cpp` | 167 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 51 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |

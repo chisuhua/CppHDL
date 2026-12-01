@@ -56,12 +56,24 @@ BASELINE = d77c560db882fb5cc9c9b46687084390d856efea     # change 起点的父（
 ## 3. T1 —— fork（C1 批）
 
 - [x] T1.1 `P0-1（D-6）` 结论落 `design.md §13`：模板参数化必须改共享件 ⇒ 与 AC-1 互斥 ⇒ **只能复制**（`4f0fe9e`）
-- [ ] T1.2 取指变体：类名 MUST ≠ `IfStage`（ODR）；端口面与共享件一致（判据 = AC-2）
-- [ ] T1.3 pipeline 变体：保留 7 个 `ch_layer` 成员 + 同一批类型名；取指组件 **inline**
-- [ ] T1.4 五个站点（`design.md` §4.3）：① `if_id_update_en` +fetch_stall ② `skid_valid` 清零**不变** ③ `skid_fill_en` 完整合取 ④ `if_id_valid_reg` 条件式 kill ⑤ `pc_update_en` +fetch_stall
-- [ ] T1.5 排空条件独立于站点①；排空拍 `valid` 直接置 1
-- [ ] T1.6 `ready_d1` / `stall_d1` 与 `fetch_pc_reg` 同住取指组件（不新增 I-L1 端口）
-- [ ] T1.7 编译 0 error；`git diff "$BASELINE"` 的共享件为空（AC-1 自检）
+- [x] T1.2 取指变体：`include/cpu/pipeline/stages/full_if_stage.h` 的 `FullIfStage`
+      （类名 ≠ `IfStage` · 端口面 9 入 / 4 出**逐字相同**）；8 处 `// [full-fetch]` 锚点
+- [x] T1.3 pipeline 变体：`include/cpu/pipeline/rv32i_full_pipeline.h` 的 `Rv32iFullPipeline`
+      ⇒ 7 个 `ch_layer` 成员与类型名**逐字保留**，仅取指换 `ch_layer<FullIfStage>{"if_stage","IfStage"}`
+      ⚠️ **实现口径偏差（详见 design.md §13 的 C1 记账）**：ADR-079 D1② 的「inline」字面与
+      capability `rtl-hierarchical-output` 的「产物 MUST **含 `IfStage`** 且 8 个 module」互斥
+      ⇒ 按**目标**解实现（模块名复用 `"IfStage"` ⇒ 8 module ✓；不保留共享 `IfStage` ⇒ 无第 9 个）
+- [x] T1.4 五个站点全部落地（①`if_id_update_en`+`fetch_stall` ②清零**不变** ③完整合取 ④**条件式** kill
+      `(fetch_stall & !hazard_stall)` ⑤`pc_update_en`+`fetch_stall`（redirect 仍压过））
+- [x] T1.5 `skid_drain_en` **独立表达**（只排除 hazard stall + flush 域，**不含** `fetch_stall`）；
+      排空拍 `valid` 由**外层** `skid_drain_en → true` 直接置 1（不再走 `instr_ready`）
+- [x] T1.6 `ready_d1` / `stall_d1` 两个 1 拍延迟寄存器住 `FullIfStage` 内 + `advance_d1 = ready_d1 & !stall_d1`
+      ⇒ **零新增端口**
+- [x] T1.7 全量重建 **0 error**（新头 0 warning）；`git diff d77c560 -- stages/if_stage.h rv32i_pipeline.h`
+      **为空**（AC-1 ✓）；新 target `test_full_fetch_smoke` **5 用例 / 13 断言**手推期望全绿；
+      `ctest -R 'rv32i|pipeline|full_fetch'` ⇒ **34/34**（含 dual 的 `test_rv32i_pipeline_behavior`）；
+      `CTEST_TOTAL` lib 284 → **285**；`verify_no_duplicate_rv32i_headers` / `verify_test_counts` /
+      `verify_header_self_contained` 全 PASS
 
 ## 4. T2/T3 —— AC-4 单测 · AC-5 golden
 
