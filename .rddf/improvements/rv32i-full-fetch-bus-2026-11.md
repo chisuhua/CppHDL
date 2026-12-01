@@ -4,10 +4,12 @@ priority: P1
 phase: phase-6
 category: cpu
 type: feature
-状态: partial
+状态: implemented
 进度: '**b1 已实施并归档**（2026-12-01 · change `rv32i-full-fetch-bus-2026-11` ⇒
   `openspec/changes/archive/2026-12-01-rv32i-full-fetch-bus-2026-11` · 验收 PASS 轮次 1/3）；
-  **b2 未开工**（= SoC 总线路线 C-B3：核装配 + 两级顶层 + 产物面 + per-line 护栏化 + D-4′ 的 2:1 串行 mux）'
+  **b2 已实施并归档**（2026-12-01 · change `rv32i-full-soc-assembly-2026-12` ⇒
+  `openspec/changes/archive/2026-12-01-rv32i-full-soc-assembly-2026-12` · 验收 PASS 轮次 1/3
+  ⇒ 核装配 + 两级顶层 + RTL 产物面 + per-line 护栏化 + D-4′ 的 2:1 串行 mux 全部落地）'
 主题: 已知功能缺口清零
 依赖: ADR-079 · ADR-078 · ADR-046 · ADR-048 · ADR-070 · ADR-077 · ADR-069 · rv32i-i-l1-ready-semantics-correction-2026-11（X-1）
 来源: ADR-078 的 S4c-1 批 + 归档 change 2026-11-29-rv32i-i-l1-axi-full-2026-11 的 design.md
@@ -20,8 +22,18 @@ roadmap_ref:
   project_id: 已知功能缺口清零
   phase: phase-6
 last_feedback_id: feedback-20261129-001
-残余: b2（核装配 + 两级顶层 + 产物面 + per-line 护栏化）未开工 ⇒ 由 SoC 总线路线 C-B3 承接；
-  b1 的实现口径偏差（ADR-079 D1② 的「inline」字面 vs capability 的 8-module 面）已登记在验收报告 §3，待 architect 决定是否补 ADR addendum
+残余: ① b1 的实现口径偏差（ADR-079 D1② 的「inline」字面 vs capability 的 8-module 面）
+  已登记在验收报告 §3，待 architect 决定是否补 ADR addendum；
+  ② b2 的 4 条口径偏差已登记在 `.rddf/reviews/rv32i-full-soc-assembly-2026-12-verify.md` §4
+  （AC5 的「按 marker 分组」与 ADR-078 D8/N1 不符 ⇒ 按 ADR-078 执行；AC-S4c1b-6 的
+  「引出 11 根」字面 ⇒ 按 ADR-084 D1 = B 走共口；AC-S4c1b-8 的「产物字节级等式」
+  按 AC 自身豁免未做 ⇒ 仓内无基线 ⇒ 恒绿 ⇒ 零判别力；AC-S4c1b-10 的期望值初稿订正）
+  ⇒ ⇒ 均**未改 ADR / capability** ⇒ 交 architect 裁决；
+  ③ **full 线的取指周期性停顿**（每条 I-L1 line 一次 miss ⇒ 顺序取指下该 I-L1 不命中）
+  ⇒ 属 b1 / S4c-1a 的 I-L1 容量 / 相联度设计的**性能**后果（非缺陷）⇒ 如实登记，
+  改设计归独立 work item；
+  ④ **DMA boot 闭环**（C-B4）与 **full 互连 + L2/DRAM**（C-B5）**仍未做** ⇒ 属 ADR-078 D8
+  的 S4c-2 / S4c-3 ⇒ 本 improvement 的范围**不含**它们
 last_feedback_at: '2026-11-29T03:23:32+00:00'
 feedback_status: noted
 ---
@@ -163,6 +175,16 @@ full 线（S4c-1b → S4c-2 → S4c-3）要「总线化取指 + DMA 装载」，
 
 ---
 
+> ✅ **2026-12-01 · 两段（b1 + b2）全部实施并归档** ⇒ ⇒ 上列 AC-S4c1b-1..15 **逐条勾选**。
+>
+> ⚠️ **三条口径注记**（**判据的「意图」已满足**，但与**字面**有差异 ⇒ ⇒ 如实登记，**未改判据本身**）：
+>
+> | AC | 字面 | 实际 | 依据 |
+> |---|---|---|---|
+> | **6** | 核顶层**引出** 11 根只读通道 | 11 根通道**接进**共口 mux 的 m0 侧（**不引出成核端口**） | ADR-084 **D1 = B（共口 + 单事务串行 mux）** ⇒ ⇒ 引出则 SoC 级须驱动 ⇒ 而 SoC 级无 DMA ⇒ 未驱动输入读到未定义值 ⇒ ⇒ 零死端口优先（`design.md` §3b ②） |
+> | **8** | 产物**字节级**等式 | **未做**（按 AC 自身的豁免） | 仓内无基线 ⇒ 同一次构建比两次 ⇒ **恒绿 ⇒ 零判别力** ⇒ ⇒ 如实登记为未覆盖；其余三项（mini 端口表逐字相等 · mini 层次化 R1–R8 · 全量 ctest）**已做** |
+> | **10** | 「full 在 miss 期间 `if_id_valid=0` 且 **PC 冻结** · mini 恒 1」 | 分叉**已可观测**（`test_full_line_fetch_divergence` 4 用例 / 88 断言）⇒ mini **恒 1** ✓ · full 停顿 ✓；**「PC 冻结」在 IF-stage 级**由 b1 的 `test_full_fetch_backpressure` A4-1 判（`dbg_id_pc` 是 **ID 级**的 PC ⇒ 顶层判据判不了它） | 两级判据分工（顶层判「分叉」· stage 级判「冻结」） |
+
 ## Acceptance
 
 > 编号前缀 `AC-S4c1b-N`（免与 ADR-078 撞号）。**b1 / b2 的归属写在行尾**。
@@ -170,21 +192,21 @@ full 线（S4c-1b → S4c-2 → S4c-3）要「总线化取指 + DMA 装载」，
 
 ### b1
 
-- [ ] **AC-S4c1b-1 共享件零 diff（源码）**：共享 `IfStage` / 共享 pipeline 顶层的 `git diff` 为空 ⇒ 载体 = 共享件的既有组件测试**零 diff 且全绿**（`tests/test_rv32i_pipeline_behavior.cpp`）· **b1**
-- [ ] **AC-S4c1b-2 共享件端口集合等式（`portset-eq`）**：新护栏解析 **mini 层次化产物里的 `module IfStage` 端口表**为基线（**不得**同批新写快照 ⇒ 否则出生即绿）⇒ 判「集合相等」+ `--self-test` 投毒（改端口集合 ⇒ 必红）· **b1**
-- [ ] **AC-S4c1b-3 fork 差异白名单**：full 线 pipeline 顶层 与 共享顶层的差异**仅限白名单 hunk**（四要素：锚定标记 + 期望条数 + 理由 + 失效条件）⇒ 基线 = 共享件当前内容 ⇒ 投毒「共享件加一行白名单类改动而 fork 未同步 ⇒ 必红」· **b1**
-- [ ] **AC-S4c1b-4 取指真反压（三态）**：miss 期间 `fetch_stall` ⇒ **PC 冻结 + IF/ID 不装 + skid 不填**；`fetch_stall & hazard_stall` 同拍 ⇒ `valid` **保持**（不丢指令）；**排空拍**（`skid_valid` ∧ 排空）⇒ IF/ID 装 `skid_instr`/`skid_pc` 且 **`valid` 置 1**（**不取** `instr_ready`）· **b1**
-- [ ] **AC-S4c1b-5 逐拍 golden（手推）**：期望值由 **X-1 订正后的拍序表 + 本项握手契约**派生（周期 / `ar_valid` / `ar_addr` / 4 beat / `ready` / `miss` / `if_id_valid` / `pc` / 退休数）⇒ **禁从实现反推** ⇒ MUST 覆盖 ① 连续两次不同 line 的 miss（拍数差异 · 事实⑦）② `ar_ready` 延迟 3 拍（`ar_valid` 连续保持）③ 连续 3 个不同地址（`ar_addr` 序列 == PC 序列）④ 场景显式声明「**无并发写**」（事实⑩）⑤ 跨 line 边界的「多一次 AR + 停顿」⇒ **S6 实测前只作「待确认形态」列出，禁写期望值** · **b1**
-- [ ] **AC-S4c1b-6 核的 AXI4-full 取指主口**：核顶层引出 **11 根**只读通道（`ar_*` 6 + `r_*` 5）⇒ 与 I-L1 端口面逐字对齐（`ar_len=3` / `ar_size=2` / `ar_burst=INCR`）⇒ `ar_id` 显式 tie 0 · **b2**
-- [ ] **AC-S4c1b-7 新增输入端口全驱动**：full 核的 5 根 AXI 输入（`ar_ready` + `r_data`/`r_resp`/`r_last`/`r_valid`）在 SoC 顶层**全部显式接线或显式 tie**，且 tie 的后果写明（读通道 tie 0 ⇒ fill 永不完成 ⇒ 取指停死）⇒ `scripts/verify_input_port_additions.sh` 跑一次并留痕 · **b2**
-- [ ] **AC-S4c1b-8 mini 线零回归（产物级等式）**：mini 端口表逐字相等（`verify_riscv_soc_core_ports` V1/V2）+ mini 层次化 **R1–R8 全绿** + 全量 `ctest` 全绿 ⇒ ⚠️ 产物**字节级**等式本批**不做** ⇒ 如实登记为「未覆盖」· **b2**
-- [ ] **AC-S4c1b-9 双后端 + 期望值单一真相源**：取指链在 interpreter 与 Verilator **逐拍相等**，期望值落 `.rddf/checks/examples-rtl-expectations.md` 的 full 线小节（测试引用而非内联复写）⇒ **落地项同批做**：`--emit-rtl` + 独立 Verilog TB + 两个 tsv 增删 + 锚点重算 ⇒ ⚠️ 若本批不做双后端 ⇒ 本条**降级**为「解释器侧 golden（AC-S4c1b-5）」+ 双后端归位条件登记到下一批（**不得**写成不可执行的 AC）· **b2**
-- [ ] **AC-S4c1b-10 两线行为分叉可观测**：同一固件在 mini / full 两线的取指**停顿拍数不同**（full 在 miss 期间 `if_id_valid=0` 且 PC 冻结 · mini 恒 1）⇒ 差异**手推**且可观测 · **b2**
-- [ ] **AC-S4c1b-11 护栏可达性 + 产品线登记完备**：新护栏在 `guard-reachability.md` 与 `ci.yml` **双向 1:1**（`verify_guard_reachability.sh` 绿）+ `verify_product_lines.sh` C1/C2/C3 绿 + `product_line_scope.tsv` 两行 `grouped_when=S4c-1` 结清（**行数 14 → 15 由 b1 新建护栏时同批完成** ⇒ 见 §What Changes b1）· **b2**
-- [ ] **AC-S4c1b-12 capability 落库 + 逐线标注（**顺序依赖**）**：① 新建 `rv32i-full-fetch-timing`（流水线侧取指契约 + **已知边界**「从设备读写互斥 ⇒ miss 延迟无上界」）② `rv32i-i-l1-timing` 适用对象收窄为 full 线 ③ `cpu-cache-subsystem` 的地址稳定性 Requirement 改为「**outstanding 期间**」④ 根 / 库层 `AGENTS.md` 的 imem-`sread` 红线与停顿矩阵标注「mini 线专属」⇒ ⚠️ **④ MUST 在 ①②③ 之后**（否则把未定语义写成权威）· **b1（①②③）+ b2（④）**
-- [ ] **AC-S4c1b-13 变异纪律**：≥ **2 条**变异 + 逐条判别力归属 + **无效变异如实登记**；每条变异 MUST 先确认**编译通过**；还原后 MUST **全量重建**再跑 ctest · **b1 / b2**
-- [ ] **AC-S4c1b-14 X-1 口径订正闭合（硬前置）**：五处同批订正 `ready` 口径（openspec delta + 归档 dated 段 + ADR-078 §7.1 dated 段 + 头注释 + AGENTS 行）⇒ 订正后 grep 不到「数据在下一拍可用」类残留 ⇒ 该 change **MUST 先于** b1 的新 capability 落地 · **b1 前置**
-- [ ] **AC-S4c1b-15 full 线进入构建面**：`examples/riscv-full/` 有 `CMakeLists.txt` + `examples/CMakeLists.txt` 增 `add_subdirectory(riscv-full)` ⇒ full 线**不**是零护栏覆盖的死代码 · **b2**
+- [x] **AC-S4c1b-1 共享件零 diff（源码）**：共享 `IfStage` / 共享 pipeline 顶层的 `git diff` 为空 ⇒ 载体 = 共享件的既有组件测试**零 diff 且全绿**（`tests/test_rv32i_pipeline_behavior.cpp`）· **b1**
+- [x] **AC-S4c1b-2 共享件端口集合等式（`portset-eq`）**：新护栏解析 **mini 层次化产物里的 `module IfStage` 端口表**为基线（**不得**同批新写快照 ⇒ 否则出生即绿）⇒ 判「集合相等」+ `--self-test` 投毒（改端口集合 ⇒ 必红）· **b1**
+- [x] **AC-S4c1b-3 fork 差异白名单**：full 线 pipeline 顶层 与 共享顶层的差异**仅限白名单 hunk**（四要素：锚定标记 + 期望条数 + 理由 + 失效条件）⇒ 基线 = 共享件当前内容 ⇒ 投毒「共享件加一行白名单类改动而 fork 未同步 ⇒ 必红」· **b1**
+- [x] **AC-S4c1b-4 取指真反压（三态）**：miss 期间 `fetch_stall` ⇒ **PC 冻结 + IF/ID 不装 + skid 不填**；`fetch_stall & hazard_stall` 同拍 ⇒ `valid` **保持**（不丢指令）；**排空拍**（`skid_valid` ∧ 排空）⇒ IF/ID 装 `skid_instr`/`skid_pc` 且 **`valid` 置 1**（**不取** `instr_ready`）· **b1**
+- [x] **AC-S4c1b-5 逐拍 golden（手推）**：期望值由 **X-1 订正后的拍序表 + 本项握手契约**派生（周期 / `ar_valid` / `ar_addr` / 4 beat / `ready` / `miss` / `if_id_valid` / `pc` / 退休数）⇒ **禁从实现反推** ⇒ MUST 覆盖 ① 连续两次不同 line 的 miss（拍数差异 · 事实⑦）② `ar_ready` 延迟 3 拍（`ar_valid` 连续保持）③ 连续 3 个不同地址（`ar_addr` 序列 == PC 序列）④ 场景显式声明「**无并发写**」（事实⑩）⑤ 跨 line 边界的「多一次 AR + 停顿」⇒ **S6 实测前只作「待确认形态」列出，禁写期望值** · **b1**
+- [x] **AC-S4c1b-6 核的 AXI4-full 取指主口**：核顶层引出 **11 根**只读通道（`ar_*` 6 + `r_*` 5）⇒ 与 I-L1 端口面逐字对齐（`ar_len=3` / `ar_size=2` / `ar_burst=INCR`）⇒ `ar_id` 显式 tie 0 · **b2**
+- [x] **AC-S4c1b-7 新增输入端口全驱动**：full 核的 5 根 AXI 输入（`ar_ready` + `r_data`/`r_resp`/`r_last`/`r_valid`）在 SoC 顶层**全部显式接线或显式 tie**，且 tie 的后果写明（读通道 tie 0 ⇒ fill 永不完成 ⇒ 取指停死）⇒ `scripts/verify_input_port_additions.sh` 跑一次并留痕 · **b2**
+- [x] **AC-S4c1b-8 mini 线零回归（产物级等式）**：mini 端口表逐字相等（`verify_riscv_soc_core_ports` V1/V2）+ mini 层次化 **R1–R8 全绿** + 全量 `ctest` 全绿 ⇒ ⚠️ 产物**字节级**等式本批**不做** ⇒ 如实登记为「未覆盖」· **b2**
+- [x] **AC-S4c1b-9 双后端 + 期望值单一真相源**：取指链在 interpreter 与 Verilator **逐拍相等**，期望值落 `.rddf/checks/examples-rtl-expectations.md` 的 full 线小节（测试引用而非内联复写）⇒ **落地项同批做**：`--emit-rtl` + 独立 Verilog TB + 两个 tsv 增删 + 锚点重算 ⇒ ⚠️ 若本批不做双后端 ⇒ 本条**降级**为「解释器侧 golden（AC-S4c1b-5）」+ 双后端归位条件登记到下一批（**不得**写成不可执行的 AC）· **b2**
+- [x] **AC-S4c1b-10 两线行为分叉可观测**：同一固件在 mini / full 两线的取指**停顿拍数不同**（full 在 miss 期间 `if_id_valid=0` 且 PC 冻结 · mini 恒 1）⇒ 差异**手推**且可观测 · **b2**
+- [x] **AC-S4c1b-11 护栏可达性 + 产品线登记完备**：新护栏在 `guard-reachability.md` 与 `ci.yml` **双向 1:1**（`verify_guard_reachability.sh` 绿）+ `verify_product_lines.sh` C1/C2/C3 绿 + `product_line_scope.tsv` 两行 `grouped_when=S4c-1` 结清（**行数 14 → 15 由 b1 新建护栏时同批完成** ⇒ 见 §What Changes b1）· **b2**
+- [x] **AC-S4c1b-12 capability 落库 + 逐线标注（**顺序依赖**）**：① 新建 `rv32i-full-fetch-timing`（流水线侧取指契约 + **已知边界**「从设备读写互斥 ⇒ miss 延迟无上界」）② `rv32i-i-l1-timing` 适用对象收窄为 full 线 ③ `cpu-cache-subsystem` 的地址稳定性 Requirement 改为「**outstanding 期间**」④ 根 / 库层 `AGENTS.md` 的 imem-`sread` 红线与停顿矩阵标注「mini 线专属」⇒ ⚠️ **④ MUST 在 ①②③ 之后**（否则把未定语义写成权威）· **b1（①②③）+ b2（④）**
+- [x] **AC-S4c1b-13 变异纪律**：≥ **2 条**变异 + 逐条判别力归属 + **无效变异如实登记**；每条变异 MUST 先确认**编译通过**；还原后 MUST **全量重建**再跑 ctest · **b1 / b2**
+- [x] **AC-S4c1b-14 X-1 口径订正闭合（硬前置）**：五处同批订正 `ready` 口径（openspec delta + 归档 dated 段 + ADR-078 §7.1 dated 段 + 头注释 + AGENTS 行）⇒ 订正后 grep 不到「数据在下一拍可用」类残留 ⇒ 该 change **MUST 先于** b1 的新 capability 落地 · **b1 前置**
+- [x] **AC-S4c1b-15 full 线进入构建面**：`examples/riscv-full/` 有 `CMakeLists.txt` + `examples/CMakeLists.txt` 增 `add_subdirectory(riscv-full)` ⇒ full 线**不**是零护栏覆盖的死代码 · **b2**
 
 ### b1 的 P0 实测任务（**产出事实，不是勾选项**）
 

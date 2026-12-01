@@ -27,14 +27,7 @@
 | **C-B1** | **D-4′ 共口裁决**（fetch / DMA 是否同一 AXI 从口） | ✅ **已裁 = B**（2026-11-30 用户 · **ADR-084 Accepted**）⇒ 共口 + **2:1 单事务串行 mux**（5 通道 · 每 burst 切换 · fetch 停摆 ≤ 1 burst）| 无 | **已闭**（草案 + 审稿 2 轮 + 裁决 + ADR 收口）|
 | **C-B1′** | `axi-tcm-slave-b-response-hold-2026-11`（`TcmAxiSlave` 的 **B 保持** + `aw_ready` 门控）| ✅ **已归档**（2026-12-01 · 1 批 · 验收 **PASS** 轮次 1/3 · 主 spec `axi4-full-slave-burst` **+1 requirement**）| 无 | **1 批**（已完成）|
 | **C-B2** | `rv32i-full-fetch-bus-2026-11`（b1：取指 fork + 握手契约 + 逐拍 golden） | ✅ **已归档**（2026-12-01 · C1–C6 全落地 · 验收 **PASS** 轮次 1/3 · 主 spec：新建 `rv32i-full-fetch-timing`（+5）+ `rv32i-i-l1-timing`（+1/~2）+ `cpu-cache-subsystem`（~3））| X-1 已归档 | **C1–C6**（6 批 · **已完成**）|
-| **C-B3** | `rv32i-full-soc-assembly-2026-12`（full 线 **b2**：核装配 + 两级顶层 + 产物面 + per-line 护栏化） | **在飞** —— 已建（`4240a57` 立项）· **C1/C2/C3 三批已提交**：
-C1 = `TcmAxiPortMux`（2:1 单事务串行 mux · 8 用例）；
-C2 = full 线核顶层（I-L1 + 共口 mux + I/D-TCM · 端到端 smoke）**含两处缺陷修复**：
-mux 的 R/W mask 改寄存态 `holder`（结构性组合环）· b1 的 `FullIfStage` 补 `!ready_d1`；
-C3 = SoC 级顶层接核（根端口面 9 · 端到端 `store_count==1`/`writeback_count==1`）；
-C5 = RTL 产物面（扁平 + 层次化 · 独立 Verilog TB · 8 条手推判据 · 三条变异各自必红）；
-C4 = per-line 护栏（`--line` 逐线参数 + C6 逐线快照 + 扫描面按 marker + C1b 反向判据）；
-**剩余 C6（收口）** | **C-B1 裁决** + C-B2 归档（均已满足） | **C1–C5 已落地 · C6 待做** |
+| **C-B3** | `rv32i-full-soc-assembly-2026-12`（full 线 **b2**：核装配 + 两级顶层 + 产物面 + per-line 护栏化） | ✅ **已归档**（2026-12-01 · `openspec/changes/archive/2026-12-01-rv32i-full-soc-assembly-2026-12` · 验收 PASS 轮次 1/3）· C1 = `TcmAxiPortMux`（8 用例）· C2 = full 线核顶层（端到端 smoke）**含两处缺陷修复**（mux 的 R/W mask 改寄存态 `holder` · b1 的 `FullIfStage` 补 `!ready_d1`）· C3 = SoC 级顶层接核（根端口面 9）· C4 = per-line 护栏（`--line` + C6 逐线快照 + 扫描面按 marker + C1b）· C5 = RTL 产物面（扁平 + 层次化 + 独立 TB · 8 条手推判据）· **C6 = 收口**（全量 `ctest -LE perf` 282/282 · mini 零回归四条 · 验收报告 · 归档 + 回填）· **另补做** AC-S4c1b-10（两线取指分叉的可观测性 · 4 用例 / 88 断言 · 2 条变异各自必红）⇒ ⇒ **查出并登记** full 线取指的**周期性停顿**（性能性质 · 非缺陷） | **C-B1 裁决** + C-B2 归档（均已满足） | ✅ **已归档**（C-B4 的前置解除） |
 | **C-B4** | **S4c-2**（DMA boot 闭环 + `AxiLiteCrossbar` 2×6→**2×7**） | 未建 | C-B3 + **C-B1 裁决**（若共口 ⇒ 影响面反转） | 待建 |
 | **C-B5** | **S4c-3**（full-soc 全互连 `AxiInterconnect4x4` + `AxiToAxiLite` + L2/DRAM） | 未建 | C-B4 | 待建（内容另立 · ADR-078 D5）|
 | **C-C1** | `rv32i_soc_top.h:68-70` 注释口径订正（「窗口值 ≠ 表值」） | 未立项（ADR-083 §6.6① 登记） | 无 | 1 批 |
@@ -197,7 +190,29 @@ C4 = per-line 护栏（`--line` 逐线参数 + C6 逐线快照 + 扫描面按 ma
 
 ---
 
-### 3.5 C-B3 —— b2（核装配 + 两级顶层 + 产物面 · **待建**）
+### 3.5 C-B3 —— b2（核装配 + 两级顶层 + 产物面 · ✅ **已归档**）
+
+> ✅ **已归档**（2026-12-01 · change **`rv32i-full-soc-assembly-2026-12`** ⇒
+> `openspec/changes/archive/2026-12-01-rv32i-full-soc-assembly-2026-12` · 验收 **PASS 轮次 1/3**）：
+> 六批落地 —— **C1** `TcmAxiPortMux`（2:1 单事务串行 mux · ADR-084 D1/D2 · 8 用例 / 88 断言）
+> · **C2** full 线核顶层（I-L1 → 共口 mux → `TcmAxiSlave` → I/D-TCM · 端到端 smoke）
+> · **C3** SoC 级顶层接核（根端口面 **9** · 两级顶层 · ADR-077 D1）
+> · **C4** per-line 护栏（`--line` 逐线参数 + C6 逐线快照 + 扫描面按 marker + **C1b 反向判据**）
+> · **C5** RTL 产物面（扁平 + 层次化 · 独立 Verilog TB · 8 条手推判据）
+> · **C6** 收口（全量 `ctest -LE perf` **282/282** · mini 零回归四条 · 验收报告 · 归档 + 回填）。
+> ⚠️ **C2 批查出的两处真实缺陷**（已修 + 变异实证）：mux 的 R/W mask 用了**组合 grant**
+> ⇒ ⇒ 结构上成环 ⇒ ⇒ 改用**寄存态 `holder`**；b1 的 `FullIfStage` 漏 `!ready_d1`
+> ⇒ ⇒ 上升沿那拍数据陈旧 ⇒ ⇒ 站点① 的 kill 集补 `!ready_d1`。
+> ⚠️ **C6 批查出的第三处发现**：full 线的取指**周期性停顿**（每条 I-L1 line 一次 miss
+> ⇒ ⇒ 顺序取指下该 I-L1 **不命中**）⇒ 属 b1 / S4c-1a 的 I-L1 设计的**性能**后果
+> ⇒ ⇒ **非缺陷** ⇒ ⇒ 如实登记，不改设计。
+> ⚠️ **C4 批的口径订正**：立项稿 AC5 的「C1/C4/C6 按 marker 分组」与 **ADR-078 D8/N1 +
+> `scripts/product_line_scope.tsv`** 不符 ⇒ ⇒ **按 ADR-078 执行**（C1 **不**按线分组；
+> 改的是**扫描面**与 **C6 快照**）⇒ ⇒ 逐条论证见该 change 的 `design.md` §5b。
+
+**内容**（来自 b1 的 Out of Scope）：核装配 `ICacheSync` + `TcmAxiSlave`、两级顶层接线、
+`examples/riscv-full` 进构建（当前**无 `CMakeLists.txt`** ⇒ 新建的头 = 零护栏覆盖的死代码面）、
+per-line 护栏化、D-4′ 裁决成果落地（**B**：2:1 单事务串行 mux · 5 通道 · 每 burst 切换）。
 
 **内容**（来自 b1 的 Out of Scope）：核装配 `ICacheSync` + `TcmAxiSlave`、两级顶层接线、
 `examples/riscv-full` 进构建（当前**无 `CMakeLists.txt`** ⇒ 新建的头 = 零护栏覆盖的死代码面）、
