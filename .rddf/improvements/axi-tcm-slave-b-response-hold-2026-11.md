@@ -4,16 +4,18 @@ priority: P0
 phase: phase-6
 category: axi4
 type: bugfix
-状态: approved
-进度: '**2026-11-30 立项 + 同日批准**（架构依据 = ADR-084 **D3** · Accepted）· metis 第 1 轮已闭（14 条 finding 全部处置）
-  ⇒ **用户 2026-11-30 批准**（口令：批准 C-B1′，然后 builder 建 change 并实施 1 批）。硬前置 = 无。'
+状态: implemented
+进度: '**2026-12-01 已完成并归档**：1 批落地（C-B1′）· 验收 **PASS**（AC1–AC11 全过 · 轮次 1/3）·
+  归档为 `2026-12-01-axi-tcm-slave-b-response-hold-2026-11`（delta **合并进主 spec** `axi4-full-slave-burst` · +1 requirement）。
+  证据：两处代码改动（`b_valid` 保持寄存器 + `aw_ready` 的 `!b_valid` 门控）· 双后端用例（44 断言）·
+  新护栏 `scripts/verify_tcm_axi_slave_bvalid.sh`（3 判据 + 自检）· mini 线/产物级回归全绿。
+  硬前置 = 无。'
 主题: 已知功能缺口清零
 依赖: ADR-084（D3）· ADR-078 D11/D12 · capability `axi4-full-slave-burst`
 来源: ADR-084 审稿（oracle 第 1 轮）挖出的**既有缺陷** —— `TcmAxiSlave.bvalid` 是**组合单拍脉冲**
   （同时违反本仓 `include/axi4/AGENTS.md` ANTI-PATTERNS 的既有禁令）
 生成时间: 2026-11-30
-evidence: unmeasured
-# ⚠️ 落地后 MUST 改为 `test:tests/test_tcm_axi_slave.cpp`（本项**不新增** ctest target）
+evidence: test:tests/test_tcm_axi_slave.cpp
 roadmap_ref:
   project_id: 已知功能缺口清零
   phase: phase-6
@@ -23,7 +25,10 @@ roadmap_ref:
 
 **主题**: 已知功能缺口清零
 
-- **Status**: ✅ **approved**（2026-11-30 立项 · metis 第 1 轮已闭 · 用户 2026-11-30 批准）
+- **Status**: ✅ **已完成并归档**（2026-12-01 · change `axi-tcm-slave-b-response-hold-2026-11` 的 C-B1′ 一批落地
+  ⇒ ⇒ verifier 验收 **PASS**（AC1–AC11 全过 · 轮次 1/3）⇒ ⇒ 归档为
+  `openspec/changes/archive/2026-12-01-axi-tcm-slave-b-response-hold-2026-11`；delta **合并进主 spec**
+  `axi4-full-slave-burst`（**+1 requirement**）⇒ ⇒ **无残余工作**（`rst_n` 缺口归 **C-B3**，不是本项））
 
 ---
 
