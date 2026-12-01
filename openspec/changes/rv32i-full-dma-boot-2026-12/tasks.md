@@ -43,17 +43,26 @@ BASELINE = c6964806  # C-B3 归档提交（本 change 的父）
 
 ## 2. C2 —— `AxiLiteCrossbar` 2×7（AC2 · AC7 · D10）
 
-- [ ] T2.1 `kNumSlaves` 6 → 7；`kErrRoute` / `kRouteW` / 内部数组与循环逐个核对（§3c 的 7 点）
-- [ ] T2.2 追加 **19 根** `s6_*` 具名端口（11 输出 + 8 输入，与 s0..s5 逐字同型）
-- [ ] T2.3 `tests/test_axi_lite_crossbar.cpp`：`set7/get7` + 全部 `slv_*/o_s_*` 助手扩到 7；
+- [x] T2.1 `kNumSlaves` 6 → 7；`kErrRoute` / `kRouteW` / 内部数组与循环逐个核对（§3c 的 7 点）
+- [x] T2.2 追加 **19 根** `s6_*` 具名端口（11 输出 + 8 输入，与 s0..s5 逐字同型）
+- [x] T2.3 `tests/test_axi_lite_crossbar.cpp`：`set7/get7` + 全部 `slv_*/o_s_*` 助手扩到 7；
       `CrossTestMap` → **8 窗口**（s0..s6 @ `0x0000..0x6000` · ERR @ `0x7000`）；判据 12 → **14 对**（读 + 写各一组）
-- [ ] T2.4 `examples/riscv-soc/src/rv32i_soc_top.h`：crossbar 实例化点补 s6 的 **19 根 tie-off**
+- [x] T2.4 `examples/riscv-soc/src/rv32i_soc_top.h`：crossbar 实例化点补 s6 的 **19 根 tie-off**
       （11 输出无消费者 + 8 输入 tie 常量）· 注释写明「mini 无 DMA 设备 ⇒ s6 不接消费者」
-- [ ] T2.5 capability `axi-interconnect-routing` 的「2 × 6」→「2 × 7」（delta 已写）
-- [ ] T2.6 变异：M3「s6 窗口 target 指向 s5」⇒ 14 对里 s6 那一对必红；M4「s6 端口名与其他 s 面重复」⇒ 端口命名棘轮必红
-- [ ] T2.7 **mini 零回归证据**（AC7）：`tb_rv32i_soc` 24/0 · `rv32i_rtl_sim_env.sh` PASS ·
+- [x] T2.5 capability `axi-interconnect-routing` 的「2 × 6」→「2 × 7」（delta 已写）
+- [x] T2.6 变异自证（2 条，均实测转红 · 无无效变异）：
+      · **M3** `kErrRoute = kNumSlaves - 1`（ERR 与 s6 别名）⇒ **4 个用例红**（526 断言里 4 条失败）
+      · **M4** 把 `s5_awaddr` / `s6_awaddr` 在端口指针表里对调 ⇒ **14 对判据红**（地址串到错从口）
+      ⇒ 先确认编译 0 error → 跑判据 → 还原 → **重建** → 复绿（20 用例 / 560 断言）
+      ⚠️ 原计划的 M4（端口名与其他 s 面重复）降级为**不可用**：`verify_port_naming` 在基线已红
+      （见 §8 ①）⇒ ⇒ 该判据的判别力无法从「红 ⇒ 更红」中读出 ⇒ 改用地址错接，判别力更直接
+- [x] T2.7 **mini 零回归证据**（AC7）—— 四条 + 一条全绿：：`tb_rv32i_soc` 24/0 · `rv32i_rtl_sim_env.sh` PASS ·
       `verify_rv32i_official_rtl.sh` PASS · `verify_full_fetch_isolation.sh` PASS ·
       `verify_riscv_soc_core_ports.sh --line riscv-mini` 全绿 · 全量 `ctest -LE perf` 绿
+      ⇒ **实测**：`tb_rv32i_soc` **24/0** · `rv32i_rtl_sim_env.sh` **PASS** ·
+      `verify_rv32i_official_rtl.sh` **PASS** · `verify_full_fetch_isolation.sh` **PASS** ·
+      `verify_riscv_soc_core_ports.sh --line riscv-mini` **PASS（53 端口契约）** ·
+      全量 `ctest -LE perf` **282/282**（86 项 `verilator_e2e`）· `tb_riscv_soc`（SoC 级）**16/16**
 
 ## 3. C3 —— `AxiDmaLiteRegs`（AC3 · D6）
 
@@ -114,3 +123,9 @@ BASELINE = c6964806  # C-B3 归档提交（本 change 的父）
 - [ ] T7.4 验收报告 `.rddf/reviews/rv32i-full-dma-boot-2026-12-verify.md`（逐条 AC + 工具证据 + 遗留清扫）
 - [ ] T7.5 归档（`openspec archive` + `rddf archive-sync`）+ 回填母 improvement 的 ACs4-3 + roadmap C-B4
 
+## 8. 预存红（**非本批引入 · 如实登记**）
+
+| # | 护栏 | 现象 | 判定 |
+|---|---|---|---|
+| ② | `verify_example_assertion_quality.sh` | `examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp` 的逐用例计数（**14**）与分析器报告的字面用例数（**15**）不符 | **pre-existing**：C-B3 的验收报告 §6 ③ 已取证归类为「分析器限制（raw string 破坏 brace-matching）」⇒ 与本 change 零因果 ⇒ 本 change 不修 |
+| ① | `verify_port_naming.sh` | 5 条「未登记的非合规端口」：`include/axi4/tcm_axi_slave.h` 的 `rst_n` · `include/cpu/pipeline/rv32i_full_pipeline.h` 的 `instr_ready` / `data_ready` / `rst` / `data_read_data`（均**未具名**） | **pre-existing（基线取证）**：在 `HEAD` 的临时 worktree 上跑同一脚本 ⇒ ⇒ **同样 5 条** ⇒ ⇒ 与本 change 零因果（这些端口由 **C-B1′ / C-B2** 引入，当时未同步 `port-naming-exempt.tsv`）⇒ ⇒ **本 change 不修**（属另一 change 的范围：要么给它们具名（会改 full 线内部 module 的产物端口名），要么登记为存量债）|

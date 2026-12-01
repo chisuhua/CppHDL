@@ -22,7 +22,7 @@
 #include "component.h"
 #include "soc_trace_counter.h"
 #include "cpu/riscv/rv32i_mem_map.h"      // MMIO 段基址（单一真相 · G-6）
-#include "axi4/axi_lite_crossbar.h"      // 2×6 Lite 互联（S4b：chlib stream 数据面）
+#include "axi4/axi_lite_crossbar.h"      // 2×**7** Lite 互联（S4b 的 2×6 + C-B4 的 s6 扩口）
 #include "axi4/peripherals/axi_gpio.h"    // MMIO 外设（6 个 · S4b 全接）
 #include "axi4/peripherals/axi_uart.h"
 #include "axi4/peripherals/axi_timer.h"
@@ -378,6 +378,22 @@ public:
         lite.io().m1_arprot  <<= ch_uint<2>(0_d);
         lite.io().m1_arvalid <<= ch_bool(false);
         lite.io().m1_rready  <<= ch_bool(false);
+
+        // ── **零未驱动**：s6 面（2026-12-02 · ADR-078 **D10** 的 2×7 扩口）──
+        //   ⚠️ **s6 面是 full-soc 的 DMA 寄存器面**（`AxiDmaLiteRegs`），**mini 线没有 DMA 设备**
+        //   ⇒ ⇒ `SocCrossbarMap` 里 `kDma` 窗口仍指向 `kErr`（见该头的 `static_assert`）
+        //   ⇒ ⇒ s6 **永不收到事务** ⇒ ⇒ 下面 8 根输入 tie 0 是**可证明的**死接线。
+        //   ⚠️ 另外 **11 根输出**（`s6_awaddr/awprot/awvalid/wdata/wstrb/wvalid/bready/
+        //   araddr/arprot/arvalid/rready`）在实例化点**无消费者** ⇒ ⇒ 按 ADR-078 D10 的
+        //   成本清单 ④「11 输出无消费者」**不接**（不引成根端口 · 不造死端口）。
+        lite.io().s6_awready <<= ch_bool(false);
+        lite.io().s6_wready  <<= ch_bool(false);
+        lite.io().s6_bresp   <<= ch_uint<2>(0_d);
+        lite.io().s6_bvalid  <<= ch_bool(false);
+        lite.io().s6_arready <<= ch_bool(false);
+        lite.io().s6_rdata   <<= ch_uint<32>(0_d);
+        lite.io().s6_rresp   <<= ch_uint<2>(0_d);
+        lite.io().s6_rvalid  <<= ch_bool(false);
 
         // ── 核的 4 个输入全由根驱动（ADR-073 D2：零未驱动后代输入）──
         core.io().ext_rst <<= io().ext_rst;

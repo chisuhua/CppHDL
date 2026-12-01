@@ -1,3 +1,24 @@
+## 2026-12-02 — `AxiLiteCrossbar` 扩到 **2×7**（D10 · mini 线唯一回归面）
+
+change `rv32i-full-dma-boot-2026-12` 的 **C2 批**（ADR-078 **D10** / **N2**）。
+
+- `include/axi4/axi_lite_crossbar.h`（**共享库组件**，不属于任何一条产品线）：
+  `kNumSlaves` **6 → 7** + 新增 **19 根具名 `s6_*`** 端口（11 出 / 8 入）· B/R 平面的
+  demux / mux 由 6/7 路扩到 **7/8 路** · `kErrRoute` / `kRouteW` 保持派生（`kRouteW` 仍为 3）。
+- `tests/test_axi_lite_crossbar.cpp`：`CrossTestMap` 由 7 窗口扩到 **8**（`s0..s6` @ `0x0000..0x6000`，
+  **ERR 迁到 `0x7000`**）· 判据由 **12 对**扩到 **14 对**（2 master × 7 slave，读 + 写各一组）
+  ⇒ 20 用例 / 560 断言。
+- `examples/riscv-soc/src/rv32i_soc_top.h`：**mini 侧新增 s6 面的 tie-off**
+  （8 根输入 tie 0 + 11 根输出无消费者 ⇒ 按 ADR-078 D10 成本清单 ④ 不接）——
+  `SocCrossbarMap` 的 `kDma` 窗口**仍指向 `kErr`**（mini 没有 DMA 设备）。
+- ⚠️ **这是 ADR-078 里唯一改动 mini 线回归面的决策**：mini 的**行为**与**顶层/核 module 端口表**
+  逐字不变，但 `AxiLiteCrossbar` 的**产物端口表**在两条线都增 19 根 `s6_*`
+  ⇒ mini 零回归四条实测全绿（`tb_rv32i_soc` 24/0 · `rv32i_rtl_sim_env` PASS ·
+  `verify_rv32i_official_rtl` PASS · `verify_full_fetch_isolation` PASS）。
+- 变异：`kErrRoute` 与 s6 别名 ⇒ 4 用例红；`s5/s6` 的 `awaddr` 错接 ⇒ 14 对判据红。
+- 散文漂移订正：`soc_product_face.h` / `rv32i_soc_top.h` / `soc-rtl-expectations.md` /
+  `examples-rtl-sim-targets.tsv` 的「2×6」→「2×7（C-B4 起）」。
+
 ## 2026-12-02 — `AxiDma` 的**行为判据**（D12）+ 实现按契约重写（store-and-forward）
 
 change `rv32i-full-dma-boot-2026-12` 的 **C1 批**（ADR-078 **D12** / **R4**：行为测试先行）。

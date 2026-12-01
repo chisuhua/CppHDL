@@ -1,11 +1,11 @@
 /**
  * @file axi_lite_crossbar.h
- * @brief AXI4-Lite 2×6 互联（**数据面由 `chlib` stream 组合子实现**）
+ * @brief AXI4-Lite 2×7 互联（**数据面由 `chlib` stream 组合子实现**）
  *
  * 契约：`openspec/changes/rv32i-soc-peripherals-interconnect-2026-11/
  *        specs/axi-interconnect-routing/spec.md`（ADDED ×5）
  *
- * 端口面固定为 **2 个 master × 6 个 slave**（S4b 的 SoC 形态）：
+ * 端口面固定为 **2 个 master × 7 个 slave**（S4b 的 SoC 形态）：
  *   * 每个面 19 根 AXI4-Lite 通道（无 ID / burst / last）
  *   * 地址是**绝对地址**（MUST NOT 重定基）
  *
@@ -14,9 +14,9 @@
  *
  * | 通道 | 平面 | 组合子 |
  * |---|---|---|
- * | AW / AR | 选主：`stream_mux<2>`（grant 选主）→ 选从：`stream_demux<7>`（地址选从） |
- * | W      | 每 master `stream_demux<7>`（按锁存写路由）→ 每 slave `stream_mux<2>`（按 owner） |
- * | B / R  | 每 slave `stream_demux<2>`（按 owner）→ 每 master `stream_mux<7>`（按锁存路由，末档 = ERR） |
+ * | AW / AR | 选主：`stream_mux<2>`（grant 选主）→ 选从：`stream_demux<8>`（地址选从） |
+ * | W      | 每 master `stream_demux<8>`（按锁存写路由）→ 每 slave `stream_mux<2>`（按 owner） |
+ * | B / R  | 每 slave `stream_demux<2>`（按 owner）→ 每 master `stream_mux<8>`（按锁存路由，末档 = ERR） |
  *
  * ⇒ ⇒ **内部 MUST NOT 手写 `ready = ...valid...` 的反压转发**：反压由组合子
  *     驱动（`chlib-stream-ready-ownership` 的既有契约）。
@@ -54,7 +54,7 @@ template <typename Map, unsigned ADDR_WIDTH = 32, unsigned DATA_WIDTH = 32>
 class AxiLiteCrossbar : public ch::Component {
   public:
     static constexpr unsigned kNumMasters = 2;
-    static constexpr unsigned kNumSlaves = 6;
+    static constexpr unsigned kNumSlaves = 7;
     static constexpr unsigned kNumRoutes = kNumSlaves + 1;  // 末档 = ERR
     static constexpr unsigned kErrRoute = kNumSlaves;
 
@@ -250,6 +250,28 @@ class AxiLiteCrossbar : public ch::Component {
         ch_in<ch_uint<2>> s5_rresp{"s5_rresp"};
         ch_in<ch_bool> s5_rvalid{"s5_rvalid"};
         ch_out<ch_bool> s5_rready{"s5_rready"};
+
+        // ---- slave 6（2026-12-02 · change `rv32i-full-dma-boot-2026-12` C2 批：
+        //      full-soc 的 DMA 寄存器面 · ADR-078 **D10**）----
+        ch_out<ch_uint<ADDR_WIDTH>> s6_awaddr{"s6_awaddr"};
+        ch_out<ch_uint<2>> s6_awprot{"s6_awprot"};
+        ch_out<ch_bool> s6_awvalid{"s6_awvalid"};
+        ch_in<ch_bool> s6_awready{"s6_awready"};
+        ch_out<ch_uint<DATA_WIDTH>> s6_wdata{"s6_wdata"};
+        ch_out<ch_uint<DATA_WIDTH/8>> s6_wstrb{"s6_wstrb"};
+        ch_out<ch_bool> s6_wvalid{"s6_wvalid"};
+        ch_in<ch_bool> s6_wready{"s6_wready"};
+        ch_in<ch_uint<2>> s6_bresp{"s6_bresp"};
+        ch_in<ch_bool> s6_bvalid{"s6_bvalid"};
+        ch_out<ch_bool> s6_bready{"s6_bready"};
+        ch_out<ch_uint<ADDR_WIDTH>> s6_araddr{"s6_araddr"};
+        ch_out<ch_uint<2>> s6_arprot{"s6_arprot"};
+        ch_out<ch_bool> s6_arvalid{"s6_arvalid"};
+        ch_in<ch_bool> s6_arready{"s6_arready"};
+        ch_in<ch_uint<DATA_WIDTH>> s6_rdata{"s6_rdata"};
+        ch_in<ch_uint<2>> s6_rresp{"s6_rresp"};
+        ch_in<ch_bool> s6_rvalid{"s6_rvalid"};
+        ch_out<ch_bool> s6_rready{"s6_rready"};
         
     )
 
@@ -410,62 +432,62 @@ class AxiLiteCrossbar : public ch::Component {
         // slave 读侧（crossbar 读 slave 的响应）
         const std::array<const ch_in<ch_bool> *, kNumSlaves> s_awready{
             &io().s0_awready, &io().s1_awready, &io().s2_awready,
-            &io().s3_awready, &io().s4_awready, &io().s5_awready};
+            &io().s3_awready, &io().s4_awready, &io().s5_awready, &io().s6_awready};
         const std::array<const ch_in<ch_bool> *, kNumSlaves> s_wready{
             &io().s0_wready, &io().s1_wready, &io().s2_wready,
-            &io().s3_wready, &io().s4_wready, &io().s5_wready};
+            &io().s3_wready, &io().s4_wready, &io().s5_wready, &io().s6_wready};
         const std::array<const ch_in<RESP> *, kNumSlaves> s_bresp{
             &io().s0_bresp, &io().s1_bresp, &io().s2_bresp,
-            &io().s3_bresp, &io().s4_bresp, &io().s5_bresp};
+            &io().s3_bresp, &io().s4_bresp, &io().s5_bresp, &io().s6_bresp};
         const std::array<const ch_in<ch_bool> *, kNumSlaves> s_bvalid{
             &io().s0_bvalid, &io().s1_bvalid, &io().s2_bvalid,
-            &io().s3_bvalid, &io().s4_bvalid, &io().s5_bvalid};
+            &io().s3_bvalid, &io().s4_bvalid, &io().s5_bvalid, &io().s6_bvalid};
         const std::array<const ch_in<ch_bool> *, kNumSlaves> s_arready{
             &io().s0_arready, &io().s1_arready, &io().s2_arready,
-            &io().s3_arready, &io().s4_arready, &io().s5_arready};
+            &io().s3_arready, &io().s4_arready, &io().s5_arready, &io().s6_arready};
         const std::array<const ch_in<DATA> *, kNumSlaves> s_rdata{
             &io().s0_rdata, &io().s1_rdata, &io().s2_rdata,
-            &io().s3_rdata, &io().s4_rdata, &io().s5_rdata};
+            &io().s3_rdata, &io().s4_rdata, &io().s5_rdata, &io().s6_rdata};
         const std::array<const ch_in<RESP> *, kNumSlaves> s_rresp{
             &io().s0_rresp, &io().s1_rresp, &io().s2_rresp,
-            &io().s3_rresp, &io().s4_rresp, &io().s5_rresp};
+            &io().s3_rresp, &io().s4_rresp, &io().s5_rresp, &io().s6_rresp};
         const std::array<const ch_in<ch_bool> *, kNumSlaves> s_rvalid{
             &io().s0_rvalid, &io().s1_rvalid, &io().s2_rvalid,
-            &io().s3_rvalid, &io().s4_rvalid, &io().s5_rvalid};
+            &io().s3_rvalid, &io().s4_rvalid, &io().s5_rvalid, &io().s6_rvalid};
         // slave 写侧（crossbar 驱动给 slave）
         const std::array<ch_out<ADDR> *, kNumSlaves> s_awaddr{
             &io().s0_awaddr, &io().s1_awaddr, &io().s2_awaddr,
-            &io().s3_awaddr, &io().s4_awaddr, &io().s5_awaddr};
+            &io().s3_awaddr, &io().s4_awaddr, &io().s5_awaddr, &io().s6_awaddr};
         const std::array<ch_out<RESP> *, kNumSlaves> s_awprot{
             &io().s0_awprot, &io().s1_awprot, &io().s2_awprot,
-            &io().s3_awprot, &io().s4_awprot, &io().s5_awprot};
+            &io().s3_awprot, &io().s4_awprot, &io().s5_awprot, &io().s6_awprot};
         const std::array<ch_out<ch_bool> *, kNumSlaves> s_awvalid{
             &io().s0_awvalid, &io().s1_awvalid, &io().s2_awvalid,
-            &io().s3_awvalid, &io().s4_awvalid, &io().s5_awvalid};
+            &io().s3_awvalid, &io().s4_awvalid, &io().s5_awvalid, &io().s6_awvalid};
         const std::array<ch_out<DATA> *, kNumSlaves> s_wdata{
             &io().s0_wdata, &io().s1_wdata, &io().s2_wdata,
-            &io().s3_wdata, &io().s4_wdata, &io().s5_wdata};
+            &io().s3_wdata, &io().s4_wdata, &io().s5_wdata, &io().s6_wdata};
         const std::array<ch_out<STRB> *, kNumSlaves> s_wstrb{
             &io().s0_wstrb, &io().s1_wstrb, &io().s2_wstrb,
-            &io().s3_wstrb, &io().s4_wstrb, &io().s5_wstrb};
+            &io().s3_wstrb, &io().s4_wstrb, &io().s5_wstrb, &io().s6_wstrb};
         const std::array<ch_out<ch_bool> *, kNumSlaves> s_wvalid{
             &io().s0_wvalid, &io().s1_wvalid, &io().s2_wvalid,
-            &io().s3_wvalid, &io().s4_wvalid, &io().s5_wvalid};
+            &io().s3_wvalid, &io().s4_wvalid, &io().s5_wvalid, &io().s6_wvalid};
         const std::array<ch_out<ch_bool> *, kNumSlaves> s_bready{
             &io().s0_bready, &io().s1_bready, &io().s2_bready,
-            &io().s3_bready, &io().s4_bready, &io().s5_bready};
+            &io().s3_bready, &io().s4_bready, &io().s5_bready, &io().s6_bready};
         const std::array<ch_out<ADDR> *, kNumSlaves> s_araddr{
             &io().s0_araddr, &io().s1_araddr, &io().s2_araddr,
-            &io().s3_araddr, &io().s4_araddr, &io().s5_araddr};
+            &io().s3_araddr, &io().s4_araddr, &io().s5_araddr, &io().s6_araddr};
         const std::array<ch_out<RESP> *, kNumSlaves> s_arprot{
             &io().s0_arprot, &io().s1_arprot, &io().s2_arprot,
-            &io().s3_arprot, &io().s4_arprot, &io().s5_arprot};
+            &io().s3_arprot, &io().s4_arprot, &io().s5_arprot, &io().s6_arprot};
         const std::array<ch_out<ch_bool> *, kNumSlaves> s_arvalid{
             &io().s0_arvalid, &io().s1_arvalid, &io().s2_arvalid,
-            &io().s3_arvalid, &io().s4_arvalid, &io().s5_arvalid};
+            &io().s3_arvalid, &io().s4_arvalid, &io().s5_arvalid, &io().s6_arvalid};
         const std::array<ch_out<ch_bool> *, kNumSlaves> s_rready{
             &io().s0_rready, &io().s1_rready, &io().s2_rready,
-            &io().s3_rready, &io().s4_rready, &io().s5_rready};
+            &io().s3_rready, &io().s4_rready, &io().s5_rready, &io().s6_rready};
 
         // 状态寄存器指针表（供循环里写 `->next`）
         const std::array<ch_reg<ch_bool> *, kNumMasters> st_wr_active{
@@ -605,7 +627,9 @@ class AxiLiteCrossbar : public ch::Component {
                 chlib::stream_demux<BPayload, kNumMasters>(b_in[4],
                                                            owner_of(wr_act, wr_route, 4)),
                 chlib::stream_demux<BPayload, kNumMasters>(b_in[5],
-                                                           owner_of(wr_act, wr_route, 5))};
+                                                           owner_of(wr_act, wr_route, 5)),
+                chlib::stream_demux<BPayload, kNumMasters>(b_in[6],
+                                                           owner_of(wr_act, wr_route, 6))};
         for (unsigned j = 0; j < kNumSlaves; ++j) {
             *s_bready[j] = b_demux[j].input_stream.ready;
         }
@@ -622,14 +646,14 @@ class AxiLiteCrossbar : public ch::Component {
                     b_demux[0].output_streams[0], b_demux[1].output_streams[0],
                     b_demux[2].output_streams[0], b_demux[3].output_streams[0],
                     b_demux[4].output_streams[0], b_demux[5].output_streams[0],
-                    err_b_s[0]},
+                    b_demux[6].output_streams[0], err_b_s[0]},
                 wr_route[0]),
             chlib::stream_mux<kNumRoutes, BPayload>(
                 std::array<ch_stream<BPayload>, kNumRoutes>{
                     b_demux[0].output_streams[1], b_demux[1].output_streams[1],
                     b_demux[2].output_streams[1], b_demux[3].output_streams[1],
                     b_demux[4].output_streams[1], b_demux[5].output_streams[1],
-                    err_b_s[1]},
+                    b_demux[6].output_streams[1], err_b_s[1]},
                 wr_route[1])};
         std::array<ch_bool, kNumMasters> bvalid_v{wr_act[0] & b_mux[0].output_stream.valid,
                                                   wr_act[1] & b_mux[1].output_stream.valid};
@@ -712,7 +736,9 @@ class AxiLiteCrossbar : public ch::Component {
                 chlib::stream_demux<RPayload, kNumMasters>(r_in[4],
                                                            owner_of(rd_act, rd_route, 4)),
                 chlib::stream_demux<RPayload, kNumMasters>(r_in[5],
-                                                           owner_of(rd_act, rd_route, 5))};
+                                                           owner_of(rd_act, rd_route, 5)),
+                chlib::stream_demux<RPayload, kNumMasters>(r_in[6],
+                                                           owner_of(rd_act, rd_route, 6))};
         for (unsigned j = 0; j < kNumSlaves; ++j) {
             *s_rready[j] = r_demux[j].input_stream.ready;
         }
@@ -731,14 +757,14 @@ class AxiLiteCrossbar : public ch::Component {
                     r_demux[0].output_streams[0], r_demux[1].output_streams[0],
                     r_demux[2].output_streams[0], r_demux[3].output_streams[0],
                     r_demux[4].output_streams[0], r_demux[5].output_streams[0],
-                    err_r_s[0]},
+                    r_demux[6].output_streams[0], err_r_s[0]},
                 rd_route[0]),
             chlib::stream_mux<kNumRoutes, RPayload>(
                 std::array<ch_stream<RPayload>, kNumRoutes>{
                     r_demux[0].output_streams[1], r_demux[1].output_streams[1],
                     r_demux[2].output_streams[1], r_demux[3].output_streams[1],
                     r_demux[4].output_streams[1], r_demux[5].output_streams[1],
-                    err_r_s[1]},
+                    r_demux[6].output_streams[1], err_r_s[1]},
                 rd_route[1])};
         std::array<ch_bool, kNumMasters> rvalid_v{rd_act[0] & r_mux[0].output_stream.valid,
                                                   rd_act[1] & r_mux[1].output_stream.valid};

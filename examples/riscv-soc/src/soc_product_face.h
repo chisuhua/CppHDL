@@ -24,7 +24,7 @@ namespace riscv_soc {
 /// **冻结的产物 module 期望集**（ADR-077 V2 · **手推**）
 ///
 /// = 根 1（`top`）+ SoC 级 8 个 `ch_layer`（`Rv32iCoreTop` / `SocTraceCounter` +
-/// S4b 的 7 个：2×6 Lite 互联 + **6 个** MMIO 外设）+ 核复合体内部 7 个 `ch_layer`
+/// S4b 的 7 个：2×**7** Lite 互联（C-B4 起 · 原 2×6）+ **6 个** MMIO 外设）+ 核复合体内部 7 个 `ch_layer`
 /// （`rv32i_pipeline.h` 的七个 stage / HMU / 前推 mux）⇒ ⇒ **17**。
 ///
 /// ⚠️ **S4b 的口径订正**：S4a 的 12 个里含 `AxiLiteMatrix2x2` ⇒ ⇒ S4b 把它**换成**
@@ -46,7 +46,7 @@ inline const std::vector<std::string> &product_modules() {
         "HazardUnit",
         "ForwardingMux_32_",
         // ── S4b（ADR-077 V2 的 12 → **17**）──
-        "AxiLiteCrossbar",    // 2×6 Lite 互联（SoC 级 ch_layer · 替掉 S4a 的 2×2 矩阵）
+        "AxiLiteCrossbar",    // 2×7 Lite 互联（SoC 级 ch_layer · 替掉 S4a 的 2×2 矩阵 · C-B4 扩 s6）
         "AxiLiteGpio",        // MMIO 外设（SoC 级 ch_layer）
         "AxiLiteUart",
         "AxiLiteTimer",

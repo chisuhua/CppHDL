@@ -15,8 +15,8 @@
 //
 // 超时纪律：所有握手等待都是**有界循环**（≤ 64 拍）+ 超时即 FAIL。
 //
-// 地址映射（`CrossTestMap`，7 个 4 KiB 窗口）：
-//   s0..s5 = 0x0000..0x5000 · 0x6000 → `axi4::kErr` · 0x8000_0000 完全未映射
+// 地址映射（`CrossTestMap`，**8** 个 4 KiB 窗口）：
+//   s0..s6 = 0x0000..0x6000 · 0x7000 → `axi4::kErr` · 0x8000_0000 完全未映射
 //   ⇒ 两条 DECERR 路径都可测（ERR 窗口 / 未映射）。
 
 #include "axi4/axi_lite_crossbar.h"
@@ -32,22 +32,23 @@ namespace ch_test::axil_crossbar {
 using Sim = ch::Simulator;
 
 // ---------------------------------------------------------------------------
-// 测试用地址映射：6 个真实窗口 + 1 个 ERR 窗口；其余地址未映射
+// 测试用地址映射：**7** 个真实窗口 + 1 个 ERR 窗口；其余地址未映射
 // ---------------------------------------------------------------------------
-constexpr uint32_t kSlaveBase[6] = {0x0000'0000u, 0x0000'1000u, 0x0000'2000u,
-                                    0x0000'3000u, 0x0000'4000u, 0x0000'5000u};
-constexpr uint32_t kErrWindowAddr = 0x0000'6000u;
+constexpr uint32_t kSlaveBase[7] = {0x0000'0000u, 0x0000'1000u, 0x0000'2000u, 0x0000'3000u,
+                                    0x0000'4000u, 0x0000'5000u, 0x0000'6000u};
+constexpr uint32_t kErrWindowAddr = 0x0000'7000u;
 constexpr uint32_t kUnmappedAddr = 0x8000'0000u;
 
 struct CrossTestMap {
-    static constexpr axi4::AxiLiteMapWindow windows[7] = {
+    static constexpr axi4::AxiLiteMapWindow windows[8] = {
         {0x0000'0000ull, 0x0000'1000ull, 0u},
         {0x0000'1000ull, 0x0000'1000ull, 1u},
         {0x0000'2000ull, 0x0000'1000ull, 2u},
         {0x0000'3000ull, 0x0000'1000ull, 3u},
         {0x0000'4000ull, 0x0000'1000ull, 4u},
         {0x0000'5000ull, 0x0000'1000ull, 5u},
-        {0x0000'6000ull, 0x0000'1000ull, axi4::kErr},
+        {0x0000'6000ull, 0x0000'1000ull, 6u},
+        {0x0000'7000ull, 0x0000'1000ull, axi4::kErr},
     };
 };
 
@@ -72,28 +73,30 @@ inline uint64_t get2(Sim &sim, int i, const P &a, const P &b) {
 }
 
 template <typename P>
-inline void set6(Sim &sim, int i, const P &p0, const P &p1, const P &p2, const P &p3,
-                 const P &p4, const P &p5, uint64_t v) {
+inline void set7(Sim &sim, int i, const P &p0, const P &p1, const P &p2, const P &p3,
+                 const P &p4, const P &p5, const P &p6, uint64_t v) {
     switch (i) {
     case 0: sim.set_input_value(p0, v); break;
     case 1: sim.set_input_value(p1, v); break;
     case 2: sim.set_input_value(p2, v); break;
     case 3: sim.set_input_value(p3, v); break;
     case 4: sim.set_input_value(p4, v); break;
-    default: sim.set_input_value(p5, v); break;
+    case 5: sim.set_input_value(p5, v); break;
+    default: sim.set_input_value(p6, v); break;
     }
 }
 
 template <typename P>
-inline uint64_t get6(Sim &sim, int i, const P &p0, const P &p1, const P &p2, const P &p3,
-                     const P &p4, const P &p5) {
+inline uint64_t get7(Sim &sim, int i, const P &p0, const P &p1, const P &p2, const P &p3,
+                     const P &p4, const P &p5, const P &p6) {
     switch (i) {
     case 0: return pv(sim, p0);
     case 1: return pv(sim, p1);
     case 2: return pv(sim, p2);
     case 3: return pv(sim, p3);
     case 4: return pv(sim, p4);
-    default: return pv(sim, p5);
+    case 5: return pv(sim, p5);
+    default: return pv(sim, p6);
     }
 }
 
@@ -126,34 +129,34 @@ inline void drv_rready(Sim &sim, auto &io, int m, uint64_t v) {
 
 // ---------------- TB 驱动 slave 侧输入（扮演从设备）----------------
 inline void slv_awready(Sim &sim, auto &io, int s, uint64_t v) {
-    set6(sim, s, io.s0_awready, io.s1_awready, io.s2_awready, io.s3_awready,
-         io.s4_awready, io.s5_awready, v);
+    set7(sim, s, io.s0_awready, io.s1_awready, io.s2_awready, io.s3_awready,
+         io.s4_awready, io.s5_awready, io.s6_awready, v);
 }
 
 inline void slv_wready(Sim &sim, auto &io, int s, uint64_t v) {
-    set6(sim, s, io.s0_wready, io.s1_wready, io.s2_wready, io.s3_wready, io.s4_wready,
-         io.s5_wready, v);
+    set7(sim, s, io.s0_wready, io.s1_wready, io.s2_wready, io.s3_wready, io.s4_wready,
+         io.s5_wready, io.s6_wready, v);
 }
 
 inline void slv_b(Sim &sim, auto &io, int s, uint64_t valid, uint64_t resp) {
-    set6(sim, s, io.s0_bvalid, io.s1_bvalid, io.s2_bvalid, io.s3_bvalid, io.s4_bvalid,
-         io.s5_bvalid, valid);
-    set6(sim, s, io.s0_bresp, io.s1_bresp, io.s2_bresp, io.s3_bresp, io.s4_bresp,
-         io.s5_bresp, resp);
+    set7(sim, s, io.s0_bvalid, io.s1_bvalid, io.s2_bvalid, io.s3_bvalid, io.s4_bvalid,
+         io.s5_bvalid, io.s6_bvalid, valid);
+    set7(sim, s, io.s0_bresp, io.s1_bresp, io.s2_bresp, io.s3_bresp, io.s4_bresp,
+         io.s5_bresp, io.s6_bresp, resp);
 }
 
 inline void slv_arready(Sim &sim, auto &io, int s, uint64_t v) {
-    set6(sim, s, io.s0_arready, io.s1_arready, io.s2_arready, io.s3_arready,
-         io.s4_arready, io.s5_arready, v);
+    set7(sim, s, io.s0_arready, io.s1_arready, io.s2_arready, io.s3_arready,
+         io.s4_arready, io.s5_arready, io.s6_arready, v);
 }
 
 inline void slv_r(Sim &sim, auto &io, int s, uint64_t valid, uint32_t data, uint64_t resp) {
-    set6(sim, s, io.s0_rvalid, io.s1_rvalid, io.s2_rvalid, io.s3_rvalid, io.s4_rvalid,
-         io.s5_rvalid, valid);
-    set6(sim, s, io.s0_rdata, io.s1_rdata, io.s2_rdata, io.s3_rdata, io.s4_rdata,
-         io.s5_rdata, data);
-    set6(sim, s, io.s0_rresp, io.s1_rresp, io.s2_rresp, io.s3_rresp, io.s4_rresp,
-         io.s5_rresp, resp);
+    set7(sim, s, io.s0_rvalid, io.s1_rvalid, io.s2_rvalid, io.s3_rvalid, io.s4_rvalid,
+         io.s5_rvalid, io.s6_rvalid, valid);
+    set7(sim, s, io.s0_rdata, io.s1_rdata, io.s2_rdata, io.s3_rdata, io.s4_rdata,
+         io.s5_rdata, io.s6_rdata, data);
+    set7(sim, s, io.s0_rresp, io.s1_rresp, io.s2_rresp, io.s3_rresp, io.s4_rresp,
+         io.s5_rresp, io.s6_rresp, resp);
 }
 
 // ---------------- 观测 master 侧输出 ----------------
@@ -184,51 +187,51 @@ inline uint64_t o_rresp(Sim &sim, auto &io, int m) {
 
 // ---------------- 观测 slave 侧输出 ----------------
 inline uint64_t o_s_awvalid(Sim &sim, auto &io, int s) {
-    return get6(sim, s, io.s0_awvalid, io.s1_awvalid, io.s2_awvalid, io.s3_awvalid,
-                io.s4_awvalid, io.s5_awvalid);
+    return get7(sim, s, io.s0_awvalid, io.s1_awvalid, io.s2_awvalid, io.s3_awvalid,
+                io.s4_awvalid, io.s5_awvalid, io.s6_awvalid);
 }
 inline uint64_t o_s_awaddr(Sim &sim, auto &io, int s) {
-    return get6(sim, s, io.s0_awaddr, io.s1_awaddr, io.s2_awaddr, io.s3_awaddr,
-                io.s4_awaddr, io.s5_awaddr);
+    return get7(sim, s, io.s0_awaddr, io.s1_awaddr, io.s2_awaddr, io.s3_awaddr,
+                io.s4_awaddr, io.s5_awaddr, io.s6_awaddr);
 }
 inline uint64_t o_s_wvalid(Sim &sim, auto &io, int s) {
-    return get6(sim, s, io.s0_wvalid, io.s1_wvalid, io.s2_wvalid, io.s3_wvalid,
-                io.s4_wvalid, io.s5_wvalid);
+    return get7(sim, s, io.s0_wvalid, io.s1_wvalid, io.s2_wvalid, io.s3_wvalid,
+                io.s4_wvalid, io.s5_wvalid, io.s6_wvalid);
 }
 inline uint64_t o_s_wdata(Sim &sim, auto &io, int s) {
-    return get6(sim, s, io.s0_wdata, io.s1_wdata, io.s2_wdata, io.s3_wdata, io.s4_wdata,
-                io.s5_wdata);
+    return get7(sim, s, io.s0_wdata, io.s1_wdata, io.s2_wdata, io.s3_wdata, io.s4_wdata,
+                io.s5_wdata, io.s6_wdata);
 }
 inline uint64_t o_s_wstrb(Sim &sim, auto &io, int s) {
-    return get6(sim, s, io.s0_wstrb, io.s1_wstrb, io.s2_wstrb, io.s3_wstrb, io.s4_wstrb,
-                io.s5_wstrb);
+    return get7(sim, s, io.s0_wstrb, io.s1_wstrb, io.s2_wstrb, io.s3_wstrb, io.s4_wstrb,
+                io.s5_wstrb, io.s6_wstrb);
 }
 inline uint64_t o_s_bready(Sim &sim, auto &io, int s) {
-    return get6(sim, s, io.s0_bready, io.s1_bready, io.s2_bready, io.s3_bready,
-                io.s4_bready, io.s5_bready);
+    return get7(sim, s, io.s0_bready, io.s1_bready, io.s2_bready, io.s3_bready,
+                io.s4_bready, io.s5_bready, io.s6_bready);
 }
 inline uint64_t o_s_arvalid(Sim &sim, auto &io, int s) {
-    return get6(sim, s, io.s0_arvalid, io.s1_arvalid, io.s2_arvalid, io.s3_arvalid,
-                io.s4_arvalid, io.s5_arvalid);
+    return get7(sim, s, io.s0_arvalid, io.s1_arvalid, io.s2_arvalid, io.s3_arvalid,
+                io.s4_arvalid, io.s5_arvalid, io.s6_arvalid);
 }
 inline uint64_t o_s_araddr(Sim &sim, auto &io, int s) {
-    return get6(sim, s, io.s0_araddr, io.s1_araddr, io.s2_araddr, io.s3_araddr,
-                io.s4_araddr, io.s5_araddr);
+    return get7(sim, s, io.s0_araddr, io.s1_araddr, io.s2_araddr, io.s3_araddr,
+                io.s4_araddr, io.s5_araddr, io.s6_araddr);
 }
 inline uint64_t o_s_rready(Sim &sim, auto &io, int s) {
-    return get6(sim, s, io.s0_rready, io.s1_rready, io.s2_rready, io.s3_rready,
-                io.s4_rready, io.s5_rready);
+    return get7(sim, s, io.s0_rready, io.s1_rready, io.s2_rready, io.s3_rready,
+                io.s4_rready, io.s5_rready, io.s6_rready);
 }
 
 // 6 个 slave 的 awvalid / arvalid 位掩码（bit i = slave i）
 inline uint64_t awvalid_mask(Sim &sim, auto &io) {
     uint64_t m = 0;
-    for (int s = 0; s < 6; ++s) m |= (o_s_awvalid(sim, io, s) << s);
+    for (int s = 0; s < 7; ++s) m |= (o_s_awvalid(sim, io, s) << s);
     return m;
 }
 inline uint64_t arvalid_mask(Sim &sim, auto &io) {
     uint64_t m = 0;
-    for (int s = 0; s < 6; ++s) m |= (o_s_arvalid(sim, io, s) << s);
+    for (int s = 0; s < 7; ++s) m |= (o_s_arvalid(sim, io, s) << s);
     return m;
 }
 
@@ -368,12 +371,12 @@ inline bool read_txn(Sim &sim, auto &io, int m, int s, uint32_t addr, uint32_t d
 // ===========================================================================
 
 // --- ① 路由完备：2×6 每个 (master, slave) 对的写 / 读 ----------------------
-DUAL_BACKEND_TEST_PAIR(Dut, "AxiLiteCrossbar fanout: all 12 (master,slave) write pairs",
+DUAL_BACKEND_TEST_PAIR(Dut, "AxiLiteCrossbar fanout: all 14 (master,slave) write pairs",
                        "[axi][crossbar][dual][routing]", [&] {
     auto &io = dev.instance().io();
     cb_init(sim, io);
     for (int m = 0; m < 2; ++m) {
-        for (int s = 0; s < 6; ++s) {
+        for (int s = 0; s < 7; ++s) {
             INFO("m=" << m << " s=" << s);
             WriteObs obs;
             REQUIRE(write_txn(sim, io, m, s, kSlaveBase[s], 0xA000u + 0x10u * m + s, 0xFu,
@@ -388,12 +391,12 @@ DUAL_BACKEND_TEST_PAIR(Dut, "AxiLiteCrossbar fanout: all 12 (master,slave) write
     }
 });
 
-DUAL_BACKEND_TEST_PAIR(Dut, "AxiLiteCrossbar fanout: all 12 (master,slave) read pairs",
+DUAL_BACKEND_TEST_PAIR(Dut, "AxiLiteCrossbar fanout: all 14 (master,slave) read pairs",
                        "[axi][crossbar][dual][routing]", [&] {
     auto &io = dev.instance().io();
     cb_init(sim, io);
     for (int m = 0; m < 2; ++m) {
-        for (int s = 0; s < 6; ++s) {
+        for (int s = 0; s < 7; ++s) {
             INFO("m=" << m << " s=" << s);
             ReadObs obs;
             REQUIRE(read_txn(sim, io, m, s, kSlaveBase[s], 0xB000u + 0x10u * m + s, &obs));
