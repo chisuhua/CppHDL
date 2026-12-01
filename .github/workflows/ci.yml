@@ -810,6 +810,31 @@ jobs:
       shell: bash
       run: scripts/verify_tcm_axi_slave_rst_n.sh --self-test
 
+    - name: Verify full-line fetch fork isolation (AC-2/AC-3)
+      # Contract: change `rv32i-full-fetch-bus-2026-11` design.md §8 +
+      # ADR-079 D1 (fork, shared files untouched) + ADR-078 D14.
+      # Criteria:
+      #   R1 portset-eq   the mini hierarchical product's `module IfStage` port
+      #                   table MUST equal the HAND-WRITTEN ordered
+      #                   (direction,width) sequence embedded in the script
+      #                   (NEVER parse the same product as its own baseline)
+      #   R2 whitelist    the full pipeline top may differ from the shared one
+      #                   ONLY in the file header comment, the class/ctor name,
+      #                   or hunks carrying a `[full-fetch]` marker
+      #   R3 shared-zero  `stages/if_stage.h` + `rv32i_pipeline.h` MUST be
+      #                   byte-identical to the change baseline (AC-1)
+      # Needs the `tb_rv32i_soc` binary (build-and-test builds all examples).
+      # Missing binary => fail-closed (prints the build command), never skip.
+      shell: bash
+      run: scripts/verify_full_fetch_isolation.sh
+
+    - name: Verify full-line fetch fork isolation (self-test)
+      # Three poisons (ported width changed in the product / a non-whitelisted
+      # line added to the full top / a tampered copy of a shared header) =>
+      # each MUST turn the corresponding criterion RED.
+      shell: bash
+      run: scripts/verify_full_fetch_isolation.sh --self-test
+
     - name: Verify public API removal visibility (issue #28)
       # The Zero-Debt rule "zero consumers => delete immediately" has a
       # REPO-LOCAL evidence source (a grep) => it is structurally blind to

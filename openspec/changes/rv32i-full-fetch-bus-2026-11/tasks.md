@@ -100,11 +100,18 @@ BASELINE = d77c560db882fb5cc9c9b46687084390d856efea     # change 起点的父（
 
 ## 5. T4 —— 护栏（C4 批）
 
-- [ ] T4.1 `verify_full_fetch_isolation.sh`：3 条判据（`portset-eq` / 白名单 / 共享件零 diff）
-- [ ] T4.2 判据 1 的**基线 = 内嵌手推期望序列**（有序 `(dir,width)`）；**禁**解析同一产物当基线、**禁**新写快照
-- [ ] T4.3 缺二进制 ⇒ **fail-closed**（打印构建命令）+ `RV32I_HIER_EMITTER` 覆盖
-- [ ] T4.4 `--self-test` 三组投毒（改位宽 / 删白名单 hunk / 改共享件）
-- [ ] T4.5 登记三处（`guard-reachability.md` · `ci.yml` 双向 · `product_line_scope.tsv` 14→15）
+- [x] T4.1 `scripts/verify_full_fetch_isolation.sh` 三条判据全落地：
+      R1 `portset-eq`（解析产物 `module IfStage` 的**有序 (direction,width)** 15 项 vs **内嵌手推序列**）·
+      R2 白名单（full 顶层 vs 共享顶层的 diff 只允许 文件头前 60 行 / 类名构造名 / `[full-fetch]` ±3 行窗口）·
+      R3 共享件零 diff（`git show $BASELINE:` 逐字比）
+- [x] T4.2 判据 1 的基线 = **内嵌手推序列**（脚本内 `want` 元组 · 15 项）；不解析同一产物、不写快照文件
+- [x] T4.3 缺发射器 ⇒ **exit 2** 并打印 `cmake --build build --target tb_rv32i_soc`；`RV32I_HIER_EMITTER` 可覆盖
+- [x] T4.4 `--self-test` 三投毒全部转红（① 产物端口位宽改 `[31:0]`→`[15:0]` ⇒ R1 红；
+      ② 在 `create_ports()` 里加**无标记**逻辑 ⇒ R2 红（放在远离 `[full-fetch]` 处，避免被 ±3 行窗口吞掉）；
+      ③ 共享件副本加一行 ⇒ R3 红）· 基线复绿
+- [x] T4.5 三处登记：`ci.yml` 两个 step（`build-and-test` · 该 job 构建全部 examples）·
+      `guard-reachability.md` 由 `--render` 重生成（引用 64 → **65**）·
+      `product_line_scope.tsv` **15 行 = 13 sh + 2 py**（`gen_product_lines.py --check` 一致）
 
 ## 6. T5 —— 变异（AC-13 · 在提交基线上做）
 

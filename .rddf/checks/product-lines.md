@@ -18,15 +18,15 @@
 
 | 锚点 | 值 | 归组形态 |
 |---|---|---|
-| `CTEST_TOTAL` | `lib=283, riscv-mini=2, riscv-full=1` | 已归组 |
-| `VERILATOR_E2E_TOTAL` | `lib=81, riscv-mini=1, riscv-full=0` | 已归组 |
-| `DUAL_BACKEND_PARITY_TOTAL` | `riscv-mini=68, riscv-full=0` | 已归组 |
-| `DUAL_BACKEND_PARITY_PAIRS` | `riscv-mini=307, riscv-full=0` | 已归组 |
+| `CTEST_TOTAL` | `lib=287, riscv-mini=2, riscv-full=1` | 已归组 |
+| `VERILATOR_E2E_TOTAL` | `lib=83, riscv-mini=1, riscv-full=0` | 已归组 |
+| `DUAL_BACKEND_PARITY_TOTAL` | `riscv-mini=70, riscv-full=0` | 已归组 |
+| `DUAL_BACKEND_PARITY_PAIRS` | `riscv-mini=320, riscv-full=0` | 已归组 |
 | `EXAMPLES_TEST_SOURCES` | `riscv-mini=26, riscv-full=1` | 已归组 |
 
 ## 3. 脚本处置表
 
-**权威源** = `scripts/product_line_scope.tsv`（14 行）⇒ 本节只是其**摘要视图**。
+**权威源** = `scripts/product_line_scope.tsv`（15 行）⇒ 本节只是其**摘要视图**。
 
 | 脚本 | 类 | S4c-0 的动作 | 何时才需按线分组 |
 |---|---|---|---|
@@ -44,5 +44,6 @@
 | `scripts/verify_hierarchical_rtl.sh` | **B** | **已落实（零改动）**：只对 mini 线的 `RV32I_HIER_EMITTER` 取语料 ⇒ full 线不参与层次化判据 | full 线语料 => S4c-1 起 |
 | `scripts/lib/rv32i_obs_vector.py` | **B** | **实测：两态退出码同为 0**（其宿主护栏 `verify_dual_backend_parity` 的 C4 只盯 mini 核的 39 根 ch_out）⇒ ⇒ S4c-0 **零改动** | full 线的向量源 => S4c-1 |
 | `scripts/lib/dual_backend_parity.py` | **B** | **实测：两态退出码同为 0** ⇒ ⇒ S4c-0 **零改动**（扫描面本来就全扫；`HANDCRAFTED_DUAL` 是显式白名单） | full 线有 dual pair => S4c-1 起 |
+| `scripts/verify_full_fetch_isolation.sh` | **B** | **已落实（零改动）**：它判的是**fork 隔离**（full 顶层 vs 共享顶层的差异白名单 + 共享件零 diff + mini 产物端口表）⇒ 与产品线分组正交；其 mini 侧语料由 `RV32I_HIER_EMITTER` 覆盖（同 `verify_hierarchical_rtl.sh` 先例） | full 线语料接入 => S4c-1 起 |
 
-⇒ **A 类 6 个**（该线专属 · 只登记不改）· **B 类 8 个**（MUST 参数化）
+⇒ **A 类 6 个**（该线专属 · 只登记不改）· **B 类 9 个**（MUST 参数化）
