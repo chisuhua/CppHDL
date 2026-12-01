@@ -784,6 +784,32 @@ jobs:
       shell: bash
       run: scripts/verify_tcm_axi_slave_bvalid.sh --self-test
 
+    - name: Verify TcmAxiSlave active-low reset (rst_n)
+      # Contract: capability `axi4-full-slave-burst` (the TcmAxiSlave reset
+      # Requirement) + `include/axi4/AGENTS.md` reset clause + ADR-084 D3/§2.2
+      # ("the mux MUST reset in the SAME window as the downstream slave").
+      # An unwired `ch_in<ch_bool> rst_n` reads 0 => permanent reset => the AXI
+      # side latches never move (writes never land, bvalid never rises) with
+      # ZERO compile errors. Criteria:
+      #   R1 `ch_in<ch_bool> rst_n;` MUST exist
+      #   R2 every `ch_reg` state register MUST carry the
+      #      `select(!io().rst_n, <init>, ...)` reset pattern
+      #      (comment lines are EXCLUDED from the count -- a documented
+      #       pattern inside a comment otherwise masks one missing reset)
+      #   R3 the required-port registry MUST list TcmAxiSlave / rst_n
+      #      (otherwise verify_rst_n_wiring.sh never scans its instances)
+      #   R4 EVERY instantiation site MUST drive `rst_n`
+      shell: bash
+      run: scripts/verify_tcm_axi_slave_rst_n.sh
+
+    - name: Verify TcmAxiSlave active-low reset (self-test)
+      # Four poisons (deleted port / dropped reset pattern / deleted registry
+      # row / an unwired instantiation site) => each MUST turn the guard RED;
+      # the unpoisoned baseline MUST be green. Poison 2 is the mechanised proof
+      # that the reset-pattern count is not fooled by the comment line.
+      shell: bash
+      run: scripts/verify_tcm_axi_slave_rst_n.sh --self-test
+
     - name: Verify public API removal visibility (issue #28)
       # The Zero-Debt rule "zero consumers => delete immediately" has a
       # REPO-LOCAL evidence source (a grep) => it is structurally blind to

@@ -490,8 +490,10 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2026-11-30（change `axi-tcm-slave-b-response-hold-2026-11`）307 → 310：
      = **本批 +1**（`test_tcm_axi_slave.cpp` 新增「bvalid 保持」双后端用例）
      + **既有漂移 +2**（本批之前在 HEAD 上 analyzer 已报 309 而锚点是 307 ⇒
-       那 2 条不是本批引入，来源未查；如实登记，避免被误当成「本批涨了 3」）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=310, riscv-full=0
+       那 2 条不是本批引入，来源未查；如实登记，避免被误当成「本批涨了 3」）。
+     ⚠️ 2026-12-01（change `axi-tcm-slave-rst-n-2026-12`）310 → 311：
+     = **本批 +1**（同一文件新增「rst_n 低有效复位」双后端用例 · 无其他漂移）。 -->
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=311, riscv-full=0
 <!-- CI anchor: examples 内测试源文件数的**单一真相**（护栏
      scripts/verify_example_test_wiring.sh 的 C2 与之比对）。
      ⚠️ 它防的是「源文件与其 CMake 声明**一起**被删除」的静默缩面 ——

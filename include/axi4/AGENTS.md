@@ -10,7 +10,7 @@ AXI4 bus protocol (Full/Lite) + 7 peripherals. All header-only, `ch::Component` 
 include/axi4/
 ├── axi4_full.h              # AXI4 Full slave (5 channels, burst)
 ├── axi4_lite_slave.h        # Simplified Lite slave (4-register state machine)
-├── tcm_axi_slave.h         # AXI4 Full slave wrapper over TCM（B 响应保持到 bready · ADR-084 D3）
+├── tcm_axi_slave.h         # AXI4 Full slave wrapper over TCM（B 响应保持到 bready · 低有效 rst_n · ADR-084 D3）
 ├── axi4_lite_matrix.h       # 2x2 AXI4-Lite crossbar (544 lines)
 ├── axi_interconnect_4x4.h   # 4x4 full AXI crossbar (1094 lines — most complex)
 ├── interconnect_common.h    # 互连层共用契约类型（地址窗口 + 默认映射 + 合法性校验）
@@ -32,7 +32,7 @@ include/axi4/
 |------|------|
 | AXI4-Lite slave（4 寄存器状态机） | `axi4_lite_slave.h` |
 | 5-channel AXI4 slave | `axi4_full.h` |
-| TCM 的 AXI4 Full 从口包装（B 响应**保持到 `bready`** · 写方向单 outstanding **跨 B**） | `tcm_axi_slave.h` |
+| TCM 的 AXI4 Full 从口包装（B 响应**保持到 `bready`** · 写方向单 outstanding **跨 B** · **低有效 `rst_n`**（ADR-084 §2.2 同窗口复位）） | `tcm_axi_slave.h` |
 | 2x2 crossbar（AXI4-Lite） | `axi4_lite_matrix.h` |
 | 4x4 crossbar (full) | `axi_interconnect_4x4.h` |
 | 互连层共用契约类型（地址窗口 / 默认映射 / 合法性校验） | `interconnect_common.h` |
@@ -80,6 +80,13 @@ include/axi4/
     （`src/core/context.cpp:273`）沿 `src` 边递归，父的 `ch_out` 排在子组件的
     `ch_in` 之前 → 同一拍内传递生效。`operator<<=` 只做 `set_driver`
     （**不创建节点**），接线语句在 `describe()` 中的位置**不影响**求值顺序。
+  - **AXI4 Full 家族同样适用**：`Axi4Slave`（`axi4_full.h`）与
+    `TcmAxiSlave`（`tcm_axi_slave.h`）MUST 暴露 `rst_n` 且全部状态寄存器带
+    同一套 `select(!io().rst_n, <init>, ...)` pattern —— 契约见
+    `openspec/specs/axi4-full-slave-burst/spec.md` 的两条复位 Requirement。
+    ⚠️ `TcmAxiSlave` 的复位**MUST 是最外层分支**（不能塞进内层），否则
+    「置 1 优先」会在复位同拍压过复位；且它 MUST NOT 清 TCM 存储内容。
+    护栏 = `scripts/verify_tcm_axi_slave_rst_n.sh`（R1–R4 + `--self-test`）。
 - **互连层（interconnect / matrix）**：
   契约见 `openspec/specs/axi-interconnect-routing/spec.md`
   （`axi4-interconnect-routing-2026-10` 落地，管辖**互连侧**；

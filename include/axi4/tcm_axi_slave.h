@@ -83,6 +83,10 @@ public:
         ch_out<ch_bool>           bvalid;
         ch_in<ch_bool>            bready;
 
+        // ---- 复位（低有效 · **在时钟沿生效**）----
+        // ⚠️ 未接线 ⇒ 读出 0 ⇒ **永久复位**（零编译错误的静默破坏）⇒ 实例化点 MUST 显式接线
+        ch_in<ch_bool>              rst_n;
+
         // ---- TCM 侧（**字地址** · 单口简化握手）----
         ch_out<ch_uint<TCM_AW>>    tcm_addr;
         ch_out<ch_bool>            tcm_write;
@@ -117,20 +121,26 @@ public:
         ch_bool r_fire = io().r_valid & io().r_ready;
         ch_bool r_done = r_fire & io().r_last;
 
-        r_active->next = select(ar_fire, ch_bool(true),
-                                select(r_done, ch_bool(false), r_active));
-        r_pending->next = select(tcm_rd_valid, ch_bool(true),
-                                 select(r_fire, ch_bool(false), r_pending));
-        r_id_reg->next = select(ar_fire, io().ar_id, r_id_reg);
+        // ⚠️ 复位 pattern：`select(!io().rst_n, <init>, ...)`（低有效 · 时钟沿生效）
+        r_active->next = select(!io().rst_n, ch_bool(false),
+                                select(ar_fire, ch_bool(true),
+                                       select(r_done, ch_bool(false), r_active)));
+        r_pending->next = select(!io().rst_n, ch_bool(false),
+                                 select(tcm_rd_valid, ch_bool(true),
+                                        select(r_fire, ch_bool(false), r_pending)));
+        r_id_reg->next = select(!io().rst_n, ch_uint<ID_WIDTH>(0_d),
+                                select(ar_fire, io().ar_id, r_id_reg));
 
         // ⚠️ `ARLEN` 是 **beat 数 − 1**（`3` = 4 beat）
-        r_left->next = select(ar_fire, io().ar_len,
-                              select(r_fire,
-                                     select(r_left == ch_uint<4>(0_d), ch_uint<4>(0_d),
-                                            r_left - ch_uint<4>(1_d)),
-                                     r_left));
-        auto r_addr_next = select(ar_fire, io().ar_addr,
-                                  select(r_fire, r_addr + ch_uint<ADDR_WIDTH>(4_d), r_addr));
+        r_left->next = select(!io().rst_n, ch_uint<4>(0_d),
+                              select(ar_fire, io().ar_len,
+                                     select(r_fire,
+                                            select(r_left == ch_uint<4>(0_d), ch_uint<4>(0_d),
+                                                   r_left - ch_uint<4>(1_d)),
+                                            r_left)));
+        auto r_addr_next = select(!io().rst_n, ch_uint<ADDR_WIDTH>(0_d),
+                                  select(ar_fire, io().ar_addr,
+                                         select(r_fire, r_addr + ch_uint<ADDR_WIDTH>(4_d), r_addr)));
         r_addr->next = r_addr_next;
 
         io().r_valid <<= r_active & r_pending;
@@ -157,16 +167,20 @@ public:
         ch_bool w_fire = io().w_valid & io().w_ready;
         io().w_ready <<= w_active;
 
-        w_active->next = select(aw_fire, ch_bool(true),
-                                select(w_fire & io().w_last, ch_bool(false), w_active));
-        w_addr->next = select(aw_fire, io().aw_addr,
-                              select(w_fire, w_addr + ch_uint<ADDR_WIDTH>(4_d), w_addr));
-        w_id_reg->next = select(aw_fire, io().aw_id, w_id_reg);
+        w_active->next = select(!io().rst_n, ch_bool(false),
+                                select(aw_fire, ch_bool(true),
+                                       select(w_fire & io().w_last, ch_bool(false), w_active)));
+        w_addr->next = select(!io().rst_n, ch_uint<ADDR_WIDTH>(0_d),
+                              select(aw_fire, io().aw_addr,
+                                     select(w_fire, w_addr + ch_uint<ADDR_WIDTH>(4_d), w_addr)));
+        w_id_reg->next = select(!io().rst_n, ch_uint<ID_WIDTH>(0_d),
+                                select(aw_fire, io().aw_id, w_id_reg));
 
         ch_bool b_handshake = b_valid & io().bready;
         ch_bool b_set       = w_active & w_fire & io().w_last;
-        b_valid->next = select(b_set, ch_bool(true),
-                               select(b_handshake, ch_bool(false), b_valid));
+        b_valid->next = select(!io().rst_n, ch_bool(false),
+                               select(b_set, ch_bool(true),
+                                      select(b_handshake, ch_bool(false), b_valid)));
 
         // TCM 写（每 beat 一次；与读互斥 ⇒ 读优先）
         auto tcm_wr_valid = w_active & w_fire & !r_active;

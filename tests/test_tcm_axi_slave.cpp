@@ -69,6 +69,9 @@ public:
         // ⚠️ 仅**测试探针**（不属于 DUT 的公开面）：用于断言 `bid`/`bresp` 在保持期稳定
         ch_out<ch_uint<4>>      b_id;
         ch_out<ch_uint<2>>      b_resp;
+
+        // ---- 复位（低有效 · 在时钟沿生效）----
+        ch_in<ch_bool>           rst_n;
     )
 
     TcmSlaveDut(ch::Component* parent = nullptr, const std::string& name = "dut")
@@ -100,6 +103,9 @@ public:
         slave.io().w_last   <<= io().w_last;
         slave.io().w_valid  <<= io().w_valid;
         slave.io().bready   <<= io().bready;
+
+        // 复位：wrapper MUST 透传（`scripts/verify_rst_n_wiring.sh` 的判据之一）
+        slave.io().rst_n   <<= io().rst_n;
 
         // slave ↔ TCM
         tcm.io().addr  <<= slave.io().tcm_addr;
@@ -149,6 +155,7 @@ DUAL_BACKEND_TEST_PAIR(
         sim.set_input_value(io.w_valid, 0); sim.set_input_value(io.w_data, 0);
         sim.set_input_value(io.w_strb, 0xF); sim.set_input_value(io.w_last, 0);
         sim.set_input_value(io.bready, 1);
+        sim.set_input_value(io.rst_n, 1);   // 低有效复位：MUST 保持释放
 
         // ---- 写 burst：AWLEN=3 ----
         sim.set_input_value(io.aw_addr, 0);
@@ -213,6 +220,7 @@ DUAL_BACKEND_TEST_PAIR(
         sim.set_input_value(io.w_valid, 0); sim.set_input_value(io.w_data, 0);
         sim.set_input_value(io.w_strb, 0xF); sim.set_input_value(io.w_last, 0);
         sim.set_input_value(io.bready, 0);      // ← 关键：B 侧先反压
+        sim.set_input_value(io.rst_n, 1);       // 低有效复位：MUST 保持释放
 
         // ---- 第 1 笔：AWLEN=3，bready 保持 0 ----
         sim.set_input_value(io.aw_addr, 0);
@@ -272,4 +280,64 @@ DUAL_BACKEND_TEST_PAIR(
         REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.bvalid)) == 0u);
         b_count += 1;
         REQUIRE(b_count == 2);                   // 两笔写 ⇒ 恰好两个 B
+    });
+
+// ============================================================================
+// 低有效复位（`rst_n` · 时钟沿生效）—— ADR-084 §2.2「与下游 slave 同窗口复位」
+// ============================================================================
+// ⚠️ 手推期望（**禁抄仿真输出**）：
+//   - `rst_n = 0` ⇒ 写事务中途复位 ⇒ `bvalid` MUST 撤销、`aw_ready` MUST 恢复为 1
+//     （状态寄存器 `b_valid` / `w_active` / `w_addr` / `w_id_reg` 全部清零）；
+//   - `rst_n` 回到 1 ⇒ slave MUST 能重新接受一笔写（复位不是「永久卡死」）。
+DUAL_BACKEND_TEST_PAIR(
+    TcmSlaveDut,
+    "TcmAxiSlave: rst_n 低有效复位清状态（写事务中途复位）",
+    "[axi4][tcm-slave][rst-n][dual]",
+    [&]() {
+        auto& io = dev.instance().io();
+
+        sim.set_input_value(io.ar_valid, 0); sim.set_input_value(io.ar_addr, 0);
+        sim.set_input_value(io.ar_len, 0);  sim.set_input_value(io.ar_size, 2);
+        sim.set_input_value(io.ar_burst, 1); sim.set_input_value(io.r_ready, 1);
+        sim.set_input_value(io.aw_valid, 0); sim.set_input_value(io.aw_addr, 0);
+        sim.set_input_value(io.aw_len, 0);  sim.set_input_value(io.aw_size, 2);
+        sim.set_input_value(io.aw_burst, 1);
+        sim.set_input_value(io.w_valid, 0); sim.set_input_value(io.w_data, 0);
+        sim.set_input_value(io.w_strb, 0xF); sim.set_input_value(io.w_last, 0);
+        sim.set_input_value(io.bready, 0);      // B 侧保持反压 ⇒ `b_valid` 会置起
+        sim.set_input_value(io.rst_n, 1);
+
+        // ---- 起一笔写（AW 握手 + 一拍 W），把 slave 置于「写事务在途」----
+        sim.set_input_value(io.aw_addr, 0);
+        sim.set_input_value(io.aw_len, 0);      // 单 beat
+        sim.set_input_value(io.aw_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.aw_valid, 0);
+        sim.set_input_value(io.w_valid, 1);
+        sim.set_input_value(io.w_data, kTcmVals[0]);
+        sim.set_input_value(io.w_last, 1);
+        sim.tick();
+        sim.set_input_value(io.w_valid, 0);
+        sim.set_input_value(io.w_last, 0);
+        sim.tick();                               // ⇒ `b_valid` 置起（B 被反压）
+        REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.bvalid)) == 1u);
+        REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.aw_ready)) == 0u);
+
+        // ---- 复位（低有效 · 时钟沿生效）⇒ 状态清零 ----
+        sim.set_input_value(io.rst_n, 0);
+        sim.tick();
+        REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.bvalid)) == 0u);
+        REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.aw_ready)) == 1u);
+
+        // ---- 复位释放 ⇒ MUST 能重新接受一笔写（不是永久卡死）----
+        sim.set_input_value(io.rst_n, 1);
+        sim.tick();
+        // 复位释放后、尚未发起新 AW 时，`aw_ready` MUST 为 1（写方向单 outstanding 已释放）
+        REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.aw_ready)) == 1u);
+        sim.set_input_value(io.aw_addr, 0x20);
+        sim.set_input_value(io.aw_len, 0);
+        sim.set_input_value(io.aw_valid, 1);
+        sim.tick();
+        // AW 被接受 ⇒ `w_ready` MUST 随之拉高（证明复位没有把写通路卡死）
+        REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.w_ready)) == 1u);
     });

@@ -1,3 +1,19 @@
+## 2026-12-01 — `TcmAxiSlave` 的**低有效复位** `rst_n`（D-4′ 的硬前置）
+
+change `axi-tcm-slave-rst-n-2026-12`（ADR-084 **D3 / §2.2** · Accepted 2026-11-30）。
+
+- `include/axi4/tcm_axi_slave.h`：新增 `ch_in<ch_bool> rst_n`（低有效 · **在时钟沿生效**）；
+  9 个状态寄存器（`r_active`/`r_pending`/`r_addr`/`r_left`/`r_id_reg`/`w_active`/`w_addr`/`w_id_reg`/`b_valid`）
+  全部改为 `select(!io().rst_n, <init>, ...)`，**复位是最外层分支**（否则「置 1 优先」会在复位同拍压过复位）。
+- ⚠️ **破坏性（端口面）**：`rst_n` 是**必需端口** —— 未接线读出 0 = **永久复位**
+  （AXI 侧状态钉在初值 ⇒ 读不出、写不进 ⇒ 零编译错误的静默破坏）⇒ 实例化点 MUST 显式驱动。
+  仓内已接线：`examples/riscv-mini/src/rv32i_core_top.h`（`ext_rst` 高有效 ⇒ 取反）+ 测试 wrapper 透传。
+- **行为面**：AXI 侧状态从「只能被框架 `default_reset` 清除」扩到「可由上层显式驱动」
+  ⇒ 满足 ADR-084 §2.2 的「mux 与下游 slave **同窗口**复位」；非复位期逐拍行为不变。
+- spec：capability `axi4-full-slave-burst` **ADDED**「`TcmAxiSlave` MUST 提供低有效复位」（4 Scenario）。
+- 新护栏 `scripts/verify_tcm_axi_slave_rst_n.sh`（R1 端口 / R2 复位 pattern（排除注释行）/ R3 登记表 /
+  R4 全实例化点驱动 + `--self-test` 四投毒）；锚点 `DUAL_BACKEND_PARITY_PAIRS` 310 → 311。
+
 ## 2026-11-30 — `TcmAxiSlave` 的写响应**保持到 `bready`**（修 DMA 写死锁）
 
 change `axi-tcm-slave-b-response-hold-2026-11`（ADR-084 **D3** · Accepted）。

@@ -29,6 +29,7 @@ evidence: probe:scripts/verify_input_port_required_registry.sh
 
 | 组件 | 端口 | 风险等级 | 判别性用例 |
 |---|---|---|---|
+| `TcmAxiSlave` | `rst_n` | 永久复位 | `tests/test_tcm_axi_slave.cpp` |
 | `AxiLiteSlave` | `rst_n` | 永久复位 | `tests/test_axi_lite_slave_conformance.cpp` |
 | `Axi4Slave` | `rst_n` | 永久复位 | `tests/test_axi4_full_burst.cpp` |
 | `AxiToAxiLiteConverter` | `rst_n` | 永久复位 | `examples/axi4/phase3a_top.h` |

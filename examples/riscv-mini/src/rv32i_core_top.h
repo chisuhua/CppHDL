@@ -310,6 +310,9 @@ public:
         io().axil_rready  <<= mmio_master.io().rready;
 
         // cache ↔ TcmAxiSlave（AXI4 full 全通道直连）
+        // ⚠️ `rst_n`（低有效）：`ext_rst` 是**高有效** ⇒ ⇒ 取反 ⇒ 与核同一复位窗口
+        //    （未接线 ⇒ 永久复位 ⇒ D 路径全零 ⇒ 静默破坏）
+        dslave.io().rst_n    <<= !io().ext_rst;
         dslave.io().ar_addr  <<= dcache.io().ar_addr;
         dslave.io().ar_id    <<= ch_uint<4>(0_d);
         dslave.io().ar_len   <<= dcache.io().ar_len;
