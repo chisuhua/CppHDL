@@ -385,14 +385,21 @@ public:
         auto if_id_pc_src    = select(skid_valid, skid_pc, fetch_pc_reg);
 
         // IF/ID 寄存器更新（pc 取**延迟一拍**的值，与指令同拍）
+        // [full-fetch] **装载使能 = 正常装载 ∨ 排空**：
+        //   排空发生在 `fetch_stall` 期间（`if_id_update_en = 0`）⇒ 若只用
+        //   `if_id_update_en`，`valid` 会被置 1（外层直置）而 **pc / instruction 不装**
+        //   ⇒ ⇒ 有效位与数据**错配**（A4-5 的判据就是抓这个）。
+        //   ⚠️ 这也是 design.md §4.3「排空 MUST 与 IF/ID 的实际装载**同拍原子**」的实现。
+        auto if_id_load_en = if_id_update_en | skid_drain_en;
+
         if_id_pc_reg->next = select(
-            if_id_update_en,
+            if_id_load_en,
             if_id_pc_src,
             if_id_pc_reg
         );
         
         if_id_instr_reg->next = select(
-            if_id_update_en,
+            if_id_load_en,
             if_id_instr_src,
             if_id_instr_reg
         );

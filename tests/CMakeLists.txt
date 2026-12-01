@@ -1349,6 +1349,16 @@ add_catch_test(test_full_fetch_smoke test_full_fetch_smoke.cpp)
 target_include_directories(test_full_fetch_smoke PRIVATE
     ${PROJECT_SOURCE_DIR}/include/cpu/pipeline
 )
+# AC-4（三态反压 · design.md §7.2 的 A4-1..A4-6）⇒ **dual 后端**：
+# `FullIfStage` 是纯寄存器逻辑（无 >64bit 端口）⇒ 可双后端跑。
+add_dual_backend_test(test_full_fetch_backpressure
+    SOURCES test_full_fetch_backpressure.cpp
+    # 冷缓存下每个 DUT 现场编译一份 libVtop ⇒ 按「≥2× 冷实测」给余量
+    TIMEOUT 300
+)
+target_include_directories(test_full_fetch_backpressure PRIVATE
+    ${PROJECT_SOURCE_DIR}/include/cpu/pipeline
+)
 # test_simplified_creation 已删除 — easy_nodes.h 不再存在
 add_catch_test(test_trace test_trace.cpp)
 add_catch_test(test_user_tracking test_user_tracking.cpp)

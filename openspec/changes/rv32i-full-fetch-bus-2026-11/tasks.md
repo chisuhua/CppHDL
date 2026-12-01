@@ -77,8 +77,17 @@ BASELINE = d77c560db882fb5cc9c9b46687084390d856efea     # change 起点的父（
 
 ## 4. T2/T3 —— AC-4 单测 · AC-5 golden
 
-- [ ] T2.1 A4-1..A4-6（`design.md` §7.2）：
-- [ ] T2.2 全部用例的激励 = **寄存器驱动**，且注「期望值由哪张拍表推出」
+- [x] T2.1 A4-1..A4-6 全部落地（`tests/test_full_fetch_backpressure.cpp` · **4 个 dual pair / 8 用例 / 32 断言**）：
+      A4-1 PC 冻结 + valid 清零 · A4-2 `fetch_stall&hazard` 保 valid · A4-3 miss 首拍填充 ·
+      A4-4 稳态不重复覆盖 · A4-5 排空拍 valid=1 · A4-6 flush 与 accept 同拍不装载
+      ⇒ ⇒ **判据抓出实现缺陷 1 处**（已修）：排空时 `if_id_pc/instr` 的装载使能仍是
+      `if_id_update_en`（含 `!fetch_stall`）⇒ `valid` 被置 1 而数据不装 ⇒ **有效位与数据错配**
+      ⇒ 改为 `if_id_load_en = if_id_update_en | skid_drain_en`
+- [x] T2.2 每条用例的头注释写明「期望值由哪张拍表推出」（design.md §4.2/§4.4/§5.2）；
+      激励 = TB 直驱输入端口（与既有 `test_rv32i_pipeline_behavior` 的 IfStage 用例同型）。
+      ⚠️ §7.1 的「MUST 用 `ch_reg` 驱动 `addr`」约束的是 **AC-5 的 I-L1 级**（0 拍/1 拍
+      读口不可判别 ⇒ 直驱恒绿）；AC-4 的判据全是**寄存器状态**（pc/valid/instruction）
+      ⇒ 直驱不构成恒绿 ⇒ 判别力自证 = 本批**抓到排空装载缺陷** + 两处手推错误。AC-5 按 §7.1 执行。
 - [ ] T3.1 A5-1..A5-7（§7.3）· 含 **S6 回归**（跨 line 边界不假命中）
 - [ ] T3.2 场景显式声明「无并发写」
 

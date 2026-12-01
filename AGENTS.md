@@ -460,7 +460,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      scripts/verify_test_counts.sh and the CI step in .github/workflows/ci.yml
      parse this line. Update this number (and the matching ctest -N output)
      together when adding/removing tests. Do not reformat. -->
-- CTEST_TOTAL: lib=285, riscv-mini=2, riscv-full=1
+- CTEST_TOTAL: lib=286, riscv-mini=2, riscv-full=1
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -469,7 +469,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      Update this number (and the matching `ctest -N -L verilator_e2e | tail -1`
      output) together when adding/removing a `verilator_e2e` label.
      Do not reformat. -->
-- VERILATOR_E2E_TOTAL: lib=81, riscv-mini=1, riscv-full=0
+- VERILATOR_E2E_TOTAL: lib=82, riscv-mini=1, riscv-full=0
 <!-- CI anchor: 「**双后端 parity 源文件数**」。
      scripts/verify_dual_backend_parity.sh 的第 2 条检查与之比对；
      口径定义见 .rddf/roadmap/objectives/objective-test-coverage-100pct.md §2。
@@ -480,7 +480,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      测试源文件」+ 「hand-crafted 真 dual 白名单（1 个）」。
      任何增减 MUST 显式更新本行。Do not reformat.
 -->
-- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=68, riscv-full=0
+- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=69, riscv-full=0
 <!-- CI anchor: 「**双后端 parity macro 调用数**」= 上一个锚点的**深度**维度。
      ⚠️ 为什么两个锚点都要：只钉「文件数」的话，**从有多个 dual pair 的文件里
      删掉 1 个 pair** ⇒ 该文件仍被计数 ⇒ 护栏**看不见**（实测：变异 M1 恒绿）
@@ -491,9 +491,9 @@ bash scripts/rv32i_rtl_sim_env.sh
      = **本批 +1**（`test_tcm_axi_slave.cpp` 新增「bvalid 保持」双后端用例）
      + **既有漂移 +2**（本批之前在 HEAD 上 analyzer 已报 309 而锚点是 307 ⇒
        那 2 条不是本批引入，来源未查；如实登记，避免被误当成「本批涨了 3」）。
-     ⚠️ 2026-12-01（change `axi-tcm-slave-rst-n-2026-12`）310 → 311：
-     = **本批 +1**（同一文件新增「rst_n 低有效复位」双后端用例 · 无其他漂移）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=311, riscv-full=0
+     ⚠️ 2026-12-01（change `rv32i-full-fetch-bus-2026-11` 的 C1+C2 批）311 → 315：
+     = C2 批 `tests/test_full_fetch_backpressure.cpp` 新增 **4** 个 dual pair（A4-1/2/3-4-5/6）。 -->
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=315, riscv-full=0
 <!-- CI anchor: examples 内测试源文件数的**单一真相**（护栏
      scripts/verify_example_test_wiring.sh 的 C2 与之比对）。
      ⚠️ 它防的是「源文件与其 CMake 声明**一起**被删除」的静默缩面 ——
@@ -515,8 +515,8 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 277 | `cd build && ctest -N -LE perf \| tail -1` |
-  | `tests/test_*.cpp` | 167 | `ls tests/test_*.cpp \| wc -l` |
+  | 其中 non-perf | 278 | `cd build && ctest -N -LE perf \| tail -1` |
+  | `tests/test_*.cpp` | 169 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 51 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 40 | `ls samples/*.cpp \| wc -l`（39 已注册 + 1 已禁用）|
