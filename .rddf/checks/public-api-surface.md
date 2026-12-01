@@ -154,6 +154,7 @@ evidence: probe:scripts/verify_hierarchical_p8.sh
 
 | 符号 | 归属头 | 日期 | 依据 | 迁移指引 |
 |---|---|---|---|---|
+| `axi4::TcmAxiPortMux` | `include/axi4/tcm_axi_port_mux.h` | 2026-12-01 | change `rv32i-full-soc-assembly-2026-12`（ADR-084 D1 = B · D2 合同）| **新增**（无迁移）：共享 AXI4 从口的 2:1 单事务串行 mux；m0 = 只读（AR/R）· m1 = 五通道 · `rst_n` 低有效 |
 | `riscv::FullIfStage` | `include/cpu/pipeline/stages/full_if_stage.h` | 2026-12-01 | change `rv32i-full-fetch-bus-2026-11`（ADR-079 D1 · fork）| **新增**（无迁移）：full 线取指变体，端口面与 `riscv::IfStage` 逐字相同；`instr_ready` 语义 = 「请求已被接受」（`data` = `ready` + 1）|
 | `riscv::Rv32iFullPipeline` | `include/cpu/pipeline/rv32i_full_pipeline.h` | 2026-12-01 | 同上 | **新增**（无迁移）：full 线流水线顶层；7 个 `ch_layer` 与类型名与共享顶层相同，取指换 `FullIfStage` |
 | `axi4::TcmAxiSlave` 的 `rst_n` 端口（`ch_in<ch_bool>`） | `include/axi4/tcm_axi_slave.h` | 2026-12-01 | **ADR-084**（Accepted 2026-11-30）· change `axi-tcm-slave-rst-n-2026-12` | ⚠️ **新增端口**（低有效复位 · 时钟沿生效）· 配套：9 个状态寄存器全部改用 `select(!io().rst_n, <init>, ...)` 复位 pattern ⇒ ⇒ **实例化点 MUST 显式驱动**（未接线 = 永久复位 ⇒ D 路径全零 ⇒ 零编译错误的静默破坏）⇒ 迁移 = 实例化点加一行 `xxx.io().rst_n <<= <低有效复位源>;` |

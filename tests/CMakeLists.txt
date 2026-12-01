@@ -742,6 +742,15 @@ target_include_directories(test_tcm_axi_slave PRIVATE
     ${PROJECT_SOURCE_DIR}/include/cpu/pipeline
 )
 
+# ── C-B3 · `axi4::TcmAxiPortMux`（共享 AXI4 从口的 2:1 单事务串行 mux）─────────
+#   判据来源 = ADR-084 §2.3（五条硬约束）+ change `rv32i-full-soc-assembly-2026-12`
+#   design.md §2 / §6（P1–P4）。⚠️ 双后端：grant 持有点是纯组合 + 4 个 ch_reg，
+#   正是两后端最易分叉的形态（时序寄存器 + 组合转发 mask）。
+add_dual_backend_test(test_tcm_axi_port_mux
+    SOURCES test_tcm_axi_port_mux.cpp
+    TIMEOUT 300
+)
+
 # ⚠️ **路线 C 第 2 批 —— RV32I 的「时序侧」组件进双后端 parity**（2026-11-03）
 #    ⇒ `IdStage`（**16** 个 ch_reg = ID/EX 流水线寄存器）· `Rv32iRegFile`（**32** 个
 #      ch_reg = 仓内最大的 always_ff 面）· `DataTCM<8,32>`（ch_mem **aread** 0-cycle

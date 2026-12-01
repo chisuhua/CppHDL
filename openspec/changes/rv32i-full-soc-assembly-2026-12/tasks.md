@@ -15,11 +15,33 @@ BASELINE = 866aac7e  # C-B2 归档提交（父）
 
 ## 1. C1 —— `TcmAxiPortMux`（AC1 / AC7）
 
-- [ ] T1.1 `include/axi4/tcm_axi_port_mux.h`（类 `TcmAxiPortMux` · 两主一从 · m0 只读 / m1 五通道）
-- [ ] T1.2 grant 五条约束（`design.md` §2.2）：持到完成握手 / 双向 mask / `rst_n` / 每 burst 轮转 / 停摆 ≤ 1 burst
-- [ ] T1.3 `tests/test_tcm_axi_port_mux.cpp`（P1–P4 四个 dual pair · 期望值手推）
-- [ ] T1.4 变异 M1（用 `w_last` 当完成条件）⇒ 必红 · M2（只 mask 正向）⇒ 必红；还原后重建复绿
-- [ ] T1.5 登记：`input-port-required-registry.md`（`rst_n`）· `public-api-surface.md`（新增符号）
+- [x] T1.1 `include/axi4/tcm_axi_port_mux.h`（类 `TcmAxiPortMux` · 两主一从 · m0 只读 / m1 五通道）
+      · 状态寄存器 4 个（`busy` / `holder` / `wr_mode` / `last_m1`）· 全部带 `rst_n` 复位 pattern
+      · `last_m1` 复位初值 = **true**（= 「上次是 m1」）⇒ **首笔优先 fetch**（取指延迟敏感）
+- [x] T1.2 grant 五条约束（`design.md` §2.2）全部落地：
+      ① 持到完成握手（读 = `r_valid & r_ready & r_last`；写 = `bvalid & bready`）·
+      ② 未授予侧**双向** mask（`valid` 不外泄 + `ready` 不回送）·
+      ③ `rst_n` 低有效 · 时钟沿生效 · 复位最外层（不被 start/done 压过）·
+      ④ 每 burst 轮转（`last_m1` 指针在完成拍更新 ⇒ 下一笔给另一侧）·
+      ⑤ 停摆上界 = 1 burst（推导见 `design.md` §2.4）
+      ⚠️ 另加**两条实现侧收敛**（地址通道仅空闲时接 / 同拍 AW+AR 写优先）⇒ 登记在 `design.md` §2.5
+- [x] T1.3 `tests/test_tcm_axi_port_mux.cpp`（**4 个 dual pair / 8 用例 / 88 断言** · P1–P4 · 期望值全手推）
+      · P1 两侧同请求只放一个 + 完成后轮转 · P2 未授予侧 valid/ready 双向 mask
+      · P3 写 grant 持到 B 握手 · P4 在途复位清零 grant/写模式
+      ⚠️ 读端口 MUST 用 `sim.eval_combinational()`（**禁** `sim.eval()`：后者会翻转时钟
+      ⇒ 时钟为 0 时翻到 1 ⇒ 走 `eval_sequential()` ⇒ 组合转发不求值 ⇒ 读到全 0）
+- [x] T1.4 两条变异均有判别力（先确认编译 0 error → 跑判据 → 还原 → **重建** → 复绿）：
+      · **M1**（`wr_done` 从 `s_b_valid & s_b_ready` 改成 `s_w_valid & s_w_last`）⇒ **2 用例红**
+        （P3 的 `m1_b_valid == 1` 断言：grant 在 W 末拍就被释放 ⇒ B 通道不再被授予）
+      · **M2**（去掉 `m0_ar_ready` / `m1_ar_ready` 上的 `g0` / `g1` 反向 mask）⇒ **4 用例红**
+        （P1/P2 各两后端：`m1_ar_ready == 0` 实得 1 ⇒ 幻影握手）
+      ⇒ ⇒ **无无效变异**
+- [x] T1.5 登记两处：`input-port-required-registry.md`（`TcmAxiPortMux` / `rst_n` / 判别性用例
+      = `tests/test_tcm_axi_port_mux.cpp`）· `public-api-surface.md`（`axi4::TcmAxiPortMux`）
+      ⚠️ 顺带修**存量红**：`AxiLiteCrossbar`（`include/axi4/axi_lite_crossbar.h:84` 声明了 `rst_n`
+      却**未登记** ⇒ `verify_input_port_required_registry` 的 R2 在 **HEAD 上就是红的** ⇒
+      本批补一行登记（判别性用例 = `tests/test_axi_lite_crossbar.cpp`，实测该文件**实例化**该组件
+      且**驱动** `rst_n` ⇒ 非编造指针）⇒ 登记面恢复全绿
 
 ## 2. C2 —— 核装配（AC2）
 

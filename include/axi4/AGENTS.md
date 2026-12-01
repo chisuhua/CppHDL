@@ -11,6 +11,7 @@ include/axi4/
 ├── axi4_full.h              # AXI4 Full slave (5 channels, burst)
 ├── axi4_lite_slave.h        # Simplified Lite slave (4-register state machine)
 ├── tcm_axi_slave.h         # AXI4 Full slave wrapper over TCM（B 响应保持到 bready · 低有效 rst_n · ADR-084 D3）
+├── tcm_axi_port_mux.h      # 共享 AXI4 从口的 2:1 **单事务串行** mux（ADR-084 D1=B · grant 持到完成握手 · 双向 mask）
 ├── axi4_lite_matrix.h       # 2x2 AXI4-Lite crossbar (544 lines)
 ├── axi_interconnect_4x4.h   # 4x4 full AXI crossbar (1094 lines — most complex)
 ├── interconnect_common.h    # 互连层共用契约类型（地址窗口 + 默认映射 + 合法性校验）
@@ -33,6 +34,7 @@ include/axi4/
 | AXI4-Lite slave（4 寄存器状态机） | `axi4_lite_slave.h` |
 | 5-channel AXI4 slave | `axi4_full.h` |
 | TCM 的 AXI4 Full 从口包装（B 响应**保持到 `bready`** · 写方向单 outstanding **跨 B** · **低有效 `rst_n`**（ADR-084 §2.2 同窗口复位）） | `tcm_axi_slave.h` |
+| 共享 AXI4 从口的 **2:1 单事务串行 mux**（I-TCM 被 fetch 与 DMA 共用 · grant 从**首个有效握手持到完成握手**（读 = `r_last` 拍 · 写 = **B 握手**，**禁**用 `w_last`）· 未授予侧**双向 mask** · **每 burst 轮转** · **低有效 `rst_n`**（ADR-084 D1 = B / D2）） | `tcm_axi_port_mux.h` |
 | 2x2 crossbar（AXI4-Lite） | `axi4_lite_matrix.h` |
 | 4x4 crossbar (full) | `axi_interconnect_4x4.h` |
 | 互连层共用契约类型（地址窗口 / 默认映射 / 合法性校验） | `interconnect_common.h` |
