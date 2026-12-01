@@ -41,7 +41,7 @@ evidence: probe:scripts/verify_input_port_required_registry.sh
 | `AxiLitePwm` | `rst_n` | 永久复位 | `tests/test_axi_pwm_behavior.cpp` |
 | `AxiLiteI2c` | `rst_n` | 永久复位 | `tests/test_axi_i2c_behavior.cpp` |
 | `AxiLiteSpi` | `rst_n` | 永久复位 | `tests/test_axi_spi_behavior.cpp` |
-| `AxiDma` | `rst_n` | 永久复位 | —（**已知缺口**，见下） |
+| `AxiDma` | `rst_n` | 永久复位 | `tests/test_axi_dma.cpp` |
 | `AxiInterconnect4x4` | `rst_n` | 永久复位 | `tests/test_axi_interconnect_4x4.cpp` |
 | `AxiLiteMatrix2x2` | `rst_n` | 永久复位 | `tests/test_axi_lite_matrix_2x2.cpp` |
 | `AxiLiteTop` | `rst_n` | 永久复位 | `examples/axi4/tests/test_verif_axi4_lite.cpp` |
@@ -54,7 +54,7 @@ evidence: probe:scripts/verify_input_port_required_registry.sh
 
 | 组件 | 端口 | 现状 | 为什么不是笔误 |
 |---|---|---|---|
-| `AxiDma` | `rst_n` | **零行为覆盖**：`tests/test_axi_dma.cpp` 只有**构造 + 端口存在性**检查（`AxiDma<32,32,4,16> dma(nullptr,"dma");`）⇒ 该文件 **无 `Simulator` 实例**、**无任何 `rst_n` 驱动** | 这是 `grep` 实测（`Simulator` 命中 0 / `rst_n` 命中 0），**不是**「暂时没找到」。⇒ ⇒ 若将来补上行为用例，本行 MUST 改成真实指针（R3 会因「表已过时」而**转红**）|
+| — | — | **已关闭（2026-12-02）**：`AxiDma` 的 `rst_n` 缺口已由 change `rv32i-full-dma-boot-2026-12` 的 C1 批关闭 —— `tests/test_axi_dma.cpp` 重写为**行为判据**（`ch::ch_device` + `Simulator` + 逐拍驱动 `rst_n`，B7 用例专门判「复位后仍能完成事务」）⇒ 本行保留为**历史记录**，不再计入缺口 | 关闭判据 = 上表该行已改为真实指针（R3 双向核验通过）|
 
 ⚠️ **本表拒绝「编造指针」**：把 `tests/test_axi_dma.cpp` 写成 `AxiDma` 的判别性用例会让 R3 **假绿**
 （该文件确实提到组件名）⇒ ⇒ 那正是本表要治的病（`chlib` 的 `fwft_fifo` / `sequence` 同型）。

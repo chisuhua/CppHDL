@@ -15,8 +15,8 @@ BASELINE = c6964806  # C-B3 归档提交（本 change 的父）
 
 ## 1. C1 —— `AxiDma` 行为判据（AC1 · D12）
 
-- [ ] T1.1 先读实现、按 §3a 的推导写出**手推期望表**（每类判据的握手序列与寄存器终值），落 `design.md §3a` 的实测登记段
-- [ ] T1.2 重写 `tests/test_axi_dma.cpp`：**删除全部 11 条 `name()` 断言**（不是注释掉），改为行为判据
+- [x] T1.1 先读实现、按 §3a 的推导写出**手推期望表**（每类判据的握手序列与寄存器终值），落 `design.md §3a` 的实测登记段
+- [x] T1.2 重写 `tests/test_axi_dma.cpp`：**删除全部 11 条 `name()` 断言**（不是注释掉），改为行为判据
       · B1 单 burst：`araddr/arlen/arsize/arburst` 的值 + `awaddr/awlen/awsize/awburst` 的值（**手推**）
       · B2 多 burst：`LENGTH > MAX_BURST_BYTES` ⇒ burst 数、每 burst 的 `len`、`curr_raddr/curr_waddr` 步进
       · B3 尾 burst：`LENGTH` 非整数倍 ⇒ 尾 burst 的 `len` 与 `wlast/rlast`
@@ -25,11 +25,21 @@ BASELINE = c6964806  # C-B3 归档提交（本 change 的父）
       · B6 `reg_stop` ⇒ 事务终止（`status_busy == 0`）
       · B7 复位 + **同一实例第二次事务**（地址取 `reg_*` 的新值，不是上一条的）
       · B8 `status_busy/done/error` 与 `irq` 的相位与粘滞语义
-- [ ] T1.3 把判据暴露的缺陷修在 `include/axi4/peripherals/axi_dma.h`（逐条登记「实测 vs §3a 推导」）
-- [ ] T1.4 变异自证 ≥ 2 条（先确认编译 0 error → 跑判据 → 还原 → **重建** → 复绿）
+- [x] T1.3 把判据暴露的缺陷修在 `include/axi4/peripherals/axi_dma.h`（逐条登记「实测 vs §3a 推导」）
+- [x] T1.4 变异自证 ≥ 2 条（先确认编译 0 error → 跑判据 → 还原 → **重建** → 复绿）
       · M1「burst 切分恒等于总长度」⇒ B2/B3 必红 · M2「出错时仍推进 `curr_waddr` / 仍写目标」⇒ B4 必红
       · 无效变异如实登记
-- [ ] T1.5 `public-api-surface.md` / `input-port-required-registry.md` 若涉及（`AxiDma` 已有公开面）⇒ 同步
+      ⇒ **实测**：M1（`more_data` 恒 false）⇒ B2 红 · M2（`rd_err_now` 恒 false）⇒ B3 红 ·
+      M3（读地址取旧值 = 还原原始缺陷）⇒ B1/B2/B6/B8 红 ⇒ ⇒ **三条全部转红 · 无无效变异**；
+      还原后**重建** + 复跑 = 16/16 全绿
+      ⇒ **旧实现对照**（`git show HEAD:…` 换回旧头跑同一组判据）：**14/16 失败**
+      （仅 B5 `reg_stop` / B7 复位 通过）⇒ ⇒ 见 `design.md §3a′` 的逐条实测表
+      ⇒ ⇒ **结论：缺陷 6 条（不是推导的 4 条），采用 store-and-forward 重写**
+- [x] T1.5 登记同步：`input-port-required-registry.md` 的 `AxiDma.rst_n` **缺口行 → 真实指针**（R3 双向核验；
+      这正是该表预设的「补上行为用例 ⇒ 行 MUST 改」的触发）· `tests/CMakeLists.txt` 的
+      `add_catch_test` → `add_dual_backend_test`（`verilator_e2e` 标签 + RESOURCE_LOCK）·
+      根 `AGENTS.md` 三个锚点（`DUAL_BACKEND_PARITY_TOTAL` 71→72 · `_PAIRS` 324→332 ·
+      `VERILATOR_E2E_TOTAL` lib 84→85）；`public-api-surface.md` **无需改**（端口面 / 签名逐字不变）
 
 ## 2. C2 —— `AxiLiteCrossbar` 2×7（AC2 · AC7 · D10）
 
@@ -103,3 +113,4 @@ BASELINE = c6964806  # C-B3 归档提交（本 change 的父）
 - [ ] T7.3 文档：`AGENTS.md`（两处端口表 + `WHERE TO LOOK`）· `docs/CHANGELOG.md` · 两线 `AGENTS.md`
 - [ ] T7.4 验收报告 `.rddf/reviews/rv32i-full-dma-boot-2026-12-verify.md`（逐条 AC + 工具证据 + 遗留清扫）
 - [ ] T7.5 归档（`openspec archive` + `rddf archive-sync`）+ 回填母 improvement 的 ACs4-3 + roadmap C-B4
+

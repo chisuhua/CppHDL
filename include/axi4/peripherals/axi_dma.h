@@ -1,6 +1,27 @@
 /**
  * @file axi_dma.h
- * @brief AXI4 DMA Controller - Memory to Memory Transfer
+ * @brief AXI4 DMA 控制器 —— **单事务、store-and-forward** 的 memory→memory 搬运
+ *
+ * ## 契约（= capability `axi-dma-boot` 的「传输语义」段）
+ *
+ * 1. **地址就位**：`reg_start` 被接受那一拍，内部读 / 写地址取自**当拍**的
+ *    `reg_src_addr` / `reg_dst_addr` ⇒ 首个 burst 的 `araddr` 就是配置值（不是旧值）。
+ * 2. **burst 切分**：一次 burst 的字数 ≤ `MAX_BURST_LEN`，地址按**实际搬运字节数**累进。
+ * 3. **无幻影**：`arvalid` 只在读地址相、`awvalid` 只在写地址相、`wvalid` 只在写数据相。
+ * 4. **store-and-forward**：一个 burst 的读数据先落内部缓冲，**读完整再写**
+ *    ⇒ 读错误时整个 burst **不写目标**（契约要求「出错数据 MUST NOT 写进目标」）。
+ *    ⇒ 缓冲深度 = `MAX_BURST_LEN` 字（= 一个 burst 的上界）⇒ 有界、无流控依赖。
+ * 5. **完成回空闲**：完成 / 出错 / `reg_stop` 后 FSM 回 `IDLE`（不是停在等响应的态）。
+ * 6. **状态语义**：`status_busy` = 事务进行中；`status_done` / `status_error` 为**粘滞位**
+ *    （下一次 `reg_start` 清零）；`irq` = `done | error`（电平，随 `reg_start` 清除）。
+ * 7. **复位**：`rst_n` 低有效，时钟沿生效；FSM 与全部内部寄存器回复位值。
+ *
+ * ⚠️ **为什么是 store-and-forward 而不是逐拍流水**：逐拍流水在「一个 burst 中途读错误」时
+ *   已经发出了 `AW`（burst 长度已声明）⇒ 只能要么写脏数据、要么让从设备等不到的 W
+ *   ⇒ 两者都破坏契约。先收完整 burst 再写 ⇒ 出错时**根本没有发起写**。
+ *
+ * ⚠️ 硬件值 MUST NOT 参与 C++ 控制流（根 `AGENTS.md` 的最高频缺陷族）：本文件全部用
+ *   `select(...)` / `&` / `|` / `!`，无 `if` / `?:`。
  */
 
 #pragma once
@@ -13,12 +34,22 @@ namespace axi4 {
 
 using namespace ch::core;
 
-template <unsigned ADDR_WIDTH = 32, unsigned DATA_WIDTH = 32, unsigned ID_WIDTH = 4, unsigned MAX_BURST_LEN = 16>
+template <unsigned ADDR_WIDTH = 32, unsigned DATA_WIDTH = 32, unsigned ID_WIDTH = 4,
+          unsigned MAX_BURST_LEN = 16>
 class AxiDma : public ch::Component {
-public:
+  public:
     static constexpr unsigned NUM_BYTES = DATA_WIDTH / 8;
     static constexpr unsigned MAX_BURST_BYTES = NUM_BYTES * MAX_BURST_LEN;
-    
+    /// 地址低位宽度（`NUM_BYTES` = 2^N ⇒ N）
+    static constexpr unsigned ADDR_LSB =
+        (NUM_BYTES == 1) ? 0 : (NUM_BYTES == 2 ? 1 : (NUM_BYTES == 4 ? 2 : (NUM_BYTES == 8 ? 3 : 4)));
+    /// burst 内节拍索引的位宽（容纳 `0..MAX_BURST_LEN-1`）
+    static constexpr unsigned BUF_AW =
+        (MAX_BURST_LEN <= 1) ? 1
+                             : ((MAX_BURST_LEN <= 2) ? 1
+                                                     : ((MAX_BURST_LEN <= 4) ? 2
+                                                                             : ((MAX_BURST_LEN <= 8) ? 3 : 4)));
+
     __io(
         ch_out<ch_uint<ADDR_WIDTH>> araddr; ch_out<ch_uint<ID_WIDTH>> arid;
         ch_out<ch_uint<4>> arlen; ch_out<ch_uint<3>> arsize; ch_out<ch_uint<2>> arburst;
@@ -38,17 +69,16 @@ public:
         ch_in<ch_uint<32>> reg_length;
         ch_out<ch_bool> status_busy; ch_out<ch_bool> status_done;
         ch_out<ch_bool> status_error; ch_out<ch_bool> irq;
-        // 复位 (低电平有效，在时钟沿生效)。注意：AxiDma 是 AXI4 **master**，
-        // 复位对象是 master 自身的 FSM 状态（不是 AXI4-Lite slave 的寄存器值），
-        // 语义与 slave 的 rst_n 契约不同 —— 见 spec
-        // "AXI4 master peripheral MUST 有独立于 slave 的复位契约"。
+        // 复位（低电平有效，在时钟沿生效）：复位对象是 master 自身的 FSM 状态
         ch_in<ch_bool> rst_n;
     )
-    
-    AxiDma(ch::Component* parent = nullptr, const std::string& name = "axi_dma") : ch::Component(parent, name) {}
+
+    AxiDma(ch::Component* parent = nullptr, const std::string& name = "axi_dma")
+        : ch::Component(parent, name) {}
     void create_ports() override { new (io_storage_) io_type; }
-    
+
     void describe() override {
+        // ---- FSM（7 态 · 3 bit）----
         ch_reg<ch_uint<3>> state(0_d);
         auto is_idle = (state == ch_uint<3>(0_d));
         auto is_rd_addr = (state == ch_uint<3>(1_d));
@@ -57,124 +87,132 @@ public:
         auto is_wr_data = (state == ch_uint<3>(4_d));
         auto is_wr_resp = (state == ch_uint<3>(5_d));
         auto is_done_st = (state == ch_uint<3>(6_d));
-        
-        ch_reg<ch_uint<ADDR_WIDTH>> src_addr(0_d), dst_addr(0_d), curr_raddr(0_d), curr_waddr(0_d);
-        ch_reg<ch_uint<32>> length_reg(0_d), bytes_rem(0_d);
-        ch_reg<ch_uint<4>> beat_cnt(0_d);
-        ch_reg<ch_uint<DATA_WIDTH>> rdata_buf(0_d);
-        ch_reg<ch_bool> data_vld(ch_bool(false)), err_flag(ch_bool(false)), irq_en(ch_bool(false));
+
+        // ---- 状态寄存器 ----
+        ch_reg<ch_uint<ADDR_WIDTH>> curr_raddr(0_d), curr_waddr(0_d);
+        ch_reg<ch_uint<32>> bytes_rem(0_d);
+        ch_reg<ch_uint<BUF_AW>> beat_idx(0_d);
+        ch_reg<ch_bool> err_flag(ch_bool(false)), done_flag(ch_bool(false));
         ch_reg<ch_uint<ID_WIDTH>> id_reg(0_d);
-        
-        // Split into individual declarations because C++20 requires all
-        // variables in a single `auto` declarator to deduce to the same
-        // type, but these io() ports are a mix of ch_in<T> and ch_out<T>.
-        auto ar_rdy = io().arready;
-        auto r_vld = io().rvalid;
-        auto r_rdy_sig = io().rready;
-        auto aw_rdy = io().awready;
-        auto w_vld = io().wvalid;
-        auto w_rdy = io().wready;
-        auto b_vld = io().bvalid;
-        auto b_rdy = io().bready;
-        auto rlast = io().rlast;
-        auto rresp = io().rresp;
-        auto bresp = io().bresp;
-        
-        auto start = select(io().reg_start, select(is_idle, select(err_flag, ch_bool(false), ch_bool(true)), ch_bool(false)), ch_bool(false));
-        auto stop = select(io().reg_stop, select(is_idle, ch_bool(false), select(is_done_st, ch_bool(false), ch_bool(true))), ch_bool(false));
-        
-        auto addr_lsb = ch_uint<32>(NUM_BYTES > 8 ? 4 : (NUM_BYTES > 4 ? 3 : (NUM_BYTES > 2 ? 2 : (NUM_BYTES > 1 ? 1 : 0))));
-        auto beats = (bytes_rem + ch_uint<32>(NUM_BYTES - 1)) >> addr_lsb;
-        auto burst_len = select(beats > ch_uint<32>(MAX_BURST_LEN), ch_uint<4>(MAX_BURST_LEN - 1_d),
+
+        // ---- 一个 burst 的暂存（store-and-forward）----
+        ch_mem<ch_uint<DATA_WIDTH>, MAX_BURST_LEN> buf("dma_burst_buf");
+
+        // ---- burst 参数（派生自剩余字节数）----
+        auto beats = (bytes_rem + ch_uint<32>(NUM_BYTES - 1)) >> ch_uint<32>(ADDR_LSB);
+        auto burst_len = select(beats > ch_uint<32>(MAX_BURST_LEN),
+                                ch_uint<4>(MAX_BURST_LEN - 1),
                                 ch_uint<4>((beats - ch_uint<32>(1_d)) & ch_uint<32>(15_d)));
         auto bytes_in_burst = (burst_len + ch_uint<4>(1_d)) * ch_uint<32>(NUM_BYTES);
-        auto addr_inc = ch_uint<ADDR_WIDTH>(MAX_BURST_BYTES);
-        
-        // Handshake signals
-        auto ar_hs = select(is_rd_addr, ar_rdy, ch_bool(false));
-        auto r_hs = select(is_rd_data, select(r_vld, r_rdy_sig, ch_bool(false)), ch_bool(false));
-        auto aw_hs = select(is_wr_addr, aw_rdy, ch_bool(false));
-        auto w_hs = select(is_wr_data, select(w_vld, w_rdy, ch_bool(false)), ch_bool(false));
-        auto b_hs = select(is_wr_resp, select(b_vld, b_rdy, ch_bool(false)), ch_bool(false));
-        
-        // ---------------- 复位契约 ----------------
-        // 全部 13 个 ch_reg 都有显式复位值（不复用 init 占位）。
-        // 复位语义：FSM 回 idle、地址/长度/计数器归零、标志位清除。
-        src_addr->next = select(!io().rst_n, ch_uint<ADDR_WIDTH>(0_d),
-                                select(start, io().reg_src_addr, select(ar_hs, curr_raddr + addr_inc, src_addr)));
-        dst_addr->next = select(!io().rst_n, ch_uint<ADDR_WIDTH>(0_d),
-                                select(start, io().reg_dst_addr, select(aw_hs, curr_waddr + addr_inc, dst_addr)));
-        length_reg->next = select(!io().rst_n, ch_uint<32>(0_d),
-                                  select(start, io().reg_length, select(b_hs, bytes_rem, length_reg)));
-        curr_raddr->next = select(!io().rst_n, ch_uint<ADDR_WIDTH>(0_d),
-                                  select(start, src_addr, select(ar_hs, curr_raddr + addr_inc, curr_raddr)));
-        curr_waddr->next = select(!io().rst_n, ch_uint<ADDR_WIDTH>(0_d),
-                                  select(start, dst_addr, select(aw_hs, curr_waddr + addr_inc, curr_waddr)));
-        bytes_rem->next = select(!io().rst_n, ch_uint<32>(0_d),
-                                 select(start, io().reg_length, select(b_hs, select(stop, ch_uint<32>(0_d), bytes_rem - bytes_in_burst), select(stop, ch_uint<32>(0_d), bytes_rem))));
-
-        auto wlast = (beat_cnt == burst_len);
-        beat_cnt->next = select(!io().rst_n, ch_uint<4>(0_d),
-                                select(start | is_done_st, ch_uint<4>(0_d),
-                                       select(r_hs, select(rlast, ch_uint<4>(0_d), beat_cnt + ch_uint<4>(1_d)),
-                                       select(w_hs, select(wlast, ch_uint<4>(0_d), beat_cnt + ch_uint<4>(1_d)), beat_cnt))));
-
-        rdata_buf->next = select(!io().rst_n, ch_uint<DATA_WIDTH>(0_d),
-                                 select(r_hs, io().rdata, rdata_buf));
-        data_vld->next = select(!io().rst_n, ch_bool(false),
-                                select(r_hs, ch_bool(true), select(w_hs, ch_bool(false), data_vld)));
-        // ID increments only at transaction start (reg_start), stays same for all beats/bursts in same transaction
-        id_reg->next = select(!io().rst_n, ch_uint<ID_WIDTH>(0_d),
-                              select(start, id_reg + ch_uint<ID_WIDTH>(1_d), id_reg));
-
-        auto rd_err = select(is_rd_data, select(r_vld, rresp != ch_uint<2>(0_d), ch_bool(false)), ch_bool(false));
-        auto wr_err = select(is_wr_resp, select(b_vld, bresp != ch_uint<2>(0_d), ch_bool(false)), ch_bool(false));
-        err_flag->next = select(!io().rst_n, ch_bool(false),
-                                select(start, ch_bool(false), select(rd_err | wr_err | stop, ch_bool(true), err_flag)));
-        
-        auto rd_complete = select(is_rd_data, select(r_vld, select(r_rdy_sig, rlast, ch_bool(false)), ch_bool(false)), ch_bool(false));
-        auto wr_complete = select(is_wr_data, select(w_vld, select(w_rdy, wlast, ch_bool(false)), ch_bool(false)), ch_bool(false));
         auto more_data = bytes_rem > bytes_in_burst;
-        
-        auto next_state = select(is_idle, select(start, ch_uint<3>(1_d), ch_uint<3>(0_d)),
-                                select(is_rd_addr, select(ar_rdy, ch_uint<3>(2_d), ch_uint<3>(1_d)),
-                                select(is_rd_data, select(rd_complete, select(err_flag, ch_uint<3>(6_d), ch_uint<3>(3_d)), ch_uint<3>(2_d)),
-                                select(is_wr_addr, select(aw_rdy, ch_uint<3>(4_d), ch_uint<3>(3_d)),
-                                select(is_wr_data, select(wr_complete, ch_uint<3>(5_d), ch_uint<3>(4_d)),
-                                select(is_wr_resp, select(b_hs, select(more_data, ch_uint<3>(1_d), ch_uint<3>(6_d)), ch_uint<3>(5_d)), ch_uint<3>(5_d)))))));
+
+        // ---- 握手 ----
+        // ⚠️ `reg_start` 在 **`DONE` 态也接受**：`DONE` 只停 1 拍，若上位机在看到
+        //    `status_done` 的同一拍发出 start（MMIO 写时序重合）⇒ 否则会被**静默丢弃**。
+        auto start_req = io().reg_start & (is_idle | is_done_st) & (io().reg_length != ch_uint<32>(0_d));
+        auto stop_req = io().reg_stop & !is_idle & !is_done_st;
+        auto ar_hs = is_rd_addr & io().arready;
+        auto r_hs = is_rd_data & io().rvalid;   // rready == is_rd_data
+        auto aw_hs = is_wr_addr & io().awready;
+        auto w_hs = is_wr_data & io().wvalid & io().wready;
+        auto b_hs = is_wr_resp & io().bvalid;   // bready == is_wr_resp
+
+        auto rd_complete = r_hs & io().rlast;
+        auto wr_complete = w_hs & io().wlast;
+        auto rd_err_now = r_hs & (io().rresp != ch_uint<2>(0_d));
+        auto wr_err_now = b_hs & (io().bresp != ch_uint<2>(0_d));
+
+        auto err_next = select(!io().rst_n, ch_bool(false),
+                                select(start_req, ch_bool(false),
+                                       select(rd_err_now | wr_err_now | stop_req,
+                                              ch_bool(true), err_flag)));
+
+        // ---- 次态 ----
+        auto next_state =
+            select(is_idle, select(start_req, ch_uint<3>(1_d), ch_uint<3>(0_d)),
+            select(is_rd_addr, select(ar_hs, ch_uint<3>(2_d), ch_uint<3>(1_d)),
+            select(is_rd_data,
+                   select(rd_complete,
+                          select(err_next, ch_uint<3>(6_d), ch_uint<3>(3_d)),
+                          ch_uint<3>(2_d)),
+            select(is_wr_addr, select(aw_hs, ch_uint<3>(4_d), ch_uint<3>(3_d)),
+            select(is_wr_data, select(wr_complete, ch_uint<3>(5_d), ch_uint<3>(4_d)),
+            select(is_wr_resp,
+                   select(b_hs,
+                          select(err_next | !more_data, ch_uint<3>(6_d), ch_uint<3>(1_d)),
+                          ch_uint<3>(5_d)),
+                   /* is_done_st */ select(start_req, ch_uint<3>(1_d), ch_uint<3>(0_d))))))));
+
+        auto entering_done = (next_state == ch_uint<3>(6_d));
+
+        // ---- 复位 / 迁移 ----
+        auto addr_inc = ch_uint<ADDR_WIDTH>(MAX_BURST_BYTES);
+        curr_raddr->next = select(!io().rst_n, ch_uint<ADDR_WIDTH>(0_d),
+                                   select(start_req, io().reg_src_addr,
+                                          select(ar_hs, curr_raddr + addr_inc, curr_raddr)));
+        curr_waddr->next = select(!io().rst_n, ch_uint<ADDR_WIDTH>(0_d),
+                                   select(start_req, io().reg_dst_addr,
+                                          select(aw_hs, curr_waddr + addr_inc, curr_waddr)));
+        bytes_rem->next = select(!io().rst_n, ch_uint<32>(0_d),
+                                  select(start_req, io().reg_length,
+                                         select(b_hs, bytes_rem - bytes_in_burst, bytes_rem)));
+        beat_idx->next =
+            select(!io().rst_n, ch_uint<BUF_AW>(0_d),
+            select(start_req | is_done_st, ch_uint<BUF_AW>(0_d),
+            select(r_hs, select(rd_complete, ch_uint<BUF_AW>(0_d), beat_idx + ch_uint<BUF_AW>(1_d)),
+            select(w_hs, select(wr_complete, ch_uint<BUF_AW>(0_d), beat_idx + ch_uint<BUF_AW>(1_d)),
+                   beat_idx))));
+        err_flag->next = err_next;
+        done_flag->next = select(!io().rst_n, ch_bool(false),
+                                  select(start_req, ch_bool(false),
+                                         select(entering_done & !err_next, ch_bool(true), done_flag)));
+        id_reg->next = select(!io().rst_n, ch_uint<ID_WIDTH>(0_d),
+                               select(start_req, id_reg + ch_uint<ID_WIDTH>(1_d), id_reg));
         state->next = select(!io().rst_n, ch_uint<3>(0_d),
-                             select(stop & !is_done_st, ch_uint<3>(6_d), next_state));
-        
-        auto aligned_raddr = curr_raddr & ~(ch_uint<ADDR_WIDTH>(NUM_BYTES - 1));
-        auto aligned_waddr = curr_waddr & ~(ch_uint<ADDR_WIDTH>(NUM_BYTES - 1));
-        
+                              select(stop_req, ch_uint<3>(6_d), next_state));
+
+        // ---- burst 缓冲：读相写入 · 写相组合读出 ----
+        buf.write(beat_idx, io().rdata, r_hs);
+        auto buf_rd = buf.aread(beat_idx);
+
+        // ---- AXI 读通道 ----
+        auto aligned_raddr = curr_raddr & ~ch_uint<ADDR_WIDTH>(NUM_BYTES - 1);
+        auto aligned_waddr = curr_waddr & ~ch_uint<ADDR_WIDTH>(NUM_BYTES - 1);
         io().araddr = select(is_rd_addr, aligned_raddr, ch_uint<ADDR_WIDTH>(0_d));
-        io().arid = id_reg; io().arlen = burst_len; io().arsize = addr_lsb;
-        io().arburst = ch_uint<2>(1_d); io().arlock = ch_bool(false);
-        io().arcache = ch_uint<4>(3_d); io().arprot = ch_uint<2>(0_d);
-        io().arvalid = select(is_rd_addr, ch_bool(true), select(is_rd_data, select(rlast, ch_bool(false), ch_bool(true)), ch_bool(false)));
-        io().rready = select(is_rd_data, select(err_flag, ch_bool(false), ch_bool(true)), ch_bool(false));
-        
+        io().arid = id_reg;
+        io().arlen = burst_len;
+        io().arsize = ch_uint<3>(ADDR_LSB);
+        io().arburst = ch_uint<2>(1_d);   // INCR
+        io().arlock = ch_bool(false);
+        io().arcache = ch_uint<4>(3_d);
+        io().arprot = ch_uint<2>(0_d);
+        io().arvalid = is_rd_addr;
+        io().rready = is_rd_data;
+
+        // ---- AXI 写通道 ----
         io().awaddr = select(is_wr_addr, aligned_waddr, ch_uint<ADDR_WIDTH>(0_d));
-        io().awid = id_reg; io().awlen = burst_len; io().awsize = addr_lsb;
-        io().awburst = ch_uint<2>(1_d); io().awlock = ch_bool(false);
-        io().awcache = ch_uint<4>(3_d); io().awprot = ch_uint<2>(0_d);
-        io().awvalid = select(is_wr_addr, ch_bool(true), select(is_wr_data, select(wlast, ch_bool(false), ch_bool(true)), ch_bool(false)));
-        
-        io().wdata = rdata_buf; io().wid = id_reg;
-        io().wstrb = (ch_uint<NUM_BYTES>(1_d) << NUM_BYTES) - ch_uint<NUM_BYTES>(1_d);
-        io().wlast = wlast;
-        io().wvalid = select(is_wr_data, data_vld, ch_bool(false));
+        io().awid = id_reg;
+        io().awlen = burst_len;
+        io().awsize = ch_uint<3>(ADDR_LSB);
+        io().awburst = ch_uint<2>(1_d);
+        io().awlock = ch_bool(false);
+        io().awcache = ch_uint<4>(3_d);
+        io().awprot = ch_uint<2>(0_d);
+        io().awvalid = is_wr_addr;
+
+        io().wdata = buf_rd;
+        io().wid = id_reg;
+        io().wstrb = ch_uint<NUM_BYTES>((1ull << NUM_BYTES) - 1ull);
+        io().wlast = (beat_idx == bits<BUF_AW - 1, 0>(burst_len));
+        io().wvalid = is_wr_data;
         io().bready = is_wr_resp;
-        
-        auto busy = select(is_idle, ch_bool(false), select(is_done_st, ch_bool(false), ch_bool(true)));
-        auto done = select(is_done_st, select(err_flag, ch_bool(false), ch_bool(true)), ch_bool(false));
-        io().status_busy = busy; io().status_done = done; io().status_error = err_flag;
-        
-        irq_en->next = select(!io().rst_n, ch_bool(false),
-                              select(start, ch_bool(true), select(done | err_flag, ch_bool(false), irq_en)));
-        io().irq = select(done | err_flag, irq_en, ch_bool(false));
+
+        // ---- 状态 / 中断 ----
+        io().status_busy = !(is_idle | is_done_st);
+        io().status_done = done_flag;
+        io().status_error = err_flag;
+        io().irq = done_flag | err_flag;
     }
 };
 
-} // namespace axi4
+}  // namespace axi4

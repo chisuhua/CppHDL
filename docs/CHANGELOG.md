@@ -1,3 +1,28 @@
+## 2026-12-02 — `AxiDma` 的**行为判据**（D12）+ 实现按契约重写（store-and-forward）
+
+change `rv32i-full-dma-boot-2026-12` 的 **C1 批**（ADR-078 **D12** / **R4**：行为测试先行）。
+
+- `tests/test_axi_dma.cpp`：**11 条 `name()` 断言全部删除**，重写为 **8 组行为判据**
+  （单 burst 握手与数据 / 多 burst 切分与地址步进 / 读错误不写目标 / 写错误 /
+  `reg_stop` / 第二次事务用新地址 / 复位后仍能完成 / `status` 与 `irq` 相位）⇒ 双后端
+  （`verilator_e2e`）· **16 个 TEST_CASE / 196 断言**。
+- `include/axi4/peripherals/axi_dma.h`：按 capability `axi-dma-boot` 的传输语义**重写**
+  （端口面与 `reg_*` / `status_*` / `irq` 语义不变）：
+  · **store-and-forward**：一个 burst 先落内部缓冲（深度 = `MAX_BURST_LEN` 字）再写
+    ⇒ 读错误时**整个 burst 不写目标**（旧实现「先读后写同拍流」无法同时满足
+    「多拍 burst 正确」与「出错不写目标」）· 旧实现只缓存**最后一拍** ⇒ 多拍 burst 的
+    W 数据全错
+  · 地址在 `start` 拍**就位**（旧实现取寄存器旧值 ⇒ 首次事务地址恒 0）
+  · `arvalid` / `awvalid` 只在各自地址相位（消除「地址被驱成 0 仍 valid」的幻影请求）
+  · 完成回 `IDLE`（旧实现完成态落回 `WR_RESP` ⇒ 之后永远起不来）；`status_done` /
+    `status_error` 粘滞到下一次 `reg_start`；`reg_start` 在 `DONE` 态也接受
+  · 删除无用寄存器（`src_addr` / `dst_addr` / `length_reg` / `irq_en`）
+- 实测对照：把新判据跑在**旧实现**上 ⇒ **14/16 失败**（只有 `reg_stop` 与复位两条通过）
+  ⇒ ⇒ 缺陷 **6 条**（推导只列了 4 条）⇒ 逐条记录在 change 的 `design.md §3a′`。
+- 登记：`input-port-required-registry.md` 的 `AxiDma.rst_n` **缺口行 → 真实指针**
+  （该表预设的触发条件）· 根 `AGENTS.md` 三个锚点（parity 71→72 · pairs 324→332 ·
+  `verilator_e2e` lib 84→85）。
+
 ## 2026-12-01 — full 线核装配 + 两级顶层 + RTL 产物面（b2）
 
 change `rv32i-full-soc-assembly-2026-12`（ADR-084 D1/D2 · ADR-078 · ADR-077 D1 两级顶层）。

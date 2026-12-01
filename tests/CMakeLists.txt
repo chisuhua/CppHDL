@@ -1016,7 +1016,12 @@ set_tests_properties(downstream_consumer PROPERTIES LABELS "base" TIMEOUT 300)
 add_catch_test(test_fragment test_fragment.cpp)
 
 # AXI 测试
-add_catch_test(test_axi_dma test_axi_dma.cpp)
+# 双后端：`AxiDma` 的 FSM / burst 切分 / 错误路径在 Verilog codegen 路径上单独验证
+# （change `rv32i-full-dma-boot-2026-12` C1 批把本文件从「只查 name()」重写为行为判据）。
+add_dual_backend_test(test_axi_dma
+    SOURCES test_axi_dma.cpp
+    TIMEOUT 300
+)
 # 字节道（WSTRB）写语义 —— axi4-peripheral-deferred-2026-10 D1
 # 双后端：窄寄存器截断（ch_uint<8>/<16>）在 Verilog codegen 路径上与
 # interpreter 不同，必须跑 verilator 半边。
