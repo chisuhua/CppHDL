@@ -88,8 +88,15 @@ BASELINE = d77c560db882fb5cc9c9b46687084390d856efea     # change 起点的父（
       ⚠️ §7.1 的「MUST 用 `ch_reg` 驱动 `addr`」约束的是 **AC-5 的 I-L1 级**（0 拍/1 拍
       读口不可判别 ⇒ 直驱恒绿）；AC-4 的判据全是**寄存器状态**（pc/valid/instruction）
       ⇒ 直驱不构成恒绿 ⇒ 判别力自证 = 本批**抓到排空装载缺陷** + 两处手推错误。AC-5 按 §7.1 执行。
-- [ ] T3.1 A5-1..A5-7（§7.3）· 含 **S6 回归**（跨 line 边界不假命中）
-- [ ] T3.2 场景显式声明「无并发写」
+- [x] T3.1 A5-1..A5-7 全部落地（`tests/test_full_fetch_golden.cpp` · **5 个 dual pair / 10 用例 / 98 断言**）：
+      A5-1 两次不同 line 的 miss **同为 7 拍**（`fill_done_r` 已删）· A5-2 `ar_ready` 延迟 3 拍保持
+      · A5-3 三次 line 的 `ar_addr` 序列 · A5-4 冷 miss 不假命中（S6 回归）· A5-5 同 line 4 lane
+      · A5-6 F/F+1 相位（`data` = `ready` + 1）· A5-7 换 line 后无 phantom `ready`
+      ⚠️ 调试期如实登记三处**测试自身**的错误（非实现缺陷）：① 首拍就拉 `req` ⇒ AR 在旧地址上断言；
+      ② 在 `tick()` 前读端口 ⇒ AR 握手被从端模型漏看（须 `set → eval() → 读 → tick`）；
+      ③ 一次 miss 是 **7** 拍（1 装载 + 1 判定 + 1 握手 + 4 beat），不是 5 拍
+- [x] T3.2 文件头与用例注释显式声明「无并发写」（只连 ICache · 从端是测试自己的**只读**内存模型）；
+      `addr` 由 wrapper 里的 `ch_reg` 驱动（§7.1）
 
 ## 5. T4 —— 护栏（C4 批）
 

@@ -1359,6 +1359,12 @@ add_dual_backend_test(test_full_fetch_backpressure
 target_include_directories(test_full_fetch_backpressure PRIVATE
     ${PROJECT_SOURCE_DIR}/include/cpu/pipeline
 )
+# AC-5（逐拍 golden · design.md §7.3 的 A5-1..A5-7）⇒ **dual 后端**：
+# `addr` 由 wrapper 里的 `ch_reg` 驱动（§7.1 的可观测性前提）。
+add_dual_backend_test(test_full_fetch_golden
+    SOURCES test_full_fetch_golden.cpp
+    TIMEOUT 420
+)
 # test_simplified_creation 已删除 — easy_nodes.h 不再存在
 add_catch_test(test_trace test_trace.cpp)
 add_catch_test(test_user_tracking test_user_tracking.cpp)
