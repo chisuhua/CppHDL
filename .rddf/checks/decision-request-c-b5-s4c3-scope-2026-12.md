@@ -159,3 +159,24 @@ DRAM 若也在 `0x8xxx_xxxx` 就会**同窗口** ⇒ ⇒ 必须像 `FullSocCross
 | **a4** | **收口批**：全量 ctest + mini 零回归四条 + 验收报告 + 归档 + 回填 | — |
 
 ⇒ ⇒ **a 批不含**：L2 · DRAM 模型 · MMIO 改挂 full（= b 批）。
+
+## 6. C-B5a 收口状态（2026-12-03 · ✅ 已归档）
+
+- **归档**：change `rv32i-full-interconnect-2026-12` → `openspec/changes/archive/
+  2026-12-03-rv32i-full-interconnect-2026-12/`（4 批 a1–a4 · 验收 **1/3 轮 PASS** · critic 2 轮
+  ⇒ 第 2 轮 APPROVE）
+- **用户裁决①②③④⑤ 全部落地**：核纯化（I/D-TCM 外移到 SoC 级 · 核端口面 **69 → 117** ·
+  `prog_*` 归 SoC 根 · 根端口面仍 **9**）· SoC 级 `AxiInterconnect4x4` + 窗口表
+  `FullSocInterconnectMap`（下标 == 从口下标 · MMIO 不进表 ⇒ **DECERR**）· DMA 数据面经互连
+  （目标仍是 I-TCM）· mini 线零回归（八条全绿）· MMIO 继续挂 Lite 互联
+- **本次新增的两条待拾取项**（本文件此前只点名了 ADR-077 D1 的 addendum ⇒ ⇒ 现补齐）：
+  ① ⚠️ **待 architect**：ADR-078 **D11** 的 dated addendum（「DMA 数据面**不经** full 互连」须限定为
+  S4c-2 批内 · **决策面不变** = 目标仍是 I-TCM ⇒ ⇒ **builder 不单方面改 ADR**）——
+  与 §4.2 的「ADR-077 D1 的 dated addendum」并列，**两条都待 architect**
+  ② ⚠️ **已知判据缺口**：**互连路由在 Verilog 侧是否等价 = 目前无判据**（U1–U6 只在解释器 +
+  test-only 探针 · full 线 `VERILATOR_E2E_TOTAL=0` / dual parity = 0 ⇒ 产物级只覆盖 store/writeback
+  事件，**不覆盖**「哪一路被选中」）⇒ ⇒ 归 **b 批**（互连必然进产品面）或独立 parity 扩展
+- **b 批残余**：**C-B5b = L2 + DRAM**（互连已就位 · s2/s3 预留 tie 0 · 用户裁决 = L2 write-through
+  + DRAM 可编程数组 · 未建 change）
+- **母 improvement 已回填**：`.rddf/improvements/rv32i-soc-platform-2026-11.md` 的 `残余` 段
+  （五项）与 `进度` 段已同步；roadmap `.rddf/roadmap/soc-bus-changes-2026-11.md` 的 C-B5 行 + §3.7 已更新

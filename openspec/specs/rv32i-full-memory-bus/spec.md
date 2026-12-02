@@ -1,7 +1,14 @@
 # rv32i-full-memory-bus Specification
 
 ## Purpose
-TBD - created by archiving change rv32i-full-interconnect-2026-12. Update Purpose after archive.
+
+规定 **full 线核复合体的对外内存总线面契约**：核 MUST 把访存路径暴露为**两组 AXI4-full 主口**
+（D 侧 **22** 根 · 无 ID 无 B 通道；I 侧 **29** 根 · 含 ID），且核 MUST **不再持有任何 TCM**
+（I-TCM / D-TCM 归 SoC 级）⇒ ⇒ 换内存 MUST 只改 **SoC 侧装配**，不改核内部。
+
+本 capability 只约束**核与内存总线之间的边界**（端口集合与方向 / ID 面的有无 / 换内存后行为
+**逐字不变**），不规定 SoC 侧窗口表的数值（那由库层地址表 `rv32i_mem_map.h` 派生），
+也不规定从设备的实现（那由各从设备自己的 capability 规定）。
 
 ## Requirements
 
