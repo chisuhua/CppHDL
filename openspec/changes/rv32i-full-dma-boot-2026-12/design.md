@@ -224,6 +224,35 @@ module`）② 改 `ch_layer<T, Args…>` + 构造实参亦不行（该层 `descr
 ⚠️ 原计划的 **M7**（`FullSocCrossbarMap` 的 `kDma` target 写回 `kErr`）**挪到 C6**：
 它要靠「一级固件经 MMIO 配置 DMA」才会被观测到，而本批还没有该用例（无判据 ⇒ 无效变异）。
 
+### 3i. C6 端到端判据的形态（**已落地** · 2026-12-02）
+
+**固件（两级 · 手推）**：
+
+```
+一级（I-TCM word 0 起 · `prog_*` 装载 · **13 条**）：
+  lui x5,0x80106 · addi x6,0 · sw x6,8(x5)      # SRC  = 0
+  addi x7,0,0x100 · sw x7,12(x5)                # DST  = 0x100
+  addi x8,0,16    · sw x8,16(x5)                # LEN  = 16 字节
+  addi x9,0,1     · sw x9,0(x5)                 # CTRL.start
+  loop: lw x10,4(x5) · andi x11,x10,2 · beq x11,x0,loop
+  jal x0,0x100
+二级（源记忆体 word 0..3 ⇒ DMA 搬进 I-TCM 0x100..0x10F）：
+  sw x9,0x100(x0)   # 唯一的二级 store 事件
+  jal x0,0          # 自环 ⇒ 计数稳定
+  nop · nop
+```
+
+**判据（11 断言）**：`store_count == **5**`（一级 4 + 二级 1 · 与轮询拍数无关）·
+`writeback_count >= 7`（下界 · 理由见 `tasks.md §6 T6.2`）· 装载期两计数为 0 ·
+单调不减 · 尾段不再增长 · `line_id == 2`。
+
+**为什么 `store_count` 是承重的**：一级的 4 条 `sw` 打的是 **MMIO** ⇒ 同样计入 store 事件
+（C4 的 `test_full_mmio` 同口径）⇒ ⇒ 5 这个数**同时**证明「MMIO 写成功」「DMA 搬成」
+「跳转发生」「二级真的执行」；`4` 或 `6` 都必红。
+
+**I-L1 无 invalidate 的边界**：二级镜像放在 **0x100**（一级执行期间**从未**取过的 line）
+⇒ 不出现「缓存里是旧镜像」；若二级要覆盖**已缓存**区域 ⇒ 需要 I-cache 失效（**本 change 不做**）。
+
 ## 4. 风险 / 缓解
 
 | 风险 | 缓解 |
@@ -270,3 +299,8 @@ C-B3 在这一面已经查过一处缺陷（`!ready_d1`）。
   **把真正的 `lw` 吃掉**（`ar_count = 0`）⇒ 说明 ID/IF 相位比 ① 复杂，需单独波形分析
   ⇒ ⇒ 判据写 `ar_count >= 1` + 地址正确 + 用例内注明原因（**不假绿**），详见 `tasks.md §9 ②`。
 - ⚠️ **只改 full 线 fork**：共享 `pipeline/rv32i_pipeline.h` **零 diff**（mini 未受影响 —— 它没有该现象）。
+
+⚠️ **2026-12-02（C6 批）该修法已被取代**：`mem_stall_d1` 门控会在「反压开始时指令**已站在 EX**」
+的形态下**丢掉**那条指令（实测 `addi x8,16` 丢失 ⇒ 后继 store 的 `wdata=0`）。
+⇒ 改用「**已发射**」互锁 `exmem_issued`（`freeze` 恢复与共享件逐字相同）⇒ ⇒ 不重发射、不丢指令。
+根因与修法见 `tasks.md §11 ②`。

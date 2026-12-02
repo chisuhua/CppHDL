@@ -87,6 +87,17 @@
 地址在握手时**锁存** · `bvalid` / `rvalid` **保持到** `bready` / `rready` · `rst_n` 低有效且
 全部状态寄存器带复位 pattern · 未映射地址回 **DECERR**。
 
+- 地址译码 MUST 按**窗口内偏移**判定（`addr & (段大小 − 1)`）：上游互联**不剥离基址**
+  ⇒ ⇒ 从设备看到的是**全局地址** ⇒ ⇒ 同一从设备在**任意 4 KiB 对齐基址**下 MUST 命中同一组偏移。
+  ⚠️ MUST NOT 用**整条地址**与偏移全等比较 —— 那会让**所有**事务被判成未映射
+  （2026-12-02 由 DMA boot 的端到端用例暴露：MMIO 写被吞、状态读恒 0）。
+
+#### Scenario: 基址非 0 时寄存器仍可访问
+
+- **WHEN** 主机以 `kDma.base + 0x08` 写 `SRC_ADDR`，再以同一地址读
+- **THEN** 写 MUST 命中 `SRC_ADDR`（`bresp = OKAY`）· 读 MUST 返回最近写入值
+- **AND** 以 `kDma.base + 0x20` 访问 MUST 回 **DECERR**（段内偏移比较 ⇒ `0x20` **不**别名到 `0x00`）
+
 #### Scenario: 未映射偏移返回 DECERR 且不改任何寄存器
 
 - **WHEN** 主机读写偏移 `0x14`~`0x1F`

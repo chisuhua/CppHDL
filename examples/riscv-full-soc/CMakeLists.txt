@@ -48,3 +48,20 @@ target_include_directories(test_rv32i_full_soc PRIVATE
 set_target_properties(test_rv32i_full_soc PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 add_test(NAME test_rv32i_full_soc COMMAND test_rv32i_full_soc)
 set_tests_properties(test_rv32i_full_soc PROPERTIES LABELS "base" TIMEOUT 300)
+
+# ── Catch2 判据：**DMA boot 端到端**（change `rv32i-full-dma-boot-2026-12` · C6 批）──
+# ⚠️ 与上面同一条纪律：**target 名与测试源同行**（`verify_example_test_wiring.sh` 的 MAP
+#    解析逐行取「`fn(` 的首个实参 = target」+「**最后一个** `.cpp` 实参 = 源」）。
+add_executable(test_dma_boot tests/test_dma_boot.cpp)
+target_sources(test_dma_boot PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/catch_amalgamated.cpp)
+target_link_libraries(test_dma_boot PRIVATE cpphdl)
+target_include_directories(test_dma_boot PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-full/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-soc/src
+    ${PROJECT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../tests
+)
+set_target_properties(test_dma_boot PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+add_test(NAME test_dma_boot COMMAND test_dma_boot)
+set_tests_properties(test_dma_boot PROPERTIES LABELS "base" TIMEOUT 300)

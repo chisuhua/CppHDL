@@ -94,6 +94,8 @@ examples/riscv-mini/tests/test_rv32i_pipeline.cpp|流水寄存器 latch/stall/fl
 examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp|SoC 级双路 parity（200 拍 × 27 观测值逐拍全等）+ 3 个 store 的 ISA 语义 golden + 分支/停顿计数 + 指令与 pc 对齐 + 编码器 × 手算常量交叉校验|24
 examples/riscv-mini/tests/test_rv32i_hier_rtl.cpp|RV32I 层次化产物交付物（粒度/确定性/单连接不变式/顶层端口表/lint 门）+ 扁平≡层次化逐拍等价（198 拍 × 9 观测）+ 手推写回序列与 sw 地址 + 判别性自证（篡改一条 assign 必红）+ 19 根 axil_* 端口逐拍等价（MMIO 通道）与该面的变异自证|78
 examples/riscv-mini/tests/test_soc_hello_world.cpp|SoC 顶层 hello-world|8
+examples/riscv-full-soc/tests/test_dma_boot.cpp|SoC 级 DMA boot 端到端：MMIO 配置 → I-TCM 装载 → 跳转执行（store_count 手推值 5 · 写回下界 · 单调 · 尾段稳定）|11
+examples/riscv-full/tests/test_full_mmio.cpp|full 核 MMIO 通道：核主口写/读回路 · 旁路使 D-TCM 不被污染 · store 事件与 AR 地址手推值|14
 examples/riscv-full/tests/test_full_line_fetch_divergence.cpp|**两线取指行为分叉的可观测性**（improvement `rv32i-full-fetch-bus-2026-11` 的 AC-S4c1b-10 · ADR-078 R3「不声称两线取指时序等价」）：同一固件（NOP 镜像）⇒ D1 存在「mini 已取到而 full 仍在 miss」的拍 · D2 full 的首个 valid 严格晚于 mini（停顿拍数不同）· D3 mini 零停顿而 full **每个 line 边界必有 miss**（周期性间隙 ≥ 2）· D4 两侧取到的指令流相同（分叉在时序不在语义）|12
 examples/riscv-full/tests/test_rv32i_full_core.cpp|full 线核顶层端到端取指（固件装 NOP ⇒ I-L1 + 共口 mux + AXI 从口 → I-TCM 取到 NOP ⇒ 退休指令；装载期计数器不污染 / 取指与 ID 级 PC 落在装载区 / 无非法指令）|6
 examples/riscv-mini/tests/test_wrapper_ifstage.cpp|IfStage 的 PC 复位/IF-ID 锁存/stall 冻结|4

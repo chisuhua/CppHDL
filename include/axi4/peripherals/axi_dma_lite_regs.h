@@ -16,9 +16,14 @@
  * | `0x10` | `LENGTH` | 32 位（按 `wstrb`） | 最近写入值 |
  * | 其它 | — | **DECERR**（无副作用） | **DECERR** |
  *
- * ⚠️ **地址比较用「全字比较」而不是「取低位」**：窗口是 4 KiB，若只比 `addr[4:2]`
- *   则 `0x20` 会别名到 `CTRL` ⇒ 写 `0x20` 就意外启动了 DMA。⇒ ⇒ 六个偏移逐个全等比较，
- *   其余一律 DECERR。
+ * ⚠️ **地址比较用「窗口内偏移」而不是「取小步长低位」**：窗口是 4 KiB，若只比
+ *   `addr[4:2]` 则 `0x20` 会别名到 `CTRL` ⇒ 写 `0x20` 就意外启动了 DMA。
+ *   ⇒ ⇒ 先取**窗口内偏移**（`addr & (kWindowBytes-1)`，12 位），再对偏移做**全字全等**比较：
+ *   段内 `0x20` 仍**不**命中 `0x00`，其余一律 DECERR。
+ *   ⚠️ **MUST NOT 用整条 32 位地址**比较 —— 上游互联（`AxiLiteCrossbar`）**不剥离基址**，
+ *   从设备看到的是**全局地址**（与 `include/axi4/peripherals/axi_gpio.h` 的
+ *   `(addr >> 2) & 3` 同一约定）⇒ 比整条地址会把**所有**事务判成未映射
+ *   （2026-12-02 由 C6 批的端到端用例暴露：MMIO 写/读全部静默失效）。
  * ⚠️ **控制位不可回读**（`CTRL` 读恒 0）：start/stop 是**事件**不是状态
  *   ⇒ 读回 0 避免「写进去了但其实没生效」的假象（状态看 `STATUS`）。
  * ⚠️ 硬件值 MUST NOT 参与 C++ 控制流（根 `AGENTS.md` 最高频缺陷族）：本文件全部
@@ -37,6 +42,13 @@ using namespace ch::core;
 
 class AxiDmaLiteRegs : public ch::Component {
   public:
+    /// 寄存器窗口的**段大小**（字节）—— 地址解码只认「窗口内偏移」
+    ///
+    /// ⚠️ MUST 等于库层地址表里本外设的段大小（`riscv::kDma.size`）：
+    ///    上游互联按该段做路由 ⇒ 只有落在段内的地址才会到本从设备
+    ///    ⇒ ⇒ 本常量只决定「段内哪 20 字节有效」。
+    static constexpr std::uint32_t kWindowBytes = 4096u;
+
     __io(
         // ---------------- AXI4-Lite 从口 ----------------
         ch_in<ch_uint<32>> awaddr;
@@ -101,9 +113,11 @@ class AxiDmaLiteRegs : public ch::Component {
         ch_reg<ch_uint<32>> addr_reg(0_d);
         ch_reg<ch_uint<32>> ar_addr_reg(0_d);
 
-        // ---- 地址解码：**全字比较**（防 4 KiB 窗口内的别名）----
+        // ---- 地址解码：**窗口内偏移**全字比较（防 4 KiB 窗口内的别名）----
+        // ⚠️ 上游互联**不剥离基址** ⇒ 本从设备看到的是全局地址 ⇒ 先取窗口内偏移
+        //    （12 位 · `kWindowBytes` = 4 KiB）再比。⇒ ⇒ 段内 `0x20` **不**别名到 `CTRL`。
         auto sel_of = [](const ch_uint<32> &a, unsigned off) {
-            return a == ch_uint<32>(off);
+            return (a & ch_uint<32>(kWindowBytes - 1u)) == ch_uint<32>(off);
         };
         auto w_ctrl = sel_of(addr_reg, 0x00u);
         auto w_status = sel_of(addr_reg, 0x04u);

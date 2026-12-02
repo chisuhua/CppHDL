@@ -135,14 +135,37 @@ BASELINE = c6964806  # C-B3 归档提交（本 change 的父）
   `verify_examples_rtl_sim_coverage` / `verify_example_only_headers` / `verify_test_counts` /
   `verify_hierarchical_port_naming` 全绿
 
-## 6. C6 —— 端到端「DMA 装载后核能取指」（AC6 · 母 ACs4-3）
+## 6. C6 —— 端到端「DMA 装载后核能取指」（AC6 · 母 ACs4-3）· **已完成（2026-12-02）**
 
-- [ ] T6.1 `examples/riscv-full-soc/tests/test_dma_boot.cpp`：一级固件（`itcm_init`）写 `SRC/DST/LENGTH` →
-      写 `CTRL.start` → 轮询 `STATUS.done` → `jal` 到二级镜像 → 二级固件执行一次 `sw`
-- [ ] T6.2 期望值**手推**（事件次数口径）：`store_count` / `writeback_count` 的具体值 + `STATUS` 终值
-- [ ] T6.3 变异 ≥ 2 条：M8「一级固件不写 `CTRL.start`」⇒ 超时/计数不到 ⇒ 必红；
-      M9「`LENGTH` 只搬一半」⇒ 二级固件取到错指令 ⇒ 必红（或断言不满足）
-- [ ] T6.4 锚点：`CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` / 派生表同步
+- [x] T6.1 新增 `examples/riscv-full-soc/tests/test_dma_boot.cpp`（进 CTest · **1 用例 / 11 断言**）：
+      一级固件经 **MMIO** 写 `SRC/DST/LENGTH/CTRL.start` → 轮询 `STATUS.done` → `jal` 到 `0x100`
+      → 二级镜像（在**源记忆体**里，由 DMA 搬进 I-TCM）执行 1 条 `sw`
+- [x] T6.2 期望值**手推**（**禁抄仿真输出**）：
+      · `store_count == **5**` = 一级 4 条 MMIO `sw`（i=2/4/6/8）+ 二级 1 条
+        ⇒ ⇒ **与 DMA / 轮询的拍数无关**（循环体里没有 store）⇒ 这是**承重**判据
+        （`==4` ⇒ 二级没跑；`>5` ⇒ 有 store 被重放）
+      · `writeback_count >= **7**`（**只判下界**：循环轮数由 DMA 完成时刻决定 ⇒ 钉死常数
+        = 把时序写死，仓内 `examples-rtl-sim-targets.tsv` 的 note 明确反对）
+      · 两计数单调不减 + 尾段不再增长 + `line_id == 2`
+- [x] T6.3 变异 **3 条**（**各自必红** · 实测）：
+      · **M8**「一级固件不写 `CTRL.start`」⇒ `store_count=3` ⇒ 红
+      · **M9**「`DST` 写 `0x104`」⇒ 镜像落错位置、`0x100` 取到 0 ⇒ 非法指令 ⇒ `store_count=4` ⇒ 红
+      · **M10**「去掉 `exmem_issued` 互锁」⇒ store 事件被重放 ⇒ `store_count=6` ⇒ 红
+- [x] T6.4 锚点：`CTEST_TOTAL` riscv-full **4 → 5** · `EXAMPLES_TEST_SOURCES` riscv-full **4 → 5**
+      · `include/cpu/AGENTS.md` 行数（9517 → **9526**）
+
+**本批实测（取证）**：`test_dma_boot` **11/11** · `test_rv32i_full_core` 7 · `test_full_line_fetch_divergence` 88 ·
+`test_full_mmio` 14 · `test_rv32i_full_soc` 10 · `tb_riscv_full_soc` checks=8 ·
+mini 零回归 `tb_rv32i_soc` 24/0 · `tb_riscv_soc` 16/0 ·
+`verify_full_fetch_isolation` PASS（R1/R2/R3 · 修复落在 `[full-stall]` 白名单内）·
+`verify_rst_n_wiring` / `verify_input_port_required_registry` / `verify_no_duplicate_rv32i_headers` /
+`verify_test_counts` 全绿
+
+⚠️ **本批发现并修复两个真缺陷**（②是 C4 批修法的**纠错**）：见 `§11`。
+
+**同批补登记**：`verify_example_assertion_quality.sh` 的 `CH4_ANCHOR` 加两行 ——
+`test_dma_boot.cpp|…|11`（本批新增）与 `test_full_mmio.cpp|…|14`（**C4 批漏登记**）
+⇒ ⇒ 该护栏的违规数 **3 → 1**（剩下那条 `test_rv32i_soc_dual_parity` 14≠15 是 §8 ② 的**预存红**）。
 
 ## 7. C7 —— 收口（AC8 · AC9）
 
@@ -186,7 +209,7 @@ c19..c21 EM: alu=0x80100004（下一条 lw）
 
 **处置**：见 `design.md §6`（待裁决）。
 
-### ① 已修复（AC4 的污染判据靠它才成立）
+### ① 已修复（AC4 的污染判据靠它才成立）· ⚠️ **修法已于 C6 批被取代（见 §9 ③）**
 
 **根因**（探针实测）：多拍 MEM 反压（MMIO 事务 / cache miss）期间 `id_stage.freeze = mem_stall`
 把 ID/EX 冻在**那条访存指令**上，而该指令**同时**也在 EX/MEM 里 ⇒ ⇒ **释放沿**若照常
@@ -229,3 +252,46 @@ full 线可观测（mini 的同型程序 `stores == 1` 通过）。
 `[full-stall]` 标记那一行在「算行数 → 写 AGENTS」之后才加 ⇒ ⇒ 本轮已订正（含叙事里的
 `9504 → 9517`）。⚠️ 这正是 `verify_no_duplicate_rv32i_headers.sh` C5 的判据 ⇒ C4 批**没跑**
 该护栏才漏过 ⇒ ⇒ 教训：**行数叙事与源码行 MUST 同批同验证**。
+
+## 11. C6 批**发现并修复**的缺陷（② 是**对 C4 修法的纠错**）
+
+### ① C3 批的 `AxiDmaLiteRegs` **地址译码用整条 32 位地址** ⇒ 在 SoC 里全部静默失效
+
+**现象**（C6 端到端首跑）：`store_count == 4`（4 条 MMIO 写**都完成**了）但 `STATUS` 读回恒 0、
+DMA 从不启动（`srcslave.r_active` 恒 0）。
+
+**根因**：`sel_of(a, off) = (a == off)` ⇒ 只有**基址为 0** 时命中。上游 `AxiLiteCrossbar`
+**不剥离基址**（与 `axi_gpio.h` 的 `(addr >> 2) & 3` 同一约定）⇒ SoC 里看到的是 `0x8010_6008`
+⇒ 与 `0x08` 永不相等 ⇒ 写被吞（DECERR）、读恒 0。C3 的单测只驱动**局部偏移**（0x00..0x40）
+⇒ 结构性覆盖不到。
+
+**修法**：改比「**窗口内偏移**」（`addr & (kWindowBytes-1)`，4 KiB）⇒ 段内 `0x20` 仍**不**别名到
+`CTRL`（C3 的 anti-alias 用例保持 PASS）；SoC 加 `static_assert(kWindowBytes == riscv::kDma.size)`。
+
+### ② 多拍 MEM 反压期间同一条指令被**再锁进 EX/MEM**（C4 的修法是错的）
+
+**现象**（C6 逐拍 trace）：MMIO store 之后，`store_count` 出现**多余事件**且地址/数据变形
+（`sw x8,16(x5)` 的 `wdata` 变成上一条 store 的**地址**）。
+
+**根因**：反压期间若 ID/EX 因 **IF/ID 冒泡**（`io().valid = 0`）而**保持**旧指令，
+`exmem_en = valid_out & !mem_stall` 会在**释放拍**把 ID/EX 里那条**已经进过 EX/MEM** 的指令
+**再锁一次** ⇒ 重发射；此时前推档位已刷成后继指令、`idex_rs1_data` 是写回前旧值 ⇒ 变形。
+
+**C4 的修法为什么错**：它把 `exmem_en` 加了 `!mem_stall_d1`（释放拍**不**锁）⇒ ⇒ 当反压开始时
+指令**已站在 EX**（未进 EX/MEM）时，释放拍不锁就把那条指令**丢掉**（实测：丢 `addi x8,16`
+⇒ 后继 store 的 `wdata = 0` ⇒ LENGTH 写成 0 ⇒ DMA 永不启动）。
+
+**修法（取代 C4）**：「**已发射**」互锁
+```cpp
+auto exmem_issued = ch_reg<ch_bool>(ch_bool(false), "exmem_issued");
+auto idex_takes_new = id_stage.io().valid & !mem_stall;      // 与 id_stage 内部 idex_update_en 同构
+auto exmem_en = id_stage.io().valid_out & !mem_stall & !exmem_issued;
+exmem_issued->next = select(!id_stage.io().valid_out, ch_bool(false),
+                            select(idex_takes_new, ch_bool(false),
+                                   select(exmem_en, ch_bool(true), exmem_issued)));
+```
+⇒ 同一 ID/EX 内容**至多**进 EX/MEM 一次；ID/EX 真换指令时清零 ⇒ **不重发射、也不丢指令**。
+⚠️ `freeze` **恢复与共享件逐字相同**（`= mem_stall`）；`mem_stall_d1` 已删（ZERO-DEBT）。
+⚠️ 只落 full 线 fork（`[full-stall]` 标记 · 共享 `rv32i_pipeline.h` **零 diff**）。
+⚠️ **共享件有同一处写法**（mini 线因 `data_ready` 时序不触发）⇒ 登记为**共享侧残留**，
+  由 `include/cpu/AGENTS.md` 的叙事指回本节（不在本 change 修：改共享件会破 AC-1 的零 diff）。

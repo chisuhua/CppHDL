@@ -72,6 +72,9 @@ static_assert(FullSocCrossbarMap::windows[6].base == riscv::kDma.base &&
               "窗口 6 MUST 等于库层表 kDma");
 static_assert(FullSocCrossbarMap::windows[6].target == 6u,
               "DMA 段 MUST 指向 s6（= DMA 寄存器面）");
+// 寄存器面的「段内偏移」掩码 MUST 与库层段的**大小**一致（否则段内偏移比较会错位）
+static_assert(axi4::AxiDmaLiteRegs::kWindowBytes == riscv::kDma.size,
+              "AxiDmaLiteRegs 的窗口大小 MUST 等于库层表 kDma.size");
 
 /// **产品线序号**（本线的稳定标识 · 根端口 `line_id` 的值）
 ///

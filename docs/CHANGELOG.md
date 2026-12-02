@@ -1,3 +1,27 @@
+## 2026-12-02 — **DMA boot 端到端闭环**（MMIO 配置 → I-TCM 装载 → 跳转执行）+ 修两个真缺陷
+
+change `rv32i-full-dma-boot-2026-12` 的 **C6 批**（AC6 · 母 ACs4-3）。
+
+- 新增 `examples/riscv-full-soc/tests/test_dma_boot.cpp`（进 CTest · 1 用例 / 11 断言）：
+  一级固件经 **MMIO** 写 `SRC/DST/LENGTH/CTRL.start` → 轮询 `STATUS.done` → `jal` 到 `0x100`
+  → 二级镜像（住在**源记忆体**、由 DMA 搬进 I-TCM）执行 1 条 `sw`。
+  · **承重判据** = `store_count == 5`（一级 4 条 MMIO + 二级 1 条 ⇒ **与轮询拍数无关**）
+  · `writeback_count >= 7`（只判下界：循环轮数由 DMA 完成时刻决定 ⇒ 钉死常数 = 锁死时序）
+  · 变异 3 条各自必红（M8 不写 `CTRL.start` ⇒ 3；M9 `DST` 错 ⇒ 4；M10 去掉互锁 ⇒ 6）
+- ⚠️ **修 C3 批的译码缺陷**：`AxiDmaLiteRegs` 原来用**整条 32 位地址**与偏移比较 ⇒ 上游互联
+  **不剥离基址** ⇒ SoC 里（`0x8010_6008`）永不命中 ⇒ **MMIO 写被吞、状态读恒 0**。
+  改为比「**窗口内偏移**」（`addr & (kWindowBytes-1)`）⇒ 段内 `0x20` 仍不别名到 `CTRL`
+  （C3 的 anti-alias 用例保持 PASS）；SoC 加 `static_assert(kWindowBytes == riscv::kDma.size)`。
+- ⚠️ **修多拍 MEM 反压的「同指令再发射」**（**取代 C4 批的修法**）：反压期间若 ID/EX 因
+  IF/ID 冒泡而保持旧指令，`EX/MEM ← EX` 会在**释放拍**把它**再锁一次**（store 重放 +
+  地址/数据变形）。C4 的 `mem_stall_d1` 门控会**丢掉**「反压开始时已站在 EX」那条指令
+  （实测丢 `addi x8,16` ⇒ LENGTH 写成 0 ⇒ DMA 永不启动）⇒ ⇒ 改用「**已发射**」互锁
+  `exmem_issued`：同一 ID/EX 内容**至多**进 EX/MEM 一次，ID/EX 真换指令时清零
+  ⇒ ⇒ 不重发射、不丢指令。⚠️ `freeze` 恢复与共享件**逐字相同**，只落 full 线 fork
+  （`[full-stall]` 标记 · 共享 `rv32i_pipeline.h` 零 diff；mini `tb_rv32i_soc` 24/0 零回归）。
+- 登记：`CTEST_TOTAL` riscv-full **4 → 5** · `EXAMPLES_TEST_SOURCES` riscv-full **4 → 5** ·
+  `include/cpu/AGENTS.md` 行数（9517 → **9526**）。
+
 ## 2026-12-02 — full-soc 的 **DMA boot 装配**（crossbar 2×7 + DMA 三件套 + 源内存 · 核端口 69）
 
 change `rv32i-full-dma-boot-2026-12` 的 **C5 批**（AC5 · AC7 的装配面）。
