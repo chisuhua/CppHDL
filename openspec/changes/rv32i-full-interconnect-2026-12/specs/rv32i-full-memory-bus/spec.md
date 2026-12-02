@@ -4,17 +4,17 @@
 
 `riscv_full::Rv32iFullCoreTop` MUST 把核内的访存路径暴露为**两组 AXI4-full 主口**：
 
-- **D 侧主口 = 21 根**（前缀 `d_`）：`AR` 6 根 + `R` 5 根 + `AW` 5 根 + `W` 5 根。
-- **I 侧主口 = 30 根**（前缀 `i_`）：`AR` 7 根 + `R` 6 根 + `AW` 7 根 + `W` 5 根 + `B` 5 根
+- **D 侧主口 = 22 根**（前缀 `d_`）：`AR` 6 根 + `R` 5 根 + `AW` 6 根 + `W` 5 根。
+- **I 侧主口 = 29 根**（前缀 `i_`）：`AR` 7 根 + `R` 6 根 + `AW` 7 根 + `W` 5 根 + `B` 4 根
   ⇒ ⇒ **含 4 位 ID**（该面是**共口 mux 的 s 面** ⇒ 取指与 DMA 写共用 ⇒ 由 mux 单事务串行化）。
 - 新增端口 MUST **全部具名**（标识符 == 显式名字串）⇒ ⇒ 端口命名棘轮 MUST 报 **0** 条新增债。
 
 #### Scenario: 两组主口齐全且信号集正确
 
 - **WHEN** 解析核的 `__io`
-- **THEN** MUST 有 **21** 根 `d_*`（`araddr`/`arlen`/`arsize`/`arburst`/`arvalid`/`arready` ·
+- **THEN** MUST 有 **22** 根 `d_*`（`araddr`/`arlen`/`arsize`/`arburst`/`arvalid`/`arready` ·
   `rdata`/`rresp`/`rlast`/`rvalid`/`rready` · `awaddr`/`awlen`/`awsize`/`awburst`/`awvalid`/`awready` ·
-  `wdata`/`wstrb`/`wlast`/`wvalid`/`wready`）与 **30** 根 `i_*`
+  `wdata`/`wstrb`/`wlast`/`wvalid`/`wready`）与 **29** 根 `i_*`
 - **AND** D 侧 MUST NOT 出现 `awid` / `arid` / `wid` / `bid` / `bresp` / `bvalid` / `bready`
   （D-L1 是 **write-through** ⇒ 不等写响应）
 - **AND** I 侧 MUST 出现 `awid` / `arid` / `wid` / `bid`（**各 4 位**）

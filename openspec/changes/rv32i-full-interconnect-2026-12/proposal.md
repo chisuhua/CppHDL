@@ -41,9 +41,9 @@ full 线现在**能取指、能访存、能用 DMA 装载**（C-B4 闭环），�
    `islave` / `dslave` 四个子件 ⇒ ⇒ 核变成「流水线 + I-L1 + 共口 mux + D-L1 + MMIO master」。
    ⇒ ⇒ **核端口面 69 → 117**（见下「端口面账」）。
 2. **核引出两组 AXI4-full 主口**：
-   · **D 侧 21 根**（`d_*`：AR 6 + R 5 + AW 5 + W 5 · **无 ID** · **无 B 通道** · D-L1 write-through
+   · **D 侧 22 根**（`d_*`：AR 6 + R 5 + AW 6 + W 5 · **无 ID** · **无 B 通道** · D-L1 write-through
      ⇒ 不等写响应）⇒ 接互连 **m0**；
-   · **I 侧 30 根**（`i_*`：AR 7 + R 6 + AW 7 + W 5 + B 5 · **含 ID**）= 共口 mux 的 **s 面**
+   · **I 侧 29 根**（`i_*`：AR 7 + R 6 + AW 7 + W 5 + B 4 · **含 ID**）= 共口 mux 的 **s 面**
      ⇒ 接互连 **m1**（取指与 DMA 写**共用**这一路 · 由核内 mux 单事务串行化 ⇒ ADR-084 D1 = B）。
 3. **核失去 `prog_we` / `prog_addr` / `prog_data`**（TCM 移走后核内无装载目标）⇒ ⇒ **SoC 根端口面
    仍 9**（ADR-077 D3：`prog_*` 长期是 SoC 根端口）⇒ ⇒ 装载改由 **SoC 根**驱动 **SoC 级 I-TCM**。
@@ -79,8 +79,8 @@ full 线现在**能取指、能访存、能用 DMA 装载**（C-B4 闭环），�
       出现 `itcm` / `dtcm` / `islave` / `dslave` 子件 ⇒ ⇒ 且核**仍须**保留
       `pipeline` / `icache` / `imux` / `dcache` / `mmio_master` 五个子件（**零功能删减**）。
 - [ ] **AC2（核端口面 = 117）** 核的产品端口面 MUST 从 **69** 变为 **117**
-      （框架 2 + 核自有 115）⇒ ⇒ **D 侧 21 根 `d_*`**（AR 6 + R 5 + AW 5 + W 5 · 无 ID · 无 B）+
-      **I 侧 30 根 `i_*`**（AR 7 + R 6 + AW 7 + W 5 + B 5 · 含 ID）⇒ ⇒ 且
+      （框架 2 + 核自有 115）⇒ ⇒ **D 侧 22 根 `d_*`**（AR 6 + R 5 + AW 6 + W 5 · 无 ID · 无 B）+
+      **I 侧 29 根 `i_*`**（AR 7 + R 6 + AW 7 + W 5 + B 4 · 含 ID）⇒ ⇒ 且
       `prog_we` / `prog_addr` / `prog_data` MUST **不再**是核端口（装载口在 SoC 根）。
       ⇒ 判据载体 = 核端口契约表 + `verify_riscv_soc_core_ports.sh --line riscv-full` 的 V1/V2/V3
       + C6 的 per-line 快照（**三方闭环**）。
@@ -110,6 +110,6 @@ full 线现在**能取指、能访存、能用 DMA 装载**（C-B4 闭环），�
 
 | 符号 | 变更 |
 |---|---|
-| `riscv_full::Rv32iFullCoreTop`（`examples/riscv-full/src/rv32i_full_core_top.h`） | ⚠️ **组成变更**：不再持有 I-TCM / D-TCM（`itcm` / `dtcm` / `islave` / `dslave` 四个子件移出）⇒ ⇒ **端口面 69 → 117**（`d_*` 21 根 + `i_*` 30 根新增 · `prog_*` 3 根移除）⇒ ⇒ 迁移 = 下游 MUST 重新接线 D 侧 / I 侧主口；装载改由 SoC 根驱动 |
+| `riscv_full::Rv32iFullCoreTop`（`examples/riscv-full/src/rv32i_full_core_top.h`） | ⚠️ **组成变更**：不再持有 I-TCM / D-TCM（`itcm` / `dtcm` / `islave` / `dslave` 四个子件移出）⇒ ⇒ **端口面 69 → 117**（`d_*` 22 根 + `i_*` 29 根新增 · `prog_*` 3 根移除）⇒ ⇒ 迁移 = 下游 MUST 重新接线 D 侧 / I 侧主口；装载改由 SoC 根驱动 |
 | `riscv::Rv32iFullSocTop`（`examples/riscv-full-soc/src/rv32i_full_soc_top.h`） | ⚠️ **组成变更**：新增 `AxiInterconnect4x4` + SoC 级 I-TCM / D-TCM ⇒ ⇒ 但**构造函数签名不变**（`itcm_init` / `dtcm_init` / `src_init` 仍透传）⇒ ⇒ **根端口面仍 9** ⇒ 迁移 = **无** |
 | `axi4::AxiDma` 的**数据面拓扑** | ⚠️ 由「直连 I-TCM 从口」改为「经 SoC 级 full 互连 m1 → s0」⇒ ⇒ **目标仍是 I-TCM**（ADR-078 D11 的决策面不变，仅其「不经 full 互连」被 dated addendum 限定为 S4c-2 批内） |

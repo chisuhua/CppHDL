@@ -13,12 +13,12 @@
 | F1 | full 核**持有** I-TCM / D-TCM（`itcm` / `dtcm` = `ch_module<DataTCM>`；`islave` / `dslave` = `ch_module<TcmAxiSlave>`） | `examples/riscv-full/src/rv32i_full_core_top.h:196-206` |
 | F2 | mini 核**同形**（`InstrTCM` + `DataTCM` + `TcmAxiSlave`） | `examples/riscv-mini/src/rv32i_core_top.h:176-186` |
 | F3 | 核的 D 侧 = `DCacheSync` → 核内 `dslave` → 核内 D-TCM；**D-L1 是 write-through**（单 beat · 只更新目标 lane · 无 dirty line） | `rv32i_full_core_top.h` 装配段 · `include/cpu/cache/d_cache_sync.h:268` |
-| F4 | `DCacheSync` 的 AXI4 面 = **AR 6 + R 5 + AW 5 + W 5 = 21 根**（**无 ID** · **无 B 通道**） | `include/cpu/cache/d_cache_sync.h:99-126` |
-| F5 | 共口 mux 的 **s 面 = 30 根**（AR 7 + R 6 + AW 7 + W 5 + B 5 · **含 4 位 ID**） | `include/axi4/tcm_axi_port_mux.h:97-124` |
+| F4 | `DCacheSync` 的 AXI4 面 = **AR 6 + R 5 + AW 6 + W 5 = 22 根**（**无 ID** · **无 B 通道**） | `include/cpu/cache/d_cache_sync.h:99-126` |
+| F5 | 共口 mux 的 **s 面 = 29 根**（AR 7 + R 6 + AW 7 + W 5 + B 4 · **含 4 位 ID** · **无 `w_id`**） | `include/axi4/tcm_axi_port_mux.h:97-124` |
 | F6 | mux 的 **m0 = 取指**（I-L1）· **m1 = DMA 写**（2:1 单事务串行 · ADR-084 D1 = B） | `rv32i_full_core_top.h:195` · `include/axi4/tcm_axi_port_mux.h:48-95` |
 | F7 | `AxiInterconnect4x4` = 4 master × 4 slave · 每面 30 根（含 ID）· **组合路由**（`window_hit` + 仲裁） | `include/axi4/axi_interconnect_4x4.h:30-104` |
 | F8 | `AxiInterconnect4x4` 的默认 map = 4 × **1 GiB**（按 `[31:30]`）⇒ TCM（`0x8000_0000` / `0x8001_0000`）落在窗口 2 ⇒ ⇒ **默认 map 不可用** | `include/axi4/interconnect_common.h:61-68` · `include/cpu/riscv/rv32i_mem_map.h:62-65` |
-| F9 | `TcmAxiSlave` = AXI4 面 30 根 + TCM 面 7 根 + `rst_n`（低有效） | `include/axi4/tcm_axi_slave.h:48-97` |
+| F9 | `TcmAxiSlave` = AXI4 面 **29 根**（**无 `w_id`**）+ TCM 面 7 根 + `rst_n`（低有效） | `include/axi4/tcm_axi_slave.h:48-97` |
 | F10 | ADR-078 **D11**：「DMA 的数据面 MUST 直连 I-TCM 的从口（**不经 full 互连**）」；其**理由** = 「1 master × 1 slave ⇒ 无需互连 IP ⇒ full 互连留到 S4c-3」 | `docs/adr/ADR-078-...md:130-136` |
 | F11 | ADR-077 **D3**：`prog_*` MUST 长期是 **SoC 根**端口 | `docs/adr/ADR-077-...md:90-92` |
 | F12 | SoC 现状 = `lite`（2×7 Lite 互联）+ `dma_regs` + `dma` + `srcslave` + 内联 `src_mem`；**根端口面 9** | `examples/riscv-full-soc/src/rv32i_full_soc_top.h:134-215` |
@@ -54,15 +54,15 @@ SoC（Rv32iFullSocTop · 端口 9）
 ```
 核（Rv32iFullCoreTop · 端口 117）—— **零 TCM**
   pipeline → icache ─┐
-                      ├→ imux(2:1) ──[ i_* 30 根 ]──┐
+                      ├→ imux(2:1) ──[ i_* 29 根 ]──┐
   DMA(m1) ────────────┘                          │
-  pipeline → dcache ──[ d_* 21 根 ]────────────┐│
+  pipeline → dcache ──[ d_* 22 根 ]────────────┐│
   pipeline → mmio_master(19 根 axil_*) → Lite 互联（不动）
                                                  ▼
 SoC（Rv32iFullSocTop · 端口 9）
   xbar = AxiInterconnect4x4
-      m0 ← 核 d_*（21 根 · ID=0 · B 丢弃）
-      m1 ← 核 i_*（30 根 · ID 直通）
+      m0 ← 核 d_*（22 根 · ID=0 · B 丢弃）
+      m1 ← 核 i_*（29 根 · ID 直通 · `w_id` tie 0）
       s0 → itcm_slave(TcmAxiSlave) → itcm(ch_mem)   ← 装载体（prog_* 直写）+ 取指目标
       s1 → dtcm_slave(TcmAxiSlave) → dtcm(ch_mem)
       s2/s3 → tie 0（b 批的 DRAM / L2 预留）
@@ -76,7 +76,7 @@ SoC（Rv32iFullSocTop · 端口 9）
 
 ## 3. 互连接线表（逐根 · 改后）
 
-### 3.1 m0（核 D 侧 · 21 根）—— **ID 恒 0 · B 通道丢弃**
+### 3.1 m0（核 D 侧 · 22 根）—— **ID 恒 0 · B 通道丢弃**
 
 | 互连口 | 源/宿 | 备注 |
 |---|---|---|
@@ -93,16 +93,16 @@ SoC（Rv32iFullSocTop · 端口 9）
 | `m0_bid` / `m0_bresp` / `m0_bvalid` | **丢弃**（无消费者） | D-L1 write-through **无 B 通道**（F4） |
 | `m0_bready` | **tie 1** | ⚠️ **必须 tie 1**：否则从口的 `bvalid` 永不被消费 ⇒ 写通道挂死 |
 
-### 3.2 m1（核 I 侧 30 根）—— **ID 直通**
+### 3.2 m1（核 I 侧 29 根）—— **ID 直通 · `w_id` tie 0**
 
-⇒ 30 根**逐字直连**（`i_*` ↔ `m1_*`）⇒ 无需适配 ⇒ ⇒ **ID 语义 = mux 分配的 ID**（m0 侧 I-L1 无 ID ⇒
+⇒ 29 根**逐字直连**（`i_*` ↔ `m1_*`）⇒ 无需适配 ⇒ ⇒ **ID 语义 = mux 分配的 ID**（m0 侧 I-L1 无 ID ⇒
 mux 内部赋固定值 · m1 侧 DMA 的 ID 由 `dma_aw_id` 给出 ⇒ F5/F6）。
 
 ### 3.3 s0 / s1（SoC 级 TCM 从口）
 
 | 互连口 | 接到 |
 |---|---|
-| `s0_aw*` / `s0_w*` / `s0_b*` / `s0_ar*` / `s0_r*` | `itcm_slave`（`TcmAxiSlave`）的 AXI 面（30 根） |
+| `s0_aw*` / `s0_w*` / `s0_b*` / `s0_ar*` / `s0_r*` | `itcm_slave`（`TcmAxiSlave`）的 AXI 面（**29 根** · 其 `s0_wid` **无对应 ⇒ 丢弃**） |
 | `s0_awready` 等 11 根「从口 → 互连」 | `itcm_slave` 的对应输出 |
 | `itcm_slave` 的 TCM 面 7 根 | 内联 `ch_mem`（`itcm`） |
 | `s1_*` | 同上，接 `dtcm_slave` + 内联 `ch_mem`（`dtcm`） |
@@ -174,11 +174,11 @@ D 侧访问 MMIO 地址 ⇒ 互连**自应答 DECERR**（`mapped == 0` 的路径
 | 组 | 根数 | 端口名 |
 |---|---|---|
 | **D 侧读**（AR 6 + R 5） | 11 | `d_araddr` `d_arlen` `d_arsize` `d_arburst` `d_arvalid` `d_arready` `d_rdata` `d_rresp` `d_rlast` `d_rvalid` `d_rready` |
-| **D 侧写**（AW 5 + W 5） | 10 | `d_awaddr` `d_awlen` `d_awsize` `d_awburst` `d_awvalid` `d_awready` `d_wdata` `d_wstrb` `d_wlast` `d_wvalid` `d_wready` |
+| **D 侧写**（AW 6 + W 5） | 11 | `d_awaddr` `d_awlen` `d_awsize` `d_awburst` `d_awvalid` `d_awready` `d_wdata` `d_wstrb` `d_wlast` `d_wvalid` `d_wready` |
 | **I 侧读**（AR 7 + R 6） | 13 | `i_araddr` `i_arid` `i_arlen` `i_arsize` `i_arburst` `i_arvalid` `i_arready` `i_rdata` `i_rid` `i_rresp` `i_rlast` `i_rvalid` `i_rready` |
-| **I 侧写**（AW 7 + W 5 + B 5） | 17 | `i_awaddr` `i_awid` `i_awlen` `i_awsize` `i_awburst` `i_awvalid` `i_awready` `i_wdata` `i_wid` `i_wstrb` `i_wlast` `i_wvalid` `i_wready` `i_bid` `i_bresp` `i_bvalid` `i_bready` |
+| **I 侧写**（AW 7 + W 5 + B 4） | 16 | `i_awaddr` `i_awid` `i_awlen` `i_awsize` `i_awburst` `i_awvalid` `i_awready` `i_wdata` `i_wid` `i_wstrb` `i_wlast` `i_wvalid` `i_wready` `i_bid` `i_bresp` `i_bvalid` `i_bready` |
 
-⇒ **11 + 10 + 13 + 17 = 51** ✔
+⇒ **11 + 11 + 13 + 16 = 51** ✔（D 侧 **22** + I 侧 **29**）✔
 
 ### 5.2 移除（3 根）
 

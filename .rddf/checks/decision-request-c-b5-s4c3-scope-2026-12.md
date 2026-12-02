@@ -23,7 +23,7 @@
 | **核没有 AXI4-full 的 D 侧主口**，也**没有** I 侧取指主口 | 端口表里无 `ar_*` / `r_*` / `aw_*` / `w_*`（非 `axil_` / `dma_`）⇒ 取指在核内走 mux → I-TCM |
 | 核内 D 侧 = `DCacheSync` → `TcmAxiSlave` → `DataTCM` | `rv32i_full_core_top.h`（`describe()` 的装配段） |
 | D-L1 是 **write-through**（单 beat · 只更新目标 lane · **无 dirty line**） | `include/cpu/cache/d_cache_sync.h:268`（「写通路（write-through · 单 beat · 只更新目标 lane）」） |
-| `DCacheSync` **已自带** AXI4-full 主口（读 AR 6 + R 5 · 写 AW 5 + W 5 = **21 根** · **无 ID** · **无 B 通道**） | `include/cpu/cache/d_cache_sync.h:99-126`（端口声明） |
+| `DCacheSync` **已自带** AXI4-full 主口（读 AR 6 + R 5 · 写 AW 6 + W 5 = **22 根** · **无 ID** · **无 B 通道**） | `include/cpu/cache/d_cache_sync.h:99-126`（端口声明） |
 | `ICacheSync` **已自带** AXI4-full 只读主口（AR 6 + R 5 = **11 根**） | `include/cpu/cache/i_cache_sync.h`（同形端口面） |
 
 ⇒ ⇒ **缺口是「引成核端口」而不是「造总线」** ⇒ ⇒ 但**核端口 69 → ≈101** ⇒ ⇒ C6 的 per-line 快照 +
@@ -81,7 +81,7 @@ DRAM 若也在 `0x8xxx_xxxx` 就会**同窗口** ⇒ ⇒ 必须像 `FullSocCross
 
 | # | 差距 | 归属 | 代价量级 |
 |---|---|---|---|
-| ① | 核引出 **D 侧 AXI4-full 主口**（21 根）+ **I 侧取指主口**（11 根）⇒ 端口 69 → ≈101 | **核 IP**（`examples/riscv-full/`） | 中（端口面重算 + 快照/期望表/契约表同批） |
+| ① | 核引出 **D 侧 AXI4-full 主口**（22 根）+ **I 侧取指主口**（29 根 · mux s 面）⇒ 端口 **69 → 117** | **核 IP**（`examples/riscv-full/`） | 中（端口面重算 + 快照/期望表/契约表同批） |
 | ② | SoC 实例化 `AxiInterconnect4x4` + **自绘窗口 map** + `static_assert` 逐段 | **SoC**（`examples/riscv-full-soc/`） | 中（4×4 互连的路由判据 16 对） |
 | ③ | **L2 缓存**（ADR-078 D5：置于 **SoC 层**）⇒ 形态待定 | **新件**（`include/cpu/cache/`？或 `include/axi4/`？） | **大**（写策略 / 替换 / 一致性） |
 | ④ | **DRAM 模型**（AXI4 从口 + 存储数组）⇒ 仓内零存在 | **新件** | 中 |
@@ -153,7 +153,7 @@ DRAM 若也在 `0x8xxx_xxxx` 就会**同窗口** ⇒ ⇒ 必须像 `FullSocCross
 
 | 批 | 内容 | 判据 |
 |---|---|---|
-| **a1** | **接线批（原子）**：核纯化（TCM 移出）+ 核引出 `d_*` 21 根 / `i_*` 30 根（端口 **69 → 117**）+ SoC 实例化 `AxiInterconnect4x4`（m0 = 核 D 侧 · m1 = 核 I 侧 · s0 = I-TCM · s1 = D-TCM）+ **自绘窗口表**（下标 == 从口下标 · 逐段 `static_assert`）+ SoC 级 I-TCM / D-TCM + 装载路径迁移（`prog_*` → SoC 级 I-TCM · **根端口面仍 9**）+ **核级判据迁移**（三条核级判据的被测对象从「核」改成「SoC 级装配」· **期望值逐字不变**） | 端口面三方闭环（契约表 / C6 快照 / 护栏期望表）+ C-B4 的 `test_dma_boot` 11 断言 + `tb_riscv_full_soc` checks=8 **逐字仍绿** + 迁移后的三条核级判据逐字仍绿 |
+| **a1** | **接线批（原子）**：核纯化（TCM 移出）+ 核引出 `d_*` 22 根 / `i_*` 29 根（端口 **69 → 117**）+ SoC 实例化 `AxiInterconnect4x4`（m0 = 核 D 侧 · m1 = 核 I 侧 · s0 = I-TCM · s1 = D-TCM）+ **自绘窗口表**（下标 == 从口下标 · 逐段 `static_assert`）+ SoC 级 I-TCM / D-TCM + 装载路径迁移（`prog_*` → SoC 级 I-TCM · **根端口面仍 9**）+ **核级判据迁移**（三条核级判据的被测对象从「核」改成「SoC 级装配」· **期望值逐字不变**） | 端口面三方闭环（契约表 / C6 快照 / 护栏期望表）+ C-B4 的 `test_dma_boot` 11 断言 + `tb_riscv_full_soc` checks=8 **逐字仍绿** + 迁移后的三条核级判据逐字仍绿 |
 | **a2** | **判据批**：等价性（改路径前后**逐拍**比对六项）+ 未映射地址 DECERR + 变异自证 ≥ 2 条 | AC4 的承重判据 |
 | **a3** | **产物面批**：层次化 module 集 + 根端口面 9 + 期望源 + 独立 TB 两形态共用 | `verify_examples_rtl_sim` ⑧ / ⑧' + 层级等价 |
 | **a4** | **收口批**：全量 ctest + mini 零回归四条 + 验收报告 + 归档 + 回填 | — |
