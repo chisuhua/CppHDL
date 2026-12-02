@@ -190,7 +190,10 @@ mini 零回归 `tb_rv32i_soc` 24/0 · `tb_riscv_soc` 16/0 ·
       `tests/test_axi_dma_lite_regs.cpp` 新增 **L6 基址无关译码**（88 → **102 断言 / 12 用例**）
       + 变异 **M11**（还原整地址比较 ⇒ 2 用例 / 10 断言失败 ⇒ 必红）
       ⇒ ⇒ 锚点 `DUAL_BACKEND_PARITY_PAIRS` **337 → 338**
-- [ ] T7.5 归档（`openspec archive` + `rddf archive-sync`）+ 回填母 improvement 的 ACs4-3 + roadmap C-B4
+- [x] T7.5 归档（`openspec archive` + `rddf archive-sync`）+ 回填母 improvement 的 ACs4-3 + roadmap C-B4
+      ⇒ 归档目录 = `openspec/changes/archive/2026-12-02-rv32i-full-dma-boot-2026-12/` ·
+      spec 合并 = `axi-dma-boot` **新建（+6）** · `axi-interconnect-routing` **~1 修改** ·
+      `rddf archive-sync` ⇒ `iteration.json` 已对账
 
 ## 8. 预存红（**非本批引入 · 如实登记**）
 
