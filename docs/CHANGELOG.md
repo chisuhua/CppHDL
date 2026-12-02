@@ -1,3 +1,28 @@
+## 2026-12-02 — full 核的 **MMIO 通道**（核 AXI4-Lite 主口 + pre-cache 旁路）+ 一个流水线缺陷修复
+
+change `rv32i-full-dma-boot-2026-12` 的 **C4 批**（G-9 裁决在 full 线落地 · AC4）。
+
+- `include/axi4/axil_mmio_master.h`（**从 `examples/riscv-mini/src/` 上移**）：`AxilMmioMaster`
+  成为**共享库组件**（第二处复用 ⇒ 与 `SocTraceCounter` 同一纪律）；mini 侧只改 `#include` 路径
+  ⇒ 端口面 / 行为逐字不变。
+- `examples/riscv-full/src/rv32i_full_core_top.h`：新增 **19 根 AXI4-Lite 主口**
+  （核端口 **34 → 53**）+ **pre-cache MMIO 分流**（判据派生自库层 `kMmioBase`/`kMmioBytes`；
+  MMIO 请求不进 D-L1）+ **读数据 mux 的选择线与 M2 元数据同门控锁存**（复刻 mini 2026-11-24
+  critic BLOCKER 的结论，不重踩「用当拍地址 ⇒ 静默错值」的坑）。
+- 新增 `examples/riscv-full/tests/test_full_mmio.cpp`（进 CTest · 1 用例 / 14 断言）：
+  MMIO 写落到核主口 · MMIO 读的值经读数据 mux 回到 D-TCM · **MMIO 写不污染 D-TCM**（旁路生效）。
+- ⚠️ **同批修复一个真缺陷**（本用例暴露）：`rv32i_full_pipeline.h` —— 多拍 MEM 反压
+  （MMIO 事务 / cache miss）期间 ID/EX 与 EX/MEM **同时**持有同一条指令 ⇒ 释放沿照常
+  `EX/MEM ← EX` 会让该指令**再执行一次**，且此时前推档位已刷成后继指令的、
+  `idex_rs1_data` 是写回前旧值 ⇒ 地址变形为 **0** ⇒ **静默污染 D-TCM 字 0**。
+  修法 = `mem_stall_d1` + `exmem_en` 加 `!mem_stall_d1`（释放沿让 EX/MEM 保持）。
+  ⚠️ 只改 full 线 fork（共享 `rv32i_pipeline.h` 零 diff）。
+- 登记：`examples/riscv-full/AGENTS.md` 端口契约表（34 → **53** · 按产物顺序）·
+  `verify_riscv_soc_core_ports.sh` 的 per-line 期望（53/51）·
+  `verify_no_duplicate_rv32i_headers.sh` 的 C6 快照（+19）· `include/cpu/AGENTS.md` 行数叙事 ·
+  `example-only-headers.tsv`（41 → 42）。
+- **遗留（已登记为独立发现）**：MMIO 读在释放沿后仍会重复一次同地址的 AR（幂等 ⇒ 不污染状态）。
+
 ## 2026-12-02 — 新增 `AxiDmaLiteRegs`（`AxiDma` 的 AXI4-Lite 寄存器窗口 · D6）
 
 change `rv32i-full-dma-boot-2026-12` 的 **C3 批**（ADR-078 **D6**）。

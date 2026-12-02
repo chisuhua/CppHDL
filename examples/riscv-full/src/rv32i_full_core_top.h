@@ -48,6 +48,8 @@
 #include "cpu/cache/i_cache_sync.h"
 #include "axi4/tcm_axi_slave.h"
 #include "axi4/tcm_axi_port_mux.h"
+#include "cpu/riscv/rv32i_mem_map.h"     // MMIO 段边界（分流判据派生自库层表）
+#include "axi4/axil_mmio_master.h"       // 核侧 AXI4-Lite 主设备（C4 批 · 两线共用）
 
 #include <cstdint>
 #include <vector>
@@ -104,6 +106,39 @@ public:
         ch_out<ch_bool>     dbg_mem_valid_out{"dbg_mem_valid_out"};
         ch_out<ch_bool>     dbg_load_use_detected{"dbg_load_use_detected"};
         ch_out<ch_uint<2>>  dbg_illegal_reason{"dbg_illegal_reason"};
+
+        // ==================================================================
+        // **AXI4-Lite 主口**（19 根 · C4 批 · change `rv32i-full-dma-boot-2026-12`）
+        // ==================================================================
+        //
+        // **G-9 裁决在 full 线的落地**：外设住 SoC 层 ⇒ 核只引一条 AXI4-Lite 主口作为
+        // **MMIO 通道** ⇒ 核端口面 34 → **53**。端口集合与 SoC 侧 `AxiLiteCrossbar`
+        // 的 m0 面**同型**（接线无适配层）。
+        //
+        // ⚠️ **核级 TB MUST 把这 8 根输入显式 tie 0**（核级程序 MUST NOT 做 MMIO 访问）。
+        ch_out<ch_uint<32>> axil_awaddr{"axil_awaddr"};
+        ch_out<ch_uint<2>>  axil_awprot{"axil_awprot"};
+        ch_out<ch_bool>     axil_awvalid{"axil_awvalid"};
+        ch_in<ch_bool>      axil_awready{"axil_awready"};
+
+        ch_out<ch_uint<32>> axil_wdata{"axil_wdata"};
+        ch_out<ch_uint<4>>  axil_wstrb{"axil_wstrb"};
+        ch_out<ch_bool>     axil_wvalid{"axil_wvalid"};
+        ch_in<ch_bool>      axil_wready{"axil_wready"};
+
+        ch_in<ch_uint<2>>   axil_bresp{"axil_bresp"};
+        ch_in<ch_bool>      axil_bvalid{"axil_bvalid"};
+        ch_out<ch_bool>     axil_bready{"axil_bready"};
+
+        ch_out<ch_uint<32>> axil_araddr{"axil_araddr"};
+        ch_out<ch_uint<2>>  axil_arprot{"axil_arprot"};
+        ch_out<ch_bool>     axil_arvalid{"axil_arvalid"};
+        ch_in<ch_bool>      axil_arready{"axil_arready"};
+
+        ch_in<ch_uint<32>>  axil_rdata{"axil_rdata"};
+        ch_in<ch_uint<2>>   axil_rresp{"axil_rresp"};
+        ch_in<ch_bool>      axil_rvalid{"axil_rvalid"};
+        ch_out<ch_bool>     axil_rready{"axil_rready"};
     )
 
     Rv32iFullCoreTop(ch::Component* parent = nullptr,
@@ -135,6 +170,8 @@ public:
             itcm{"itcm", itcm_init_};
         // D 侧：D-L1 + 从口 + D-TCM（与 mini 同型）
         ch::ch_module<chlib::DCacheSync> dcache{"dcache"};
+        // MMIO 通道的**核内一端**（请求面 ← 流水线 MEM 级 · AXI 主口 → 顶层）
+        ch::ch_module<AxilMmioMaster> mmio_master{"mmio_master"};
         ch::ch_module<axi4::TcmAxiSlave<32, 32, kTcmAddrWidth>> dslave{"dslave"};
         ch::ch_module<DataTCM<kTcmAddrWidth, 32>, const std::vector<uint32_t> &>
             dtcm{"dtcm", dtcm_init_};
@@ -254,17 +291,67 @@ public:
         // =====================================================================
         // D 侧：流水线 → D-L1 → AXI4 full → TcmAxiSlave → D-TCM（与 mini 同型）
         // =====================================================================
+        // ---- **pre-cache MMIO 分流**（C4 批 · 与 mini 的 G-9 同契约）----
+        // 判据方向 = 「**∈ MMIO 段 ⇒ 旁路**」（**不是**「∈ D-TCM ⇒ 走 cache」）：
+        // 字节地址 0（程序里的 `sw x3, 0(x0)`）不在 D-TCM 窗口内 ⇒ 取反形式会把它
+        // 推进 MMIO 旁路 ⇒ 核级 TB 无 MMIO 从设备 ⇒ **永久挂死**。
+        static constexpr std::uint32_t kMmioLo = static_cast<std::uint32_t>(riscv::kMmioBase);
+        static constexpr std::uint32_t kMmioHi =
+            static_cast<std::uint32_t>(riscv::kMmioBase + riscv::kMmioBytes);
+        auto addr_in_mmio = (pipeline.io().data_addr >= ch_uint<32>(kMmioLo)) &
+                            (pipeline.io().data_addr < ch_uint<32>(kMmioHi));
+
         dcache.io().addr  <<= pipeline.io().data_addr;
         dcache.io().wdata <<= pipeline.io().data_write_data;
-        dcache.io().req   <<= pipeline.io().data_req;
+        // ⚠️ **MMIO 请求 MUST NOT 进 D-L1**：否则 store-to-MMIO 会在 D-TCM 的 AXI 从口上
+        //    发起一次**别名地址**的写（`aw_addr = addr & ~3`，而 `TcmAxiSlave` 只看低
+        //    `kTcmAddrWidth` 位）⇒ **静默污染 D-TCM**。
+        dcache.io().req   <<= pipeline.io().data_req & !addr_in_mmio;
         dcache.io().we    <<= pipeline.io().data_write_en;
         dcache.io().strbe <<= pipeline.io().data_strbe;
-        // ⚠️ `data_ready` = 「无条件冻结信号」的取反（空闲拍 MUST 视为就绪）
-        auto data_ready_calc = (!pipeline.io().data_req) | dcache.io().ready;
+        // ⚠️ `data_ready` = 两条路径 mux 后的**同一个**表达式节点（空闲拍视为就绪）
+        auto data_ready_calc = (!pipeline.io().data_req) |
+            select(addr_in_mmio, mmio_master.io().ready, dcache.io().ready);
         pipeline.io().data_ready <<= data_ready_calc;
-        // ⚠️ 本批**无 MMIO 旁路**（full 线尚无外设 ⇒ 无 MMIO 窗口）⇒ ⇒ 读数据
-        //    直接取 D-L1（见文件头「MMIO 通道本批不存在」）
-        pipeline.io().data_read_data <<= dcache.io().rdata;
+
+        // ---- 读数据 mux（⚠️ 选择线 MUST 与**消费拍**对齐 · mini 2026-11-24 critic BLOCKER 的结论）----
+        // `data_read_data` 在 M2 级**组合**消费，而消费那一拍的 `data_addr` 已是**后继**
+        // 指令的地址 ⇒ 用当拍 `addr_in_mmio` 会两向选到陈旧值（静默错值）。
+        // ⇒ 选择线 MUST 是**与 M2 元数据同门控锁存**的寄存器（门控 = `!data_ready`）。
+        ch_reg<ch_bool> rd_path_mmio(ch_bool(false));
+        auto mem_stall_now = !data_ready_calc;
+        rd_path_mmio->next = select(mem_stall_now, rd_path_mmio, addr_in_mmio);
+        pipeline.io().data_read_data <<=
+            select(rd_path_mmio, mmio_master.io().prdata, dcache.io().rdata);
+
+        // ---- 核侧 MMIO 主设备接线（请求面 ← 流水线 MEM 级 · 只在 MMIO 段取请求）----
+        mmio_master.io().preq   <<= pipeline.io().data_req & addr_in_mmio;
+        mmio_master.io().pwe    <<= pipeline.io().data_write_en;
+        mmio_master.io().paddr  <<= pipeline.io().data_addr;
+        mmio_master.io().pwdata <<= pipeline.io().data_write_data;
+        mmio_master.io().pstrbe <<= pipeline.io().data_strbe;
+        mmio_master.io().rst    <<= io().ext_rst;
+
+        // ---- AXI4-Lite 主口 → 核顶层端口（19 根 · 直连，无适配层）----
+        io().axil_awaddr  <<= mmio_master.io().awaddr;
+        io().axil_awprot  <<= mmio_master.io().awprot;
+        io().axil_awvalid <<= mmio_master.io().awvalid;
+        mmio_master.io().awready <<= io().axil_awready;
+        io().axil_wdata   <<= mmio_master.io().wdata;
+        io().axil_wstrb   <<= mmio_master.io().wstrb;
+        io().axil_wvalid  <<= mmio_master.io().wvalid;
+        mmio_master.io().wready <<= io().axil_wready;
+        mmio_master.io().bresp  <<= io().axil_bresp;
+        mmio_master.io().bvalid <<= io().axil_bvalid;
+        io().axil_bready  <<= mmio_master.io().bready;
+        io().axil_araddr  <<= mmio_master.io().araddr;
+        io().axil_arprot  <<= mmio_master.io().arprot;
+        io().axil_arvalid <<= mmio_master.io().arvalid;
+        mmio_master.io().arready <<= io().axil_arready;
+        mmio_master.io().rdata  <<= io().axil_rdata;
+        mmio_master.io().rresp  <<= io().axil_rresp;
+        mmio_master.io().rvalid <<= io().axil_rvalid;
+        io().axil_rready  <<= mmio_master.io().rready;
 
         dslave.io().rst_n    <<= !io().ext_rst;
         dslave.io().ar_addr  <<= dcache.io().ar_addr;

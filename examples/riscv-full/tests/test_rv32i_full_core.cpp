@@ -95,6 +95,15 @@ TEST_CASE("Rv32iFullCoreTop: 端到端取指（I-L1 + 共口 mux + AXI 从口 �
     auto& io = dev.instance().io();
 
     // ---- 装载固件（64 个 NOP · 装载期 `ext_rst` 保持 1）----
+    // 核的 8 根 AXI4-Lite 输入显式 tie 0（C4 批新增 ⇒ 本测试的固件不做 MMIO 访问）
+    sim.set_input_value(io.axil_awready, 0u);
+    sim.set_input_value(io.axil_wready, 0u);
+    sim.set_input_value(io.axil_bresp, 0u);
+    sim.set_input_value(io.axil_bvalid, 0u);
+    sim.set_input_value(io.axil_arready, 0u);
+    sim.set_input_value(io.axil_rdata, 0u);
+    sim.set_input_value(io.axil_rresp, 0u);
+    sim.set_input_value(io.axil_rvalid, 0u);
     sim.set_input_value(io.ext_rst, 1u);
     sim.set_input_value(io.prog_we, 1u);
     for (std::size_t i = 0; i < kFillWords; ++i) {

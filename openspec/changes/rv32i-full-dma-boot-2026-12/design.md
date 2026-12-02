@@ -190,3 +190,32 @@ itcm_init（内存初值）= 一级固件（bootloader，~10 条）
 - **`irq` 只到核边界外**（S5 才实施），本批 `AxiDma.irq` 只在 `STATUS.irq` 位可读；
 - **full 线的取指仍走「I-L1 → 共口 mux」**（ADR-084 D1=B）—— DMA 写入期间取指被串行阻塞，
   这是**已裁的代价**（ADR-084 §2.5 ⑥「读被写挡」），不是缺陷。
+
+## 6. C4 批新发现的缺陷（**待裁决** · 2026-12-02）
+
+**一句话**：full 线在 **MMIO store 完成的那一拍之后**，会**重放一次同一条 store**
+（`alu_result = 0`、`rs2_data` 不变）⇒ 该重放落在 `addr = 0` ⇒ 不进 MMIO 段 ⇒
+**写进 D-TCM 字 0**。
+
+**证据**：`tasks.md §9` 的逐拍 trace（`examples/riscv-full/tests/test_full_mmio.cpp`）。
+
+**为什么不是本批引入的旁路公式错**：
+- c17 那拍 `addr_in_mmio=1` ⇒ `dcache.req=0`（MMIO 写**没有**进 D-L1）✓
+- 污染来自 c18 的**重放**，其 `alu_result` 已经是 0（地址变形），与本批改动的两个表达式无关
+  （`dcache.req` 的取反项、`data_ready_calc` 的两路 mux 都只在「地址已错」之后被动响应）。
+
+**为什么 mini 没有**：`test_rv32i_core_mmio` 断言 `stores == 1` 且地址正确。
+⇒ ⇒ 差异面 = **取指 fork / stall-flush**（`FullIfStage` + `rv32i_full_pipeline.h`），
+C-B3 在这一面已经查过一处缺陷（`!ready_d1`）。
+
+**裁决（2026-12-02 · 用户选 A）**：在本批内定位并修复。**结果**：
+
+- **① 已修复**：`include/cpu/pipeline/rv32i_full_pipeline.h` 加 `mem_stall_d1` 并把 `exmem_en`
+  改成 `valid_out & !mem_stall & !mem_stall_d1` ⇒ ⇒ **释放沿让 EX/MEM 保持**（该指令已在 MEM 级完成，
+  MUST NOT 被再锁存一次）。根因 = 反压期间 ID/EX 与 EX/MEM **同时持有同一条指令**。
+  ⇒ 修前 store 事件 4 条（含 `(0x0, 0xA5)`）、D-TCM 字 0 被污染；修后 **3 条精确**、字 0 干净。
+- **② 已登记待另立**：MMIO **读**仍会在释放沿后再发一次同地址同值的 AR（`ar_count = 2`）。
+  读是幂等的 ⇒ 不污染状态，但浪费一次事务。⚠️ 本批**试过**「释放拍给 ID/EX 装气泡」⇒
+  **把真正的 `lw` 吃掉**（`ar_count = 0`）⇒ 说明 ID/IF 相位比 ① 复杂，需单独波形分析
+  ⇒ ⇒ 判据写 `ar_count >= 1` + 地址正确 + 用例内注明原因（**不假绿**），详见 `tasks.md §9 ②`。
+- ⚠️ **只改 full 线 fork**：共享 `pipeline/rv32i_pipeline.h` **零 diff**（mini 未受影响 —— 它没有该现象）。

@@ -107,6 +107,19 @@ public:
         core.io().prog_addr <<= io().prog_addr;
         core.io().prog_data <<= io().prog_data;
 
+        // ── 核的 AXI4-Lite 主口（C4 批新增的 8 根输入）**本批 tie 0** ──
+        //   ⚠️ C5 批（装配）改为接 `AxiLiteCrossbar` 的 m0 面；本批 SoC 还没有互联
+        //   ⇒ ⇒ 核级程序 MUST NOT 做 MMIO 访问（未接 ⇒ 读到 0 ⇒ 完成）⇒ ⇒ 不是死端口：
+        //   这几根在 C5 当批就会被真实驱动（`tasks.md` C5 批的 T5.2）。
+        core.io().axil_awready <<= ch_bool(false);
+        core.io().axil_wready  <<= ch_bool(false);
+        core.io().axil_bresp   <<= ch_uint<2>(0_d);
+        core.io().axil_bvalid  <<= ch_bool(false);
+        core.io().axil_arready <<= ch_bool(false);
+        core.io().axil_rdata   <<= ch_uint<32>(0_d);
+        core.io().axil_rresp   <<= ch_uint<2>(0_d);
+        core.io().axil_rvalid  <<= ch_bool(false);
+
         // ── 根自有语义：两个计数（**不是** 后代信号直通）──
         // ⚠️ `obs_data_write_en` 是**单拍脉冲**（store 提交事件 ·
         //    `rv32i-commit-event-pulse-2026-11` 的口径）⇒ ⇒ 计数 == store 条数

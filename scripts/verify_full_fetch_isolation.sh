@@ -9,14 +9,20 @@
 #      **内嵌手推期望序列**（有序 `(direction, width)`）—— MUST NOT 解析同一产物当基线，
 #      MUST NOT 同批新写快照文件（design.md §8 判据 1 的明文禁止）。
 #   R2 **白名单**：`rv32i_full_pipeline.h` 相对共享 `rv32i_pipeline.h` 的差异
-#      MUST 只落在「文件头注释 / 类名与构造名 / `[full-fetch]` 标记附近」。
+#      MUST 只落在「文件头注释 / 类名与构造名 / **标记**附近」。
+#      标记有两个类别（**同机制 · 不同语义**）：
+#        · `[full-fetch]` —— **取指** fork 的差异（ADR-079 D1 · `FullIfStage`）
+#        · `[full-stall]` —— **停顿 / 反压** 的**线上专属**差异（ADR-078 D14 的
+#          「fork ⇒ 修复不自动惠及另一条线」· 2026-12-02 加：C-B4 C4 批的
+#          「MEM 反压释放沿重执行」修复**只落 full 线**，共享件 MUST 零 diff
+#          ⇒ mini 线行为逐字不变 ⇒ ⇒ 差异**有意**且 MUST 被标记）
 #      非白名单差异 ⇒ 红（fork 漂移 = 缺陷）。
 #   R3 **共享件零 diff**：`stages/if_stage.h` 与 `rv32i_pipeline.h` 相对 BASELINE
 #      MUST 零 diff（AC-1）。
 #
 # 判别力自证（`--self-test`）：三份投毒 ⇒ **各自必红**；基线 MUST 绿。
 #   ① 产物里改一个端口位宽 ⇒ R1 红
-#   ② 在 full 顶层里加一行**无 `[full-fetch]` 标记**的逻辑 ⇒ R2 红
+#   ② 在 full 顶层里加一行**无标记**的逻辑 ⇒ R2 红（两个标记类别都不算）
 #   ③ 共享件副本多一行 ⇒ R3 红
 #
 # ⚠️ **发射入口**：默认 `build/examples/riscv-mini/tb_rv32i_soc --emit-rtl --hierarchical`；
@@ -105,7 +111,7 @@ for tag, i1, i2, j1, j2 in sm.get_opcodes():
     lo = max(0, j1 - 3)
     hi = min(len(full), j2 + 3)
     window = full[lo:hi] + shared[max(0, i1 - 3):min(len(shared), i2 + 3)]
-    if any("[full-fetch]" in ln for ln in window):
+    if any(("[full-fetch]" in ln) or ("[full-stall]" in ln) for ln in window):
         continue
     bad.append((tag, i1, i2, j1, j2, changed[:3]))
 

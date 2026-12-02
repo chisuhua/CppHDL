@@ -32,7 +32,7 @@
 #include "cpu/cache/d_cache_sync.h"
 #include "axi4/tcm_axi_slave.h"
 #include "cpu/riscv/rv32i_mem_map.h"
-#include "axil_mmio_master.h"   // 核侧 AXI4-Lite 主设备（S4a · G-9.4）
+#include "axi4/axil_mmio_master.h"   // 核侧 AXI4-Lite 主设备（S4a · G-9.4）
 
 #include <cstdint>
 #include <vector>

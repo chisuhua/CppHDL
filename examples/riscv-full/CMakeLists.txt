@@ -45,3 +45,17 @@ target_include_directories(test_full_line_fetch_divergence PRIVATE
 set_target_properties(test_full_line_fetch_divergence PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 add_test(NAME test_full_line_fetch_divergence COMMAND test_full_line_fetch_divergence)
 set_tests_properties(test_full_line_fetch_divergence PROPERTIES LABELS "base" TIMEOUT 300)
+
+# ── 核的 **MMIO 通道**（C4 批 · change `rv32i-full-dma-boot-2026-12` · AC4）──
+# 判：核级 AXI4-Lite 主口真的工作 + 读数据回路 + pre-cache 旁路（MMIO 不进 D-L1）
+add_executable(test_full_mmio tests/test_full_mmio.cpp)
+target_sources(test_full_mmio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/catch_amalgamated.cpp)
+target_link_libraries(test_full_mmio PRIVATE cpphdl)
+target_include_directories(test_full_mmio PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${PROJECT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../tests
+)
+set_target_properties(test_full_mmio PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+add_test(NAME test_full_mmio COMMAND test_full_mmio)
+set_tests_properties(test_full_mmio PROPERTIES LABELS "base" TIMEOUT 300)

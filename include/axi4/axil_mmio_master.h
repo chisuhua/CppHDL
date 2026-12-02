@@ -1,5 +1,11 @@
 /**
  * @file axil_mmio_master.h
+ *
+ * ⚠️ **2026-12-02 上移到库层**（change `rv32i-full-dma-boot-2026-12` C4 批）：
+ *   原住 `examples/riscv-mini/src/`（example-only 头）⇒ full 线要复用同一实现
+ *   （C-B3 `design.md §3b ③` 明文「不得复用 mini 的 example-only 头」）⇒ ⇒
+ *   第二处复用即**升为共享组件**（与 `SocTraceCounter` 的上移触发条件同型）。
+ *   端口面 / 行为 / 类名**逐字不变**（mini 侧只改 `#include` 路径）。
  * @brief 核侧 **AXI4-Lite 主设备**（MMIO 通道的核内一端）
  *
  * ## 职责

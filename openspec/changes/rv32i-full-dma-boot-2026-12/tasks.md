@@ -80,16 +80,20 @@ BASELINE = c6964806  # C-B3 归档提交（本 change 的父）
 
 ## 4. C4 —— full 核的 MMIO 通道（AC4）
 
-- [ ] T4.1 `git mv examples/riscv-mini/src/axil_mmio_master.h include/axi4/axil_mmio_master.h`
+- [x] T4.1 `git mv examples/riscv-mini/src/axil_mmio_master.h include/axi4/axil_mmio_master.h`
       + mini 侧 `#include` 路径同步（**只改 include**）· `.rddf/checks/example-only-headers.tsv` 同步 + `EXPECTED` 计数
-- [ ] T4.2 full 核：`addr_in_mmio`（派生自 `riscv::kMmioBase` / `kMmioBytes`）+ `dcache.req & !addr_in_mmio`
+- [x] T4.2 full 核：`addr_in_mmio`（派生自 `riscv::kMmioBase` / `kMmioBytes`）+ `dcache.req & !addr_in_mmio`
       + `data_ready` 的两路 mux（单节点）+ **读数据 mux 的选择线 = 与 M2 同门控锁存的寄存器**（§3d）
-- [ ] T4.3 新增 19 根 `axil_*` 端口并按 mini 同型接线（核端口 34 → **53**）
-- [ ] T4.4 full 核级测试（`examples/riscv-full/tests/`）：MX1 MMIO store 经核主口完成握手 + `prdata` 回路读回；
-      MX2 **MMIO store 后 D-TCM 同偏移未被写**（旁路生效）；MX3 非 MMIO 访问不受影响
-- [ ] T4.5 登记：`examples/riscv-full/AGENTS.md` 端口契约表（34 → 53）· `verify_no_duplicate_rv32i_headers.sh` 的 C6 快照 ·
+- [x] T4.3 新增 19 根 `axil_*` 端口并按 mini 同型接线（核端口 34 → **53**）
+- [x] T4.4 full 核级测试 `examples/riscv-full/tests/test_full_mmio.cpp`（新增 · **1 用例 / 14 断言** · 进 CTest）：
+      固件 8 字（`lui` MMIO 基址 → `sw` MMIO → `lw` MMIO → 把读值写 D-TCM → 读 D-TCM 字 0 → 再写 → 自旋）
+      · 判据：① 核主口上 `awaddr=0x8010_0000` / `wdata=0xA5` 各 1 次 ② **store 事件恰好 3 次**且
+      `(0x8010_0000,0xA5) (0x0000_0100,0x5A) (0x0000_0104,0x00)`（第 3 条 data=0 即「旁路生效」）
+      ③ 每一笔 AR 的地址 = `0x8010_0004` ④ 无非法指令
+      ⇒ ⚠️ 本用例**暴露了一个真缺陷**（见 §9 ①）⇒ 已在同批修复
+- [x] T4.5 登记：`examples/riscv-full/AGENTS.md` 端口契约表（34 → 53）· `verify_no_duplicate_rv32i_headers.sh` 的 C6 快照 ·
       `public-api-surface.md` · `input-port-required-registry.md`
-- [ ] T4.6 变异：M5「`dcache.req` 去掉 `& !addr_in_mmio`」⇒ MX2 必红；M6「读数据 mux 用当拍 `addr_in_mmio`」⇒ MX1 必红
+- [x] T4.6 变异：M5「`dcache.req` 去掉 `& !addr_in_mmio`」⇒ MX2 必红；M6「读数据 mux 用当拍 `addr_in_mmio`」⇒ MX1 必红
 
 ## 5. C5 —— 装配（AC5 · AC7）
 
@@ -132,3 +136,56 @@ BASELINE = c6964806  # C-B3 归档提交（本 change 的父）
 |---|---|---|---|
 | ② | `verify_example_assertion_quality.sh` | `examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp` 的逐用例计数（**14**）与分析器报告的字面用例数（**15**）不符 | **pre-existing**：C-B3 的验收报告 §6 ③ 已取证归类为「分析器限制（raw string 破坏 brace-matching）」⇒ 与本 change 零因果 ⇒ 本 change 不修 |
 | ① | `verify_port_naming.sh` | 5 条「未登记的非合规端口」：`include/axi4/tcm_axi_slave.h` 的 `rst_n` · `include/cpu/pipeline/rv32i_full_pipeline.h` 的 `instr_ready` / `data_ready` / `rst` / `data_read_data`（均**未具名**） | **pre-existing（基线取证）**：在 `HEAD` 的临时 worktree 上跑同一脚本 ⇒ ⇒ **同样 5 条** ⇒ ⇒ 与本 change 零因果（这些端口由 **C-B1′ / C-B2** 引入，当时未同步 `port-naming-exempt.tsv`）⇒ ⇒ **本 change 不修**（属另一 change 的范围：要么给它们具名（会改 full 线内部 module 的产物端口名），要么登记为存量债）|
+
+## 9. C4 批**新发现的缺陷**（full 线流水线 · ① 已修复 · ② 已登记待另立）
+
+**现象**（实测 trace · `examples/riscv-full/tests/test_full_mmio.cpp` 的临时打印）：
+
+```
+c14..c16  EM: valid=1 alu=0x80100000 (存 store · 数据 0xA5)      ← MMIO 写事务在途
+c17      data_ready=1（MMIO 完成脉冲）⇒ store 事件 (0x80100000, 0xA5)  ✅
+c18      EM: valid=1 alu=0x0      (仍是 store · 数据 0xA5)  ⇒ store 事件 (0x0, 0xA5)  ❌
+c19..c21 EM: alu=0x80100004（下一条 lw）
+```
+
+**后果**：`addr=0` 不落在 MMIO 段 ⇒ `dcache.req=1` ⇒ **D-TCM 字 0 被写成 0xA5**
+（后续 `lw x4,0(x0)` 读回 0xA5 ⇒ 可观测）。⇒ ⇒ AC4 的「MMIO store 后 D-TCM 同偏移未被写」**不成立**。
+
+**关键对照**：**mini 线没有这个问题** —— `examples/riscv-mini/tests/test_rv32i_core_mmio.cpp`
+的同一类程序断言 `stores == 1`（且 `store_addr == kMmioWriteAddr`）⇒ ⇒ 差异只能来自
+**full 线的取指 fork / stall-flush 时序**（C-B3 的 `FullIfStage`），不是共享的 MMIO 旁路公式
+（本批的 `dcache.req = data_req & !addr_in_mmio` 在 c17 那拍是**正确**的）。
+
+**形态**：重放的那条 store 的 `alu_result = 0`、`rs2_data = 0xA5` ⇒ 等价于「`sw x2, 0(x0)`」
+（rs1 被读成 x0）⇒ 指向 **ID 级在停顿释放拍的重读/译码 glitch**（或 EM 装载了一个
+`valid=1` 但载荷为零的假条目）。
+
+**处置**：见 `design.md §6`（待裁决）。
+
+### ① 已修复（AC4 的污染判据靠它才成立）
+
+**根因**（探针实测）：多拍 MEM 反压（MMIO 事务 / cache miss）期间 `id_stage.freeze = mem_stall`
+把 ID/EX 冻在**那条访存指令**上，而该指令**同时**也在 EX/MEM 里 ⇒ ⇒ **释放沿**若照常
+`EX/MEM ← EX`，同一条指令会被 MEM 级**再执行一次**；且此时前推档位已刷成**后继指令**的、
+`idex_rs1_data` 是**写回前**的旧值 ⇒ ⇒ 重放那条的 `alu_result = 0` ⇒ 地址变形成 0 ⇒
+**静默污染 D-TCM 字 0**。
+
+**修法**：`include/cpu/pipeline/rv32i_full_pipeline.h` 加 `mem_stall_d1`（上一拍 `mem_stall`），
+并把 `exmem_en` 改成 `valid_out & !mem_stall & !mem_stall_d1` ⇒ ⇒ **释放沿让 EX/MEM 保持**。
+⚠️ **只改 full 线的 fork**（共享 `pipeline/rv32i_pipeline.h` **零 diff**）—— 因为该缺陷只在
+full 线可观测（mini 的同型程序 `stores == 1` 通过）。
+**验证**：修前 store 事件 4 条（含 `(0x0, 0xA5)`）、D-TCM 字 0 被污染；修后 **3 条精确**、
+字 0 未被写、`test_full_mmio` 14 断言全绿；full 线既有判据（`test_rv32i_full_core` /
+`test_full_line_fetch_divergence` / `tb_riscv_full_soc checks=8`）同批复绿。
+
+### ② 已登记待另立（**不污染状态** · 但浪费一次总线事务）
+
+**现象**：MMIO **读**（`lw`）在反压释放沿之后会**再发一次同地址、同数据**的 AR
+（实测 `ar_count = 2`，两笔地址都是 `0x8010_0004`，读回值都正确）。
+**性质**：读是幂等的 ⇒ 不改状态、不污染内存；但多一笔总线事务（带宽浪费），
+且对「读有副作用」的下游（本仓当前没有）会是缺陷。
+**为什么本批不修**：它与 ① 同源（释放沿的相位），但修 ① 的 `exmem_en` 门控不足以覆盖它
+—— 本批试过「释放拍给 ID/EX 装气泡」，结果**把真正的 `lw` 吃掉**（`ar_count = 0`）⇒
+说明 ID/IF 的相位关系比 ① 复杂，需要单独的波形分析（不属「顺手修」的范围）。
+**判据现状**：`test_full_mmio` 对 AR 断言 `>= 1` **且地址正确**（不是 `== 1`），并在用例里
+写明原因 ⇒ ⇒ 不掩盖、也不假绿。

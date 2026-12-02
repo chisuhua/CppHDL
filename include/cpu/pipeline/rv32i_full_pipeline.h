@@ -197,6 +197,9 @@ public:
     //    ⇒ 若 mux 在拍 T 就用它 ⇒ **错一级** ⇒ 后果**不是「不前推」**，
     //    而是把**错误数据**塞进当前 EX 指令 ⇒ **静默错值路径**。
     //    ⇒ MUST 打一拍 ⇒ 拍 T 的档位在 T+1 生效。
+    /// [full-stall] **MEM 反压的上一拍**（`mem_stall_d1` = 上一拍 `mem_stall`）
+    /// ⇒ ⇒ `mem_release = mem_stall_d1 & !mem_stall` 标出「释放拍」（修复见 `describe`）
+    ch_reg<ch_bool> mem_stall_d1{ch_bool(false), "mem_stall_d1"};
     ch_reg<ch_uint<2>> fwd_a_d1{0_d, "fwd_a_d1"};
     ch_reg<ch_uint<2>> fwd_b_d1{0_d, "fwd_b_d1"};
 
@@ -791,7 +794,15 @@ public:
         //       分支本身 MUST 正常退休。
         //    ⇒ 错误路径那条（在 ID 级）由 `id_stage` 的 flush 通路拦住
         //       （ID/EX 装气泡）⇒ 不进 EX ⇒ 不会被写回 ✔
-        auto exmem_en = id_stage.io().valid_out & !mem_stall;
+        // [full-stall] ⚠️⚠️ **2026-12-02 · C-B4 C4 批（缺陷修复）**：多拍 MEM 反压（MMIO 事务 / cache miss）
+        //   期间 `id_stage.freeze = mem_stall` 把 ID/EX 冻在那条访存指令上，而该指令
+        //   **同时**也在 EX/MEM 里 ⇒ ⇒ 释放沿若照常 `EX/MEM ← EX`，同一条指令会被
+        //   **再执行一次**（实测：MMIO `store` 被重放；且因前推档位已刷成后继指令的、
+        //   `idex_rs1_data` 是写回前的旧值 ⇒ 地址变形成 0 ⇒ **静默污染 D-TCM 字 0**）。
+        //   ⇒ ⇒ **释放拍 MUST 让 EX/MEM 保持**（该指令已在 MEM 级完成）。
+        //   ⚠️ 只影响「上一拍在反压、这一拍已解除」这一拍；单拍反压与 load-use 的
+        //      `stall`（装气泡 ⇒ `valid_out=0`）不受影响。
+        auto exmem_en = id_stage.io().valid_out & !mem_stall & !mem_stall_d1;
         // ⚠️ **气泡时 EX/MEM 的「控制信号」MUST 清零**（不能保持旧值）：
         //    `mem_stage` 的访存使能是 `do_mem_access = is_load | is_store`
         //    —— **它不看 `mem_valid`** ⇒ 若气泡拍残留了上一条 store 的
@@ -967,6 +978,8 @@ public:
         //    （**零新增 `HazardUnit` 端口** · 根 `AGENTS.md:256` 红线）。
         //    与 `build_datapath()` 内同值（两处各建一个节点 ⇒ 无状态 ⇒ 无顺序依赖）。
         auto csr_stall = csr_in_id() & csr_idex_valid & !hazard.io().flush;
+        // [full-stall] 释放沿的门控源（见 `exmem_en` 处的推导）
+        mem_stall_d1->next = select(io().rst, ch_bool(false), mem_stall);
         if_stage.io().stall <<= hazard.io().stall |
             (id_stage.io().illegal_reason != ch_uint<2>(0_d)) | mem_stall | csr_stall;
         // ⚠️ **ID/EX 用 `freeze`（保持）而不是 `stall`（装气泡）**：

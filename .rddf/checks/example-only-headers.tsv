@@ -19,6 +19,7 @@ include/axi4/axi_lite_crossbar.h	库组件的 tests 用法（库侧零消费者�
 include/axi4/axi_to_axilite.h	示例用法（库侧零消费者）
 include/axi4/peripherals/axi_dma.h	库组件的 tests 用法（库侧零消费者）
 include/axi4/peripherals/axi_dma_lite_regs.h	库组件的 tests 用法（库侧零消费者）
+include/axi4/axil_mmio_master.h	核侧的 AXI4-Lite 主设备（两条产品线的核顶层共用 · 库侧零消费者）
 include/axi4/peripherals/axi_gpio.h	库组件的 tests 用法（库侧零消费者）
 include/axi4/peripherals/axi_i2c.h	库组件的 tests 用法（库侧零消费者）
 include/axi4/peripherals/axi_pwm.h	库组件的 tests 用法（库侧零消费者）

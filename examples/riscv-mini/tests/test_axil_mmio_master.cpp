@@ -32,7 +32,7 @@
 #include "../../../tests/catch_amalgamated.hpp"
 #include "ch.hpp"
 #include "simulator.h"
-#include "axil_mmio_master.h"
+#include "axi4/axil_mmio_master.h"
 
 #include <cstdint>
 #include <vector>
