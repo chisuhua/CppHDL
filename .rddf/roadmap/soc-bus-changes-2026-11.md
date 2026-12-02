@@ -30,6 +30,10 @@
 | **C-B3** | `rv32i-full-soc-assembly-2026-12`（full 线 **b2**：核装配 + 两级顶层 + 产物面 + per-line 护栏化） | ✅ **已归档**（2026-12-01 · `openspec/changes/archive/2026-12-01-rv32i-full-soc-assembly-2026-12` · 验收 PASS 轮次 1/3）· C1 = `TcmAxiPortMux`（8 用例）· C2 = full 线核顶层（端到端 smoke）**含两处缺陷修复**（mux 的 R/W mask 改寄存态 `holder` · b1 的 `FullIfStage` 补 `!ready_d1`）· C3 = SoC 级顶层接核（根端口面 9）· C4 = per-line 护栏（`--line` + C6 逐线快照 + 扫描面按 marker + C1b）· C5 = RTL 产物面（扁平 + 层次化 + 独立 TB · 8 条手推判据）· **C6 = 收口**（全量 `ctest -LE perf` 282/282 · mini 零回归四条 · 验收报告 · 归档 + 回填）· **另补做** AC-S4c1b-10（两线取指分叉的可观测性 · 4 用例 / 88 断言 · 2 条变异各自必红）⇒ ⇒ **查出并登记** full 线取指的**周期性停顿**（性能性质 · 非缺陷） | **C-B1 裁决** + C-B2 归档（均已满足） | ✅ **已归档**（C-B4 的前置解除） |
 | **C-B4** | `rv32i-full-dma-boot-2026-12`（**S4c-2**：DMA boot 闭环 + `AxiLiteCrossbar` 2×6→**2×7**） | ✅ **已归档**（2026-12-02 · `openspec/changes/archive/2026-12-02-rv32i-full-dma-boot-2026-12` · 验收 PASS 轮次 **1/3**）· C1 = `AxiDma` 行为判据（8 dual pair / 196 断言 · 零 `name()` 断言）· C2 = crossbar **2×7**（`kNumSlaves=7` · s6 19 根具名 · 14 对全覆盖）· C3 = `AxiDmaLiteRegs`（映射表 + 从口五件套 · DECERR）· C4 = full 核 **19 根 `axil_*` 主口**（核端口 34→53 · pre-cache 旁路）· C5 = 装配（核端口 53→**69** · SoC 根端口仍 **9** · 层次化 14 module）· **C6 = 端到端**（`test_dma_boot` 11 断言 · `store_count == 5` 手推 · 变异 3 条各自必红）· **C7 = 收口**（全量 `ctest -LE perf` 284/285 ⇒ 唯一失败是 `test_rv32i_soc_dual_parity` 900 s 超时，实测 718 s ⇒ 抬时限 1500 · 补 AC3 的单元级 L6 回归 + M11 必红）⇒ ⇒ **本 change 查出并修三个真缺陷**：① MMIO store 被重放污染 D-TCM（C4）② `AxiDmaLiteRegs` 用整地址译码 ⇒ SoC 里 MMIO 全失效（C6）③ 多拍 MEM 反压的同指令再发射 ⇒ **取代** C4 的错误修法（C6 · 「已发射」互锁 `exmem_issued`） | C-B3 ✅ + C-B1 裁决 ✅ | ✅ **已归档**（C-B5 的前置解除）|
 | **C-B5** | **S4c-3**（full-soc 全互连 + L2/DRAM） | 🔵 **拆两批**：**C-B5a = 互连落地 + 核纯化** ✅ **已归档**（2026-12-03 · change `rv32i-full-interconnect-2026-12` · `openspec/changes/archive/2026-12-03-rv32i-full-interconnect-2026-12` · 4 批 a1–a4 · 验收 **1/3 轮 PASS** · critic 2 轮（第 1 轮 REJECT ⇒ 1 条 BLOCKER 已闭 ⇒ 第 2 轮 APPROVE）· 用户裁决 = **完整核纯化**：两个 TCM 都外移到 SoC 级 · 核端口面 **69 → 117** · 层次化 **17 module**）· **C-B5b = L2 + DRAM**（未建 · 用户裁决 = L2 write-through + DRAM 可编程数组 · 互连已就位 ⇒ s2/s3 预留 tie 0）| C-B4 ✅ | **C-B5b**（另立 change）|
+| **C-B6** | `rv32i-full-l2-dram-2026-12`（**C-B5b**：SoC 级 **L2**（write-through · s2）+ **DRAM**（可编程数组 · s3））| 🟡 **已立项**（2026-12-03 · 批次 b1–b4）⇒ ⇒ **未开工**（**Q1 待裁决**：DRAM 初值装载通道若触碰根端口面 / DMA 目标 ⇒ ⇒ 交 architect）| C-B5 ✅ | **b1–b4**（4 批）|
+| **C-B7** | `rv32i-full-interconnect-parity-2026-12`（互连路由的**产物面**等价判据 —— C-B5a 残余③）| 🟡 **已立项**（2026-12-03 · 批次 p1–p3）⇒ ⇒ **未开工**（Q1：可观测手段若需改根端口面 ⇒ ⇒ 交 architect）| C-B5 ✅ | **p1–p3**（3 批）|
+| **C-B8** | `rv32i-tcm-slave-cache-port-cleanup-2026-12`（库层 **R1**（`TcmAxiSlave` AR/W 并发窗口 ⇒ 丢 W beat ⇒ 从口死锁）+ **R2**（`tcm_ready` 死输入）+ **R3**（`DCacheSync` B 通道死端口）—— C-B5a §9.1 残差）| 🟡 **已立项**（2026-12-03 · 批次 c1–c3）⇒ ⇒ **未开工**（R2/R3 属**公开 API 变更** ⇒ ⇒ 走移除登记 + 机械探针）| C-B5 ✅ | **c1–c3**（3 批）|
+| **C-D2** | `guard-ci-red-debt-2026-12`（预存红 ①–④ + **CI `main` 全红**的定位 + **空转护栏** ④ 修成 fail-closed）| 🟡 **已立项**（2026-12-03 · 批次 g1–g5）⇒ ⇒ **未开工**（**Q3 待用户裁决**：运行时预算口径）| 无 | **g1–g5**（5 批）|
 | **C-C1** | `rv32i_soc_top.h:68-70` 注释口径订正（「窗口值 ≠ 表值」） | 未立项（ADR-083 §6.6① 登记） | 无 | 1 批 |
 | **C-C2** | 主 spec `axi-interconnect-routing:383-388` 的**不可满足 Scenario**（⚠️ 行号因 C-A1 归档合并 4 条 ADDED 而 **+1**）| 未立项（ADR-083 §6.6② 登记） | 无 | 1 批 |
 | **C-D1** | CI **既有红**清理（`verify_public_api_visibility` R1×4 + R2 锚点 · `verify_docs_links` C3）| 未立项（**非 SoC 总线** · 卫生） | 无 | 1 批 |
@@ -337,6 +341,23 @@ store/writeback 事件，**不覆盖**「哪一路被选中」）。
 | **C-C1** | `examples/riscv-soc/src/rv32i_soc_top.h:68-70` 的注释改成「**窗口值 ≠ 表值 ⇒ 编译失败**」（现写「防换成手写字面量」，换成**同值**字面量时断言仍成立 ⇒ 不精确）| 注释文本；建议同批加一条自测：把窗口值改 ≠ 表值 ⇒ 必红 |
 | **C-C2** | 主 spec `axi-interconnect-routing:383-388` 的 Scenario **不可满足**（WHEN 的第二合取「没有同步 SoC 窗口表」在**派生形态**下不可达）⇒ 改成可满足措辞 | `verify_openspec_delta.sh` + `openspec validate` |
 | **C-D1** | 见 §3.8.1 的三件（R1×4 · R2 锚点 · C3）| 两条护栏转绿；**R2 的 34 行是真记录，MUST 抬锚点而不是删行** |
+
+### 3.9 C-B5a 收口后的**剩余工作立项**（2026-12-03 · 四个 change + 两条 architect 项）
+
+C-B5a 归档（2026-12-03）时的残余逐条立项（**登记载体**：母 improvement 的 `残余` 段 +
+`.rddf/checks/decision-request-c-b5-s4c3-scope-2026-12.md` §6）：
+
+| 编号 | 立项物 | 状态 | 前置 / 裁决 |
+|---|---|---|---|
+| **C-B6** | `rv32i-full-l2-dram-2026-12`（**C-B5b**）| 🟡 已立项 · 未开工 | Q1（DRAM 初值装载通道）可能触碰 ADR-077 D3 / ADR-084 Q0 ⇒ ⇒ 交 architect |
+| **C-B7** | `rv32i-full-interconnect-parity-2026-12` | 🟡 已立项 · 未开工 | Q1（可观测手段）若需改根端口面 ⇒ ⇒ 交 architect |
+| **C-B8** | `rv32i-tcm-slave-cache-port-cleanup-2026-12` | 🟡 已立项 · 未开工 | R2 / R3 = **公开 API 变更** ⇒ ⇒ 走「移除 / 改名登记」+ 机械探针 |
+| **C-D2** | `guard-ci-red-debt-2026-12` | 🟡 已立项 · 未开工 | **Q3（运行时预算口径）待用户裁决** ⇒ ⇒ 未裁决不得改预算默认值 |
+| **A1** | ADR-078 **D11** 的 dated addendum（架构面）| ⏸ **待 architect** | 登记于母 improvement 残余② + 决策请求 §6 ⇒ ⇒ **不阻塞** C-B6/C-B7 实施，但**阻塞其归档** |
+| **A2** | ADR-077 **D1** 的 dated addendum（架构面）| ⏸ **待 architect** | 同上 |
+
+⚠️ **A1 / A2 不立项为 change**：ADR 正文属 **architect** 的产出面 ⇒ ⇒ builder 只**登记 + 提出
+所需内容**（见决策请求 §6）⇒ ⇒ **不得**自行改写已签批 ADR。
 
 ---
 

@@ -177,6 +177,14 @@ DRAM 若也在 `0x8xxx_xxxx` 就会**同窗口** ⇒ ⇒ 必须像 `FullSocCross
   test-only 探针 · full 线 `VERILATOR_E2E_TOTAL=0` / dual parity = 0 ⇒ 产物级只覆盖 store/writeback
   事件，**不覆盖**「哪一路被选中」）⇒ ⇒ 归 **b 批**（互连必然进产品面）或独立 parity 扩展
 - **b 批残余**：**C-B5b = L2 + DRAM**（互连已就位 · s2/s3 预留 tie 0 · 用户裁决 = L2 write-through
-  + DRAM 可编程数组 · 未建 change）
+  + DRAM 可编程数组）⇒ ⇒ **已立项** = `rv32i-full-l2-dram-2026-12`（roadmap **C-B6** · 批次 b1–b4
+  · **未开工** ⇒ ⚠️ 其 **Q1**（DRAM 初值装载通道）若触碰**根端口面（ADR-077 D3）**或 **DMA 目标
+  （ADR-084 Q0）** ⇒ ⇒ **交 architect**）
+- **残余③ 已立项** = `rv32i-full-interconnect-parity-2026-12`（roadmap **C-B7** · 批次 p1–p3
+  · **未开工** ⇒ ⚠️ 其 **Q1**（可观测手段）若需改**根端口面 9** ⇒ ⇒ **交 architect**）
+- **库层 R1 / R2 / R3 已立项** = `rv32i-tcm-slave-cache-port-cleanup-2026-12`（roadmap **C-B8**
+  · 批次 c1–c3 · **未开工** ⇒ ⚠️ R2 / R3 属**公开 API 变更** ⇒ ⇒ 走「移除 / 改名登记」+ 机械探针）
+- **预存红与 CI 面已立项** = `guard-ci-red-debt-2026-12`（roadmap **C-D2** · 批次 g1–g5 · **未开工**
+  ⇒ ⚠️ 其 **Q3**（运行时预算口径）**待用户裁决** ⇒ ⇒ 未裁决不得改预算默认值）
 - **母 improvement 已回填**：`.rddf/improvements/rv32i-soc-platform-2026-11.md` 的 `残余` 段
   （五项）与 `进度` 段已同步；roadmap `.rddf/roadmap/soc-bus-changes-2026-11.md` 的 C-B5 行 + §3.7 已更新
