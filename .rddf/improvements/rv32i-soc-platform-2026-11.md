@@ -9,7 +9,8 @@ type: feature
   S4b `2026-11-27-rv32i-soc-peripherals-interconnect-2026-11` · S4c-0 `rv32i-full-product-line-2026-11` ·
   S4c-1 `rv32i-i-l1-axi-full-2026-11` · **S4c-2 `2026-12-02-rv32i-full-dma-boot-2026-12`**）⇒ ⇒
   **残余三项**：① **S4c-3**（full 互连 `AxiInterconnect4x4` + `AxiToAxiLite` + L2/DRAM · ADR-078 D5 ·
-  roadmap 的 **C-B5** · 未建）② **S5（IRQ）** 被 `rv32i-privileged-csr-2026-11` 与「核加 irq 口」双重阻塞
+  roadmap 的 **C-B5** · **拆两批**（用户裁决 2026-12-02）：**C-B5a = 互连落地 + 核纯化**
+  （change `rv32i-full-interconnect-2026-12` · 已立项 · a1–a5）· **C-B5b = L2 + DRAM**（未建））② **S5（IRQ）** 被 `rv32i-privileged-csr-2026-11` 与「核加 irq 口」双重阻塞
   ③ **两条已登记的实现侧残留**（来自 S4c-2）：**I-L1 无 invalidate 通路**（boot 镜像只能落在
   一级从未取过的 line · 覆盖已缓存区域需 I-cache 失效 · 该 change 不做）+
   **共享 `rv32i_pipeline.h` 的同一处 `freeze` 写法**（mini 线因 `data_ready` 时序不触发 ·

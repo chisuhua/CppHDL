@@ -29,7 +29,7 @@
 | **C-B2** | `rv32i-full-fetch-bus-2026-11`（b1：取指 fork + 握手契约 + 逐拍 golden） | ✅ **已归档**（2026-12-01 · C1–C6 全落地 · 验收 **PASS** 轮次 1/3 · 主 spec：新建 `rv32i-full-fetch-timing`（+5）+ `rv32i-i-l1-timing`（+1/~2）+ `cpu-cache-subsystem`（~3））| X-1 已归档 | **C1–C6**（6 批 · **已完成**）|
 | **C-B3** | `rv32i-full-soc-assembly-2026-12`（full 线 **b2**：核装配 + 两级顶层 + 产物面 + per-line 护栏化） | ✅ **已归档**（2026-12-01 · `openspec/changes/archive/2026-12-01-rv32i-full-soc-assembly-2026-12` · 验收 PASS 轮次 1/3）· C1 = `TcmAxiPortMux`（8 用例）· C2 = full 线核顶层（端到端 smoke）**含两处缺陷修复**（mux 的 R/W mask 改寄存态 `holder` · b1 的 `FullIfStage` 补 `!ready_d1`）· C3 = SoC 级顶层接核（根端口面 9）· C4 = per-line 护栏（`--line` + C6 逐线快照 + 扫描面按 marker + C1b）· C5 = RTL 产物面（扁平 + 层次化 + 独立 TB · 8 条手推判据）· **C6 = 收口**（全量 `ctest -LE perf` 282/282 · mini 零回归四条 · 验收报告 · 归档 + 回填）· **另补做** AC-S4c1b-10（两线取指分叉的可观测性 · 4 用例 / 88 断言 · 2 条变异各自必红）⇒ ⇒ **查出并登记** full 线取指的**周期性停顿**（性能性质 · 非缺陷） | **C-B1 裁决** + C-B2 归档（均已满足） | ✅ **已归档**（C-B4 的前置解除） |
 | **C-B4** | `rv32i-full-dma-boot-2026-12`（**S4c-2**：DMA boot 闭环 + `AxiLiteCrossbar` 2×6→**2×7**） | ✅ **已归档**（2026-12-02 · `openspec/changes/archive/2026-12-02-rv32i-full-dma-boot-2026-12` · 验收 PASS 轮次 **1/3**）· C1 = `AxiDma` 行为判据（8 dual pair / 196 断言 · 零 `name()` 断言）· C2 = crossbar **2×7**（`kNumSlaves=7` · s6 19 根具名 · 14 对全覆盖）· C3 = `AxiDmaLiteRegs`（映射表 + 从口五件套 · DECERR）· C4 = full 核 **19 根 `axil_*` 主口**（核端口 34→53 · pre-cache 旁路）· C5 = 装配（核端口 53→**69** · SoC 根端口仍 **9** · 层次化 14 module）· **C6 = 端到端**（`test_dma_boot` 11 断言 · `store_count == 5` 手推 · 变异 3 条各自必红）· **C7 = 收口**（全量 `ctest -LE perf` 284/285 ⇒ 唯一失败是 `test_rv32i_soc_dual_parity` 900 s 超时，实测 718 s ⇒ 抬时限 1500 · 补 AC3 的单元级 L6 回归 + M11 必红）⇒ ⇒ **本 change 查出并修三个真缺陷**：① MMIO store 被重放污染 D-TCM（C4）② `AxiDmaLiteRegs` 用整地址译码 ⇒ SoC 里 MMIO 全失效（C6）③ 多拍 MEM 反压的同指令再发射 ⇒ **取代** C4 的错误修法（C6 · 「已发射」互锁 `exmem_issued`） | C-B3 ✅ + C-B1 裁决 ✅ | ✅ **已归档**（C-B5 的前置解除）|
-| **C-B5** | **S4c-3**（full-soc 全互连 `AxiInterconnect4x4` + `AxiToAxiLite` + L2/DRAM） | 未建 | C-B4 | 待建（内容另立 · ADR-078 D5）|
+| **C-B5** | **S4c-3**（full-soc 全互连 + L2/DRAM） | 🔵 **在飞**（2026-12-02 立项 · **拆两批**：**C-B5a = 互连落地 + 核纯化**（change `rv32i-full-interconnect-2026-12` · 用户裁决 = **完整核纯化**：两个 TCM 都外移到 SoC 级）· **C-B5b = L2 + DRAM**（未建 · 用户裁决 = L2 write-through + DRAM 可编程数组））| C-B4 ✅ | **a1–a5**（5 批）+ b 批（另立）|
 | **C-C1** | `rv32i_soc_top.h:68-70` 注释口径订正（「窗口值 ≠ 表值」） | 未立项（ADR-083 §6.6① 登记） | 无 | 1 批 |
 | **C-C2** | 主 spec `axi-interconnect-routing:383-388` 的**不可满足 Scenario**（⚠️ 行号因 C-A1 归档合并 4 条 ADDED 而 **+1**）| 未立项（ADR-083 §6.6② 登记） | 无 | 1 批 |
 | **C-D1** | CI **既有红**清理（`verify_public_api_visibility` R1×4 + R2 锚点 · `verify_docs_links` C3）| 未立项（**非 SoC 总线** · 卫生） | 无 | 1 批 |
@@ -274,10 +274,34 @@ crossbar / `AxiDma` / **源内存**）→ C6 端到端「DMA 装载后核能取�
 
 ---
 
-### 3.7 C-B5 —— S4c-3（full 全互连 + L2/DRAM · **待建**）
+### 3.7 C-B5 —— S4c-3（full 全互连 + L2/DRAM · 🔵 **在飞** 2026-12-02 · **拆两批**）
 
 **内容**：`AxiInterconnect4x4`（full 多主多从）+ `AxiToAxiLite` 桥 + L2/DRAM 从设备。
-**前置**：C-B4。**内容另立**（ADR-078 D5）。⚠️ 若 C-B1 裁「共口」⇒ 本项提前且需 ID 通道。
+**前置**：C-B4 ✅。**内容另立**（ADR-078 D5）。⚠️ 若 C-B1 裁「共口」⇒ 本项提前且需 ID 通道。
+
+**用户裁决（2026-12-02）**：
+① **范围 = 拆两批** —— **C-B5a = 互连落地**（本 change）· **C-B5b = L2 + DRAM**（另立）；
+② **a 批形态 = 完整核纯化**（**I-TCM 与 D-TCM 都外移到 SoC 级**）⇒ 核 = 流水线 + I-L1 + 共口 mux +
+D-L1 + MMIO master（**零 TCM**）⇒ 核引出 **D 侧 21 根 `d_*`** + **I 侧 30 根 `i_*`** ⇒
+**核端口面 69 → 117**；
+③ **D11 改口径**（DMA 数据面改经互连 ⇒ 需 ADR-078 的 dated addendum · 其理由「本批 1×1 无需互连 IP」
+在互连落地批自动失效）；
+④ mini 线**不跟着动**（保 ADR-078 P1 的零回归面）· ⑤ MMIO **继续挂 Lite 互联**（核的 `axil_*` 19 根不动）。
+
+**C-B5a 的批次（change `rv32i-full-interconnect-2026-12` · a1–a5）**：
+a1 = 核纯化 + 端口面 69 → 117 · a2 = SoC 级 `AxiInterconnect4x4`（m0 = 核 D 侧 · m1 = 核 I 侧 ·
+s0 = I-TCM · s1 = D-TCM）+ **自绘窗口表**（下标 == 从口下标 · 逐段 `static_assert`）·
+a3 = 装载路径迁移（`prog_*` → SoC 级 I-TCM · **SoC 根端口面仍 9**）· a4 = 产物面 ·
+a5 = 收口。
+
+**判据（承重）**：**等价性**（改路径前后逐拍比对：store / 写回次数 · 取指地址序列 · TCM 内容
+逐项相等）⇒ ⇒ 期望值 MUST 手推（禁抄仿真输出）⇒ ⇒ 相对（改前 == 改后）+ 绝对（手推值）两条都要。
+⚠️ **互连是组合路由** ⇒ 预期**不引入额外拍** ⇒ ⇒ 若实测不等 ⇒ ⇒ 是**缺陷**（不是「互连加了延迟」）。
+
+**待 architect 的 addendum（builder 不单方面改 ADR）**：A1 = ADR-078 D11 的 dated addendum ·
+A2 = ADR-077 D1 的 dated addendum（full 线核复合体不再含 TCM · 两线形态分叉的理由）·
+A3 = capability `axi-dma-boot` 的「DMA 数据面直连（不经 full 互连）」条款改写（**本 change 的
+spec delta 已带** ⇒ a5 前 MUST 合并）。
 
 ---
 
