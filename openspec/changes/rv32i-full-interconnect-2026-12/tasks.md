@@ -24,10 +24,45 @@
 >   依赖**核内**的 TCM ⇒ ⇒ 必须**同批**迁到 SoC 级（否则判据失去被测对象）。
 > ⇒ ⇒ **a1 = 一个原子接线批**（含三处联动）· 判据（等价性 / DECERR / 变异）另起 a2。
 
-> **a1 进度（2026-12-02）**：**核侧（T1.1–T1.3）已实现并验证「核头自身 0 error」**
-> ⇒ ⇒ 但 T1.4–T1.11（SoC 侧 + 判据迁移）**尚未做** ⇒ ⇒ 工作树**已回退**到上一提交
-> （**保绿**：`每批自身站住绿`）⇒ ⇒ 核侧改动保存为 **`/tmp/opencode/a1-core-side.patch`**
-> （395 行 · 可直接 `git apply` 继续）。
+> **a1 进度（2026-12-02 · 已完成）**：T1.1–T1.11 **全部落地并逐条取证**
+> ⇒ ⇒ 核端口 **117**（V1/V2/V3 三方闭环绿）· 核级三条判据 + `test_dma_boot`(11) +
+> `tb_riscv_full_soc`(8) 逐字绿 · `verify_full_fetch_isolation` PASS。
+>
+> **本批实测发现两条**（如实登记，不留静默尾巴）：
+> · **F-a1-1（已修）**：分层发射器拒收 **3 处未驱动输入** —— `top_core_i_rid`
+>   （SoC 漏接 `m1_rid`）+ `dcache.b_resp` / `b_valid`（`DCacheSync` 的两个**死输入**：
+>   模块内零读取点，但 MUST 有确值）。⇒ ⇒ 平铺仿真把它们读成 0 所以**测试全绿**，
+>   只有分层产物的 undriven-input 判据（ADR-072 D1-f）如实拒绝。
+>   ⇒ ⇒ 修复：SoC 补接 `core.io().i_rid <<= xbar.io().m1_rid`；核内在 `d_*` 边界上
+>   显式 tie `b_resp=0` / `b_valid=false`（B 通道丢弃的**语义落点**）。
+>   ⚠️ 残余（**交 backlog**）：`DCacheSync` 的 `b_resp` / `b_valid` / `b_ready` 是
+>   **死端口**（无读取点 · `b_ready` 恒真）⇒ ⇒ 属 `include/cpu/**` 的既有债，
+>   本批**不**改（共享件零 diff）。
+> · **F-a1-3（文档订正 + 库层债务登记）**：`design.md §3.4` 的装载伪码初稿写成
+>   「`itcm_slave.tcm_addr ← select(prog_active, …)`」⇒ ⇒ **不可实现**（那 5 根是
+>   `TcmAxiSlave` 的**输出** ⇒ SoC 只能读）⇒ ⇒ 已按实际实现（**存储侧选通**）订正；
+>   同时订正「装载期 AXI 写被**背压**」这句措辞 —— `tcm_ready` 是**死输入**（模块内
+>   零读取）⇒ ⇒ 真实语义 = 「装载的地址/数据选通赢 ⇒ 装载期的 AXI 写被**吞掉**」
+>   ⇒ ⚠️ **改前同型**（旧核的 `islave.tcm_ready <<= select(prog_active, false, …)`
+>   同样是空操作）⇒ ⇒ **语义逐字保持 · 无回归**。
+>   ⇒ ⇒ 库层三条既有缺陷/死代码已登记为 `design.md §9.1` 的 **R1 / R2 / R3**
+>   （R1 = `TcmAxiSlave` 的 AR/W 并发窗口 ⇒ W beat 被丢 ⇒ 从口永久卡死 ⇒ **a2 探测**）。
+> · **F-a1-4（已修 · 产物面判据抓到的真缺陷）**：`xbar` 的 **s2 / s3 tie-off 位宽错** ——
+>   10 处响应面输入（`bid` 4 位 / `bresp` 2 位 / `rdata` 32 位 / `rid` 4 位 / `rresp` 2 位）
+>   被统一写成 `ch_bool(false)` ⇒ ⇒ **平铺仿真读 0 完全不报错**（C++ 侧 6 个判据全绿）
+>   ⇒ ⇒ **只有产物面判据抓到**：独立 Verilog TB 对层次化产物编译时
+>   `WIDTHEXPAND` ×10 ⇒ `%Error: Exiting due to 10 warning(s)` ⇒ ⇒
+>   `verify_examples_rtl_sim` ④ 红。⇒ ⇒ 已按**逐口真实位宽**重写（ID=4 · 响应码=2 ·
+>   数据=32）⇒ ⇒ Verilator 编译零告警 + 独立 TB `RESULT: checks=8 fails=0` ✔
+>   ⚠️ **教训（已写进根 `AGENTS.md`）**：**tie-off MUST 用该口的真实位宽** ——
+>   平铺仿真对位宽**不敏感**（常量 0 在 1 位与 32 位口上等价）⇒ ⇒ 位宽错**只**在
+>   产物面（Verilator `WIDTHEXPAND`）暴露 ⇒ ⇒ 接线批 MUST 自带一次**产物面编译**。
+> · **F-a1-2（留 a2 收口）**：SoC 级 demo 固件的 `sw x1, 0(x0)` 访问**地址 0** ——
+>   旧拓扑靠 `TcmAxiSlave` 只看低 12 位**别名**到 D-TCM[0]；新拓扑地址 0 **未映射**
+>   ⇒ ⇒ 互连自应答 DECERR ⇒ 写入**落空**（`store_count` 仍 +1，因为 D-L1 是
+>   write-through，不等写响应）。⇒ ⇒ a1 **保持**期望值逐字（红→绿判据不变），
+>   a2 的「未映射 ⇒ DECERR 且 TCM 内容不变」判据 + 把 demo 固件改用**真实 D-TCM
+>   全局地址**（`0x8001_0000`）同批收口。
 >
 > 实测订正（**与立项时的估算不同**）：
 > · **D 侧 = 22 根**（AR 6 + R 5 + **AW 6** + W 5 ⇒ 立项时漏了 `aw_ready`）
@@ -37,36 +72,36 @@
 >   `TcmAxiSlave` 的 AXI 面是 **29 根**（**无 `w_id`**）⇒ ⇒ `m1_wid` 与 `s0_wid` / `s1_wid`
 >   **无对应** ⇒ MUST tie 0 / 丢弃（不得漏）。
 
-- [ ] T1.1 `examples/riscv-full/src/rv32i_full_core_top.h`：**移出** `itcm` / `dtcm` / `islave` /
+- [x] T1.1 `examples/riscv-full/src/rv32i_full_core_top.h`：**移出** `itcm` / `dtcm` / `islave` /
       `dslave` 四个子件（**TCM 全部移出核**）⇒ ⇒ 核保留 `pipeline` / `icache` / `imux` / `dcache` /
       `mmio_master`（**零功能删减** · AC1）
-- [ ] T1.2 同文件：**引出 D 侧 22 根 `d_*`**（AR 6 + R 5 + AW 6 + W 5 · **无 ID** · **无 B**）
+- [x] T1.2 同文件：**引出 D 侧 22 根 `d_*`**（AR 6 + R 5 + AW 6 + W 5 · **无 ID** · **无 B**）
       + **I 侧 29 根 `i_*`**（AR 7 + R 6 + AW 7 + W 5 + B 4 · **含 ID**）⇒ ⇒ 全部**具名**
       （`ident{"name"}` 且 `ident == name`）⇒ ⇒ 核端口面 **69 → 117**（AC2）
-- [ ] T1.3 同文件：**移除** `prog_we` / `prog_addr` / `prog_data` 三根端口（TCM 移走后核内无装载目标）
+- [x] T1.3 同文件：**移除** `prog_we` / `prog_addr` / `prog_data` 三根端口（TCM 移走后核内无装载目标）
       ⇒ ⇒ ⚠️ `obs_data_rdata` 的**取源** MUST 随 D-TCM 移出而改道（D-L1 的读回数据）⇒ ⇒
       **端口语义登记**进契约表（不得静默改义）
-- [ ] T1.4 `examples/riscv-full-soc/src/rv32i_full_soc_top.h`：新增 `FullSocInterconnectMap`
+- [x] T1.4 `examples/riscv-full-soc/src/rv32i_full_soc_top.h`：新增 `FullSocInterconnectMap`
       （4 窗口 · **下标 == 从口下标** · 逐段派生自 `riscv::kItcm` / `kDtcm` + 逐段 `static_assert`）
       ⇒ ⇒ w0 = I-TCM · w1 = D-TCM · w2/s3 = 预留（tie 0）· **MMIO 段 MUST NOT 进表**（AC3）
-- [ ] T1.5 同文件：新增 `AxiInterconnect4x4` 实例（**m0** = 核 `d_*` · **m1** = 核 `i_*` ·
+- [x] T1.5 同文件：新增 `AxiInterconnect4x4` 实例（**m0** = 核 `d_*` · **m1** = 核 `i_*` ·
       **s0** = SoC 级 I-TCM 从口 · **s1** = SoC 级 D-TCM 从口 · s2/s3 tie 0）⇒ ⇒
       m0 面的 **ID tie 0** + **B 通道丢弃** + **`bready` tie 1**（否则从口写通道挂死 · `design.md §3.1`）
-- [ ] T1.6 同文件：新增 **SoC 级 I-TCM / D-TCM**（`ch_layer<TcmAxiSlave>` + 内联 `ch_mem` ·
+- [x] T1.6 同文件：新增 **SoC 级 I-TCM / D-TCM**（`ch_layer<TcmAxiSlave>` + 内联 `ch_mem` ·
       与既有 `srcslave` + `src_mem` 同型）⇒ ⇒ `rst_n` 由 `!ext_rst` 驱动（低有效）
-- [ ] T1.7 同文件：**装载路径迁移** —— SoC 根的 `prog_*`（**3 根 · 根端口面仍 9** · ADR-077 D3）
+- [x] T1.7 同文件：**装载路径迁移** —— SoC 根的 `prog_*`（**3 根 · 根端口面仍 9** · ADR-077 D3）
       驱动 **SoC 级 I-TCM** 的装载口（TCM 面）⇒ ⇒ 装载**优先**于 AXI 写（装载期 DMA 的写被背压）
       ⇒ ⇒ 语义与改前**逐字相同**（`design.md §3.4` 的选通式）
-- [ ] T1.8 同文件：`itcm_init` / `dtcm_init` 的**透传改道**到 SoC 级 TCM（构造**签名不变** ⇒
+- [x] T1.8 同文件：`itcm_init` / `dtcm_init` 的**透传改道**到 SoC 级 TCM（构造**签名不变** ⇒
       既有 TB **零改动**）
-- [ ] T1.9 **核级判据迁移**：`examples/riscv-full/tests/test_rv32i_full_core.cpp` ·
+- [x] T1.9 **核级判据迁移**：`examples/riscv-full/tests/test_rv32i_full_core.cpp` ·
       `test_full_line_fetch_divergence.cpp` · `test_full_mmio.cpp` ⇒ ⇒ 三者的被测对象从
       「核（**含** TCM）」改成「SoC 级装配（核 + SoC 级 TCM）」⇒ ⇒ 断言**逐字保留**（期望值不变）
       ⇒ ⇒ ⚠️ 这三条的**期望值是手推的** ⇒ ⇒ 迁移 MUST NOT 改期望值（只改被测装配）
-- [ ] T1.10 登记面同批重算：核端口契约表（`examples/riscv-full/AGENTS.md` · 69 → 117 行）·
+- [x] T1.10 登记面同批重算：核端口契约表（`examples/riscv-full/AGENTS.md` · 69 → 117 行）·
       `verify_no_duplicate_rv32i_headers.sh` 的 C6 逐线快照 ·
       `verify_riscv_soc_core_ports.sh` 的期望表 ⇒ ⇒ **三方闭环**（V1/V2/V3 全绿）
-- [ ] T1.11 **本批的绿判据**：C-B4 的 `test_dma_boot`（**11 断言**）与 `tb_riscv_full_soc`
+- [x] T1.11 **本批的绿判据**：C-B4 的 `test_dma_boot`（**11 断言**）与 `tb_riscv_full_soc`
       （**checks=8 fails=0**）**逐字仍绿**（AC5）· 迁移后的三条核级判据**逐字仍绿**
       · `verify_full_fetch_isolation.sh` PASS（共享件零 diff）
 
@@ -76,10 +111,24 @@
       ① `store_count` ② `writeback_count` ③ 取指地址序列 ④ `line_id` ⑤ D-TCM 内容 ⑥ I-TCM 内容
       ⇒ ⇒ 期望值 MUST **手推**（禁抄仿真输出）⇒ ⇒ **相对**（前 == 后）+ **绝对**（手推值）**两条都要**
       ⇒ ⇒ 基线取法 = **只读命令**（`git show <base>:<path>` 重演基线版本）
+      ⚠️ **本 change 的实测捷径**（合法且更强）：`test_dma_boot`(11) / `tb_riscv_full_soc`(8) /
+      三条核级判据的**期望值在 a1 前后逐字未变**且**逐字仍绿** ⇒ ⇒ 这已构成「绝对判据的
+      改前 == 改后」证据；T2.1 还要补的是**相对判据的观测面**（取指地址序列 / TCM 内容逐字）。
 - [ ] T2.2 **未映射地址判据**：D 侧访问 MMIO 段地址 ⇒ 收到 **DECERR** 且 D-TCM 内容不变
       ⇒ ⇒ 断言「**有响应且是 DECERR**」（不是「没有响应」）
+      ⚠️ **可判定性**：核的 MMIO **pre-cache 旁路**会把 `0x8010_0000` 段截在 D-L1 **之前**
+      ⇒ ⇒ 这类地址**永远不会**到 `d_*` 主口 ⇒ ⇒ 判据必须落在**互连层**（用
+      `FullSocInterconnectMap` 实例化 `AxiInterconnect4x4` 的 test-only 装配 ·
+      断言 s0..s3 的 `arvalid`/`awvalid` 恒 0 + `rresp == 2'b11` / `bresp == 2'b11` +
+      ID 回显）⇒ ⇒ **不是**在 SoC 顶层观测（那里结构性看不到）。
 - [ ] T2.3 **变异自证 ≥ 2 条**（各自必红）：如「把 D-TCM 的窗口 base 改错一位」/「去掉 m0 的
       `bready` tie 1」⇒ ⇒ 记录实测（无效变异 MUST 如实登记）
+- [ ] T2.4 **读后写序判据**（新增 · 探测 `design.md §9.1` 的 **R1** 可达性）：
+      D 侧「**store → load 同一地址**」⇒ ⇒ 读到的值 MUST 等于刚写的值（**手推**）
+      ⇒ ⇒ 该判据红 ⇒ ⇒ 说明 `TcmAxiSlave` 的 AR/W 并发窗口（`ar_ready` 不看
+      `w_active` ⇒ W beat 被丢 ⇒ 从口卡死）**可达** ⇒ ⇒ 升级为**阻塞缺陷**
+      ⇒ ⇒ 库层修复另立 change（`include/axi4/**` ⇒ 不在本 change 的 scope）
+      ⇒ ⇒ 本批只登记，不静默放过
 
 ## 3. a3 —— 产物面（扁平 / 层次化 + 独立 TB + 期望源）
 

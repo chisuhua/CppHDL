@@ -33,7 +33,7 @@
 #include "device.h"
 #include "simulator.h"
 
-#include "rv32i_full_core_top.h"
+#include "full_core_harness.h"   // 核 + SoC 级 I/D-TCM（核已零 TCM）
 // ⚠️ **跨线引用**（唯一一处）：本用例要**对比**两条线 ⇒ ⇒ 必须同时看到两个核顶层
 //   ⇒ ⇒ mini 的核顶层用**相对路径**引入（与 SoC 顶层复用 `SocTraceCounter` 同型
 //   ⇒ ⇒ 不建跨线 `-I` 耦合；仅本 target 额外注入 mini 的 `src/` 以满足它的
@@ -134,7 +134,7 @@ bool continuous_after_first(const Trace &t) {
 //   拍号」必然不同 ⇒ ⇒ **在 mini 已 valid 的那些拍里，full 必然还是 0**。
 TEST_CASE("full-vs-mini: D1 取指停顿拍数不同 ⇒ 存在 mini 已取到而 full 仍在 miss 的拍",
           "[riscv-full][divergence][fetch]") {
-    auto full_dev = std::make_unique<ch::ch_device<riscv_full::Rv32iFullCoreTop>>();
+    auto full_dev = std::make_unique<ch::ch_device<full_test::FullCoreHarness>>();
     auto mini_dev = std::make_unique<ch::ch_device<Rv32iCoreTop>>();
 
     const Trace full_t = run_core(*full_dev, [](auto &, auto &) {});
@@ -176,7 +176,7 @@ TEST_CASE("full-vs-mini: D1 取指停顿拍数不同 ⇒ 存在 mini 已取到�
 //   （停顿时长严格更长）⇒ ⇒ 两条判据**不同侧面** ⇒ ⇒ 缺一条就漏一半。
 TEST_CASE("full-vs-mini: D2 full 的首个 valid 严格晚于 mini（停顿拍数不同）",
           "[riscv-full][divergence][fetch]") {
-    auto full_dev = std::make_unique<ch::ch_device<riscv_full::Rv32iFullCoreTop>>();
+    auto full_dev = std::make_unique<ch::ch_device<full_test::FullCoreHarness>>();
     auto mini_dev = std::make_unique<ch::ch_device<Rv32iCoreTop>>();
 
     const Trace full_t = run_core(*full_dev, [](auto &, auto &) {});
@@ -215,7 +215,7 @@ TEST_CASE("full-vs-mini: D2 full 的首个 valid 严格晚于 mini（停顿拍�
 //   ⇒ ⇒ ⇒ 观测形态：**mini 连续** vs **full 周期性间隙** ⇒ ⇒ 分叉**形态**可辨。
 TEST_CASE("full-vs-mini: D3 mini 零停顿而 full 每个 line 边界必有 miss 停顿",
           "[riscv-full][divergence][fetch]") {
-    auto full_dev = std::make_unique<ch::ch_device<riscv_full::Rv32iFullCoreTop>>();
+    auto full_dev = std::make_unique<ch::ch_device<full_test::FullCoreHarness>>();
     auto mini_dev = std::make_unique<ch::ch_device<Rv32iCoreTop>>();
 
     const Trace full_t = run_core(*full_dev, [](auto &, auto &) {});
@@ -259,7 +259,7 @@ TEST_CASE("full-vs-mini: D3 mini 零停顿而 full 每个 line 边界必有 miss
 //   在 valid 时 MUST == NOP（`0x00000013`）⇒ ⇒ 这是「同一固件」的可观测证据。
 TEST_CASE("full-vs-mini: D4 同一固件 ⇒ 两线取到的指令流相同（分叉在时序不在语义）",
           "[riscv-full][divergence][fetch]") {
-    auto full_dev = std::make_unique<ch::ch_device<riscv_full::Rv32iFullCoreTop>>();
+    auto full_dev = std::make_unique<ch::ch_device<full_test::FullCoreHarness>>();
     auto mini_dev = std::make_unique<ch::ch_device<Rv32iCoreTop>>();
 
     const Trace full_t = run_core(*full_dev, [](auto &, auto &) {});

@@ -67,7 +67,7 @@ HEADER_GUARD="scripts/verify_no_duplicate_rv32i_headers.sh"
 # ---------------------------------------------------------------------------
 CH_LINE_PARAMS="
 riscv-mini|examples/riscv-mini/AGENTS.md|examples/riscv-soc/tb_riscv_soc|Rv32iCoreTop|53|51|examples/riscv-soc/src|examples/riscv-mini/src
-riscv-full|examples/riscv-full/AGENTS.md|examples/riscv-full-soc/tb_riscv_full_soc|Rv32iFullCoreTop|69|67|examples/riscv-full-soc/src|examples/riscv-full/src
+riscv-full|examples/riscv-full/AGENTS.md|examples/riscv-full-soc/tb_riscv_full_soc|Rv32iFullCoreTop|117|115|examples/riscv-full-soc/src|examples/riscv-full/src
 "
 
 SELF_TEST=0

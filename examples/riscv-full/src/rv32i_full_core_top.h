@@ -1,42 +1,32 @@
 // examples/riscv-full/src/rv32i_full_core_top.h
 //
-// RV32I **full 线**核 IP 顶层（pipeline fork + I-L1 + 共口 mux + I/D-TCM）。
+// RV32I **full 线**核 IP 顶层（pipeline fork + I-L1 + 共口 mux + **对外内存总线面**）。
+//
+// ⚠️ **TCM 已移出核**（C-B5a a1 批 · change `rv32i-full-interconnect-2026-12` · 用户裁决
+//    2026-12-02「**完整核纯化**」）⇒ ⇒ 核 = **流水线 + I-L1 + 共口 mux + D-L1 + MMIO 主口**
+//    ⇒ ⇒ **零 TCM**（I-TCM / D-TCM 归 **SoC 级**，成为 SoC 的从口件）。
 //
 // ⚠️ **与 mini 线核顶层的关系**（ADR-078 D14 / ADR-079 D1）：
 //   · **流水线** = `riscv::Rv32iFullPipeline`（fork · 取指组件 = `FullIfStage` · 真反压）
 //     ⇒ ⇒ 共享件 `stages/if_stage.h` / `rv32i_pipeline.h` **一字不改**。
-//   · **I 侧** = `ICacheSync` → `TcmAxiPortMux`(m0) → `TcmAxiSlave`(I) → I-TCM
-//     ⇒ ⇒ 取指走 **AXI4-full 读通道**（mini 线是「TCM 直连」）。
-//   · **共口** = ADR-084 D1 = **B**（2:1 单事务串行 mux）：m0 = 取指（只读）·
-//     m1 = DMA（**本批核内 tie-off** ⇒ 真实接入 = C-B4）。
-//   · **D 侧** = `DCacheSync` → `TcmAxiSlave`(D) → D-TCM（与 mini 同型）。
+//   · **I 侧** = `ICacheSync` → `TcmAxiPortMux`(m0) → **核端口 `i_*`（30 根）**
+//     ⇒ ⇒ 取指走 **AXI4-full 读通道**（mini 线是「TCM 直连」）⇒ ⇒ SoC 级互连把
+//     `i_*` 路由到 SoC 级 I-TCM 从口。
+//   · **共口** = ADR-084 D1 = **B**（2:1 单事务串行 mux）：m0 = 取指（只读）· m1 = DMA。
+//   · **D 侧** = `DCacheSync` → **核端口 `d_*`（22 根）** ⇒ ⇒ SoC 级互连把 `d_*`
+//     路由到 SoC 级 D-TCM 从口。
 //
-// ⚠️ **I-TCM 用 `DataTCM` 而不是 `InstrTCM`**（**full 线专有选择**）：
-//   · `InstrTCM` 只有「读 + 固件装载写」两个口，**没有 AXI 写口**
-//     ⇒ ⇒ ADR-078 D11 / ADR-084 Q0（「DMA 写目标 = I-TCM」）**无落点**。
-//   · `DataTCM` 有 AXI 侧写口（addr / write / wdata / strbe / valid）⇒ ⇒ C-B4 的
-//     DMA boot 有落点；本批 DMA 侧 tie-off ⇒ 该写口暂时无人用（**不是死代码**：
-//     它是 `TcmAxiSlave` 的标准 TCM 接口，两侧共用）。
-//   ⇒ ⇒ **与 mini 线的差异是「有意的」**：mini 的 I-TCM = `InstrTCM`（只读 + 装载）。
+// ⚠️ **D 侧无 ID、无 B 通道**（`DCacheSync` 的 AXI4 面本来就没有）⇒ ⇒ D-L1 是
+//    **write-through**（不等写响应）⇒ ⇒ SoC 侧 MUST 把互连 m0 面的 `bready` **tie 1**
+//    （否则从口的写响应永不被消费 ⇒ 写通道挂死）。
 //
-// ⚠️ **固件装载与 AXI 写共用 I-TCM 的写口**（`DataTCM` 的 addr 口读写共用）：
-//   · 装载（`prog_*`）**优先**；AXI 写（未来 = DMA boot）在装载期被**背压**
-//     （`tcm_ready` 拉低 ⇒ slave 侧不推进）。
-//   · 装载期（`ext_rst = 1`）I 侧 AXI 路径**完全静止**（mux 在复位 · I-L1 的
-//     `req` 被复位屏蔽）⇒ ⇒ 装载与取指**不会**争用 I-TCM。
-//     ⇒ ⇒ **固件 MUST 在 `ext_rst` 释放前装载完**（与 mini 同约束）。
+// ⚠️ **固件装载（`prog_*`）已移出核**：TCM 归 SoC 级 ⇒ ⇒ 装载口在 **SoC 根**
+//    （**根端口面仍 9** · ADR-077 D3）⇒ ⇒ 核**不再**有 `prog_we` / `prog_addr` /
+//    `prog_data` 三根端口 ⇒ ⇒ **固件 MUST 在 `ext_rst` 释放前装载完**（与 mini 同约束）。
 //
-// ⚠️ **MMIO 通道本批不存在**（与 mini 的差异 · **如实登记**）：
-//   mini 线的 D 侧有「地址 ∈ MMIO 段 ⇒ 旁路到 AXI4-Lite 主口」的分支，
-//   而 full 线**还没有外设**（ADR-078 D8：S4c-2 = DMA boot · S4c-3 = full 互连 +
-//   L2/DRAM）⇒ ⇒ 本批 D 侧**全部访问走 D-L1 → D-TCM**（无 MMIO 窗口 ⇒ 无误路由）。
-//   ⇒ ⇒ 接入外设的批次 MUST 补 MMIO 旁路 + 核级 AXI4-Lite 主口（**不得**沿用
-//   mini 的 `examples/riscv-mini/src/axil_mmio_master.h` —— 那是 mini 线的 example-only 头）。
-//
-// ⚠️ **地址单位**：`ICacheSync` / `TcmAxiSlave` 的 AR 地址是**字节地址**
-//   （I-L1 发的是 16 B line 基址 `addr & ~0xF`，4 beat × 4 B）；
-//   `TcmAxiSlave` 内部把字节地址换算成 **TCM 字地址**（`addr >> 2`）⇒ ⇒ 本层
-//   **不做**任何地址换算（与 mini 的 I 侧直连 TCM 不同）。
+// ⚠️ **地址单位**：`ICacheSync` 的 AR 地址是**字节地址**（I-L1 发的是 16 B line 基址
+//   `addr & ~0xF`，4 beat × 4 B）⇒ ⇒ **本层不做**任何地址换算（换算在 SoC 级的
+//   `TcmAxiSlave` 内部：字节地址 → TCM 字地址）。
 
 #pragma once
 
@@ -68,12 +58,6 @@ public:
     __io(
         // ---- 时钟 / 复位（**高有效** · 与 mini 同极性）----
         ch_in<ch_bool>     ext_rst{"ext_rst"};
-
-        // ---- 固件装载（写 I-TCM · **字地址**）----
-        // ⚠️ MUST 在 `ext_rst` 释放前装载完（见文件头「固件装载与 AXI 写共用」）
-        ch_in<ch_bool>     prog_we{"prog_we"};
-        ch_in<ch_uint<32>> prog_addr{"prog_addr"};
-        ch_in<ch_uint<32>> prog_data{"prog_data"};
 
         // ---- 观测输出（与 mini 线**同名同义** ⇒ 两条线可直接对比）----
         ch_out<ch_uint<32>> obs_instr_addr{"obs_instr_addr"};
@@ -168,19 +152,93 @@ public:
         ch_out<ch_uint<2>> dma_b_resp{"dma_b_resp"};
         ch_out<ch_bool>    dma_b_valid{"dma_b_valid"};
         ch_in<ch_bool>     dma_b_ready{"dma_b_ready"};
+
+        // ==================================================================
+        // **D 侧 AXI4-full 主口**（22 根 · C-B5a a1 批 · change
+        // `rv32i-full-interconnect-2026-12`）
+        // ==================================================================
+        //
+        // D-L1（`DCacheSync`）的 AXI4 面**引出成核端口** ⇒ ⇒ 核**不再持有 D-TCM**
+        // （TCM 归 SoC 级 · 用户裁决 2026-12-02「完整核纯化」）⇒ ⇒ SoC 级互连
+        // 把这条通道路由到 SoC 级的 D-TCM 从口。
+        //
+        // ⚠️ **无 ID**（D-L1 本来就没有 ID 字段）· ⚠️ **无 B 通道**
+        //    （D-L1 是 **write-through** ⇒ 不等写响应）⇒ ⇒ SoC 侧 MUST 把互连的
+        //    `bready` tie 1（否则从口的写响应永不被消费 ⇒ 写通道挂死）。
+        ch_out<ch_uint<32>> d_araddr{"d_araddr"};
+        ch_out<ch_uint<4>>  d_arlen{"d_arlen"};
+        ch_out<ch_uint<3>>  d_arsize{"d_arsize"};
+        ch_out<ch_uint<2>>  d_arburst{"d_arburst"};
+        ch_out<ch_bool>     d_arvalid{"d_arvalid"};
+        ch_in<ch_bool>      d_arready{"d_arready"};
+
+        ch_out<ch_uint<32>> d_awaddr{"d_awaddr"};
+        ch_out<ch_uint<4>>  d_awlen{"d_awlen"};
+        ch_out<ch_uint<3>>  d_awsize{"d_awsize"};
+        ch_out<ch_uint<2>>  d_awburst{"d_awburst"};
+        ch_out<ch_bool>     d_awvalid{"d_awvalid"};
+        ch_in<ch_bool>      d_awready{"d_awready"};
+
+        ch_out<ch_uint<32>> d_wdata{"d_wdata"};
+        ch_out<ch_uint<4>>  d_wstrb{"d_wstrb"};
+        ch_out<ch_bool>     d_wlast{"d_wlast"};
+        ch_out<ch_bool>     d_wvalid{"d_wvalid"};
+        ch_in<ch_bool>      d_wready{"d_wready"};
+
+        ch_in<ch_uint<32>>  d_rdata{"d_rdata"};
+        ch_in<ch_uint<2>>   d_rresp{"d_rresp"};
+        ch_in<ch_bool>      d_rlast{"d_rlast"};
+        ch_in<ch_bool>      d_rvalid{"d_rvalid"};
+        ch_out<ch_bool>     d_rready{"d_rready"};
+
+        // ==================================================================
+        // **I 侧 AXI4-full 主口**（29 根 · C-B5a a1 批）
+        // ==================================================================
+        //
+        // = **共口 mux 的 s 面**（取指与 DMA 写**共用**这一路 · 由 mux 单事务串行化
+        //   ⇒ ADR-084 D1 = B）⇒ ⇒ **含 4 位 ID**（mux 的 m1 = DMA 侧带 ID）。
+        //
+        // ⚠️ I-TCM 也归 SoC 级 ⇒ ⇒ 这 29 根由 SoC 级互连路由到 SoC 级 I-TCM 从口。
+        ch_out<ch_uint<32>> i_awaddr{"i_awaddr"};
+        ch_out<ch_uint<4>>  i_awid{"i_awid"};
+        ch_out<ch_uint<4>>  i_awlen{"i_awlen"};
+        ch_out<ch_uint<3>>  i_awsize{"i_awsize"};
+        ch_out<ch_uint<2>>  i_awburst{"i_awburst"};
+        ch_out<ch_bool>     i_awvalid{"i_awvalid"};
+        ch_in<ch_bool>      i_awready{"i_awready"};
+
+        ch_out<ch_uint<32>> i_wdata{"i_wdata"};
+        ch_out<ch_uint<4>>  i_wstrb{"i_wstrb"};
+        ch_out<ch_bool>     i_wlast{"i_wlast"};
+        ch_out<ch_bool>     i_wvalid{"i_wvalid"};
+        ch_in<ch_bool>      i_wready{"i_wready"};
+
+        ch_in<ch_uint<4>>   i_bid{"i_bid"};
+        ch_in<ch_uint<2>>   i_bresp{"i_bresp"};
+        ch_in<ch_bool>      i_bvalid{"i_bvalid"};
+        ch_out<ch_bool>     i_bready{"i_bready"};
+
+        ch_out<ch_uint<32>> i_araddr{"i_araddr"};
+        ch_out<ch_uint<4>>  i_arid{"i_arid"};
+        ch_out<ch_uint<4>>  i_arlen{"i_arlen"};
+        ch_out<ch_uint<3>>  i_arsize{"i_arsize"};
+        ch_out<ch_uint<2>>  i_arburst{"i_arburst"};
+        ch_out<ch_bool>     i_arvalid{"i_arvalid"};
+        ch_in<ch_bool>      i_arready{"i_arready"};
+
+        ch_in<ch_uint<32>>  i_rdata{"i_rdata"};
+        ch_in<ch_uint<4>>   i_rid{"i_rid"};
+        ch_in<ch_uint<2>>   i_rresp{"i_rresp"};
+        ch_in<ch_bool>      i_rlast{"i_rlast"};
+        ch_in<ch_bool>      i_rvalid{"i_rvalid"};
+        ch_out<ch_bool>     i_rready{"i_rready"};
     )
 
+    /// ⚠️ **TCM 已移出核**（C-B5a a1 批 · 用户裁决 2026-12-02「完整核纯化」）⇒ ⇒
+    ///    核**不再**持有 `itcm_init` / `dtcm_init`（初值随 TCM 一起归 SoC 级）
     Rv32iFullCoreTop(ch::Component* parent = nullptr,
-                      const std::string& name = "rv32i_full_core_top",
-                      const std::vector<uint32_t>& itcm_init = {},
-                      const std::vector<uint32_t>& dtcm_init = {})
-        : ch::Component(parent, name),
-          itcm_init_(itcm_init),
-          dtcm_init_(dtcm_init) {}
-
-    /// 初值字镜像（**空 = 无初值** ⇒ 与 mini 同语义）
-    std::vector<uint32_t> itcm_init_;
-    std::vector<uint32_t> dtcm_init_;
+                      const std::string& name = "rv32i_full_core_top")
+        : ch::Component(parent, name) {}
 
     void create_ports() override { new (io_storage_) io_type; }
 
@@ -193,17 +251,10 @@ public:
         ch::ch_module<chlib::ICacheSync> icache{"icache"};
         // 共口 mux（ADR-084 D1 = B）
         ch::ch_module<axi4::TcmAxiPortMux<32, 32, 4>> mux{"imux"};
-        // I 侧从口 + I-TCM（**`DataTCM`**：带 AXI 写口 ⇒ C-B4 的 DMA boot 有落点）
-        ch::ch_module<axi4::TcmAxiSlave<32, 32, kTcmAddrWidth>> islave{"islave"};
-        ch::ch_module<DataTCM<kTcmAddrWidth, 32>, const std::vector<uint32_t> &>
-            itcm{"itcm", itcm_init_};
-        // D 侧：D-L1 + 从口 + D-TCM（与 mini 同型）
+        // D 侧：D-L1（**AXI4 面引出成核端口** ⇒ TCM 归 SoC 级 · C-B5a a1 批）
         ch::ch_module<chlib::DCacheSync> dcache{"dcache"};
         // MMIO 通道的**核内一端**（请求面 ← 流水线 MEM 级 · AXI 主口 → 顶层）
         ch::ch_module<AxilMmioMaster> mmio_master{"mmio_master"};
-        ch::ch_module<axi4::TcmAxiSlave<32, 32, kTcmAddrWidth>> dslave{"dslave"};
-        ch::ch_module<DataTCM<kTcmAddrWidth, 32>, const std::vector<uint32_t> &>
-            dtcm{"dtcm", dtcm_init_};
 
         // =====================================================================
         // I 侧：流水线 → I-L1 → mux(m0) → mux(s) → TcmAxiSlave → I-TCM
@@ -264,64 +315,49 @@ public:
         mux.io().m1_ar_valid <<= ch_bool(false);
         mux.io().m1_r_ready  <<= ch_bool(false);
 
-        // ---- mux 的共享侧 → I 侧从口 ----
-        islave.io().ar_addr  <<= mux.io().s_ar_addr;
-        islave.io().ar_id    <<= mux.io().s_ar_id;
-        islave.io().ar_len   <<= mux.io().s_ar_len;
-        islave.io().ar_size  <<= mux.io().s_ar_size;
-        islave.io().ar_burst <<= mux.io().s_ar_burst;
-        islave.io().ar_valid <<= mux.io().s_ar_valid;
-        mux.io().s_ar_ready  <<= islave.io().ar_ready;
+        // ---- mux 的共享侧 → **核端口 `i_*`**（29 根 · C-B5a a1 批）----
+        // ⚠️ I-TCM 已归 SoC 级 ⇒ ⇒ 这条路在 SoC 级互连的 m1 → s0 上落地。
+        io().i_awaddr  <<= mux.io().s_aw_addr;
+        io().i_awid    <<= mux.io().s_aw_id;
+        io().i_awlen   <<= mux.io().s_aw_len;
+        io().i_awsize  <<= mux.io().s_aw_size;
+        io().i_awburst <<= mux.io().s_aw_burst;
+        io().i_awvalid <<= mux.io().s_aw_valid;
+        mux.io().s_aw_ready <<= io().i_awready;
 
-        mux.io().s_r_id    <<= islave.io().r_id;
-        mux.io().s_r_data  <<= islave.io().r_data;
-        mux.io().s_r_resp  <<= islave.io().r_resp;
-        mux.io().s_r_last  <<= islave.io().r_last;
-        mux.io().s_r_valid <<= islave.io().r_valid;
-        islave.io().r_ready <<= mux.io().s_r_ready;
+        io().i_wdata  <<= mux.io().s_w_data;
+        io().i_wstrb  <<= mux.io().s_w_strb;
+        io().i_wlast  <<= mux.io().s_w_last;
+        io().i_wvalid <<= mux.io().s_w_valid;
+        mux.io().s_w_ready <<= io().i_wready;
 
-        // 写通道（共享侧）：本批 DMA tie-off ⇒ 恒无请求 ⇒ 从口侧同样无请求
-        islave.io().aw_addr  <<= mux.io().s_aw_addr;
-        islave.io().aw_id    <<= mux.io().s_aw_id;
-        islave.io().aw_len   <<= mux.io().s_aw_len;
-        islave.io().aw_size  <<= mux.io().s_aw_size;
-        islave.io().aw_burst <<= mux.io().s_aw_burst;
-        islave.io().aw_valid <<= mux.io().s_aw_valid;
-        mux.io().s_aw_ready  <<= islave.io().aw_ready;
+        mux.io().s_b_id    <<= io().i_bid;
+        mux.io().s_b_resp  <<= io().i_bresp;
+        mux.io().s_b_valid <<= io().i_bvalid;
+        io().i_bready <<= mux.io().s_b_ready;
 
-        islave.io().w_data  <<= mux.io().s_w_data;
-        islave.io().w_strb  <<= mux.io().s_w_strb;
-        islave.io().w_last  <<= mux.io().s_w_last;
-        islave.io().w_valid <<= mux.io().s_w_valid;
-        mux.io().s_w_ready  <<= islave.io().w_ready;
+        io().i_araddr  <<= mux.io().s_ar_addr;
+        io().i_arid    <<= mux.io().s_ar_id;
+        io().i_arlen   <<= mux.io().s_ar_len;
+        io().i_arsize  <<= mux.io().s_ar_size;
+        io().i_arburst <<= mux.io().s_ar_burst;
+        io().i_arvalid <<= mux.io().s_ar_valid;
+        mux.io().s_ar_ready <<= io().i_arready;
 
-        mux.io().s_b_id    <<= islave.io().bid;
-        mux.io().s_b_resp  <<= islave.io().bresp;
-        mux.io().s_b_valid <<= islave.io().bvalid;
-        islave.io().bready  <<= mux.io().s_b_ready;
+        mux.io().s_r_data  <<= io().i_rdata;
+        mux.io().s_r_id    <<= io().i_rid;
+        mux.io().s_r_resp  <<= io().i_rresp;
+        mux.io().s_r_last  <<= io().i_rlast;
+        mux.io().s_r_valid <<= io().i_rvalid;
+        io().i_rready <<= mux.io().s_r_ready;
 
-        // ---- 复位（**低有效** · 与 mux / 从口同窗口）----
-        // ⚠️ ADR-084 §2.2：mux 与被共享的 slave MUST **同窗口**复位
+        // ---- 复位（**低有效** · 与 mux 同窗口）----
+        // ⚠️ ADR-084 §2.2：mux 与被共享的从口 MUST **同窗口**复位
         //    ⇒ ⇒ 两者都由 `!ext_rst` 驱动（同一表达式 ⇒ 不可能错位）
-        mux.io().rst_n    <<= !io().ext_rst;
-        islave.io().rst_n <<= !io().ext_rst;
+        //    （从口已移出核 ⇒ 它在 SoC 级由 SoC 用**同一** `!ext_rst` 驱动）
+        mux.io().rst_n <<= !io().ext_rst;
 
-        // ---- 从口 → I-TCM（**字地址**由从口内部换算）----
-        // ⚠️ 固件装载**优先**（`prog_*`）；AXI 写（未来 = DMA boot）在装载期被背压
-        ch_bool prog_active(io().prog_we.impl());
-        itcm.io().addr  <<= select(prog_active,
-                                   bits<kTcmAddrWidth - 1, 0>(io().prog_addr),
-                                   islave.io().tcm_addr);
-        itcm.io().write <<= select(prog_active, ch_bool(true), islave.io().tcm_write);
-        itcm.io().wdata <<= select(prog_active, io().prog_data, islave.io().tcm_wdata);
-        itcm.io().strbe <<= select(prog_active, ch_uint<4>(0xF_h), islave.io().tcm_strbe);
-        itcm.io().valid <<= select(prog_active, ch_bool(true), islave.io().tcm_valid);
-        // ⚠️ 装载期把从口的 TCM 侧**背压**（`tcm_ready` = 0）⇒ ⇒ 从口不推进
-        islave.io().tcm_ready <<= select(prog_active, ch_bool(false), itcm.io().ready);
-        islave.io().tcm_rdata <<= itcm.io().rdata;
-
-        // =====================================================================
-        // D 侧：流水线 → D-L1 → AXI4 full → TcmAxiSlave → D-TCM（与 mini 同型）
+        // D 侧：流水线 → D-L1 → AXI4 full → **核端口 `d_*`**（TCM 归 SoC 级 · C-B5a a1 批）
         // =====================================================================
         // ---- **pre-cache MMIO 分流**（C4 批 · 与 mini 的 G-9 同契约）----
         // 判据方向 = 「**∈ MMIO 段 ⇒ 旁路**」（**不是**「∈ D-TCM ⇒ 走 cache」）：
@@ -385,46 +421,44 @@ public:
         mmio_master.io().rvalid <<= io().axil_rvalid;
         io().axil_rready  <<= mmio_master.io().rready;
 
-        dslave.io().rst_n    <<= !io().ext_rst;
-        dslave.io().ar_addr  <<= dcache.io().ar_addr;
-        dslave.io().ar_id    <<= ch_uint<4>(0_d);
-        dslave.io().ar_len   <<= dcache.io().ar_len;
-        dslave.io().ar_size  <<= dcache.io().ar_size;
-        dslave.io().ar_burst <<= dcache.io().ar_burst;
-        dslave.io().ar_valid <<= dcache.io().ar_valid;
-        dcache.io().ar_ready <<= dslave.io().ar_ready;
+        // ---- D-L1 的 AXI4 面 → **核端口 `d_*`**（22 根 · C-B5a a1 批）----
+        // ⚠️ D-TCM 已归 SoC 级 ⇒ ⇒ 这条路在 SoC 级互连的 m0 → s1 上落地。
+        // ⚠️ **无 ID**（D-L1 无 ID 字段）· ⚠️ **无 B 通道**（D-L1 是 write-through
+        //    ⇒ 不等写响应）⇒ ⇒ SoC 侧 MUST 把互连的 `bready` tie 1。
+        io().d_araddr  <<= dcache.io().ar_addr;
+        io().d_arlen   <<= dcache.io().ar_len;
+        io().d_arsize  <<= dcache.io().ar_size;
+        io().d_arburst <<= dcache.io().ar_burst;
+        io().d_arvalid <<= dcache.io().ar_valid;
+        dcache.io().ar_ready <<= io().d_arready;
 
-        dcache.io().r_data  <<= dslave.io().r_data;
-        dcache.io().r_resp  <<= dslave.io().r_resp;
-        dcache.io().r_last  <<= dslave.io().r_last;
-        dcache.io().r_valid <<= dslave.io().r_valid;
-        dslave.io().r_ready <<= dcache.io().r_ready;
+        dcache.io().r_data  <<= io().d_rdata;
+        dcache.io().r_resp  <<= io().d_rresp;
+        dcache.io().r_last  <<= io().d_rlast;
+        dcache.io().r_valid <<= io().d_rvalid;
+        io().d_rready <<= dcache.io().r_ready;
 
-        dslave.io().aw_addr  <<= dcache.io().aw_addr;
-        dslave.io().aw_id    <<= ch_uint<4>(0_d);
-        dslave.io().aw_len   <<= dcache.io().aw_len;
-        dslave.io().aw_size  <<= dcache.io().aw_size;
-        dslave.io().aw_burst <<= dcache.io().aw_burst;
-        dslave.io().aw_valid <<= dcache.io().aw_valid;
-        dcache.io().aw_ready <<= dslave.io().aw_ready;
+        io().d_awaddr  <<= dcache.io().aw_addr;
+        io().d_awlen   <<= dcache.io().aw_len;
+        io().d_awsize  <<= dcache.io().aw_size;
+        io().d_awburst <<= dcache.io().aw_burst;
+        io().d_awvalid <<= dcache.io().aw_valid;
+        dcache.io().aw_ready <<= io().d_awready;
 
-        dslave.io().w_data  <<= dcache.io().w_data;
-        dslave.io().w_strb  <<= dcache.io().w_strb;
-        dslave.io().w_last  <<= dcache.io().w_last;
-        dslave.io().w_valid <<= dcache.io().w_valid;
-        dcache.io().w_ready <<= dslave.io().w_ready;
+        io().d_wdata  <<= dcache.io().w_data;
+        io().d_wstrb  <<= dcache.io().w_strb;
+        io().d_wlast  <<= dcache.io().w_last;
+        io().d_wvalid <<= dcache.io().w_valid;
+        dcache.io().w_ready <<= io().d_wready;
 
-        dcache.io().b_resp  <<= dslave.io().bresp;
-        dcache.io().b_valid <<= dslave.io().bvalid;
-        dslave.io().bready  <<= dcache.io().b_ready;
+        // ⚠️ **B 通道在核边界上被丢弃**（`d_*` 里没有 b_*）：D-L1 是 **write-through**
+        //    ⇒ 它**从不读** `b_resp` / `b_valid`（`d_cache_sync.h` 内零读取点）
+        //    ⇒ ⇒ 但从口侧必须有确值（否则是**未驱动输入** ⇒ 分层发射器直接拒收
+        //    ⇒ ADR-072 D1-f）⇒ ⇒ 显式 tie 0 / false。
+        //    ⚠️ SoC 侧对应地把互连的 `m0_bready` tie 1（否则从口的写响应永不被消费）。
+        dcache.io().b_resp  <<= ch_uint<2>(0_d);
+        dcache.io().b_valid <<= ch_bool(false);
 
-        dtcm.io().addr  <<= dslave.io().tcm_addr;
-        dtcm.io().write <<= dslave.io().tcm_write;
-        dtcm.io().wdata <<= dslave.io().tcm_wdata;
-        dtcm.io().strbe <<= dslave.io().tcm_strbe;
-        dtcm.io().valid <<= dslave.io().tcm_valid;
-        dslave.io().tcm_ready <<= dtcm.io().ready;
-        dslave.io().tcm_rdata <<= dtcm.io().rdata;
 
         // =====================================================================
         // 复位 / 观测 / 诊断
@@ -456,7 +490,9 @@ public:
         io().dbg_exmem_alu_result <<= pipeline.io().dbg_exmem_alu_result;
         io().dbg_exmem_imm <<= pipeline.io().dbg_exmem_imm;
         io().dbg_exmem_rs2_data <<= pipeline.io().dbg_exmem_rs2_data;
-        io().obs_data_rdata <<= dtcm.io().rdata;
+        // ⚠️ **取源随 D-TCM 移出而改道**（C-B5a a1 批）：D-L1 的**寄存**读回数据
+        //    （`DCacheSync` 在完成拍捕获 ⇒ 与旧语义「D-TCM 的读出值」同义）
+        io().obs_data_rdata <<= dcache.io().rdata;
         io().dbg_exmem_valid <<= pipeline.io().dbg_exmem_valid;
         io().dbg_mem_valid_out <<= pipeline.io().dbg_mem_valid_out;
         io().dbg_load_use_detected <<= pipeline.io().dbg_load_use_detected;

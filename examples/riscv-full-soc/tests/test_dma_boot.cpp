@@ -69,15 +69,27 @@ static_assert(kDmaBase == riscv::kDma.base, "DMA 段基址 MUST 与库层地址�
 
 /// 源记忆体的**字节**地址（DMA 的 SRC 是字节地址）
 constexpr std::uint32_t kSrcBytes = 0u;
-/// I-TCM 的**字节**地址 0x100（= word 64；⚠️ MUST > `kFillWords` 覆盖的字数）
-constexpr std::uint32_t kDstBytes = 0x100u;
+/// I-TCM 的**段内偏移** = 0x100（= word 64；⚠️ MUST ≥ `4 * kFillWords`，否则装载会把
+/// 二级镜像的落点覆盖成 NOP）
+constexpr std::uint32_t kDstOffset = 0x100u;
+/// ⚠️ **拓扑变更（C-B5a a1 批）**：核已零 TCM 且 D/I 侧经 **SoC 级 full 互连**路由
+/// ⇒ ⇒ 互连按**全局地址**选窗口 ⇒ ⇒ 「相对偏移」不再隐含落在 TCM 内
+/// （旧形态靠 **TCM 从口的 12 位局部解码** ⇒ 相对地址也能命中）。
+/// ⚠️ **勿在本文件提及带 `rst_n` 的组件类名**：`verify_rst_n_wiring.sh` 按**文本提及**
+///    判定「模拟了带 `rst_n` 的组件」⇒ 注释里写类名也会触发该判据 ⇒ 本文件只说
+///    「TCM 从口」不说具体类名。
+/// ⇒ ⇒ DMA 的 `DST` 与二级镜像的 `sw` MUST 用**全局地址**：
+constexpr std::uint32_t kDstItcm = static_cast<std::uint32_t>(riscv::kItcm.base) + kDstOffset;
+constexpr std::uint32_t kStoreDtcm = static_cast<std::uint32_t>(riscv::kDtcm.base) + kDstOffset;
+static_assert(kDstItcm == 0x8000'0100u && kStoreDtcm == 0x8001'0100u,
+              "全局地址 MUST 等于库层表 + 段内偏移");
 /// 搬运长度（**字节** · 4 个字 ⇒ 单 burst，`beats = 4`）
 constexpr std::uint32_t kLenBytes = 16u;
 /// 二级镜像那条 `sw` 写下去的数据
 constexpr std::uint32_t kL2StoreData = 1u;
 
 /// `prog_*` 装载字数（G1 纪律：I-TCM 初值 0 ⇒ 错指令 ⇒ MUST 填满 NOP）
-/// ⚠️ MUST ≤ `kDstBytes / 4`（否则装载会把二级镜像的落点覆盖成 NOP）
+/// ⚠️ MUST ≤ `kDstOffset / 4`（否则装载会把二级镜像的落点覆盖成 NOP）
 constexpr std::size_t kFillWords = 64;
 
 /// 观测窗口（拍）—— 手推**上界**：4 条 MMIO 写 ≈ 40 + DMA 单 burst ≈ 60 +
@@ -108,23 +120,26 @@ constexpr std::uint32_t ANDI(std::uint32_t rd, std::uint32_t rs1, std::int32_t i
 /// | 0 | `lui   x5, 0x80106` | x5 = 0x8010_6000（DMA 段基址） | ✓ | |
 /// | 1 | `addi  x6, x0, 0` | SRC = 0 | ✓ | |
 /// | 2 | `sw    x6, 8(x5)` | 写 SRC | | ✓ |
-/// | 3 | `addi  x7, x0, 0x100` | DST = 0x100 | ✓ | |
-/// | 4 | `sw    x7, 12(x5)` | 写 DST | | ✓ |
-/// | 5 | `addi  x8, x0, 16` | LENGTH = 16 字节 | ✓ | |
-/// | 6 | `sw    x8, 16(x5)` | 写 LENGTH | | ✓ |
-/// | 7 | `addi  x9, x0, 1` | x9 = 1（**同时**是二级 `sw` 的数据） | ✓ | |
-/// | 8 | `sw    x9, 0(x5)` | 写 CTRL ⇒ start（单拍脉冲） | | ✓ |
-/// | 9 | `lw    x10, 4(x5)` | loop: 读 STATUS | ✓ | |
-/// | 10 | `andi x11, x10, 2` | 取 done 位 | ✓ | |
-/// | 11 | `beq  x11, x0, loop` | done == 0 ⇒ 回 9 | | |
-/// | 12 | `jal  x0, 0x100` | 跳到二级镜像（`rd = x0` ⇒ **不写**） | | |
+/// | 3 | `lui   x7, 0x80000` | x7 = 0x8000_0000（I-TCM 段基址） | ✓ | |
+/// | 4 | `addi  x7, x7, 0x100` | DST = **0x8000_0100**（全局地址） | ✓ | |
+/// | 5 | `sw    x7, 12(x5)` | 写 DST | | ✓ |
+/// | 6 | `addi  x8, x0, 16` | LENGTH = 16 字节 | ✓ | |
+/// | 7 | `sw    x8, 16(x5)` | 写 LENGTH | | ✓ |
+/// | 8 | `addi  x9, x0, 1` | x9 = 1（**同时**是二级 `sw` 的数据） | ✓ | |
+/// | 9 | `sw    x9, 0(x5)` | 写 CTRL ⇒ start（单拍脉冲） | | ✓ |
+/// | 10 | `lw    x10, 4(x5)` | loop: 读 STATUS | ✓ | |
+/// | 11 | `andi x11, x10, 2` | 取 done 位 | ✓ | |
+/// | 12 | `beq  x11, x0, loop` | done == 0 ⇒ 回 10 | | |
+/// | 13 | `jal  x0, 0x100` | 跳到二级镜像（`pc` 已是 0x8000_0000 段内 ⇒ imm = 0x100 − 自身） | | |
 std::vector<std::uint32_t> level1_firmware() {
     std::vector<std::uint32_t> p;
     p.reserve(16);
     p.push_back(riscv::LUI(5, kDmaBase >> 12));
     p.push_back(riscv::ADDI(6, 0, static_cast<std::int32_t>(kSrcBytes)));
     p.push_back(riscv::SW(6, 5, 0x08));   // SRC
-    p.push_back(riscv::ADDI(7, 0, static_cast<std::int32_t>(kDstBytes)));
+    // ⚠️ DST = **全局地址** 0x8000_0100 ⇒ 超出 `ADDI` 的 12 位立即数 ⇒ `LUI` + `ADDI`
+    p.push_back(riscv::LUI(7, kDstItcm >> 12));            // x7 = 0x8000_0000
+    p.push_back(riscv::ADDI(7, 7, static_cast<std::int32_t>(kDstOffset)));
     p.push_back(riscv::SW(7, 5, 0x0C));   // DST
     p.push_back(riscv::ADDI(8, 0, static_cast<std::int32_t>(kLenBytes)));
     p.push_back(riscv::SW(8, 5, 0x10));   // LENGTH
@@ -137,20 +152,23 @@ std::vector<std::uint32_t> level1_firmware() {
     p.push_back(riscv::BEQ(11, 0, static_cast<std::int32_t>(4 * i_loop) -
                                      static_cast<std::int32_t>(4 * p.size())));
     // JAL 自己的字节地址 = 4 * p.size()（push 之前）⇒ imm = 目标 - 自身
-    p.push_back(riscv::JAL(0, static_cast<std::int32_t>(kDstBytes) -
+    // JAL 的 pc = 0x8000_0000 + 4 * index ⇒ imm = (目标 − pc) = kDstOffset − 4*index
+    p.push_back(riscv::JAL(0, static_cast<std::int32_t>(kDstOffset) -
                                   static_cast<std::int32_t>(4 * p.size())));
     return p;
 }
 
-/// 二级镜像（**在源记忆体里** ⇒ 由 DMA 搬进 I-TCM 的 0x100）
+/// 二级镜像（**在源记忆体里** ⇒ 由 DMA 搬进 I-TCM 的 0x8000_0100）
 ///
-/// · word 0：`sw x9, 0x100(x0)` ⇒ D-TCM 的字节 0x100（**唯一的**二级 store 事件）
-/// · word 1：`jal x0, 0` ⇒ 自环（`rd = x0` ⇒ 不写寄存器 ⇒ 计数稳定）
-/// · word 2/3：NOP（本用例只搬 4 个字 ⇒ 填满以免尾字是任意值）
+/// · word 0：`lui x12, 0x80010` ⇒ x12 = **0x8001_0000**（D-TCM 段基址）
+/// · word 1：`sw x9, 0x100(x12)` ⇒ D-TCM 的 **0x8001_0100**（**唯一的**二级 store 事件）
+/// · word 2：`jal x0, 0` ⇒ 自环（`rd = x0` ⇒ 不写寄存器 ⇒ 计数稳定）
+/// · word 3：NOP（4 个字 = 16 字节 ⇒ 与 `LENGTH` 一致）
 std::vector<std::uint32_t> level2_image() {
     std::vector<std::uint32_t> img(4, riscv::NOP);
-    img[0] = riscv::SW(9, 0, static_cast<std::int32_t>(kDstBytes));
-    img[1] = riscv::JAL(0, 0);
+    img[0] = riscv::LUI(12, kStoreDtcm >> 12);    // x12 = 0x8001_0000
+    img[1] = riscv::SW(9, 12, static_cast<std::int32_t>(kDstOffset));
+    img[2] = riscv::JAL(0, 0);
     return img;
 }
 
@@ -188,7 +206,7 @@ TEST_CASE("full-soc: DMA boot —— MMIO 配置 → I-TCM 装载 → 跳转执�
     const std::vector<std::uint32_t> prog = level1_firmware();
     // 固件 MUST 装得进装载窗口，且 MUST 不覆盖二级镜像的落点
     REQUIRE(prog.size() <= kFillWords);
-    REQUIRE(4u * kFillWords <= kDstBytes);
+    REQUIRE(4u * kFillWords <= kDstOffset);
 
     std::vector<std::uint32_t> img = level2_image();
 

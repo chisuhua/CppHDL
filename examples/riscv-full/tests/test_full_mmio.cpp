@@ -43,7 +43,7 @@
 #include "device.h"
 #include "simulator.h"
 
-#include "rv32i_full_core_top.h"
+#include "full_core_harness.h"   // 核 + SoC 级 I/D-TCM（核已零 TCM）
 
 #include "cpu/riscv/rv32i_asm_encode.h"
 
@@ -84,7 +84,7 @@ struct LiteSlave {
 
 TEST_CASE("Rv32iFullCoreTop: MMIO 通道（核主口 + 旁路 + 读数据回路）",
           "[riscv-full][core][mmio]") {
-    ch::ch_device<riscv_full::Rv32iFullCoreTop> dev;
+    ch::ch_device<full_test::FullCoreHarness> dev;
     Simulator sim(dev.context());
     auto &io = dev.instance().io();
 

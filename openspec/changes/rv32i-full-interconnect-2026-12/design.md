@@ -112,19 +112,40 @@ mux 内部赋固定值 · m1 侧 DMA 的 ID 由 `dma_aw_id` 给出 ⇒ F5/F6）�
 
 ### 3.4 装载（`prog_*`）在改后的落点
 
-改前：核内 `prog_active` 选通 `itcm` 的 TCM 面（写口）⇒ 装载优先于 AXI 写。
-改后：`itcm` 在 SoC 级 ⇒ ⇒ **SoC 根**用同型选通驱动 `itcm_slave` 的 TCM 面：
+改前：核内 `prog_active` 选通 `itcm`（`DataTCM`）的**存储侧**写口 ⇒ 装载优先于 AXI 写。
+改后：`itcm` 在 SoC 级 ⇒ ⇒ **SoC 根**用同型选通驱动**存储侧**（内联 `ch_mem`）。
+
+⚠️ **方向订正（2026-12-02 · a1 实施时实测）**：本节初稿的伪码写成
+「`itcm_slave.tcm_addr ← select(prog_active, …)`」⇒ ⇒ **不可实现** ——
+`tcm_addr` / `tcm_write` / `tcm_wdata` / `tcm_strbe` / `tcm_valid` 是
+`TcmAxiSlave` 的**输出**（`include/axi4/tcm_axi_slave.h:91-95`）⇒ ⇒ SoC 侧**只能读**，
+不能驱动 ⇒ ⇒ **真正的选通点 = 存储侧**（与改前的 `DataTCM` 同型）：
 
 ```
 prog_active = io().prog_we
-itcm_slave.tcm_addr  ← select(prog_active, prog_addr[11:0], 0)
-itcm_slave.tcm_write ← select(prog_active, 1, 0)      ← 装载期只写
-itcm_slave.tcm_wdata ← select(prog_active, prog_data, 0)
-itcm_slave.tcm_strbe ← select(prog_active, 0xF, 0)
-itcm_slave.tcm_valid ← select(prog_active, 1, 0)      ← 装载期 AXI 写被背压
-itcm_slave.tcm_ready ← 0（装载期恒不等 AXI 侧）
+// ── 存储侧（内联 ch_mem）的写口：装载期选通 prog_*，否则选通从口的 TCM 请求 ──
+mem_addr   ← select(prog_active, prog_addr[11:0], itcm_slave.tcm_addr)
+mem_write  ← select(prog_active, 1,            itcm_slave.tcm_write)
+mem_wdata  ← select(prog_active, prog_data,    itcm_slave.tcm_wdata)
+mem_strbe  ← select(prog_active, 0xF,          itcm_slave.tcm_strbe)
+mem_valid  ← select(prog_active, 1,            itcm_slave.tcm_valid)
+mem.write(mem_addr, merge(mem_wdata, mem_strbe), mem_write & mem_valid)
+// ── 读口（sread · 1 拍）：与 `src_mem` 同型 ──
+mem_rdata  ← mem.sread(mem_addr, mem_valid)
+itcm_slave.tcm_rdata ← mem_rdata
+itcm_slave.tcm_ready ← !prog_active          // ⚠️ 见下方「死输入」
 ```
-⇒ ⇒ **语义逐字保持**（F11：SoC 根端口面仍 9 ⇒ 根端口面不变 ⇒ AC5）。
+
+⚠️ **「装载期 AXI 写被背压」这句措辞不成立（实测订正）**：`TcmAxiSlave` 的 `tcm_ready`
+是 `ch_in`（`tcm_axi_slave.h:96`）但**模块内零读取点** ⇒ ⇒ **从口根本不消费它**
+⇒ ⇒ 上面那行 tie-off 是**空操作** ⇒ ⇒ 装载期的真实语义是
+「**装载的地址/数据选通赢**」：装载期若恰有 AXI 写到达，它的 `tcm_addr`/`tcm_wdata`
+被选通**丢弃** ⇒ ⇒ 那笔 AXI 写**被吞掉**（不会落到它自己的地址）。
+⚠️ **改前（核内 `DataTCM`）是同一套机制**（`git show HEAD:…rv32i_full_core_top.h:310-321`
+的 `islave.io().tcm_ready <<= select(prog_active, ch_bool(false), itcm.io().ready)` 同样
+是**空操作**）⇒ ⇒ **语义逐字保持 · 无回归**（F11：SoC 根端口面仍 9 ⇒ 根端口面不变 ⇒ AC5）。
+⚠️ 实际风险窗口 = **装载期**（`ext_rst = 1`）—— 此时核在复位（不发请求）且 DMA 未启动
+⇒ ⇒ 仓内 TB 的装载期**无并发 AXI 写** ⇒ ⇒ 该窗口当前**不可达**（登记为 residual R2）。
 
 ---
 
@@ -155,6 +176,14 @@ itcm_slave.tcm_ready ← 0（装载期恒不等 AXI 侧）
 ⇒ ⇒ 本 SoC 的 MMIO **继续挂 Lite 互联**（用户裁决⑤）⇒ ⇒ MMIO 段在 full 互连上**未映射** ⇒ ⇒
 D 侧访问 MMIO 地址 ⇒ 互连**自应答 DECERR**（`mapped == 0` 的路径）⇒ ⇒ 判据 MUST 覆盖：
 「D 侧访问 `0x8010_0000` ⇒ 收到 **DECERR** 且 **D-TCM 内容不变**」。
+
+⚠️ **「未映射 ⇒ DECERR」只对「**不在表里**的地址」成立**（2026-12-02 · a1 实施时补记）：
+w2 / w3 是**预留窗口**（`0xF000_0000` / `0xF001_0000`）⇒ ⇒ 它们**在表里** ⇒ ⇒ 访问这两个
+地址会被**路由到 s2 / s3**（本批 tie 0 ⇒ `awready`/`arready` 恒 0）⇒ ⇒ 后果是
+「**无响应 ⇒ 挂死**」，**不是** DECERR ⇒ ⇒ **DECERR 判据 MUST 只覆盖 MMIO 段**
+（`0x8010_0000`）⇒ ⇒ 且 **b 批 MUST 把 s2 / s3 接上**（否则这两个窗口是死地址）。
+⚠️ 互连的窗口表是**定长 4 项**（`AxiAddrWindow windows[4]`）⇒ ⇒ 「留空」不可表达
+（`size` MUST 非 0 且为 2 的幂）⇒ ⇒ 只能靠「不进表」或「接上从口」两条路。
 
 ⚠️ **未映射地址的落点** = 互连**自应答** DECERR（不是某个 tie 掉的从口）⇒ ⇒ 判据 MUST 断言
 「**响应是 DECERR**」而非「没有响应」（否则会挂死）。
@@ -247,6 +276,9 @@ D 侧访问 MMIO 地址 ⇒ 互连**自应答 DECERR**（`mapped == 0` 的路径
 | N3 | **两线形态分叉**（mini 的 TCM 在核内 · full 的在 SoC 级）⇒ ⇒ 需 ADR-077 D1 的 dated addendum 说明理由 ⇒ ⇒ **builder 不单方面改 ADR** ⇒ 登记为 residual |
 | N4 | **D11 改口径**（DMA 数据面经互连）⇒ ⇒ 需 ADR-078 的 dated addendum ⇒ ⇒ 同样登记为 residual（先例 = ADR-078 自己的 §2.11 版本化注记机制） |
 | N5 | 互连的 m0 面**ID 恒 0** ⇒ ⇒ D 侧**没有 outstanding 跟踪**（D-L1 本来就无 ID ⇒ 不是新限制） |
+| N6 | **`TcmAxiSlave` 的 AR / W 并发窗口**（库层既有缺陷 · **非本批引入**）：`ar_ready <<= !r_active & !aw_valid`（`tcm_axi_slave.h:117`）**不看 `w_active`** ⇒ ⇒ 若一笔 AR 落在「AW 已握手、W beat 未到」的窗口里 ⇒ ⇒ `r_active` 置位 ⇒ ⇒ `tcm_wr_valid = w_active & w_fire & !r_active`（`:186`）把**后续 W beat 全部丢弃** ⇒ ⇒ `w_active` 永不清 ⇒ ⇒ **该从口永久卡死**。⚠️ **改路径前后同型**（改前 D-L1 直连 `TcmAxiSlave` ⇒ 同一窗口）⇒ ⇒ **无回归**；窗口窄（AR 必须落在 AW 握手后的 1–2 拍）⇒ ⇒ **a2 MUST 加判据探测可达性**（D 侧「store → load **同一地址**」）⇒ ⇒ 若判红 ⇒ 升级为阻塞缺陷（库层修复 ⇒ 需另立 change） |
+| N7 | **`TcmAxiSlave::tcm_ready` 是死输入**（`ch_in` 但模块内零读取点）⇒ ⇒ 「装载期 AXI 写被背压」这个**机制**不成立（真实语义 = 装载的地址/数据选通赢 ⇒ 装载期的 AXI 写被**吞掉**）⇒ ⚠️ **改前同型**（无回归）⇒ ⇒ 清理（删端口）属**库层公开 API 变更** ⇒ MUST 走「移除 / 改名登记」（`.rddf/checks/public-api-surface.md` + CHANGELOG）⇒ ⇒ **本 change 不做**（登记为 residual R2） |
+| N8 | **`DCacheSync` 的 `b_resp` / `b_valid` / `b_ready` 是死端口**（`d_cache_sync.h:129-131` · 模块内零读取点 · `b_ready` 恒真）⇒ ⇒ D-L1 是 write-through ⇒ **B 通道在核边界被丢弃** ⇒ ⇒ 本批在核内显式 tie `b_resp=0` / `b_valid=false`（否则是**未驱动输入** ⇒ 分层发射器拒收 · ADR-072 D1-f）⇒ ⇒ 清理同 N7（登记为 residual R3） |
 
 ---
 
@@ -257,3 +289,14 @@ D 侧访问 MMIO 地址 ⇒ 互连**自应答 DECERR**（`mapped == 0` 的路径
 | A1 | ADR-078 **D11** 的 dated addendum：「不经 full 互连」**限定为 S4c-2 批内**；DMA 的**目标仍是 I-TCM**（决策面不变） | `docs/adr/ADR-078-...md` §2.11 |
 | A2 | ADR-077 **D1** 的 dated addendum：full 线的**核复合体不再含 TCM**（两线形态分叉的理由：mini = spike / full = 总线化 SoC） | `docs/adr/ADR-077-...md` §2.1 |
 | A3 | capability `axi-dma-boot` 的「DMA 数据面 MUST 直连 I-TCM 从口（不经 full 互连）」条款 ⇒ 改写为「**目标** MUST 是 I-TCM」（去掉拓扑限定） | `openspec/specs/axi-dma-boot/spec.md`（MODIFIED delta） |
+
+### 9.1 库层既有缺陷 / 死代码（**非本批引入** ⇒ 本 change 不改）
+
+| # | 项 | 证据 | 处置 |
+|---|---|---|---|
+| **R1** | `TcmAxiSlave` 的 AR / W 并发窗口 ⇒ W beat 被丢 ⇒ 从口永久卡死 | `include/axi4/tcm_axi_slave.h:117`（`ar_ready` 不看 `w_active`）+ `:186`（`tcm_wr_valid` 被 `!r_active` 门控） | **a2 加判据探测可达性**（D 侧 store→load 同一地址）⇒ 若红 ⇒ 另立 change 修库层 |
+| **R2** | `TcmAxiSlave::tcm_ready` 死输入 ⇒ 「装载期背压」机制不成立 | `include/axi4/tcm_axi_slave.h:96`（声明）+ 全文件零读取点 | 清理须走「移除 / 改名登记」⇒ **本 change 不做** |
+| **R3** | `DCacheSync::b_resp` / `b_valid` / `b_ready` 死端口 | `include/cpu/cache/d_cache_sync.h:129-131` + 模块内零读取点 | 同 R2；本批已 tie-off ⇒ 分层发射器不拒收 |
+
+⚠️ **R1 / R2 / R3 都是「改路径前后同型」** ⇒ ⇒ **无回归** ⇒ ⇒ 但**必须登记**
+（仓内纪律：零技术债 = 每批清点；范围外的历史遗留**只记录、不趁机清理**）。

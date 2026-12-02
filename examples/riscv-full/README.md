@@ -20,7 +20,7 @@
 > | S4c-1 | 取指接口 **fork**（D14）+ `i_cache_sync.h` 两处升级（burst fill + 读选 lane · D7）+ I-L1 接入 ⇒ ⇒ **本目录的核在此建立** |
 > **b2**（C-B3） | **核装配**（I-L1 → 共口 mux → `TcmAxiSlave` → I/D-TCM）+ **两级顶层** + **产物面**（扁平 / 层次化 RTL + 独立 Verilog TB） |
 > | S4c-2 | `AxiDmaLiteRegs` + DMA boot 闭环（C-B4） |
-> | S4c-3 | full 互连（`AxiInterconnect4x4` + `AxiToAxiLite`）+ L2 / DRAM（C-B5） |
+> | S4c-3 | full 互连（`AxiInterconnect4x4` + `AxiToAxiLite`）+ L2 / DRAM（C-B5）—— **a 批**（核纯化 + 互连）在飞 · **b 批**（L2 / DRAM）未建 |
 
 ## 本目录的 marker
 
@@ -32,15 +32,18 @@
 
 ## 现在的状态
 
-- **IP 级（本目录）** = `src/rv32i_full_core_top.h`（`Rv32iFullCoreTop`）
+- **IP 级（本目录）** = `src/rv32i_full_core_top.h`（`Rv32iFullCoreTop` · **零 TCM**）
   ⇒ ⇒ 流水线 fork（`Rv32iFullPipeline`）+ `ICacheSync` + **共口 mux**（`TcmAxiPortMux` ·
-  ADR-084 D1 = B）+ `TcmAxiSlave`(I/D) + `DataTCM`(I/D)；
-  判据 = `tests/test_rv32i_full_core.cpp`（端到端取指 smoke）。
+  ADR-084 D1 = B）+ `DCacheSync` + **两条 AXI4-full 主口**（`i_*` 29 根 / `d_*` 22 根）；
+  ⚠️ **I/D-TCM 已移出**（C-B5a a1 批 · 归 `examples/riscv-full-soc`）；
+  判据 = `tests/test_rv32i_full_core.cpp` 等三条（经 `tests/full_core_harness.h` 的最小装配）。
 - **SoC 级**（`examples/riscv-full-soc/`）= `src/rv32i_full_soc_top.h`（`Rv32iFullSocTop`）
   ⇒ ⇒ 根端口面 **9**（框架 2 + 根自有 7）+ 产物面（`tb_riscv_full_soc` 发扁平 / 层次化 RTL
-  + 独立 TB `tb_riscv_full_soc.sv` · 8 条手推判据）。
+  + 独立 TB `tb_riscv_full_soc.sv` · 8 条手推判据）
+  + **SoC 级 I/D-TCM**（`TcmAxiSlave` + 内联 `ch_mem`）+ **full 互连 `AxiInterconnect4x4`**
+  （m0 = 核 D 侧 · m1 = 核 I 侧 · s0 = I-TCM · s1 = D-TCM · s2/s3 = b 批预留）。
 - ✅ **已有**（C-B4）：**AXI4-Lite MMIO 段**（核 **19 根 `axil_*` 主口** + pre-cache 旁路 ⇒ MMIO 不进 D-L1）
   + **Lite 互联 2×7**（`AxiLiteCrossbar`）+ **DMA**（`AxiDmaLiteRegs` + `AxiDma` ⇒ **boot 闭环**：
   MMIO 配置 → DMA 把镜像搬进 I-TCM → 核跳转后执行 ⇒ `test_dma_boot` 11 断言）
-  ⇒ ⇒ **仍缺**：**AXI4-full 互连**（`AxiInterconnect4x4` + `AxiToAxiLite`）+ **L2 / DRAM**
-  ⇒ ⇒ **本线仍不是完整 SoC**（**C-B5 / S4c-3** 待做）。
+  ⇒ ⇒ **仍缺**：**L2 / DRAM**（+ `AxiToAxiLite` 的剩余用途）
+  ⇒ ⇒ **本线仍不是完整 SoC**（**C-B5b / S4c-3 的 b 批**待做；a 批的核纯化 + full 互连已落地）。

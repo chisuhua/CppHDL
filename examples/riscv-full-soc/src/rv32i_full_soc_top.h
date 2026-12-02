@@ -5,7 +5,7 @@
 //
 // 两级顶层分工（ADR-077 D1）：
 //   · **IP 级**（核复合体）= `examples/riscv-full/src/rv32i_full_core_top.h`
-//     （`Rv32iFullPipeline` + I-L1 + 共口 mux + I/D-TCM）
+//     （`Rv32iFullPipeline` + I-L1 + 共口 mux + D-L1 + MMIO master · **零 TCM**）
 //   · **SoC 级**（本文件）= 把核复合体与观测 IP 装配成 SoC 根
 //
 // ⚠️ **本文件 MUST NOT 复制任何微架构实现**（ADR-077 D1）⇒ 只做实例化 + 连线。
@@ -42,7 +42,9 @@
 #include "axi4/axi_lite_crossbar.h"      // 2×7 Lite 互联（C-B4 C5 批 · ADR-078 D10）
 #include "axi4/peripherals/axi_dma.h"     // AXI4 full master（D11 · 数据面）
 #include "axi4/peripherals/axi_dma_lite_regs.h"  // DMA 的 AXI4-Lite 寄存器面（D6）
-#include "axi4/tcm_axi_slave.h"            // 源内存的 AXI4 从口
+#include "axi4/tcm_axi_slave.h"            // 源内存 / I-TCM / D-TCM 的 AXI4 从口
+#include "axi4/axi_interconnect_4x4.h"     // **SoC 级 full 互连**（C-B5a a1 批）
+#include "axi4/byte_lane.h"                // 字节写 = 读-改-写（`ch_mem` 无字节使能写）
 
 namespace riscv_full_soc {
 
@@ -75,6 +77,30 @@ static_assert(FullSocCrossbarMap::windows[6].target == 6u,
 // 寄存器面的「段内偏移」掩码 MUST 与库层段的**大小**一致（否则段内偏移比较会错位）
 static_assert(axi4::AxiDmaLiteRegs::kWindowBytes == riscv::kDma.size,
               "AxiDmaLiteRegs 的窗口大小 MUST 等于库层表 kDma.size");
+
+/// **full-soc 的 full 互连窗口表**（C-B5a a1 批 · change `rv32i-full-interconnect-2026-12`）
+///
+/// ⚠️ `AxiInterconnect4x4` 的窗口表元素是 `AxiAddrWindow{base, size}`（**没有 `target`**）
+///    ⇒ ⇒ **窗口下标 == 从口下标**（`h0 → s0` … `h3 → s3`）
+///    ⇒ ⇒ 「指向错误口」只能靠「**不进表**」（未命中 ⇒ 互连**自应答 DECERR**）。
+/// ⚠️ **MMIO 段 MUST NOT 进表**：本线的 MMIO 继续挂 **Lite 互联**（用户裁决 2026-12-02）
+///    ⇒ ⇒ D 侧访问 MMIO 地址 = 未映射 ⇒ DECERR（MUST NOT 被路由到某个 tie 掉的从口）。
+struct FullSocInterconnectMap {
+    static constexpr axi4::AxiAddrWindow windows[4] = {
+        {riscv::kItcm.base, riscv::kItcm.size},   // w0 → s0 = SoC 级 I-TCM
+        {riscv::kDtcm.base, riscv::kDtcm.size},   // w1 → s1 = SoC 级 D-TCM
+        {0xF000'0000ull, 0x1000ull},              // w2 → s2 = 预留（b 批的 DRAM · tie 0）
+        {0xF001'0000ull, 0x1000ull},              // w3 → s3 = 预留（b 批的 L2 · tie 0）
+    };
+};
+
+// 逐段钉死「窗口 == 库层表」（**编译期** ⇒ 换基址即编译失败）
+static_assert(FullSocInterconnectMap::windows[0].base == riscv::kItcm.base &&
+                  FullSocInterconnectMap::windows[0].size == riscv::kItcm.size,
+              "窗口 0 MUST 等于库层表 kItcm（→ s0）");
+static_assert(FullSocInterconnectMap::windows[1].base == riscv::kDtcm.base &&
+                  FullSocInterconnectMap::windows[1].size == riscv::kDtcm.size,
+              "窗口 1 MUST 等于库层表 kDtcm（→ s1）");
 
 /// **产品线序号**（本线的稳定标识 · 根端口 `line_id` 的值）
 ///
@@ -135,9 +161,9 @@ public:
         // ── 两个成层 IP（实例处给模块类型名 ⇒ 层次化产物里可辨识）──
         // ⚠️ **初值透传**：`ch_layer<T, Args…>` 的 `Args…` MUST **显式**给出
         //    （类模板参数不对构造函数实参做推导）⇒ ⇒ 只写 `ch_layer<T>` = 零参。
-        ch::ch_layer<riscv_full::Rv32iFullCoreTop, const std::vector<uint32_t> &,
-                     const std::vector<uint32_t> &>
-            core{"core", "Rv32iFullCoreTop", itcm_init_, dtcm_init_};
+        // ⚠️ **核零 TCM**（C-B5a a1 批）⇒ ⇒ 构造**无**初值实参（初值随 TCM 归本层）
+        ch::ch_layer<riscv_full::Rv32iFullCoreTop>
+            core{"core", "Rv32iFullCoreTop"};
         ch::ch_layer<riscv_soc::SocTraceCounter> trace{"trace", "SocTraceCounter"};
         // ── C-B4 C5 批：DMA boot 的三件套 + 源内存 ──
         //   · `lite`   = 2×7 Lite 互联（**s6** = DMA 寄存器面）
@@ -148,6 +174,19 @@ public:
             lite{"lite", "AxiLiteCrossbar"};
         ch::ch_layer<axi4::AxiDmaLiteRegs> dma_regs{"dma_regs", "AxiDmaLiteRegs"};
         ch::ch_layer<axi4::AxiDma<32, 32, 4, 16>> dma{"dma", "AxiDma"};
+        // ── C-B5a a1 批：**SoC 级 full 互连** + **SoC 级 I/D-TCM**（核零 TCM 的落点）──
+        ch::ch_layer<axi4::AxiInterconnect4x4<32, 32, 4, FullSocInterconnectMap>>
+            xbar{"xbar", "AxiInterconnect4x4"};
+        ch::ch_layer<axi4::TcmAxiSlave<32, 32, riscv_full::Rv32iFullCoreTop::kTcmAddrWidth>>
+            itcm_slave{"itcm_slave", "TcmAxiSlave"};
+        ch::ch_layer<axi4::TcmAxiSlave<32, 32, riscv_full::Rv32iFullCoreTop::kTcmAddrWidth>>
+            dtcm_slave{"dtcm_slave", "TcmAxiSlave"};
+        // ⚠️ TCM 存储是本层的**内联 `ch_mem`**（不是子组件）：`ch_layer<DataTCM>` 会打坏
+        //    层次化发射器（内部局部 `<<=` 的归属问题 ⇒ C-B4 C5 批已在 `src_mem` 记过）
+        ch_mem<ch_uint<32>, 1u << riscv_full::Rv32iFullCoreTop::kTcmAddrWidth>
+            itcm_mem(itcm_init_, "itcm_mem");
+        ch_mem<ch_uint<32>, 1u << riscv_full::Rv32iFullCoreTop::kTcmAddrWidth>
+            dtcm_mem(dtcm_init_, "dtcm_mem");
         ch::ch_layer<axi4::TcmAxiSlave<32, 32, riscv_full::Rv32iFullCoreTop::kTcmAddrWidth>>
             srcslave{"srcslave", "TcmAxiSlave"};
         // ⚠️ **源记忆体放在 SoC 自己的 describe 里**（`ch_mem`，**不是**子组件）：
@@ -318,11 +357,255 @@ public:
         srcslave.io().tcm_rdata <<= src_rd;
         srcslave.io().tcm_ready <<= ch_bool(true);   // 记忆体恒就绪
 
-        // ── 核自有输入 ──
-        core.io().ext_rst   <<= io().ext_rst;
-        core.io().prog_we   <<= io().prog_we;
-        core.io().prog_addr <<= io().prog_addr;
-        core.io().prog_data <<= io().prog_data;
+        // ── 核自有输入（⚠️ `prog_*` **不再**进核：TCM 归本层）──
+        core.io().ext_rst <<= io().ext_rst;
+
+        // ── **SoC 级 I-TCM 的 TCM 侧**（装载 `prog_*` **优先** · 装载期背压 AXI 写）──
+        //   语义与「TCM 在核内」时**逐字相同**（`prog_*` 仍是 **SoC 根**端口 · ADR-077 D3）
+        ch_bool prog_active(io().prog_we.impl());
+        auto itcm_waddr = select(prog_active,
+                                 bits<riscv_full::Rv32iFullCoreTop::kTcmAddrWidth - 1, 0>(
+                                     io().prog_addr),
+                                 itcm_slave.io().tcm_addr);
+        auto itcm_wwrite = select(prog_active, ch_bool(true), itcm_slave.io().tcm_write);
+        auto itcm_wdata = select(prog_active, io().prog_data, itcm_slave.io().tcm_wdata);
+        auto itcm_wstrbe = select(prog_active, ch_uint<4>(0xF_h), itcm_slave.io().tcm_strbe);
+        auto itcm_wvalid = select(prog_active, ch_bool(true), itcm_slave.io().tcm_valid);
+        // 字节写 = **读-改-写**（`ch_mem::write` 只写整字 · 无字节使能 API）
+        ch_uint<32> itcm_old;
+        itcm_old <<= itcm_mem.aread(itcm_waddr);
+        auto itcm_lane = axi4::detail::byte_lane_mask<32>(itcm_wstrbe);
+        auto itcm_merge =
+            axi4::detail::byte_lane_apply<32, 32>(itcm_old, itcm_wdata, itcm_lane);
+        itcm_mem.write(itcm_waddr, itcm_merge, itcm_wvalid & itcm_wwrite);
+        auto itcm_rd = itcm_mem.sread(itcm_waddr, ch_bool(itcm_wvalid.impl()));
+        itcm_slave.io().tcm_rdata <<= itcm_rd;
+        // ⚠️ 装载期把从口的 TCM 侧**背压**（`tcm_ready` = 0）⇒ ⇒ 从口不推进
+        itcm_slave.io().tcm_ready <<= !prog_active;
+
+        // ── **SoC 级 D-TCM 的 TCM 侧**（无装载口 ⇒ 纯 AXI）──
+        ch_uint<32> dtcm_old;
+        dtcm_old <<= dtcm_mem.aread(dtcm_slave.io().tcm_addr);
+        auto dtcm_lane = axi4::detail::byte_lane_mask<32>(dtcm_slave.io().tcm_strbe);
+        auto dtcm_merge = axi4::detail::byte_lane_apply<32, 32>(
+            dtcm_old, dtcm_slave.io().tcm_wdata, dtcm_lane);
+        dtcm_mem.write(dtcm_slave.io().tcm_addr, dtcm_merge,
+                       dtcm_slave.io().tcm_valid & dtcm_slave.io().tcm_write);
+        auto dtcm_rd =
+            dtcm_mem.sread(dtcm_slave.io().tcm_addr, ch_bool(dtcm_slave.io().tcm_valid.impl()));
+        dtcm_slave.io().tcm_rdata <<= dtcm_rd;
+        dtcm_slave.io().tcm_ready <<= ch_bool(true);
+
+        // ── **SoC 级 full 互连 + SoC 级 I/D-TCM**（C-B5a a1 批 · change `rv32i-full-interconnect-2026-12`）──
+        //   · 复核：核**零 TCM** ⇒ ⇒ 它的 D 侧 / I 侧主口由本层的互连路由到 SoC 级 TCM 从口
+        //   · 窗口表 = `FullSocInterconnectMap`（4 窗口 · **下标 == 从口下标** · 逐段派生自库层表）
+        xbar.io().rst_n       <<= !io().ext_rst;
+        itcm_slave.io().rst_n <<= !io().ext_rst;
+        dtcm_slave.io().rst_n <<= !io().ext_rst;
+
+        // ── **核 D 侧（22 根 · 无 ID · 无 B 通道）→ xbar m0** ──
+        //   ⚠️ D-L1 是 **write-through** ⇒ ⇒ **无 B 通道** ⇒ ⇒ `m0_bready` MUST tie **1**
+        //      （否则从口的写响应永不被消费 ⇒ 写通道挂死）
+        xbar.io().m0_awaddr <<= core.io().d_awaddr;
+        xbar.io().m0_awid <<= ch_uint<4>(0_d);   // D-L1 无 ID ⇒ 恒 0
+        xbar.io().m0_awlen <<= core.io().d_awlen;
+        xbar.io().m0_awsize <<= core.io().d_awsize;
+        xbar.io().m0_awburst <<= core.io().d_awburst;
+        xbar.io().m0_awvalid <<= core.io().d_awvalid;
+        xbar.io().m0_wdata <<= core.io().d_wdata;
+        xbar.io().m0_wid <<= ch_uint<4>(0_d);   // D-L1 无 ID ⇒ 恒 0
+        xbar.io().m0_wstrb <<= core.io().d_wstrb;
+        xbar.io().m0_wlast <<= core.io().d_wlast;
+        xbar.io().m0_wvalid <<= core.io().d_wvalid;
+        xbar.io().m0_bready <<= ch_bool(true);   // ⚠️ 丢弃写响应（write-through）
+        xbar.io().m0_araddr <<= core.io().d_araddr;
+        xbar.io().m0_arid <<= ch_uint<4>(0_d);   // D-L1 无 ID ⇒ 恒 0
+        xbar.io().m0_arlen <<= core.io().d_arlen;
+        xbar.io().m0_arsize <<= core.io().d_arsize;
+        xbar.io().m0_arburst <<= core.io().d_arburst;
+        xbar.io().m0_arvalid <<= core.io().d_arvalid;
+        xbar.io().m0_rready <<= core.io().d_rready;
+        core.io().d_awready <<= xbar.io().m0_awready;
+        core.io().d_wready <<= xbar.io().m0_wready;
+        core.io().d_arready <<= xbar.io().m0_arready;
+        core.io().d_rdata <<= xbar.io().m0_rdata;
+        core.io().d_rresp <<= xbar.io().m0_rresp;
+        core.io().d_rlast <<= xbar.io().m0_rlast;
+        core.io().d_rvalid <<= xbar.io().m0_rvalid;
+        // ⚠️ `m0_bid` / `m0_bresp` / `m0_bvalid` / `m0_rid` **不被核消费**（D-L1 无 ID · 不吃写响应）
+        //    ⇒ ⇒ 不接到核端口；`bready` 已 tie 1 ⇒ 从口的写响应被互连自己消费掉
+
+        // ── **核 I 侧（29 根 · 含 ID · = 共口 mux 的 s 面）→ xbar m1** ──
+        //   ⚠️ 核的 I 侧**没有 `w_id`**（mux 的 s 面不带 W 数据 ID）⇒ ⇒ `m1_wid` tie 0
+        xbar.io().m1_awaddr <<= core.io().i_awaddr;
+        xbar.io().m1_awid <<= core.io().i_awid;
+        xbar.io().m1_awlen <<= core.io().i_awlen;
+        xbar.io().m1_awsize <<= core.io().i_awsize;
+        xbar.io().m1_awburst <<= core.io().i_awburst;
+        xbar.io().m1_awvalid <<= core.io().i_awvalid;
+        xbar.io().m1_wdata <<= core.io().i_wdata;
+        xbar.io().m1_wid   <<= ch_uint<4>(0_d);   // 核 I 侧无 W 数据 ID
+        xbar.io().m1_wstrb <<= core.io().i_wstrb;
+        xbar.io().m1_wlast <<= core.io().i_wlast;
+        xbar.io().m1_wvalid <<= core.io().i_wvalid;
+        xbar.io().m1_bready <<= core.io().i_bready;
+        xbar.io().m1_araddr <<= core.io().i_araddr;
+        xbar.io().m1_arid <<= core.io().i_arid;
+        xbar.io().m1_arlen <<= core.io().i_arlen;
+        xbar.io().m1_arsize <<= core.io().i_arsize;
+        xbar.io().m1_arburst <<= core.io().i_arburst;
+        xbar.io().m1_arvalid <<= core.io().i_arvalid;
+        xbar.io().m1_rready <<= core.io().i_rready;
+        core.io().i_awready <<= xbar.io().m1_awready;
+        core.io().i_wready <<= xbar.io().m1_wready;
+        core.io().i_bid <<= xbar.io().m1_bid;
+        core.io().i_bresp <<= xbar.io().m1_bresp;
+        core.io().i_bvalid <<= xbar.io().m1_bvalid;
+        core.io().i_arready <<= xbar.io().m1_arready;
+        core.io().i_rdata <<= xbar.io().m1_rdata;
+        core.io().i_rid   <<= xbar.io().m1_rid;   // mux 的 `s_r_id` 消费它（核没接 ⇒ 该输入未驱动）
+        core.io().i_rresp <<= xbar.io().m1_rresp;
+        core.io().i_rlast <<= xbar.io().m1_rlast;
+        core.io().i_rvalid <<= xbar.io().m1_rvalid;
+
+        // ── xbar m2 未用（b 批的 L2 / DRAM 预留）⇒ 输入全 tie ──
+        xbar.io().m2_awaddr <<= ch_uint<32>(0_d);
+        xbar.io().m2_awid <<= ch_uint<4>(0_d);
+        xbar.io().m2_awlen <<= ch_uint<4>(0_d);
+        xbar.io().m2_awsize <<= ch_uint<3>(0_d);
+        xbar.io().m2_awburst <<= ch_uint<2>(0_d);
+        xbar.io().m2_awvalid <<= ch_bool(false);
+        xbar.io().m2_wdata <<= ch_uint<32>(0_d);
+        xbar.io().m2_wid <<= ch_uint<4>(0_d);
+        xbar.io().m2_wstrb <<= ch_uint<4>(0_d);
+        xbar.io().m2_wlast <<= ch_bool(false);
+        xbar.io().m2_wvalid <<= ch_bool(false);
+        xbar.io().m2_bready <<= ch_bool(false);
+        xbar.io().m2_araddr <<= ch_uint<32>(0_d);
+        xbar.io().m2_arid <<= ch_uint<4>(0_d);
+        xbar.io().m2_arlen <<= ch_uint<4>(0_d);
+        xbar.io().m2_arsize <<= ch_uint<3>(0_d);
+        xbar.io().m2_arburst <<= ch_uint<2>(0_d);
+        xbar.io().m2_arvalid <<= ch_bool(false);
+        xbar.io().m2_rready <<= ch_bool(false);
+
+        // ── xbar m3 未用（b 批的 L2 / DRAM 预留）⇒ 输入全 tie ──
+        xbar.io().m3_awaddr <<= ch_uint<32>(0_d);
+        xbar.io().m3_awid <<= ch_uint<4>(0_d);
+        xbar.io().m3_awlen <<= ch_uint<4>(0_d);
+        xbar.io().m3_awsize <<= ch_uint<3>(0_d);
+        xbar.io().m3_awburst <<= ch_uint<2>(0_d);
+        xbar.io().m3_awvalid <<= ch_bool(false);
+        xbar.io().m3_wdata <<= ch_uint<32>(0_d);
+        xbar.io().m3_wid <<= ch_uint<4>(0_d);
+        xbar.io().m3_wstrb <<= ch_uint<4>(0_d);
+        xbar.io().m3_wlast <<= ch_bool(false);
+        xbar.io().m3_wvalid <<= ch_bool(false);
+        xbar.io().m3_bready <<= ch_bool(false);
+        xbar.io().m3_araddr <<= ch_uint<32>(0_d);
+        xbar.io().m3_arid <<= ch_uint<4>(0_d);
+        xbar.io().m3_arlen <<= ch_uint<4>(0_d);
+        xbar.io().m3_arsize <<= ch_uint<3>(0_d);
+        xbar.io().m3_arburst <<= ch_uint<2>(0_d);
+        xbar.io().m3_arvalid <<= ch_bool(false);
+        xbar.io().m3_rready <<= ch_bool(false);
+
+        // ── **xbar s0 → SoC 级 I-TCM 从口**（29 根 · 其 `s0_wid` 无对应 ⇒ 丢弃）──
+        itcm_slave.io().aw_addr <<= xbar.io().s0_awaddr;
+        itcm_slave.io().aw_id <<= xbar.io().s0_awid;
+        itcm_slave.io().aw_len <<= xbar.io().s0_awlen;
+        itcm_slave.io().aw_size <<= xbar.io().s0_awsize;
+        itcm_slave.io().aw_burst <<= xbar.io().s0_awburst;
+        itcm_slave.io().aw_valid <<= xbar.io().s0_awvalid;
+        itcm_slave.io().w_data <<= xbar.io().s0_wdata;
+        itcm_slave.io().w_strb <<= xbar.io().s0_wstrb;
+        itcm_slave.io().w_last <<= xbar.io().s0_wlast;
+        itcm_slave.io().w_valid <<= xbar.io().s0_wvalid;
+        itcm_slave.io().ar_addr <<= xbar.io().s0_araddr;
+        itcm_slave.io().ar_id <<= xbar.io().s0_arid;
+        itcm_slave.io().ar_len <<= xbar.io().s0_arlen;
+        itcm_slave.io().ar_size <<= xbar.io().s0_arsize;
+        itcm_slave.io().ar_burst <<= xbar.io().s0_arburst;
+        itcm_slave.io().ar_valid <<= xbar.io().s0_arvalid;
+        itcm_slave.io().r_ready <<= xbar.io().s0_rready;
+        itcm_slave.io().bready <<= xbar.io().s0_bready;
+        xbar.io().s0_awready <<= itcm_slave.io().aw_ready;
+        xbar.io().s0_wready  <<= itcm_slave.io().w_ready;
+        xbar.io().s0_bid     <<= itcm_slave.io().bid;
+        xbar.io().s0_bresp   <<= itcm_slave.io().bresp;
+        xbar.io().s0_bvalid  <<= itcm_slave.io().bvalid;
+        xbar.io().s0_arready <<= itcm_slave.io().ar_ready;
+        xbar.io().s0_rdata   <<= itcm_slave.io().r_data;
+        xbar.io().s0_rid     <<= itcm_slave.io().r_id;
+        xbar.io().s0_rresp   <<= itcm_slave.io().r_resp;
+        xbar.io().s0_rlast   <<= itcm_slave.io().r_last;
+        xbar.io().s0_rvalid  <<= itcm_slave.io().r_valid;
+        // ⚠️ `s0_wid` 无对应（`TcmAxiSlave` 没有 W 数据 ID 输出）⇒ 不接
+
+        // ── **xbar s1 → SoC 级 D-TCM 从口**（同上 29 根）──
+        dtcm_slave.io().aw_addr <<= xbar.io().s1_awaddr;
+        dtcm_slave.io().aw_id <<= xbar.io().s1_awid;
+        dtcm_slave.io().aw_len <<= xbar.io().s1_awlen;
+        dtcm_slave.io().aw_size <<= xbar.io().s1_awsize;
+        dtcm_slave.io().aw_burst <<= xbar.io().s1_awburst;
+        dtcm_slave.io().aw_valid <<= xbar.io().s1_awvalid;
+        dtcm_slave.io().w_data <<= xbar.io().s1_wdata;
+        dtcm_slave.io().w_strb <<= xbar.io().s1_wstrb;
+        dtcm_slave.io().w_last <<= xbar.io().s1_wlast;
+        dtcm_slave.io().w_valid <<= xbar.io().s1_wvalid;
+        dtcm_slave.io().ar_addr <<= xbar.io().s1_araddr;
+        dtcm_slave.io().ar_id <<= xbar.io().s1_arid;
+        dtcm_slave.io().ar_len <<= xbar.io().s1_arlen;
+        dtcm_slave.io().ar_size <<= xbar.io().s1_arsize;
+        dtcm_slave.io().ar_burst <<= xbar.io().s1_arburst;
+        dtcm_slave.io().ar_valid <<= xbar.io().s1_arvalid;
+        dtcm_slave.io().r_ready <<= xbar.io().s1_rready;
+        dtcm_slave.io().bready <<= xbar.io().s1_bready;
+        xbar.io().s1_awready <<= dtcm_slave.io().aw_ready;
+        xbar.io().s1_wready  <<= dtcm_slave.io().w_ready;
+        xbar.io().s1_bid     <<= dtcm_slave.io().bid;
+        xbar.io().s1_bresp   <<= dtcm_slave.io().bresp;
+        xbar.io().s1_bvalid  <<= dtcm_slave.io().bvalid;
+        xbar.io().s1_arready <<= dtcm_slave.io().ar_ready;
+        xbar.io().s1_rdata   <<= dtcm_slave.io().r_data;
+        xbar.io().s1_rid     <<= dtcm_slave.io().r_id;
+        xbar.io().s1_rresp   <<= dtcm_slave.io().r_resp;
+        xbar.io().s1_rlast   <<= dtcm_slave.io().r_last;
+        xbar.io().s1_rvalid  <<= dtcm_slave.io().r_valid;
+
+        // ── xbar s2 未用（b 批的 DRAM / L2 预留）⇒ 输入全 tie ──
+        // ⚠️ **宽度 MUST 逐口对齐**（`AxiInterconnect4x4<32, 32, 4, Map>` ⇒
+        //    ID = 4 位 · 响应码 = 2 位 · 数据 = 32 位）—— 平铺仿真**读 0 不报错**
+        //    ⇒ ⇒ 只有**产物面的宽度判据**（Verilator `WIDTHEXPAND`）能抓到
+        //    ⇒ ⇒ tie-off MUST 用**该口的真实位宽**，不能用统一的 `ch_bool(false)`。
+        xbar.io().s2_awready <<= ch_bool(false);        // 1 位
+        xbar.io().s2_wready <<= ch_bool(false);         // 1 位
+        xbar.io().s2_bid <<= ch_uint<4>(0_d);           // 4 位（ID_WIDTH）
+        xbar.io().s2_bresp <<= ch_uint<2>(0_d);         // 2 位（AXI 响应码）
+        xbar.io().s2_bvalid <<= ch_bool(false);        // 1 位
+        xbar.io().s2_arready <<= ch_bool(false);       // 1 位
+        xbar.io().s2_rdata <<= ch_uint<32>(0_d);       // 32 位（DATA_WIDTH）
+        xbar.io().s2_rid <<= ch_uint<4>(0_d);           // 4 位（ID_WIDTH）
+        xbar.io().s2_rresp <<= ch_uint<2>(0_d);         // 2 位（AXI 响应码）
+        xbar.io().s2_rlast <<= ch_bool(false);         // 1 位
+        xbar.io().s2_rvalid <<= ch_bool(false);        // 1 位
+
+        // ── xbar s3 未用（b 批的 DRAM / L2 预留）⇒ 输入全 tie ──
+        // ⚠️ **宽度 MUST 逐口对齐**（`AxiInterconnect4x4<32, 32, 4, Map>` ⇒
+        //    ID = 4 位 · 响应码 = 2 位 · 数据 = 32 位）—— 平铺仿真**读 0 不报错**
+        //    ⇒ ⇒ 只有**产物面的宽度判据**（Verilator `WIDTHEXPAND`）能抓到
+        //    ⇒ ⇒ tie-off MUST 用**该口的真实位宽**，不能用统一的 `ch_bool(false)`。
+        xbar.io().s3_awready <<= ch_bool(false);        // 1 位
+        xbar.io().s3_wready <<= ch_bool(false);         // 1 位
+        xbar.io().s3_bid <<= ch_uint<4>(0_d);           // 4 位（ID_WIDTH）
+        xbar.io().s3_bresp <<= ch_uint<2>(0_d);         // 2 位（AXI 响应码）
+        xbar.io().s3_bvalid <<= ch_bool(false);        // 1 位
+        xbar.io().s3_arready <<= ch_bool(false);       // 1 位
+        xbar.io().s3_rdata <<= ch_uint<32>(0_d);       // 32 位（DATA_WIDTH）
+        xbar.io().s3_rid <<= ch_uint<4>(0_d);           // 4 位（ID_WIDTH）
+        xbar.io().s3_rresp <<= ch_uint<2>(0_d);         // 2 位（AXI 响应码）
+        xbar.io().s3_rlast <<= ch_bool(false);         // 1 位
+        xbar.io().s3_rvalid <<= ch_bool(false);        // 1 位
 
         // ── 根自有语义：两个计数（**不是** 后代信号直通）──
         // ⚠️ `obs_data_write_en` 是**单拍脉冲**（store 提交事件 ·

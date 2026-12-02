@@ -45,7 +45,7 @@
 
 #include "ch.hpp"
 #include "simulator.h"
-#include "rv32i_full_core_top.h"
+#include "full_core_harness.h"   // 核 + SoC 级 I/D-TCM（核已零 TCM · C-B5a a1 批）
 
 #include "cpu/riscv/rv32i_asm_encode.h"
 
@@ -90,7 +90,7 @@ std::uint64_t u64(auto&& v) { return static_cast<std::uint64_t>(v); }
 //   · 跨 line（`0x8000_0010` 起）⇒ 再发一次 AR ⇒ 仍取到 NOP（装载区全 NOP）
 TEST_CASE("Rv32iFullCoreTop: 端到端取指（I-L1 + 共口 mux + AXI 从口 → I-TCM）",
           "[riscv-full][core][fetch][smoke]") {
-    ch::ch_device<riscv_full::Rv32iFullCoreTop> dev;
+    ch::ch_device<full_test::FullCoreHarness> dev;
     Simulator sim(dev.context());
     auto& io = dev.instance().io();
 

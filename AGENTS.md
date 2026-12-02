@@ -79,7 +79,7 @@ CppHDL/
 | **RTL 验证的单一真相源**（`.verif` → IR → 两个执行后端） | 验证源 DSL = `examples/axi4/tb_axi4_lite_example.verif` · 库层 = `include/rtl_emit/verif.h`（`src/rtl_emit/verif_{scan,run,render}.cpp`）· 判据用例 = `tests/test_verif_single_source.cpp`（扫描器 6 用例）+ `examples/axi4/tests/test_verif_axi4_lite.cpp`（DUT 7 用例）· 护栏 = `scripts/verify_examples_rtl_sim.sh`（⑥ 等式 / ⑥' 新鲜度 / ⑥'' 双向键 / ⑥⁗ 三方一致）|
 | **RV32I 核的 RTL 交付 + Verilator 仿真环境** | 设计与环境指南 = `docs/developer_guide/rv32i-rtl-delivery-and-sim.md` · **一条命令跑通** = `bash scripts/rv32i_rtl_sim_env.sh`（生成 → lint → 编译 → 运行 ⇒ `RESULT: checks=24 fails=0`）· **激励驱动 = `examples/riscv-mini/tb_rv32i_soc.cpp`**（默认 = C++ 侧验证 ⇒ `RESULT: checks=24 fails=0`；`--emit-rtl` = 扁平产物；`--emit-rtl --hierarchical` = 层次化产物；`--emit-rtl --firmware-init` = 带固件初值）· 独立 TB = `examples/riscv-mini/tb_rv32i_soc.sv`（手写 · 两形态**共用**）|
 | Verilog codegen | `include/codegen_verilog.h`, `src/codegen_verilog.cpp` (SystemVerilog 2017: `always_ff` + `logic`) |
-| **full 产品线的 RTL 产物面**（ADR-078 · ADR-077 D1 两级顶层） | 核复合体 = `examples/riscv-full/src/rv32i_full_core_top.h`（I-L1 → **共口 mux** → `TcmAxiSlave` → I/D-TCM · ADR-084 D1 = B）· SoC 根 = `examples/riscv-full-soc/src/rv32i_full_soc_top.h`（根端口面 **9**）· **激励驱动 = `examples/riscv-full-soc/tb_riscv_full_soc.cpp`**（默认 = C++ 侧验证 ⇒ `RESULT: checks=8 fails=0`；`--emit-rtl` = 扁平产物；`--emit-rtl --hierarchical` = 层次化产物 · **14 module**）· 独立 TB = `examples/riscv-full-soc/tb_riscv_full_soc.sv`（手写 · 两形态**共用**）· 期望源 = `.rddf/checks/examples-rtl-expectations.md#riscv-full-rv32i-soc` |
+| **full 产品线的 RTL 产物面**（ADR-078 · ADR-077 D1 两级顶层） | 核复合体 = `examples/riscv-full/src/rv32i_full_core_top.h`（I-L1 → **共口 mux** → `i_*` 核端口 · D-L1 → `d_*` 核端口 · ADR-084 D1 = B · **零 TCM** · 核端口 **117**）· SoC 根 = `examples/riscv-full-soc/src/rv32i_full_soc_top.h`（根端口面 **9** · **SoC 级 I/D-TCM** + **full 互连 `AxiInterconnect4x4`**）· **激励驱动 = `examples/riscv-full-soc/tb_riscv_full_soc.cpp`**（默认 = C++ 侧验证 ⇒ `RESULT: checks=8 fails=0`；`--emit-rtl` = 扁平产物；`--emit-rtl --hierarchical` = 层次化产物 · **17 module**）· 独立 TB = `examples/riscv-full-soc/tb_riscv_full_soc.sv`（手写 · 两形态**共用**）· 期望源 = `.rddf/checks/examples-rtl-expectations.md#riscv-full-rv32i-soc` |
 | 端口命名（具名构造写法 + 已知限制） | `docs/developer_guide/patterns/PORT-NAMING-GUIDE.md`（探针 `tests/test_port_name_named_ctor.cpp`） |
 | JIT compiler | `src/jit/jit_compiler.cpp`, `include/jit/AGENTS.md` |
 | AXI4 interconnect | `include/axi4/` (AGENTS.md), `include/axi4/peripherals/` |
@@ -199,6 +199,17 @@ See `docs/developer_guide/patterns/COMPONENT-LIFECYCLE-GUIDE.md` for full detail
   同样会绿 ⇒ 反向判据堵住这一格。
 - **grep 搜「消费者」MUST NOT 只看 `include/` / `src/`** —— **测试也是消费者**，
   且**必须以编译结果为准**（实测：`grep` 判「零消费者」的组件仍被一个自测调用）。
+- ⚠️ **测试文件里勿在注释中提及带 `rst_n` 的组件类名**（2026-12-02 登记 · C-B5a a1 批实测）：
+  `scripts/verify_rst_n_wiring.sh` 的「模拟了带 `rst_n` 的组件」判据是**文本提及**
+  ⇒ ⇒ **注释里写 `TcmAxiSlave` 这类类名也算** ⇒ ⇒ 该文件会被判「从不驱动 `rst_n`」而红
+  ⇒ ⇒ 注释只说「**TCM 从口**」这类**角色名**，不说具体类名。
+- ⚠️ **tie-off（未用端口接常量）MUST 用该口的真实位宽**（2026-12-02 登记 · C-B5a a1 批实测）：
+  平铺仿真对**位宽不敏感**（常量 `0` 接在 1 位口与 32 位口上**等价** ⇒ 读 0 不报错）⇒ ⇒
+  位宽写错**只**在**产物面**暴露：Verilator 的 `WIDTHEXPAND`（默认开启 ⇒ 致命）
+  ⇒ ⇒ 独立 TB 编译失败 ⇒ ⇒ `verify_examples_rtl_sim` ④ 红。
+  ⇒ ⇒ **端口面看宽度**：拿不准就查被连组件的 `__io` 声明（`ch_in<ch_uint<N>>` 的 N），
+  **不要**用统一的 `ch_bool(false)` 一把梭 ⇒ ⇒ **接线批 MUST 自带一次产物面编译**
+  （`tb_xxx --emit-rtl --hierarchical` + Verilator `--lint-only`）。
 - **新增组件输入端口 ⇒ 全部实例化点 MUST 显式驱动**（2026-10-26 登记）：未驱动的输入端口读到的是**未定义值**（实测 `strbe` 读到**全 1**、`rst_n` 读到 0）⇒ 依赖默认值会让测试「**碰巧**通过」而跨后端行为可能分叉。⚠️ **2026-11-03 起有两条护栏，但都带明确边界**（⇒ 义务本身**仍归人工**，护栏只是「让漏掉可见」）：
   - `scripts/verify_input_port_additions.sh`（**事件驱动 · 半自动**）：只列 `include/**` + `src/**` 里**本次新增**的 `ch_in` + 该组件的全部实例化点 + 各点见到的驱动形态 ⇒ **只列不判**（退出码不因「看起来没驱动」而失败）⇒ CI 仅 PR 事件生效。⚠️ 覆盖**新增**端口，不管存量。
   - `scripts/verify_input_port_required_registry.sh`（**登记表双向校验**）：只覆盖 `.rddf/checks/input-port-required-registry.md` 里登记的两类风险（永久复位 `rst_n` / 写入放大 `strbe`）⇒ 反向判据会抓「新组件带必需端口却没进表」；`rst_n` 的 per-TEST-CASE 驱动检测仍由 `scripts/verify_rst_n_wiring.sh` 负责（其组件清单**从登记表读**，不硬编码）。⚠️ **登记表不是全仓普查**（未登记的端口类别仍无护栏），且 `AxiDma.rst_n` 目前是**已登记的已知缺口**（无行为覆盖）。
