@@ -256,8 +256,24 @@
       `TcmAxiSlave.rst_n` 行已在表内且 `verify_rst_n_wiring` PASS）
 - [x] T4.4 验收报告 `.rddf/reviews/rv32i-full-interconnect-2026-12-verify.md`（逐条 AC + 工具证据 +
       遗留清扫 + 已用轮次）
-- [ ] T4.5 归档（`openspec archive` + `rddf archive-sync`）+ 回填母 improvement（S4c-3a 已闭 ·
-      残余 = b 批）+ roadmap C-B5 行
+- [x] T4.5 归档（`openspec archive` + `rddf archive-sync`）+ 回填母 improvement（S4c-3a 已闭）·
+      **残余段 MUST 显式写进以下三条**（critic 第 2 轮 NIT：不能只写「残余 = b 批」）：
+      ① b 批（L2 + DRAM）② **ADR-078 D11 的 dated addendum 待 architect**（非 b 批语义内）
+      ③ **互连路由在 Verilog 侧是否等价 = 无判据**（full 线 `VERILATOR_E2E=0` / dual parity = 0）
+      + roadmap C-B5 行
+
+> **归档完成（2026-12-03）**：change 归档为
+> `openspec/changes/archive/2026-12-03-rv32i-full-interconnect-2026-12/`；4 个 spec delta 合并进
+> 主 spec（`axi-dma-boot` MODIFIED · `axi-interconnect-routing` ADDED · **`rv32i-full-memory-bus`
+> 新建**（3 条 requirement）· `rv32i-mmio-channel` MODIFIED）；`rddf archive-sync` ⇒
+> `iteration.json` 已对账（`status = archived`）；母 improvement `.rddf/improvements/
+> rv32i-soc-platform-2026-11.md` 的 `残余` 段已写进**三条残余**（① C-B5b = L2 + DRAM
+> ② ADR-078 D11 dated addendum 待 architect ③ 互连路由在 Verilog 侧是否等价 = 无判据）
+> + `进度` 段已记本批；roadmap C-B5 行 + §3.7 已更新。
+> **验收**：`.rddf/reviews/rv32i-full-interconnect-2026-12-verify.md`（AC1–AC7 全通过 · 轮次 **1/3**）
+> **架构面审稿**：`.rddf/reviews/rv32i-full-interconnect-2026-12-arch-review.md`
+> （critic 2 轮：第 1 轮 REJECT ⇒ BLOCKER = spec delta 写了实现不存在的 `i_wid` ⇒ 已修
+> ⇒ 第 2 轮 APPROVE）
 
 ## 5. 待 architect 的 addendum（**builder 不单方面改 ADR**）
 
