@@ -197,7 +197,7 @@
 ⚠️ **编号订正（2026-12-02 · a2 批）**：本节子项原写作 `T3.1`–`T3.4`，与 §3 的 `T3.1`–`T3.4`
 **同号** ⇒ ⇒ 进度追溯会串号 ⇒ 改为 `T4.1`–`T4.4`（原有的 `T4.5` 不动）。
 
-> **a4 进度（2026-12-03 · T4.1–T4.3 已完成 · T4.4 验收 / T4.5 归档待做）**
+> **a4 进度（2026-12-03 · T4.1–T4.4 已完成 · T4.5 归档待做）**
 > · **T4.1** 全量重建 0 error + 全量 `ctest -LE perf` **286/286 全绿**（a1 是 285 ⇒ +1 = 本批新判据）·
 >   `verify_examples_rtl_sim` / `verify_guard_reachability` / `verify_test_counts` /
 >   `verify_example_assertion_quality`（新条目 38 ≥ 38）/ `verify_product_lines` /
@@ -229,7 +229,7 @@
       MUST 走「移除 / 改名登记」）+ `docs/CHANGELOG.md` 一行
       （`input-port-required-registry.md`：**实测无需改** —— a1/a2 未新增带风险输入的组件类，
       `TcmAxiSlave.rst_n` 行已在表内且 `verify_rst_n_wiring` PASS）
-- [ ] T4.4 验收报告 `.rddf/reviews/rv32i-full-interconnect-2026-12-verify.md`（逐条 AC + 工具证据 +
+- [x] T4.4 验收报告 `.rddf/reviews/rv32i-full-interconnect-2026-12-verify.md`（逐条 AC + 工具证据 +
       遗留清扫 + 已用轮次）
 - [ ] T4.5 归档（`openspec archive` + `rddf archive-sync`）+ 回填母 improvement（S4c-3a 已闭 ·
       残余 = b 批）+ roadmap C-B5 行
