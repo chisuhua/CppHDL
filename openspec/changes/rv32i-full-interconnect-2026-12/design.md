@@ -205,9 +205,12 @@ w2 / w3 是**预留窗口**（`0xF000_0000` / `0xF001_0000`）⇒ ⇒ 它们**�
 | **D 侧读**（AR 6 + R 5） | 11 | `d_araddr` `d_arlen` `d_arsize` `d_arburst` `d_arvalid` `d_arready` `d_rdata` `d_rresp` `d_rlast` `d_rvalid` `d_rready` |
 | **D 侧写**（AW 6 + W 5） | 11 | `d_awaddr` `d_awlen` `d_awsize` `d_awburst` `d_awvalid` `d_awready` `d_wdata` `d_wstrb` `d_wlast` `d_wvalid` `d_wready` |
 | **I 侧读**（AR 7 + R 6） | 13 | `i_araddr` `i_arid` `i_arlen` `i_arsize` `i_arburst` `i_arvalid` `i_arready` `i_rdata` `i_rid` `i_rresp` `i_rlast` `i_rvalid` `i_rready` |
-| **I 侧写**（AW 7 + W 5 + B 4） | 16 | `i_awaddr` `i_awid` `i_awlen` `i_awsize` `i_awburst` `i_awvalid` `i_awready` `i_wdata` `i_wid` `i_wstrb` `i_wlast` `i_wvalid` `i_wready` `i_bid` `i_bresp` `i_bvalid` `i_bready` |
+| **I 侧写**（AW 7 + W 5 + B 4） | 16 | `i_awaddr` `i_awid` `i_awlen` `i_awsize` `i_awburst` `i_awvalid` `i_awready` `i_wdata` `i_wstrb` `i_wlast` `i_wvalid` `i_wready` `i_bid` `i_bresp` `i_bvalid` `i_bready` |
 
 ⇒ **11 + 11 + 13 + 16 = 51** ✔（D 侧 **22** + I 侧 **29**）✔
+
+⚠️ **I 侧无 `i_wid`**：核的 I 侧 = 共口 mux 的 **s 面**，**不带 W 数据 ID** ⇒ ⇒ 互连侧
+`m1_wid` MUST tie 0（`rv32i_full_soc_top.h:417`）。D 侧同理**无 ID**（22 根里一个 `*_id` 都没有）。
 
 ### 5.2 移除（3 根）
 

@@ -53,8 +53,11 @@ full 线现在**能取指、能访存、能用 DMA 装载**（C-B4 闭环），�
 5. **SoC 级新增 I-TCM / D-TCM**（`ch_layer<TcmAxiSlave>` + 内联 `ch_mem` · 与现有 `srcslave` +
    `src_mem` 同型）⇒ ⇒ `Rv32iFullSocTop` 的 `itcm_init` / `dtcm_init` **透传改道**（**签名不变** ⇒
    既有测试与 TB **零改动**）。
-6. **D11 的 dated addendum**（`docs/adr/ADR-078-...`）：「DMA 数据面**不经** full 互连」**限定为
-   S4c-2 批内** ⇒ ⇒ 本批起 DMA 的写**经**互连 m1 → s0（DMA 的**目标仍是 I-TCM** ⇒ 决策面不变）。
+6. **ADR-078 D11 的 dated addendum = 待 architect**（**本 change 不改 ADR**）：口径变更是「DMA
+   数据面自本批起**经**互连 m1 → s0」（DMA 的**目标仍是 I-TCM** ⇒ 决策面不变）⇒ ⇒ 但「把 D11 的
+   「不经 full 互连」限定为 S4c-2 批内」这一步**属 ADR 面** ⇒ 登记于 `tasks.md §5` **A1** +
+   `design.md §9`（先例 = C-B3/C-B4 的「口径偏差如实登记」）⇒ ⇒ 本批交付面 = **代码 + spec delta +
+   判据 + 登记**，**不含** ADR 改写。
 7. **capability 同步**：新增 `rv32i-full-memory-bus`（核的对外内存总线面 + 等价性判据）·
    `axi-interconnect-routing`（MODIFIED：full 互连在 SoC 的窗口表与路由契约）·
    `rv32i-mmio-channel`（MODIFIED：核端口面累计口径）。

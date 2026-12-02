@@ -17,7 +17,8 @@
   `wdata`/`wstrb`/`wlast`/`wvalid`/`wready`）与 **29** 根 `i_*`
 - **AND** D 侧 MUST NOT 出现 `awid` / `arid` / `wid` / `bid` / `bresp` / `bvalid` / `bready`
   （D-L1 是 **write-through** ⇒ 不等写响应）
-- **AND** I 侧 MUST 出现 `awid` / `arid` / `wid` / `bid`（**各 4 位**）
+- **AND** I 侧 MUST 出现 `awid` / `arid` / `rid` / `bid`（**各 4 位**）· 且 MUST NOT 出现 `wid`
+  （核 I 侧 = 共口 mux 的 **s 面**，**不带 W 数据 ID** ⇒ 互连侧 `m1_wid` MUST tie 0）
 
 #### Scenario: 端口命名棘轮零新增债
 

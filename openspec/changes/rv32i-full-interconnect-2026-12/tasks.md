@@ -198,6 +198,31 @@
 **同号** ⇒ ⇒ 进度追溯会串号 ⇒ 改为 `T4.1`–`T4.4`（原有的 `T4.5` 不动）。
 
 > **a4 进度（2026-12-03 · T4.1–T4.4 已完成 · T4.5 归档待做）**
+
+> **critic 第 1 轮（2026-12-03 · 归档前增量审稿）= REJECT → 已闭合**：
+> · **BLOCKER（1 条 · 已修）**：`specs/rv32i-full-memory-bus/spec.md:20` 写「I 侧 MUST 出现
+>   `awid`/`arid`/**`wid`**/`bid`」，但 **`i_wid` 在实现中不存在**（核 `__io` 零命中 · 117 契约表无
+>   `top_core_i_wid` · `rv32i_full_soc_top.h:417` 注释「核 I 侧没有 `w_id`」⇒ `m1_wid` tie 0）
+>   ⇒ ⇒ 且与同一份 delta 的 Requirement 正文自相矛盾（I 侧 **29** = AR7+R6+AW7+**W5**+B4；含 `wid`
+>   则是 30）⇒ ⇒ **归档会把一条假 MUST 冻进主 spec**（下游按 spec 接线会找不存在的端口）。
+>   **同根因第二处** = `design.md §5.1` 的 I 侧写行列（列了 17 个名字却标 **16**，多出的正是 `i_wid`）
+>   ⇒ ⇒ **修 ①** spec：I 侧改为 MUST 出现 `awid`/`arid`/`rid`/`bid` + 显式 **MUST NOT `wid`**；
+>   **修 ②** design：删 `i_wid` 并在表下注明「核 I 侧 = mux 的 s 面 · 不带 W 数据 ID」。
+>   ⇒ 复核：`verify_openspec_delta` 4/4 绿 · `grep -nE "i_(arid|rid|awid|bid|wid)"` 核侧 = 4 命中
+>   （`i_wid` 零命中）· 端口计数不变（117 = 框架 2 + 自有 115）。
+> · **SHOULD_FIX（2 条 · 记录后放行）**：① proposal「What Changes 第 6 条」把 **D11 的 dated
+>   addendum** 写成本批交付项 ⇒ 已改写为「**待 architect** · 本 change 不改 ADR · 登记于 §5 A1」
+>   ② 两条已登记债务的**跨 change 耐久性**（「互连路由无 Verilog 侧等价判据」+「D11 addendum 待补」）
+>   ⇒ ⇒ 承接点 = **T4.5 回填母 improvement 时 MUST 写进残余段**（先例 = 决策请求文件 `:181` 的
+>   「待 architect」形态）⇒ 已并入 T4.5 的验收项，不在本批遗漏。
+> · **NIT（1 条 · 已修）**：§5 A3 行的「**a5 前** MUST 合并」是悬空批次号（本 change 只有 a1–a4）
+>   ⇒ 改为「随 T4.5 归档合并」。
+> · **三条 focus 的判定**（原文誊写见 `.rddf/reviews/rv32i-full-interconnect-2026-12-arch-review.md`）：
+>   ① 契约面外移**不构成**隐式耦合（内存总线契约正上移到 capability spec · 窗口表归 SoC 装配 ·
+>   ADR-077 D1/D3 + ADR-084 D1=B/Q0 全部保持）② 判据层次**足以支撑归档**（探针与产品共用窗口表头 ·
+>   库层 `test_axi_interconnect_4x4` 已有双后端覆盖 · 残余失明面已三处登记）
+>   ③ spec/ADR 矛盾窗口**真实但可接受**（spec 是单一真相 · D11 决策面不变 · dated 注记机制成熟）。
+
 > · **T4.1** 全量重建 0 error + 全量 `ctest -LE perf` **286/286 全绿**（a1 是 285 ⇒ +1 = 本批新判据）·
 >   `verify_examples_rtl_sim` / `verify_guard_reachability` / `verify_test_counts` /
 >   `verify_example_assertion_quality`（新条目 38 ≥ 38）/ `verify_product_lines` /
@@ -240,7 +265,7 @@
 |---|---|---|
 | A1 | ADR-078 **D11** 的 dated addendum（「不经 full 互连」限定为 S4c-2 批内 · 目标仍是 I-TCM） | `docs/adr/ADR-078-...md` §2.11 |
 | A2 | ADR-077 **D1** 的 dated addendum（full 线的核复合体**不再含 TCM** · 两线形态分叉的理由） | `docs/adr/ADR-077-...md` §2.1 |
-| A3 | capability `axi-dma-boot` 的「DMA 数据面直连 I-TCM 从口（**不经 full 互连**）」⇒ 改写为「**目标** MUST 是 I-TCM」 | 本 change 的 spec delta（MODIFIED）⇒ **a5 前 MUST 合并** |
+| A3 | capability `axi-dma-boot` 的「DMA 数据面直连 I-TCM 从口（**不经 full 互连**）」⇒ 改写为「**目标** MUST 是 I-TCM」 | 本 change 的 spec delta（MODIFIED · 已落 `specs/axi-dma-boot/spec.md`）⇒ **随 T4.5 归档合并**（原写「a5 前」是悬空批次号：本 change 只有 a1–a4） |
 
 ⚠️ **A1 / A2 是 ADR 面** ⇒ ⇒ 本 change **不**改这两个 ADR ⇒ ⇒ 登记为 residual + 交 architect
 （先例 = C-B3 的「口径偏差如实登记」）。
