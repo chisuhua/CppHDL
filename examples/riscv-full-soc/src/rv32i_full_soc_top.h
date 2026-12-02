@@ -44,6 +44,7 @@
 #include "axi4/peripherals/axi_dma_lite_regs.h"  // DMA 的 AXI4-Lite 寄存器面（D6）
 #include "axi4/tcm_axi_slave.h"            // 源内存 / I-TCM / D-TCM 的 AXI4 从口
 #include "axi4/axi_interconnect_4x4.h"     // **SoC 级 full 互连**（C-B5a a1 批）
+#include "full_soc_interconnect_map.h"    // **full 互连的窗口表**（独立成头 · a2 批：判据探针共用）
 #include "axi4/byte_lane.h"                // 字节写 = 读-改-写（`ch_mem` 无字节使能写）
 
 namespace riscv_full_soc {
@@ -78,29 +79,6 @@ static_assert(FullSocCrossbarMap::windows[6].target == 6u,
 static_assert(axi4::AxiDmaLiteRegs::kWindowBytes == riscv::kDma.size,
               "AxiDmaLiteRegs 的窗口大小 MUST 等于库层表 kDma.size");
 
-/// **full-soc 的 full 互连窗口表**（C-B5a a1 批 · change `rv32i-full-interconnect-2026-12`）
-///
-/// ⚠️ `AxiInterconnect4x4` 的窗口表元素是 `AxiAddrWindow{base, size}`（**没有 `target`**）
-///    ⇒ ⇒ **窗口下标 == 从口下标**（`h0 → s0` … `h3 → s3`）
-///    ⇒ ⇒ 「指向错误口」只能靠「**不进表**」（未命中 ⇒ 互连**自应答 DECERR**）。
-/// ⚠️ **MMIO 段 MUST NOT 进表**：本线的 MMIO 继续挂 **Lite 互联**（用户裁决 2026-12-02）
-///    ⇒ ⇒ D 侧访问 MMIO 地址 = 未映射 ⇒ DECERR（MUST NOT 被路由到某个 tie 掉的从口）。
-struct FullSocInterconnectMap {
-    static constexpr axi4::AxiAddrWindow windows[4] = {
-        {riscv::kItcm.base, riscv::kItcm.size},   // w0 → s0 = SoC 级 I-TCM
-        {riscv::kDtcm.base, riscv::kDtcm.size},   // w1 → s1 = SoC 级 D-TCM
-        {0xF000'0000ull, 0x1000ull},              // w2 → s2 = 预留（b 批的 DRAM · tie 0）
-        {0xF001'0000ull, 0x1000ull},              // w3 → s3 = 预留（b 批的 L2 · tie 0）
-    };
-};
-
-// 逐段钉死「窗口 == 库层表」（**编译期** ⇒ 换基址即编译失败）
-static_assert(FullSocInterconnectMap::windows[0].base == riscv::kItcm.base &&
-                  FullSocInterconnectMap::windows[0].size == riscv::kItcm.size,
-              "窗口 0 MUST 等于库层表 kItcm（→ s0）");
-static_assert(FullSocInterconnectMap::windows[1].base == riscv::kDtcm.base &&
-                  FullSocInterconnectMap::windows[1].size == riscv::kDtcm.size,
-              "窗口 1 MUST 等于库层表 kDtcm（→ s1）");
 
 /// **产品线序号**（本线的稳定标识 · 根端口 `line_id` 的值）
 ///

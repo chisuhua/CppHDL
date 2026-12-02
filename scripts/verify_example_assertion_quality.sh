@@ -103,7 +103,8 @@ examples/riscv-mini/tests/test_wrapper_pipeline.cpp|Rv32iPipeline 直接包裹�
 examples/riscv-mini/tests/test_wrapper_simple.cpp|HazardUnit 的 stall / EX 前推选择|4
 examples/riscv-mini/tests/test_rv32i_trap_entry.cpp|核级 trap 入口（非法/ECALL/EBREAK/SRET/WFI/MRET + flush 优先 + 单写口仲裁）|23
 examples/riscv-mini/tests/test_rv32i_csr_instructions.cpp|CSR 指令 6 种 funct3 语义 + 相邻有序 + funct3=0 译码面|15
-examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp|full 产品线 **SoC 级顶层**（C3 批起接入真核）：根端口面 == 框架 2 + 根自有 7 = 9 · `line_id` == 2 · 端到端固件（addi/sw/jal + NOP 填充）⇒ `store_count` == 1 且 `writeback_count` == 1（装载期两者仍为 0）· 根端口具名 == C++ 成员名|8"
+examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp|full 产品线 **SoC 级顶层**（C3 批起接入真核）：根端口面 == 框架 2 + 根自有 7 = 9 · `line_id` == 2 · 端到端固件（lui/addi/sw/jal + NOP 填充）⇒ `store_count` == 1 且 `writeback_count` == 2（装载期两者仍为 0）· 根端口具名 == C++ 成员名|8
+examples/riscv-full-soc/tests/test_full_interconnect.cpp|**full 互连的窗口路由与未映射语义**（change `rv32i-full-interconnect-2026-12` · a2 批）：kItcm → s0 · kDtcm → s1（窗口下标 == 从口下标）· MMIO 段未映射 ⇒ DECERR（rresp/bresp = 2'b11）+ ID 回显 · b 批预留窗口 ⇒ 路由到 s2 且**无响应**（不是 DECERR）· D 侧 store → load 同一地址 ⇒ 读回刚写的值（探测 TCM 从口的 AR/W 并发窗口）|38"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 源文件静态分析（`analyze_source`）与 **fail-closed 判定**已抽到共享 lib：

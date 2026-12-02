@@ -41,8 +41,8 @@ constexpr std::size_t kFillWords = 64;
 /// 观测窗口（拍）—— 手推：首条 line 的取指 ≈ 9 拍 + D-L1 的首次写 ≈ 7 拍 + 余量
 constexpr std::size_t kCycles = 120;
 
-/// 手推：写回数（x1）
-constexpr std::uint64_t kExpectWritebacks = 1u;
+/// 手推：写回数（**x2**（`lui`）+ **x1**（`addi`）= **2**；`jal x0, 0` 的 rd = x0 ⇒ 不写）
+constexpr std::uint64_t kExpectWritebacks = 2u;
 
 /// 手推：store 数（那条 `sw`）
 constexpr std::uint64_t kExpectStores = 1u;
@@ -52,10 +52,13 @@ std::uint64_t u64(auto&& v) { return static_cast<std::uint64_t>(v); }
 /// 装载固件（`ext_rst` 保持 1 ⇒ 计数器不被装载污染）
 template <typename Sim, typename Io>
 void load_firmware(Sim& sim, Io& io) {
+    // ⚠️ **地址 MUST 是 D-TCM 的全局地址**（C-B5a a2 批）：改路径后 D 侧经 SoC 级
+    //    full 互连路由 ⇒ ⇒ 相对地址不再命中 D-TCM（见 change 的 tasks.md F-a1-2）。
     const std::uint32_t prog[] = {
-        riscv::ADDI(1, 0, 42),   // x1 = 42          ⇒ 写回 1
-        riscv::SW(1, 0, 0),      // mem[0] = x1      ⇒ store 1
-        riscv::JAL(0, 0),        // 自环（x0 不写）  ⇒ 写回 0
+        riscv::LUI(2, static_cast<std::uint32_t>(riscv::kDtcm.base) >> 12),  // x2 = 0x8001_0000 ⇒ 写回 1
+        riscv::ADDI(1, 0, 42),                                              // x1 = 42          ⇒ 写回 1
+        riscv::SW(1, 2, 0),                                                 // D-TCM[0] = 42   ⇒ store 1
+        riscv::JAL(0, 0),                                                   // 自环（x0 不写）  ⇒ 写回 0
     };
     sim.set_input_value(io.ext_rst, 1u);
     sim.set_input_value(io.prog_we, 1u);

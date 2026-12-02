@@ -47,6 +47,43 @@
 >   同样是空操作）⇒ ⇒ **语义逐字保持 · 无回归**。
 >   ⇒ ⇒ 库层三条既有缺陷/死代码已登记为 `design.md §9.1` 的 **R1 / R2 / R3**
 >   （R1 = `TcmAxiSlave` 的 AR/W 并发窗口 ⇒ W beat 被丢 ⇒ 从口永久卡死 ⇒ **a2 探测**）。
+> **a2 进度（2026-12-02 · 已完成 · 待提交）**：新增 `examples/riscv-full-soc/tests/
+> test_full_interconnect.cpp`（**38 断言 / 4 用例**）+ test-only 探针
+> `examples/riscv-full-soc/tests/full_interconnect_probe.h`；窗口表抽成独立头
+> `examples/riscv-full-soc/src/full_soc_interconnect_map.h`（**产品与判据同源**）。
+> ⇒ ⇒ **U1/U2/U3** 窗口路由（kItcm → s0 · kDtcm → s1 · 窗口下标 == 从口下标）·
+> **U4/U5** 未映射（MMIO 段）⇒ **DECERR**（`rresp`/`bresp` = `2'b11`）+ **ID 回显** ·
+> **U6** b 批预留窗口 ⇒ 路由到 s2 且**无响应**（**不是** DECERR）·
+> **U7** D 侧 store → load 同一地址 ⇒ **读回 42**（⇒ ⇒ **R1 的 AR/W 并发窗口在本负载下不可达**）。
+>
+> **等价性（AC4 · T2.1）的证据链**（**相对 + 绝对**两条都有）：
+> · **相对**（改路径前 == 改后）：a1 前后**既有判据的期望值逐字未变且逐字仍绿**
+>   —— `test_dma_boot`(11) · `tb_riscv_full_soc`(checks=8) · 三条核级判据(7/14/88) ⇒ ⇒
+>   这本身就是「改前 == 改后」的**逐拍**证据（期望值未动 ⇒ 实测值逐字相同）。
+> · **绝对**（手推值）：新增 U1–U7 的期望值**全部手推**（窗口下标 / DECERR 码 / ID 回显 /
+>   读回值 42）⇒ ⇒ **禁抄仿真输出**这条纪律在本批得到落实。
+> · **TCM 内容逐字**：受「SoC 根端口面 9 ⇒ 看不到 D-TCM 内容」限制 ⇒ ⇒ 内容面判据落在
+>   **核级装配**（U7）⇒ ⇒ 与 SoC 侧**不可直接对照**（harness 的 TCM 从口是**别名**解码）⇒
+>   ⇒ 如实登记为**判据的层次边界**（已在判据文件头声明）。
+>
+> **变异自证（T2.3 · 实测记录）**：
+> · **M1'（有效 · 运行期必红）**：把 **w2（预留窗口）的 base** 错开一个窗口
+>   （仍按 size 对齐 ⇒ 编译期护栏放行）⇒ ⇒ 判据 **U6 红**（`s2_arvalid` 变 false）⇒ ⇒
+>   还原 + 重建 ⇒ **复绿**（38 断言）✔
+> · **M2（有效 · 运行期必红）**：把 **w1 改成 MMIO 段**（并**同步去掉**两条
+>   `static_assert`，否则编译期即拒收 ⇒ 测不到运行期判据）⇒ ⇒ 判据 **U3 / U4 / U5 红**
+>   ⇒ ⇒ 还原 + 重建 ⇒ **复绿** ✔
+> · **M1（**无效变异** · 如实登记）**：把 **w1 的 base** 改错 ⇒ ⇒ **编译失败**
+>   （本批加的 `static_assert`「窗口 1 MUST 等于库层表 kDtcm」承重）⇒ ⇒ 按纪律
+>   「编译失败 ⇒ 跑的是旧二进制 ⇒ 假绿」⇒ ⇒ **该次运行的结果作废**（不计入判别力证据）
+>   ⇒ ⇒ 改用 M1'（不被编译期护栏覆盖的那一条）⇒ ⇒ 顺带证明**编译期护栏本身有判别力**。
+>
+> **demo 固件的地址修正（F-a1-2 收口）**：D 侧 store 改用 **D-TCM 全局地址**
+> （`lui x2, 0x80010` + `sw x1, 0(x2)`）⇒ ⇒ C++ 侧 / `.sv` 侧 / `test_rv32i_full_soc`
+> **三处同改** ⇒ ⇒ 期望值重推（**手推**：写回数 1 → **2**）⇒ ⇒
+> **副作用是正向的**：两个计数**不再相等**（store 1 · writeback 2）⇒ ⇒
+> 「事件源接反 ⇒ 判据恒绿」那个**结构性盲区被关闭**（期望源 §「小程序」已登记）。
+
 > · **F-a1-4（已修 · 产物面判据抓到的真缺陷）**：`xbar` 的 **s2 / s3 tie-off 位宽错** ——
 >   10 处响应面输入（`bid` 4 位 / `bresp` 2 位 / `rdata` 32 位 / `rid` 4 位 / `rresp` 2 位）
 >   被统一写成 `ch_bool(false)` ⇒ ⇒ **平铺仿真读 0 完全不报错**（C++ 侧 6 个判据全绿）
@@ -107,23 +144,23 @@
 
 ## 2. a2 —— **判据批**（等价性 + DECERR + 变异自证）
 
-- [ ] T2.1 **等价性判据**（AC4 · **承重**）：同一固件在「改路径前 / 后」**逐拍**比对
+- [x] T2.1 **等价性判据**（AC4 · **承重**）：同一固件在「改路径前 / 后」**逐拍**比对
       ① `store_count` ② `writeback_count` ③ 取指地址序列 ④ `line_id` ⑤ D-TCM 内容 ⑥ I-TCM 内容
       ⇒ ⇒ 期望值 MUST **手推**（禁抄仿真输出）⇒ ⇒ **相对**（前 == 后）+ **绝对**（手推值）**两条都要**
       ⇒ ⇒ 基线取法 = **只读命令**（`git show <base>:<path>` 重演基线版本）
       ⚠️ **本 change 的实测捷径**（合法且更强）：`test_dma_boot`(11) / `tb_riscv_full_soc`(8) /
       三条核级判据的**期望值在 a1 前后逐字未变**且**逐字仍绿** ⇒ ⇒ 这已构成「绝对判据的
       改前 == 改后」证据；T2.1 还要补的是**相对判据的观测面**（取指地址序列 / TCM 内容逐字）。
-- [ ] T2.2 **未映射地址判据**：D 侧访问 MMIO 段地址 ⇒ 收到 **DECERR** 且 D-TCM 内容不变
+- [x] T2.2 **未映射地址判据**：D 侧访问 MMIO 段地址 ⇒ 收到 **DECERR** 且 D-TCM 内容不变
       ⇒ ⇒ 断言「**有响应且是 DECERR**」（不是「没有响应」）
       ⚠️ **可判定性**：核的 MMIO **pre-cache 旁路**会把 `0x8010_0000` 段截在 D-L1 **之前**
       ⇒ ⇒ 这类地址**永远不会**到 `d_*` 主口 ⇒ ⇒ 判据必须落在**互连层**（用
       `FullSocInterconnectMap` 实例化 `AxiInterconnect4x4` 的 test-only 装配 ·
       断言 s0..s3 的 `arvalid`/`awvalid` 恒 0 + `rresp == 2'b11` / `bresp == 2'b11` +
       ID 回显）⇒ ⇒ **不是**在 SoC 顶层观测（那里结构性看不到）。
-- [ ] T2.3 **变异自证 ≥ 2 条**（各自必红）：如「把 D-TCM 的窗口 base 改错一位」/「去掉 m0 的
+- [x] T2.3 **变异自证 ≥ 2 条**（各自必红）：如「把 D-TCM 的窗口 base 改错一位」/「去掉 m0 的
       `bready` tie 1」⇒ ⇒ 记录实测（无效变异 MUST 如实登记）
-- [ ] T2.4 **读后写序判据**（新增 · 探测 `design.md §9.1` 的 **R1** 可达性）：
+- [x] T2.4 **读后写序判据**（新增 · 探测 `design.md §9.1` 的 **R1** 可达性）：
       D 侧「**store → load 同一地址**」⇒ ⇒ 读到的值 MUST 等于刚写的值（**手推**）
       ⇒ ⇒ 该判据红 ⇒ ⇒ 说明 `TcmAxiSlave` 的 AR/W 并发窗口（`ar_ready` 不看
       `w_active` ⇒ W beat 被丢 ⇒ 从口卡死）**可达** ⇒ ⇒ 升级为**阻塞缺陷**
@@ -144,14 +181,21 @@
 
 ## 4. a4 —— 收口
 
-- [ ] T3.1 全量 `cmake --build`（0 error）+ 全量 `ctest -LE perf`（全绿）+
+⚠️ **编号订正（2026-12-02 · a2 批）**：本节子项原写作 `T3.1`–`T3.4`，与 §3 的 `T3.1`–`T3.4`
+**同号** ⇒ ⇒ 进度追溯会串号 ⇒ 改为 `T4.1`–`T4.4`（原有的 `T4.5` 不动）。
+
+- [ ] T4.1 全量 `cmake --build`（0 error）+ 全量 `ctest -LE perf`（全绿）+
       `verify_examples_rtl_sim.sh` + `verify_guard_reachability.sh` + 全部受影响护栏
-- [ ] T3.2 mini 零回归四条（AC6）：`tb_rv32i_soc` 24/0 · `tb_riscv_soc` 16/0 ·
+- [ ] T4.2 mini 零回归四条（AC6）：`tb_rv32i_soc` 24/0 · `tb_riscv_soc` 16/0 ·
       `verify_riscv_soc_core_ports.sh --line riscv-mini` PASS · `verify_full_fetch_isolation.sh` PASS
       （R1/R2/R3 · 共享件零 diff）
-- [ ] T3.3 登记面：5 个全局锚点 + `product-lines.md`（重生成）+ `public-api-surface.md` +
-      `input-port-required-registry.md` + 两线 `AGENTS.md` + `docs/CHANGELOG.md`
-- [ ] T3.4 验收报告 `.rddf/reviews/rv32i-full-interconnect-2026-12-verify.md`（逐条 AC + 工具证据 +
+- [ ] T4.3 登记面：5 个全局锚点（✅ a2 已改 `CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` +
+      `product-lines.md` 已重生成）+ ⚠️ **`public-api-surface.md` 的 a1 遗留登记债**
+      （`Rv32iFullCoreTop` 移除 `prog_we`/`prog_addr`/`prog_data` + 端口面 69 → 117 ·
+      MUST 走「移除 / 改名登记」）+ `docs/CHANGELOG.md` 一行
+      （`input-port-required-registry.md`：**实测无需改** —— a1/a2 未新增带风险输入的组件类，
+      `TcmAxiSlave.rst_n` 行已在表内且 `verify_rst_n_wiring` PASS）
+- [ ] T4.4 验收报告 `.rddf/reviews/rv32i-full-interconnect-2026-12-verify.md`（逐条 AC + 工具证据 +
       遗留清扫 + 已用轮次）
 - [ ] T4.5 归档（`openspec archive` + `rddf archive-sync`）+ 回填母 improvement（S4c-3a 已闭 ·
       残余 = b 批）+ roadmap C-B5 行

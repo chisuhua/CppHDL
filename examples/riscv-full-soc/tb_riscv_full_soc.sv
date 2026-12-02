@@ -42,8 +42,8 @@ module tb_riscv_full_soc;
 
     // 手推期望值（ISA 语义 · 与 C++ 侧同一组字面量）
     // ⚠️ `writeback_count` **只计 rd != x0 的写回** ⇒ ⇒ `jal x0, 0` **不写寄存器**
-    localparam [31:0] EXP_STORE = 32'd1;   // 只有那条 `sw x1, 0(x0)`
-    localparam [31:0] EXP_WB    = 32'd1;   // 只有 x1（`jal x0` 的 rd = x0 ⇒ 不计）
+    localparam [31:0] EXP_STORE = 32'd1;   // 只有那条 `sw x1, 0(x2)`（x2 = D-TCM 基址）
+    localparam [31:0] EXP_WB    = 32'd2;   // x2（lui）+ x1（addi）· `jal x0` 的 rd = x0 ⇒ 不计
     localparam [31:0] EXP_LINE  = 32'd2;   // full 产品线的序号（mini = 1）
 
     // 观测窗口（拍）—— 与 C++ 侧同窗口（两侧窗口一致 ⇒ 终值可直接对照）
@@ -53,9 +53,13 @@ module tb_riscv_full_soc;
     // 程序字（**手推**编码 · 推导见期望源 §「小程序」）
     function automatic logic [31:0] prog_word(input integer idx);
         case (idx)
-            0:  prog_word = 32'h02A00093;  // addi x1, x0, 42
-            1:  prog_word = 32'h00102023;  // sw   x1, 0(x0)
-            2:  prog_word = 32'h0000006F;  // jal  x0, 0（自环）
+            // ⚠️ **地址 MUST 是 D-TCM 的全局地址**（C-B5a a2 批）：改路径后 D 侧经
+            //    SoC 级 full 互连路由 ⇒ ⇒ 相对地址不再命中 D-TCM（见 change 的
+            //    tasks.md F-a1-2）⇒ ⇒ 与 C++ 侧**同一条**固件（编码逐字相同）。
+            0:  prog_word = 32'h80010137;  // lui  x2, 0x80010  ⇒ x2 = 0x8001_0000
+            1:  prog_word = 32'h02A00093;  // addi x1, x0, 42
+            2:  prog_word = 32'h00112023;  // sw   x1, 0(x2)
+            3:  prog_word = 32'h0000006F;  // jal  x0, 0（自环）
             default: prog_word = 32'h00000013;  // nop（尾部填充 · G1 纪律）
         endcase
     endfunction

@@ -81,7 +81,8 @@ constexpr std::size_t kCycles = 200;
 constexpr std::size_t kTailCycle = 160;
 
 /// 手推：写回数（x1）—— `jal x0, 0` 的 `rd = x0` ⇒ **不写寄存器**
-constexpr std::uint64_t kExpectWritebacks = 1u;
+/// 手推：写回数（**x2**（`lui`）+ **x1**（`addi`）= **2**；`jal x0, 0` 的 rd = x0 ⇒ 不写）
+constexpr std::uint64_t kExpectWritebacks = 2u;
 
 /// 手推：store 数（那条 `sw`）
 constexpr std::uint64_t kExpectStores = 1u;
@@ -93,10 +94,20 @@ std::uint64_t u64(auto &&v) { return static_cast<std::uint64_t>(v); }
 /// @return 装载**全程**两计数是否始终为 0（`ext_rst` 接反 ⇒ 装载被当指令执行 ⇒ 红）
 template <typename Sim, typename Io>
 bool load_firmware(Sim &sim, Io &io) {
+    // ⚠️ **地址 MUST 是 D-TCM 的全局地址**（C-B5a a2 批 · change
+    //    `rv32i-full-interconnect-2026-12`）：改路径后 D 侧经 **SoC 级 full 互连**
+    //    路由 ⇒ ⇒ 互连按**全局地址**选窗口 ⇒ ⇒ 相对地址（`0(x0)`）**不再**落到 D-TCM
+    //    （旧形态靠 TCM 从口的 12 位局部解码**别名**命中 ⇒ 现已不成立 ⇒ 地址 0
+    //    **未映射** ⇒ 互连自应答 DECERR ⇒ 那条 store 会**落空**）。
+    // ⇒ ⇒ 这里显式装 D-TCM 段基址 ⇒ store **真的**写进 D-TCM。
+    // ⇒ ⇒ 副作用（**正向**）：写回数 1 → 2 ⇒ ⇒ `store_count`(1) 与
+    //    `writeback_count`(2) **不再相等** ⇒ ⇒ 「事件源接反 ⇒ 观测值不变 ⇒
+    //    判据恒绿」这个结构性盲区**被消除**（期望源 §「小程序」的备注同步更新）。
     const std::uint32_t prog[] = {
-        riscv::ADDI(1, 0, 42),  // x1 = 42          ⇒ 写回 1
-        riscv::SW(1, 0, 0),     // mem[0] = x1      ⇒ store 1
-        riscv::JAL(0, 0),       // 自环（x0 不写）  ⇒ 写回 0
+        riscv::LUI(2, static_cast<std::uint32_t>(riscv::kDtcm.base) >> 12),  // x2 = 0x8001_0000 ⇒ 写回 1
+        riscv::ADDI(1, 0, 42),                                              // x1 = 42          ⇒ 写回 1
+        riscv::SW(1, 2, 0),                                                 // D-TCM[0] = 42   ⇒ store 1
+        riscv::JAL(0, 0),                                                   // 自环（x0 不写）  ⇒ 写回 0
     };
     bool clean = true;
     sim.set_input_value(io.ext_rst, 1u);
