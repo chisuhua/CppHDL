@@ -116,7 +116,7 @@ DRAM 若也在 `0x8xxx_xxxx` 就会**同窗口** ⇒ ⇒ 必须像 `FullSocCross
 > · mini 线**不跟着动**（保留零回归面 · ADR-078 P1）
 > · `prog_*` 落点 = **SoC 根**（根端口面仍 **9** · ADR-077 D3）⇒ 核**失去** `prog_*` 三根端口
 > · 核端口面 **69 → 98**（69 − 3 + 32）
-> ⇒ ⇒ 落地载体 = change **`rv32i-full-interconnect-2026-12`**（S4c-3a · **a1–a5**）
+> ⇒ ⇒ 落地载体 = change **`rv32i-full-interconnect-2026-12`**（S4c-3a · **a1–a4**）
 > ⇒ ⇒ ⚠️ **待 architect**：ADR-077 D1 的 **dated addendum**（核复合体不再含 TCM · 两线形态分叉的理由）
 > —— builder **不单方面改 ADR** ⇒ 登记为该 change 的 residual（先例 = C-B3 的「口径偏差如实登记」）。
 
@@ -144,16 +144,18 @@ DRAM 若也在 `0x8xxx_xxxx` 就会**同窗口** ⇒ ⇒ 必须像 `FullSocCross
 
 ---
 
-## 5. 形态 1 的批次草案（**尚未立项 · 待上表的 TCM 归属裁决**）
+## 5. 形态 1 的批次草案（**已立项** · change `rv32i-full-interconnect-2026-12` · a1–a4）
+
+> ⚠️ **批次结构在立项后修正过**（2026-12-02）：原草案的 a1/a2/a3（核纯化 / 互连 / 装载迁移）
+> **互为依赖** ⇒ ⇒ 拆开则**工作树不可能绿**（核一旦移出 TCM ⇒ SoC 必须同批提供 TCM + 互连；
+> `prog_*` 一旦从核移除 ⇒ 装载必须同批接管；核级判据依赖核内 TCM ⇒ 必须同批迁移）⇒ ⇒
+> **合并为一个原子「接线批」**。
 
 | 批 | 内容 | 判据 |
 |---|---|---|
-| **a0** | **architect 裁决 + ADR**（TCM 归属 · mini 是否跟随 · `prog_*` 落点 · 核端口面 98 的产品契约） | oracle → critic 双审（`arch` 档） |
-| **a1** | **核纯化**：TCM（`itcm` / `dtcm` / `islave` / `dslave`）从核移到 SoC ⇒ 核引出 D 侧（21 根）+ I 侧（11 根）AXI4-full 主口 ⇒ 核端口 **69 → 98** | 端口面三方闭环（契约表 / C6 快照 / 护栏期望表）+ 核级行为**零变化**（`test_rv32i_full_core` 逐字不变） |
-| **a2** | SoC 实例化 `AxiInterconnect4x4` + **自绘 map**（I-TCM / D-TCM / MMIO / DRAM 预留窗口）+ `static_assert` 逐段 ⇒ 核的 D 侧与 I 侧经互连回到 TCM | 16 对 (master, slave) 路由判据 + **等价性**（改路径不改行为 · 逐拍对比） |
-| **a3** | 装载路径迁移（SoC 根 `prog_*` → SoC 级 I-TCM）+ `Rv32iFullSocTop` 的 `itcm_init` / `dtcm_init` 透传改道 ⇒ **根端口面 9 不变** | C-B4 的 `test_dma_boot`（11 断言）**逐字仍绿**（判据不动） |
-| **a4** | 产物面（扁平 / 层次化 RTL + 独立 TB）+ 期望源 + module 集（14 → ?） | `verify_examples_rtl_sim` ⑧ / ⑧' + 层级等价 |
-| **a5** | 收口（全量 ctest + mini 零回归 + 验收报告 + 归档 + 回填） | — |
+| **a1** | **接线批（原子）**：核纯化（TCM 移出）+ 核引出 `d_*` 21 根 / `i_*` 30 根（端口 **69 → 117**）+ SoC 实例化 `AxiInterconnect4x4`（m0 = 核 D 侧 · m1 = 核 I 侧 · s0 = I-TCM · s1 = D-TCM）+ **自绘窗口表**（下标 == 从口下标 · 逐段 `static_assert`）+ SoC 级 I-TCM / D-TCM + 装载路径迁移（`prog_*` → SoC 级 I-TCM · **根端口面仍 9**）+ **核级判据迁移**（三条核级判据的被测对象从「核」改成「SoC 级装配」· **期望值逐字不变**） | 端口面三方闭环（契约表 / C6 快照 / 护栏期望表）+ C-B4 的 `test_dma_boot` 11 断言 + `tb_riscv_full_soc` checks=8 **逐字仍绿** + 迁移后的三条核级判据逐字仍绿 |
+| **a2** | **判据批**：等价性（改路径前后**逐拍**比对六项）+ 未映射地址 DECERR + 变异自证 ≥ 2 条 | AC4 的承重判据 |
+| **a3** | **产物面批**：层次化 module 集 + 根端口面 9 + 期望源 + 独立 TB 两形态共用 | `verify_examples_rtl_sim` ⑧ / ⑧' + 层级等价 |
+| **a4** | **收口批**：全量 ctest + mini 零回归四条 + 验收报告 + 归档 + 回填 | — |
 
 ⇒ ⇒ **a 批不含**：L2 · DRAM 模型 · MMIO 改挂 full（= b 批）。
-
