@@ -32,8 +32,10 @@ last_feedback_id: feedback-20261129-001
   ③ **full 线的取指周期性停顿**（每条 I-L1 line 一次 miss ⇒ 顺序取指下该 I-L1 不命中）
   ⇒ 属 b1 / S4c-1a 的 I-L1 容量 / 相联度设计的**性能**后果（非缺陷）⇒ 如实登记，
   改设计归独立 work item；
-  ④ **DMA boot 闭环**（C-B4）与 **full 互连 + L2/DRAM**（C-B5）**仍未做** ⇒ 属 ADR-078 D8
-  的 S4c-2 / S4c-3 ⇒ 本 improvement 的范围**不含**它们
+  ④ **DMA boot 闭环**（C-B4）**已于 2026-12-02 落地并归档**
+  （`openspec/changes/archive/2026-12-02-rv32i-full-dma-boot-2026-12` · 判据
+  `examples/riscv-full-soc/tests/test_dma_boot.cpp`）⇒ ⇒ **本 improvement 的残余只剩**
+  **full 互连 + L2/DRAM**（C-B5 / ADR-078 D8 的 S4c-3 · 未做 · 属另一个 improvement 的范围）
 last_feedback_at: '2026-11-29T03:23:32+00:00'
 feedback_status: noted
 ---
@@ -230,7 +232,7 @@ full 线（S4c-1b → S4c-2 → S4c-3）要「总线化取指 + DMA 装载」，
 ## Impact
 
 - **对 mini 线**：**零行为变化**（`src-diff == 0` + `portset-eq` + 既有测试零 diff 全绿 + 端口表逐字相等）⇒ ⚠️ 但**仓级 diff ≠ 0**（新增 full 线文件 + 登记面 + 护栏参数化）⇒「零影响」指**行为与产物面**，不是 diff 为空。
-- **对 full 线**：从「空壳」变为「**有取指 fork + 有握手契约 + 有核与取指总线 + 参与构建**」⇒ 但仍无外设 / 无 DMA / 无 full 互连（S4c-2 / S4c-3）。
+- **对 full 线**：从「空壳」变为「**有取指 fork + 有握手契约 + 有核与取指总线 + 参与构建**」⇒ ⚠️ **本节写于 b1/b2 落地时**（当时「仍无外设 / 无 DMA」）⇒ ⇒ **C-B4（S4c-2）已补上 MMIO 段 + Lite 互联 2×7 + DMA（boot 闭环）** ⇒ ⇒ 现在**仍无**的是 **full 互连 + L2 / DRAM**（S4c-3 / C-B5）。
 - **对护栏面**：新增 1 个护栏（`verify_full_fetch_isolation.sh`）+ 2 个既有护栏改参数化 + 1 个 tsv 行数变更 ⇒ 权威登记面 = `.rddf/checks/guard-reachability.md`（根 `AGENTS.md` 的「护栏索引」是**标题**不是权威源）。
 - **对 CI 锚点**：新增测试 ⇒ `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_TOTAL` / `DUAL_BACKEND_PARITY_PAIRS` / `EXAMPLES_TEST_SOURCES` 按产品线分组重算。
 - **对既有 ADR**：`ADR-078 §7.1` 的 `ready` 句 = **实现形态** ⇒ dated 订正（X-1）；若 D-4′ 裁共口 ⇒ §7.1 再订正 + **D11（决策）走取代流程**。

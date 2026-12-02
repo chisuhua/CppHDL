@@ -39,5 +39,8 @@
 - **SoC 级**（`examples/riscv-full-soc/`）= `src/rv32i_full_soc_top.h`（`Rv32iFullSocTop`）
   ⇒ ⇒ 根端口面 **9**（框架 2 + 根自有 7）+ 产物面（`tb_riscv_full_soc` 发扁平 / 层次化 RTL
   + 独立 TB `tb_riscv_full_soc.sv` · 8 条手推判据）。
-- ⚠️ **仍无**：外设 / 互连 / DMA ⇒ ⇒ D 侧**全部**访问走 D-L1 → D-TCM（**无 MMIO 窗口**）
-  ⇒ ⇒ **本线尚不是完整 SoC**（C-B4 / C-B5 待做）。
+- ✅ **已有**（C-B4）：**AXI4-Lite MMIO 段**（核 **19 根 `axil_*` 主口** + pre-cache 旁路 ⇒ MMIO 不进 D-L1）
+  + **Lite 互联 2×7**（`AxiLiteCrossbar`）+ **DMA**（`AxiDmaLiteRegs` + `AxiDma` ⇒ **boot 闭环**：
+  MMIO 配置 → DMA 把镜像搬进 I-TCM → 核跳转后执行 ⇒ `test_dma_boot` 11 断言）
+  ⇒ ⇒ **仍缺**：**AXI4-full 互连**（`AxiInterconnect4x4` + `AxiToAxiLite`）+ **L2 / DRAM**
+  ⇒ ⇒ **本线仍不是完整 SoC**（**C-B5 / S4c-3** 待做）。

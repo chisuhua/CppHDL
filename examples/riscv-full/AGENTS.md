@@ -14,13 +14,14 @@ Child of root `AGENTS.md`.
 | 产品线 | IP 级 | SoC 级 | 取指路径 | 外设 / 互连 |
 |---|---|---|---|---|
 | `riscv-mini` | `examples/riscv-mini` | `examples/riscv-soc` | **TCM 直连** | 有（AXI4-Lite MMIO 段 + Lite 互联） |
-| `riscv-full`（本目录） | **`examples/riscv-full`** | `examples/riscv-full-soc` | **AXI4-full 总线**（I-L1 → 共口 mux → 从口 → I-TCM） | **无**（外设 / 互连 / DMA 归 C-B4 / C-B5） |
+| `riscv-full`（本目录） | **`examples/riscv-full`** | `examples/riscv-full-soc` | **AXI4-full 总线**（I-L1 → 共口 mux → 从口 → I-TCM） | **有**（AXI4-Lite MMIO 段 + Lite 互联 **2×7** + DMA · C-B4） |
 
 ⇒ ⇒ **两线的微架构共享 `include/cpu/**`**；full 线只**新增**一个取指 fork
 （`Rv32iFullPipeline` + `FullIfStage`，ADR-079 D1）⇒ ⇒ 共享件**一字不改**。
 
-⚠️ **本线尚不是完整 SoC**（ADR-078 D8 的分批表）：
-**b2**（核装配 + 两级顶层 + 产物面）已落地 · **S4c-2**（DMA boot）· **S4c-3**（full 互连 + L2/DRAM）**未做**。
+⚠️ **本线仍不是完整 SoC**（ADR-078 D8 的分批表）：
+**b2**（核装配 + 两级顶层 + 产物面）已落地 · **S4c-2**（DMA boot · C-B4）**已落地**
+⇒ ⇒ **仍缺 S4c-3**（**AXI4-full 互连** `AxiInterconnect4x4` + `AxiToAxiLite` + **L2 / DRAM** · C-B5）。
 
 ## STRUCTURE
 
@@ -33,7 +34,7 @@ examples/riscv-full/
 │   └── rv32i_full_core_top.h # 核 IP 顶层（`Rv32iFullCoreTop` · **无 main**）
 │                             #   I 侧 = ICacheSync → TcmAxiPortMux(m0) → TcmAxiSlave → DataTCM
 │                             #   D 侧 = DCacheSync → TcmAxiSlave → DataTCM
-│                             #   DMA 侧 = **核内 tie-off**（真实接入 = C-B4）
+│                             #   DMA 侧 = **核端口已引出**（16 根 DMA 写通道 · C-B4 C5 批）
 └── tests/
     └── test_rv32i_full_core.cpp  # 端到端取指 smoke（1 用例 / 7 断言）
 ```
@@ -158,8 +159,8 @@ build/examples/riscv-full-soc/tb_riscv_full_soc --emit-rtl --hierarchical --out 
 | **复位** | `ext_rst` **高有效**（核内流水线 / D-L1 / mux / 从口**同极性**；mux 与从口用 `!ext_rst` ⇒ ⇒ **同窗口**，ADR-084 §2.2）；框架另有一条 `default_reset`（`ch_reg` INIT）⇒ ⇒ 装载固件期 MUST 保持 `ext_rst = 1`（否则计数器被装载污染） | 核级判据（`test_rv32i_full_core.cpp`）· SoC 级 8 条判据 |
 | **固件装载** | `prog_we` / `prog_addr`（**字地址**）/ `prog_data` ⇒ ⇒ 写 **I-TCM**（`DataTCM` 的 AXI 侧写口）· 装载**优先**于 AXI 写（装载期从口被背压）⇒ ⇒ **固件 MUST 在 `ext_rst` 释放前装载完** | `examples/riscv-full-soc/tb_riscv_full_soc.sv`（C3「装载期两计数保持 0」） |
 | **取指路径** | **AXI4-full**：I-L1（`ICacheSync`）→ 共口 mux（`TcmAxiPortMux`，m0 = 取指）→ `TcmAxiSlave`(I) → I-TCM · 地址 = **字节地址**（从口内部换算成 TCM 字地址）⇒ ⇒ **本层不做地址换算** | `test_rv32i_full_core.cpp`（端到端取指） |
-| **无 MMIO** | D 侧**全部**访问走 D-L1 → D-TCM（**无 MMIO 窗口** ⇒ ⇒ 地址 0 的 `sw` **不**被分流）⇒ ⇒ 本线**不得**沿用 mini 的 `axil_mmio_master.h`（那是 mini 线的 example-only 头） | `design.md` §3b ③ |
-| **无 DMA** | mux 的 m1（DMA 侧）**核内 tie-off**（恒无请求）⇒ ⇒ **未引成核端口**（零死端口）⇒ ⇒ 真实接入 = **C-B4** | `design.md` §3b ② · T2.5 |
+| **MMIO 通道**（C-B4 C4 批） | 核有 **19 根 `axil_*` 主口**（`axil_aw*` / `axil_w*` / `axil_b*` / `axil_ar*` / `axil_r*`）⇒ ⇒ 核内 **pre-cache 分流**（**MMIO 段不进 D-L1** ⇒ ⇒ MMIO store **不**污染 D-TCM）⇒ ⇒ 本线**仍不得**沿用 mini 的 `axil_mmio_master.h`（那是 mini 线的 example-only 头） | `examples/riscv-full/tests/test_full_mmio.cpp`（14 断言） |
+| **DMA 通道**（C-B4 C5 批） | 共口 mux 的 **m1 面 AW/W/B 引成 16 根核端口**（`dma_aw*` / `dma_w*` / `dma_b_*`）⇒ ⇒ **m1 的 AR/R 面仍核内 tie-off**（DMA 的**读**源不指向 I-TCM · ADR-084 Q0）⇒ ⇒ DMA 的**读**通道走 SoC 侧（源记忆体 → `AxiDma` → I-TCM 从口） | `examples/riscv-full-soc/tests/test_dma_boot.cpp`（11 断言 · 端到端 boot 闭环） |
 | **事件语义** | `obs_data_write_en` = **store 提交事件**（单拍脉冲）· `dbg_wb_write_en` = **写回事件**（`rd != x0` 才计）⇒ ⇒ 计数 == 事件**次数**，不是时长 | SoC 级 C4 / C5（手推 `store_count == 1` / `writeback_count == 1`） |
 | **观测盲区** | SoC 级**看不到**核的 `dbg_*` / `obs_*`（**不是**顶层端口 · ADR-072 D1）⇒ ⇒ SoC 级只能靠根自有的两个计数 ⇒ ⇒ 核级判据在本目录 | `examples/riscv-full-soc/`（根自有 7） |
 

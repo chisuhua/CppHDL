@@ -95,3 +95,22 @@ full 线现在**能取指、能访存到 D-TCM**，但**没有任何运行期装
       `verify_examples_rtl_sim` 全绿；文档（`AGENTS.md` 两处端口表 · `docs/CHANGELOG.md` · `docs/adr` 无变更）同步。
 - [ ] **AC9（遗留清扫）** 本 change 范围内**零** TODO / 半截实现 / 临时日志 / skip 的测试；
       `AxiDma` 的旧 `name()` 断言**全部删除**（不是注释掉）。
+
+## 用户可见变更
+
+**新增公开符号**：`axi4::AxiDmaLiteRegs`（`include/axi4/peripherals/axi_dma_lite_regs.h`）·
+`axi4::AxiDmaLiteRegs::kWindowBytes`（段大小 = **4 KiB** · 公开常量）· `riscv::Rv32iFullSocTop`
+（`examples/riscv-full-soc/src/rv32i_full_soc_top.h` · example-only 头）。
+⇒ ⇒ 迁移 = **无**（纯新增）· 登记面 = `.rddf/checks/public-api-surface.md` 的「新增公开符号」表。
+
+**行为变更（符号已在，改的是语义）**：
+
+| 符号 | 变更 |
+|---|---|
+| `axi4::AxiDma`（`include/axi4/peripherals/axi_dma.h`） | **按 ADR-078 D12 重写**为 store-and-forward（读错误 MUST NOT 污染目标 · 状态位相位与保持语义 · burst 切分按**实际搬运字节数**步进）⇒ ⇒ 旧的 `name()` 断言**全部删除**（行为判据取代）⇒ 迁移 = 读回旧的 `name()` 期望值的下游**需改判据** |
+| `axi4::AxiLiteCrossbar`（`include/axi4/axi_lite_crossbar.h`） | `kNumSlaves` **6 → 7**（**D10**）⇒ 端口面 **+19 根**具名（`s6_*`）⇒ ⇒ **两条产品线的产物端口表都变**（mini 侧 `s6` 面 19 根 tie-off）⇒ 迁移 = 端口名硬编码的下游需加 `s6_*` |
+| `axi4::AxiDmaLiteRegs`（C6 批修） | 地址译码从「**整条 32 位地址**全等比较」改为「**窗口内偏移**」（`addr & (kWindowBytes−1)`）⇒ ⇒ 上游互联**不剥离基址** ⇒ ⇒ 同一从设备在**任意 4 KiB 对齐基址**下命中同一组偏移 |
+
+**mini 线行为不变**：mini 的**顶层端口表** + `Rv32iCoreTop` module 端口表 + 行为逐字不变
+（判据 = AC7 的四条 + `verify_full_fetch_isolation` 的 R1/R2/R3）⇒ ⚠️ **D10 例外**：crossbar 的
+产物端口表**两条线都增** 19 根 `s6_*`（ADR-078 D10 的明示例外）。

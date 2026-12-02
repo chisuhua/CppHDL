@@ -1911,5 +1911,8 @@ D-L1 首次写（写地址握手 → D-TCM）≈ 7 拍 + 流水线 5 级 ⇒ ⇒
 - **事件源接反失明**：本程序下 store 事件与写回事件**次数恰好相同**（都 = 1）
   ⇒ ⇒ 「接反」在本 TB 上**不可判别** ⇒ ⇒ 由核级判据承担。
 - **层次化盲区**：逐拍等价只覆盖**顶层可见行为**（成层子树的 `ch_out` 被移出顶层）。
-- **本线无 MMIO / 无 DMA**：full 线尚无外设（C-B4 = DMA boot · C-B5 = full 互连）
-  ⇒ ⇒ D 侧全部访问走 D-L1 → D-TCM ⇒ ⇒ 程序里的 `sw` **不**经 MMIO 窗口。
+- **本线（full-soc）的 MMIO / DMA 已到位（C-B4）**：核有 **19 根 `axil_*` 主口**（pre-cache 旁路 ⇒
+  MMIO 段**不进 D-L1**）+ **Lite 互联 2×7** + `AxiDmaLiteRegs` + `AxiDma` ⇒ ⇒ 程序里的 MMIO `sw`
+  **经** MMIO 窗口（不再全走 D-L1 → D-TCM）⇒ ⇒ **本节的「无 MMIO」边界已随 C-B4 失效**，
+  MMIO / DMA 的行为判据由 `examples/riscv-full-soc/tests/test_dma_boot.cpp` 承担；
+  ⚠️ **仍无**：**AXI4-full 互连 + L2 / DRAM**（C-B5 / S4c-3）⇒ ⇒ 本节产物**仍不含** full 互连面。
