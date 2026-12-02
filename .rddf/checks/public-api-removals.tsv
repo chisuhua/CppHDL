@@ -73,3 +73,4 @@ AxiSocTop	removed	include	-	example-file-boundary-2026-11
 AxiLiteTestMaster	removed	include	-	example-file-boundary-2026-11
 include/axi4/axi4_lite_example_top.h	nofile	include/axi4/axi4_lite_example_top.h	-	example-file-boundary-2026-11
 include/axi4/axi_soc_example_top.h	nofile	include/axi4/axi_soc_example_top.h	-	example-file-boundary-2026-11
+Rv32iFullCoreTop::prog_*	re	examples/riscv-full/src/rv32i_full_core_top.h	\bprog_(we|addr|data)\b	rv32i-full-interconnect-2026-12

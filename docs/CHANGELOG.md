@@ -1,3 +1,25 @@
+## 2026-12-02 — **C-B5a a1+a2**：full 线核纯化（零 TCM）+ SoC 级 full 互连落地 + 互连路由判据
+
+change `rv32i-full-interconnect-2026-12`（用户裁决「完整核纯化」· 拆两批的本批 = **a**）。
+
+- **核变成「可换内存的 IP」**：`Rv32iFullCoreTop` 移出 `itcm` / `dtcm` / `islave` / `dslave`
+  ⇒ ⇒ 对外引出两组 **AXI4-full 主口**（D 侧 `d_*` **22** 根 · 无 ID 无 B；I 侧 `i_*` **29** 根 · 含 ID）
+  ⇒ ⇒ **端口面 69 → 117**；`prog_*` 3 根**从核移除**（装载口归 **SoC 根**，ADR-077 D3）。
+- **SoC 长出 full 互连**：`Rv32iFullSocTop` 新增 `AxiInterconnect4x4`（m0 = 核 D 侧 · m1 = 核 I 侧 ·
+  s0 = I-TCM · s1 = D-TCM · s2/s3 = b 批预留）+ SoC 级两个 `TcmAxiSlave` ⇒ ⇒ **根端口面仍 9**、
+  构造签名不变 ⇒ ⇒ **SoC 侧零迁移**；窗口表 `FullSocInterconnectMap` 单独成头（**产品与判据同源**）。
+- **MMIO 不进 full 互连**（用户裁决⑤）：MMIO 段 `0x8010_0000` **不进**窗口表 ⇒ 未映射 ⇒
+  互连自应答 **DECERR**（`rresp`/`bresp` = `2'b11` + **ID 回显**）⇒ ⇒ MMIO 仍走 Lite 互联。
+- **行为逐字不变**（承重判据）：三条既有核级判据（7 / 14 / 88 断言）+ `test_dma_boot`（11）+
+  `tb_riscv_full_soc`（`checks=8 fails=0`，扁平 ≡ 层次化）期望值**未动且仍绿**；新增
+  `test_full_interconnect`（**38 断言 / 4 用例**）判路由 / DECERR / 预留窗口 / 读后写序。
+- ⚠️ **demo 固件改一处**：D 侧 store 的地址 MUST 是 **D-TCM 全局地址**（`lui x2,0x80010` +
+  `sw x1,0(x2)`）—— 旧形态靠 TCM 从口 12 位局部解码**别名**命中，改路径后**不再成立**
+  ⇒ ⇒ 期望值重推（写回数 1 → **2**）⇒ ⇒ 顺带**关闭**「store 与 writeback 计数相等 ⇒ 事件源接反
+  不可见」这个结构性盲区。
+- 符号级迁移指引见 `.rddf/checks/public-api-surface.md`（移除 / 行为变更 / 新增 三节各加条目 +
+  1 个机械探针）；锚点 `CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` 的 riscv-full 桶 5 → 6。
+
 ## 2026-12-02 — **C-B4 收口**：补 AC3 的单元级回归 + 抬 `test_rv32i_soc_dual_parity` 时限
 
 change `rv32i-full-dma-boot-2026-12` 的 **C7 批**（AC8 · AC9）。

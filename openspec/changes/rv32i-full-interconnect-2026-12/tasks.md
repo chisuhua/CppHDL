@@ -171,12 +171,25 @@
 
 ### 3.1 a3 的子项
 
-- [ ] T3.1 层次化产物：module 集变化（14 → ?）· 根端口面 **9 不变** ⇒ ⇒
+> **a3 进度（2026-12-03 · 已完成）**：**本批无代码改动** —— 四项判据的证据在 a1/a2 已产生
+> （批次纪律是「每批自身站住绿」，不是「每批必须有 diff」⇒ a3 与 a4 合并推进）。
+> · **T3.1** 层次化 module 集 **14 → 17** · 根端口面 **9 不变** ⇒ 期望源 §产物形态 已订正
+>   （原值 **10** 在 a1 之前就已陈旧：实测 14 ⇒ a1 后 17）。
+> · **T3.2** `verify_examples_rtl_sim` PASS（**20 项** · ⑧ 四件套「manifest 端口表 == 产物端口表」
+>   · ⑧'「层次化形态成立（module 数 17 · 根 = `top`）」· ⑧⁗ 顶层端口身份 1:1）。
+> · **T3.3** 独立 `.sv` TB **两形态共用** ⇒ 扁平与层次化各 `RESULT: checks=8 fails=0`
+>   ⇒ ⇒ 「层次化静默退化成扁平」由 ⑧' 抓（⑧ 对它结构性失明）。
+> · **T3.4** mini 线零回归面**复跑全绿**：`rv32i_rtl_sim_env` PASS ·
+>   `verify_rv32i_official_rtl --subset 8` **PASS=10 FAIL=0** · `verify_flat_rtl_emit` PASS ·
+>   `verify_hierarchical_rtl` PASS（R1–R8 + R8′ + R9）· `verify_full_fetch_isolation` PASS
+>   （**R3 共享件零 diff** = `stages/if_stage.h` + `rv32i_pipeline.h`）。
+
+- [x] T3.1 层次化产物：module 集变化（14 → ?）· 根端口面 **9 不变** ⇒ ⇒
       `.rddf/checks/examples-rtl-expectations.md#riscv-full-rv32i-soc` 的期望源同批更新
-- [ ] T3.2 `scripts/verify_examples_rtl_sim.sh` 的 ⑧（四件套：manifest 端口表 == 产物端口表）·
+- [x] T3.2 `scripts/verify_examples_rtl_sim.sh` 的 ⑧（四件套：manifest 端口表 == 产物端口表）·
       ⑧'（层次化形态：module 数 + 根 = `top`）⇒ ⇒ 全绿
-- [ ] T3.3 独立 Verilog TB（`tb_riscv_full_soc.sv`）**两种形态共用** ⇒ ⇒ 逐字仍绿
-- [ ] T3.4 `rv32i_rtl_sim_env.sh` + `verify_rv32i_official_rtl.sh` + `verify_flat_rtl_emit.sh`
+- [x] T3.3 独立 Verilog TB（`tb_riscv_full_soc.sv`）**两种形态共用** ⇒ ⇒ 逐字仍绿
+- [x] T3.4 `rv32i_rtl_sim_env.sh` + `verify_rv32i_official_rtl.sh` + `verify_flat_rtl_emit.sh`
       ⇒ ⇒ 全绿（mini 线零回归面）
 
 ## 4. a4 —— 收口
@@ -184,12 +197,33 @@
 ⚠️ **编号订正（2026-12-02 · a2 批）**：本节子项原写作 `T3.1`–`T3.4`，与 §3 的 `T3.1`–`T3.4`
 **同号** ⇒ ⇒ 进度追溯会串号 ⇒ 改为 `T4.1`–`T4.4`（原有的 `T4.5` 不动）。
 
-- [ ] T4.1 全量 `cmake --build`（0 error）+ 全量 `ctest -LE perf`（全绿）+
+> **a4 进度（2026-12-03 · T4.1–T4.3 已完成 · T4.4 验收 / T4.5 归档待做）**
+> · **T4.1** 全量重建 0 error + 全量 `ctest -LE perf` **286/286 全绿**（a1 是 285 ⇒ +1 = 本批新判据）·
+>   `verify_examples_rtl_sim` / `verify_guard_reachability` / `verify_test_counts` /
+>   `verify_example_assertion_quality`（新条目 38 ≥ 38）/ `verify_product_lines` /
+>   `verify_dual_backend_parity` / `verify_examples_rtl_sim_coverage`（守恒 30 == 18 ∪ 12）/
+>   `verify_openspec_delta`（4/4）/ `verify_rst_n_wiring` / `verify_assertion_quality_fixtures` /
+>   `verify_public_api_visibility`（含 `--self-test`：M1–M5 各自转红）全 PASS；
+>   新 target 的 C3 侧单独取证 = 直跑 `exit=0` + 日志 **0** 条 error/fatal。
+> · **T4.2** mini 零回归四条：`tb_riscv_soc` **checks=16 fails=0**（直跑）· `tb_rv32i_soc`
+>   **24/0**（`verify_examples_rtl_sim` 内）· `verify_riscv_soc_core_ports --line riscv-mini`
+>   PASS（53 端口契约）· `verify_full_fetch_isolation` PASS（R3 共享件零 diff）
+>   ⇒ R1/R2/R3 三条库层残差**逐条未修**（按 §9.1 登记，不在本 change 修）。
+> · **T4.3** 登记面已落地：2 个锚点随 a2 改 + `product-lines.md` **重生成**（派生物不可手改）+
+>   **补 a1 遗留的登记债**：`public-api-surface.md` 加**移除 1 行**（`Rv32iFullCoreTop::prog_*`）·
+>   **行为变更 1 行**（69 → 117 · D 侧无 ID 无 B ⇒ `m0_bready` MUST tie 1 · MMIO 不进表 ⇒ DECERR）·
+>   **新增 2 行**（两组主口 · `FullSocInterconnectMap`）+ **1 个 `re` 型机械探针**
+>   ⇒ 锚点 `EXPECTED_PROBES` 51 → **52** · `EXPECTED_REMOVAL_ROWS` 34 → **35**（护栏是棘轮：
+>   本次新增**自己把它推红过一次** ⇒ 证明登记面有判别力）+ `docs/CHANGELOG.md` 置顶本批条目。
+>   ⚠️ `input-port-required-registry.md` **实测无需改**（本批未新增带风险输入的组件类；
+>   `TcmAxiSlave.rst_n` 行已在表内且 `verify_rst_n_wiring` PASS）。
+
+- [x] T4.1 全量 `cmake --build`（0 error）+ 全量 `ctest -LE perf`（全绿）+
       `verify_examples_rtl_sim.sh` + `verify_guard_reachability.sh` + 全部受影响护栏
-- [ ] T4.2 mini 零回归四条（AC6）：`tb_rv32i_soc` 24/0 · `tb_riscv_soc` 16/0 ·
+- [x] T4.2 mini 零回归四条（AC6）：`tb_rv32i_soc` 24/0 · `tb_riscv_soc` 16/0 ·
       `verify_riscv_soc_core_ports.sh --line riscv-mini` PASS · `verify_full_fetch_isolation.sh` PASS
       （R1/R2/R3 · 共享件零 diff）
-- [ ] T4.3 登记面：5 个全局锚点（✅ a2 已改 `CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` +
+- [x] T4.3 登记面：5 个全局锚点（✅ a2 已改 `CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` +
       `product-lines.md` 已重生成）+ ⚠️ **`public-api-surface.md` 的 a1 遗留登记债**
       （`Rv32iFullCoreTop` 移除 `prog_we`/`prog_addr`/`prog_data` + 端口面 69 → 117 ·
       MUST 走「移除 / 改名登记」）+ `docs/CHANGELOG.md` 一行
@@ -218,3 +252,6 @@
 | ① | `verify_port_naming.sh` | 5 条未登记的非合规端口（`tcm_axi_slave.h` 的 `rst_n` · `rv32i_full_pipeline.h` 的 4 根）—— **本批的新端口 MUST 全部具名** ⇒ **零新增债** |
 | ② | `verify_example_assertion_quality.sh` | `test_rv32i_soc_dual_parity` 逐用例计数 14 ≠ 分析器 15（raw string 破坏 brace-matching） |
 | ③ | `verify_example_test_wiring.sh` | `test_rv32i_soc_dual_parity` 退出码 **124**（护栏内 300 s 预算 · 机器慢） |
+| ④ | `run_all_ported_tests.sh`（默认 30 s/例） | `tb_riscv_soc` 退出码 **124**（判据本身 `checks=16 fails=0`）—— **CI 同样红**（run `46867171163` ⇒ `PASS 29 / FAIL 1`）⇒ 先例 = `.rddf/reviews/rv32i-full-soc-assembly-2026-12-verify.md:82` |
+| ⑤ | `run_all_ported_tests.sh`（默认 30 s/例） | `tb_riscv_full_soc` 本机 124（判据本身 `checks=8 fails=0`）⇒ 与 **a0（`dafea15c`）同机交替计时对照**：a0 48/34 s · head 57/27 s ⇒ **无系统性变慢** ⇒ 本机数受**负载**污染（4 核 · load 19 · 另一会话在跑测试）⇒ ⇒ **未抬 30 s 默认值**（不放松判据）|
+| ⑥ | `update_test_count_anchors.sh --check` | **空转**：解析式 `^[-*] KEY: [0-9]+` 只认**标量**锚点，而 S4c-0 起锚点是**分组**（`lib=…`）⇒ 五个锚点全报「没有该锚点 ⇒ 跳过」并**以绿退出** ⇒ ⇒ 却被既有验收报告当**证据引用** ⇒ **登记为残留 · 本 change 不修**（不在 CI 内；真门 = `verify_test_counts.sh`，实测它抓到了本批的锚点漂移）|
