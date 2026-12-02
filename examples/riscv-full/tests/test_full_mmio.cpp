@@ -9,7 +9,7 @@
  * 2. **读数据回路**：固件 `lw` 从 MMIO 段读 ⇒ 从设备回 `rdata` ⇒ 该值 MUST 被原样写回
  *    D-TCM（证明「读数据 mux」选的是 MMIO 路径，不是 D-L1 的陈旧保持值）。
  * 3. **旁路生效**：MMIO 的 store **MUST NOT** 进 D-L1。反向判据 = 读 D-TCM 字 0 MUST 为 0
- *    —— 若旁路缺失，`0x8010_0000` 会被 `TcmAxiSlave` 按低 `kTcmAddrWidth` 位别名成
+ *    —— 若旁路缺失，`0x8010_0000` 会被 TCM 从口按低 `kTcmAddrWidth` 位别名成
  *    字 0 ⇒ 读回 `0xA5`（实测会红）。
  *
  * ## 固件（手推 · 8 个字）

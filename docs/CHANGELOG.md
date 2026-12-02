@@ -1,3 +1,34 @@
+## 2026-12-02 — full-soc 的 **DMA boot 装配**（crossbar 2×7 + DMA 三件套 + 源内存 · 核端口 69）
+
+change `rv32i-full-dma-boot-2026-12` 的 **C5 批**（AC5 · AC7 的装配面）。
+
+- `examples/riscv-full/src/rv32i_full_core_top.h`：共口 mux 的 **`m1` 面 AW/W/B（16 根）**
+  从 tie-off 改为**核端口**（核端口 **53 → 69**）⇒ DMA 的镜像能跨过核边界写进 I-TCM；
+  `m1` 的 AR/R 仍核内 tie-off（DMA 的读源不在 I-TCM 内 · ADR-084 Q0）。
+- `examples/riscv-full-soc/src/rv32i_full_soc_top.h`：装配 **`AxiLiteCrossbar`（2×7）** +
+  **`AxiDmaLiteRegs`**（s6 面）+ **`AxiDma`** + **源内存**（`TcmAxiSlave` 从口 + SoC 内联
+  `ch_mem`）；CPU 的 `axil_*` → crossbar `m0`；DMA 的 AW/W/B → 核的 `dma_*` 口；
+  DMA 的 AR/R → 源从口。**根端口面 9 不变**。
+  · `FullSocCrossbarMap`：8 个窗口 = 库层 8 段（`kDma` → s6，其余 7 段 → `kErr`）
+    + 2 条 `static_assert` 钉死「窗口 == 库层表」。
+- ⚠️ **两条实测裁决**（详见 change 的 `design.md §3h`）：
+  ① `<<=` 的方向律 = **消费者（`ch_in`）<<= 生产者（`ch_out`）**（4 个重载各带 CHREQUIRE）；
+  初版把 B/R 响应通道写成 `out <<= in` ⇒ 6 条 ERROR + 18 个未驱动后代输入。
+  ② 未用通道的输入 MUST **逐根** tie（`srcslave` 写侧 8 根地址/数据输入只 tie valid 不够
+  ⇒ 读到未定义值 + 层次化发射判红）。
+- ⚠️ **源内存形态从 design 原案改判**：`DataTCM` 作 SoC 的**直接子件**会打坏层次化发射器
+  （`ch_module` 子件端口父层不可驱动 · `ch_layer` + 构造实参同样失败）⇒ 改 **SoC 内联
+  `ch_mem`（`sread` 1 拍）+ `ch_layer<TcmAxiSlave>`** ⇒ 层次化发射 **0 ERROR**、
+  产物 **14 module**、两形态 `tb_riscv_full_soc` 各 `checks=8 fails=0`。
+- 登记：`examples/riscv-full/AGENTS.md` 端口契约表（53 → **69** · 按产物顺序；语义表的
+  「端口面」行 C4 漏改的 34 一并订正）· `verify_riscv_soc_core_ports.sh` per-line 期望
+  （**69/67**）· `verify_no_duplicate_rv32i_headers.sh` C6 快照（+16 ⇒ 67）·
+  RTL 期望源与 `examples-rtl-sim-targets.tsv` 的 module 集（**10 → 14**）·
+  `include/cpu/AGENTS.md` 行数（9516 → **9517**，C4 批漏算的那一行）。
+- 变异自证 2 条（各自必红）：删一根 tie-off ⇒ `undriven descendant input`；
+  响应通道方向写回缺陷形态 ⇒ CHREQUIRE ERROR + `axil_bresp` 未驱动。
+  原计划的「`kDma` → `kErr`」变异挪到 C6（需端到端用例才可观测）。
+
 ## 2026-12-02 — full 核的 **MMIO 通道**（核 AXI4-Lite 主口 + pre-cache 旁路）+ 一个流水线缺陷修复
 
 change `rv32i-full-dma-boot-2026-12` 的 **C4 批**（G-9 裁决在 full 线落地 · AC4）。

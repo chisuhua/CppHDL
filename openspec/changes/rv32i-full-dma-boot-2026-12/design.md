@@ -173,6 +173,57 @@ itcm_init（内存初值）= 一级固件（bootloader，~10 条）
 - 二级固件写一次 `sw` ⇒ `store_count == 一级的 store 数 + 1`（**按事件次数**口径，手推具体值）；
 - `writeback_count` == 两条固件的写回指令数之和（`jal` 的 rd = x0 ⇒ 不计）。
 
+### 3h. C5 装配（**已落地** · 2026-12-02）—— 形态与三条实测裁决
+
+**落地形态**（`examples/riscv-full-soc/src/rv32i_full_soc_top.h` · 根端口面 **9 不变**）：
+
+```
+core.axil_*  ⇄  lite(m0)            crossbar 2×7（FullSocCrossbarMap：8 窗口 = 库层 8 段）
+lite(s0..s5) →  tie-off            本批无其它外设 ⇒ kErr 自应答 DECERR
+lite(s6)     ⇄  dma_regs            AxiDmaLiteRegs（D6 的 5 字寄存器面 · 19 根直连）
+dma_regs     →  dma                 9 根控制面（start/stop/src/dst/len + 3 status + irq）
+dma(AR/R)    ⇄  srcslave            TcmAxiSlave ← 源记忆体（SoC 内联 ch_mem · sread 1 拍）
+dma(AW/W/B)  →  core.dma_*          → 核内共口 mux 的 m1 → I-TCM（ADR-084 D1=B / Q0）
+```
+
+**裁决 ①「`<<=` 的方向律」**（**踩过** · 由 10 条发射器 ERROR 暴露）：本仓 4 个
+`operator<<=` 重载各带 CHREQUIRE（`include/core/io.h`）：
+
+| 形态 | CHREQUIRE | 语义 |
+|---|---|---|
+| `in <<= out` | receiver's parent **≠** 当前模块 | 子模块的输入 ← 当前模块的输出 |
+| `in <<= in` | **driver** 的 parent **==** 当前模块 | 子模块输入 ← 当前模块的输入（**直通**） |
+| `out <<= in` / `out <<= out` | **receiver** 的 parent **==** 当前模块 | 当前模块的输出 ← 内部信号 |
+
+⇒ ⇒ **跨模块连线 MUST 写成「消费者（`ch_in`）<<= 生产者（`ch_out`）」**。
+初版把 **B/R 响应通道**按「谁面向谁」的直觉写成 `lite.m0_bresp <<= core.axil_bresp`
+⇒ ⇒ 那是 `out <<= in` ⇒ 触发 CHREQUIRE（6 条）+ 响应通道**从未被驱动**（18 个
+`undriven descendant input`，含 `axil_bresp/bvalid/rdata/rresp/rvalid`、`dma_b_ready`、
+`lite.m0_rready`）。
+
+**裁决 ②「未用通道的输入 MUST 逐根 tie」**：`srcslave` 是 `TcmAxiSlave`，写侧虽不用，
+但 `aw_addr/aw_id/aw_len/aw_size/aw_burst/w_data/w_strb/w_last` **仍是输入端口**
+⇒ ⇒ 只 tie `aw_valid`/`w_valid` 会让 8 根读**未定义值**且层次化发射直接判红
+（`undriven descendant input` · ADR-072 D1-f）。⇒ ⇒ 本批 11 根写侧输入**全部**显式 tie。
+
+**裁决 ③「源记忆体的形态」**（**从 design 原案改判**）：原案是 `TcmAxiSlave` + `DataTCM`
+**子组件**；实测 `DataTCM` 作为 SoC 的**直接子件**会打坏层次化发射器：
+① `ch_module` 子件的端口**不可**由父层驱动（6 条 `receiver must be a port of the current
+module`）② 改 `ch_layer<T, Args…>` + 构造实参亦不行（该层 `describe()` 失去「当前组件」
+上下文 ⇒ 同样 6 条 ERROR + 24 未驱动）⇒ ⇒ 改为 **SoC 内联 `ch_mem`**（局部对象 ⇒ 端口是
+本模块内部信号）+ **`ch_layer<TcmAxiSlave>`** 从口服务它（从口端口可由父层驱动 —— 与 mini
+的 6 个外设同型）⇒ ⇒ 读口 `sread`（**1 拍**，与从口 `r_pending` 对齐）。
+
+**变异自证（2 条 · 各自必红）**：
+
+| # | 变异 | 判据 | 实测 |
+|---|---|---|---|
+| M7a | 删掉 `srcslave.w_last` 的 tie-off | 层次化发射 | `1 undriven descendant input` + exit 1 |
+| M7b | `core.axil_bresp <<= lite.m0_bresp` 写回 `lite.m0_bresp <<= core.axil_bresp` | 层次化发射 | 1 条 CHREQUIRE ERROR + `top_core_axil_bresp` 未驱动 + exit 1 |
+
+⚠️ 原计划的 **M7**（`FullSocCrossbarMap` 的 `kDma` target 写回 `kErr`）**挪到 C6**：
+它要靠「一级固件经 MMIO 配置 DMA」才会被观测到，而本批还没有该用例（无判据 ⇒ 无效变异）。
+
 ## 4. 风险 / 缓解
 
 | 风险 | 缓解 |

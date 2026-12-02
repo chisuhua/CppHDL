@@ -95,21 +95,45 @@ BASELINE = c6964806  # C-B3 归档提交（本 change 的父）
       `public-api-surface.md` · `input-port-required-registry.md`
 - [x] T4.6 变异：M5「`dcache.req` 去掉 `& !addr_in_mmio`」⇒ MX2 必红；M6「读数据 mux 用当拍 `addr_in_mmio`」⇒ MX1 必红
 
-## 5. C5 —— 装配（AC5 · AC7）
+## 5. C5 —— 装配（AC5 · AC7）· **已完成（2026-12-02）**
 
-- [ ] T5.1 full 核：mux `m1` 的 AW/W/B（**16 根**）从 tie-off 改为**核端口**（核端口 53 → **69**）；
+- [x] T5.1 full 核：mux `m1` 的 AW/W/B（**16 根**）从 tie-off 改为**核端口**（核端口 53 → **69**）；
       `m1_ar_*` / `m1_r_*` 保持核内 tie-off（注释写明 ADR-084 Q0）
-- [ ] T5.2 `examples/riscv-full-soc/src/rv32i_full_soc_top.h`：
-      · `AxiLiteCrossbar`（2×7 · `FullSocCrossbarMap`：`kDma` 段 target = **6**，其余段 ⇒ `kErr`/tie 按本批范围）
-      · s0..s5 **tie-off**（19 根 × 6）· s6 → `AxiDmaLiteRegs`
+- [x] T5.2 `examples/riscv-full-soc/src/rv32i_full_soc_top.h`：
+      · `AxiLiteCrossbar`（2×7 · `FullSocCrossbarMap`：`kDma` 段 target = **6**，其余 7 段 ⇒ `kErr`）
+      · s0..s5 **tie-off**（8 根输入/面）· s6 → `AxiDmaLiteRegs`（19 根直连）
       · `AxiDma`（AW/W/B → 核的 DMA 口；AR/R → 源内存）
-      · **源内存** = `TcmAxiSlave` + `DataTCM`（`init_data` = 源镜像 · 构造参数透传）
+      · **源内存** = `TcmAxiSlave` 从口 + **SoC 内联 `ch_mem`**（⚠️ 从 design 原案的 `DataTCM`
+        **子组件**改判 ⇒ 理由见 `design.md §3h` 裁决 ③）· `src_init` 构造参数透传
       · CPU 的 `axil_*` → crossbar `m0`；`m1` tie-off
-- [ ] T5.3 端口面 / 产物面登记：`kFullSocTopPorts`（**9 不变**）· RTL 期望源（module 集 + 端口表）·
-      `examples-rtl-sim-targets.tsv` 的 note / 判据数 · `examples/riscv-full/AGENTS.md`（69 端口表）·
-      `verify_no_duplicate_rv32i_headers.sh` C6 快照（69）
-- [ ] T5.4 `tb_riscv_full_soc.cpp/.sv`：新 module 与新端口的接线（**判据数不变**；DMA 未启动 ⇒ 保持基线行为）
-- [ ] T5.5 变异：M7「crossbar 的 `kDma` 段 target 写回 `kErr`」⇒ C6 的端到端必红（C6 批观测）
+- [x] T5.3 端口面 / 产物面登记：`kFullSocTopPorts`（**9 不变**）· RTL 期望源（module 集 **10 → 14**）·
+      `examples-rtl-sim-targets.tsv` 的 hier 行 note（10 → 14 module）· `examples/riscv-full/AGENTS.md`
+      （53 → **69** 端口表 + 语义表的「端口面」行，C4 漏改的 34 一并订正）·
+      `verify_riscv_soc_core_ports.sh` per-line 期望（53/51 → **69/67**）·
+      `verify_no_duplicate_rv32i_headers.sh` C6 快照（67 个核自有端口）·
+      `include/cpu/AGENTS.md` 行数（9516 → **9517**，C4 批漏算 `[full-stall]` 那一行）
+- [x] T5.4 `tb_riscv_full_soc.cpp/.sv`：**零改动**（判据数不变 = 8）⇒ DMA 未启动 ⇒ 基线行为保持；
+      两形态（扁平 / 层次化）各自 `checks=8 fails=0`
+- [x] T5.5 变异（**本批可判的两条**）：
+      · **M7a**「删掉 `srcslave.w_last` 的 tie-off」⇒ 层次化发射 `1 undriven descendant input` + exit 1 ✅
+      · **M7b**「`axil_bresp` 的接线写回缺陷形态（`out <<= in`）」⇒ 1 条 CHREQUIRE ERROR +
+        `top_core_axil_bresp` 未驱动 + exit 1 ✅
+      ⚠️ 原计划的 **M7**（`kDma` target → `kErr`）**挪到 C6**：需一级固件经 MMIO 配置 DMA 才可观测
+      ⇒ 本批无判据 ⇒ 现在做就是无效变异
+
+**本批实测（取证）**：
+
+- 全量重建 **0 error**；`test_rv32i_full_core` 7 / `test_full_line_fetch_divergence` 88 /
+  `test_full_mmio` 14 断言全绿；`tb_riscv_full_soc` 两形态 `checks=8 fails=0`
+- 层次化产物：**14 module**（`top` · `Rv32iFullCoreTop` · `SocTraceCounter` · `AxiLiteCrossbar` ·
+  `AxiDmaLiteRegs` · `AxiDma` · `TcmAxiSlave` · 5 stage + `HazardUnit` + `ForwardingMux_32_`）·
+  发射 **0 ERROR** · 顶层端口 **9**
+- 护栏：`verify_riscv_soc_core_ports --line {riscv-full,riscv-mini}` 双绿（69/67 与 53/51）+
+  `--self-test` **10 投毒各自必红** · `verify_no_duplicate_rv32i_headers` PASS（C6 双线 51/67）·
+  `verify_examples_rtl_sim`（本产品两行：`target` + `hier`·受 `RTL_SIM_LIST` 过滤）
+  **全绿**（⑧ 四件套 · ⑧⁗ 端口身份 1:1 · ⑧' module 数 14）·
+  `verify_examples_rtl_sim_coverage` / `verify_example_only_headers` / `verify_test_counts` /
+  `verify_hierarchical_port_naming` 全绿
 
 ## 6. C6 —— 端到端「DMA 装载后核能取指」（AC6 · 母 ACs4-3）
 
@@ -189,3 +213,19 @@ full 线可观测（mini 的同型程序 `stores == 1` 通过）。
 说明 ID/IF 的相位关系比 ① 复杂，需要单独的波形分析（不属「顺手修」的范围）。
 **判据现状**：`test_full_mmio` 对 AR 断言 `>= 1` **且地址正确**（不是 `== 1`），并在用例里
 写明原因 ⇒ ⇒ 不掩盖、也不假绿。
+
+## 10. C5 批发现的**护栏缺陷 / 记账漏项**（已处置 · 1 条待根治）
+
+**① `verify_rst_n_wiring.sh` 的 `has_comp` 只做裸子串匹配，不剥块注释** ⇒ ⇒ 测试文件里
+**注释中提及**组件名（本次 = `test_full_mmio.cpp` 里 `TcmAxiSlave` 的一句注释）就会被判成
+「该文件模拟了一个 mandatory-`rst_n` 的 DUT」⇒ ⇒ 要求 `sim.set_input_value(io().rst_n, 1)`
+⇒ ⇒ **假阳性**（该用例模拟的是 `Rv32iFullCoreTop`，它没有 `rst_n`，只有 `ext_rst`）。
+
+- **本次处置**：改写那行注释（`TcmAxiSlave` → 「TCM 从口」）⇒ ⇒ 零语义损失、零判据放松。
+- **待根治（另立）**：`has_comp` 的匹配前 MUST 剥掉 `//` 与 `/* … */`（剥注释只会让判据
+  **更准**，不会放松）⇒ ⇒ 属**共享护栏**改动，不并入本 change（需自带投毒自证）。
+
+**② `include/cpu/AGENTS.md` 的行数自述 C4 批漏算 1 行**（9516 vs 实测 9517）⇒ 根因是
+`[full-stall]` 标记那一行在「算行数 → 写 AGENTS」之后才加 ⇒ ⇒ 本轮已订正（含叙事里的
+`9504 → 9517`）。⚠️ 这正是 `verify_no_duplicate_rv32i_headers.sh` C5 的判据 ⇒ C4 批**没跑**
+该护栏才漏过 ⇒ ⇒ 教训：**行数叙事与源码行 MUST 同批同验证**。

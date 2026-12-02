@@ -1823,7 +1823,7 @@ VERIF-CHECKS: 38
 | 被测组件 | `Rv32iFullSocTop`（**SoC 级**根） | `examples/riscv-full-soc/src/rv32i_full_soc_top.h` |
 | 顶层端口 | **9** = 框架 2（`default_clock` / `default_reset`）+ 根自有 **7** | `kFullSocTopPorts`（C++ 常量）+ manifest `port_table[]` |
 | 根自有 7 | `ext_rst` · `prog_we` / `prog_addr` / `prog_data` · `store_count` / `writeback_count` · `line_id` | ADR-077 D1「根自有语义」 |
-| 产物 module 集（层次化） | **10** = `top` · `Rv32iFullCoreTop` · `SocTraceCounter` · `IfStage` · `IdStage` · `ExStage` · `MemStage` · `WbStage` · `HazardUnit` · `ForwardingMux_32_` | 实测发射（`--hierarchical`） |
+| 产物 module 集（层次化） | **14** = `top` · `Rv32iFullCoreTop` · `SocTraceCounter` · `AxiLiteCrossbar` · `AxiDmaLiteRegs` · `AxiDma` · `TcmAxiSlave` · `IfStage` · `IdStage` · `ExStage` · `MemStage` · `WbStage` · `HazardUnit` · `ForwardingMux_32_` | 实测发射（`--hierarchical` · C-B4 C5 批把 DMA 三件套 + 源从口装进 SoC） |
 | 变化观测量 | **3**（`store_count` / `writeback_count` / `line_id`） | ADR-072 D1「后代 `ch_out` 不得直接成为顶层端口」 |
 
 > ⚠️ **观测面窄**：核的 28 根 `dbg_*` / `obs_*` **不是**顶层端口 ⇒ ⇒ SoC 级只能靠

@@ -139,6 +139,35 @@ public:
         ch_in<ch_uint<2>>   axil_rresp{"axil_rresp"};
         ch_in<ch_bool>      axil_rvalid{"axil_rvalid"};
         ch_out<ch_bool>     axil_rready{"axil_rready"};
+
+        // ==================================================================
+        // **DMA 写通道**（16 根 · C5 批 · change `rv32i-full-dma-boot-2026-12`）
+        // ==================================================================
+        //
+        // 面向**共口 mux 的 m1 面**：DMA 把镜像写进 **I-TCM**（ADR-084 Q0「写目标 I-TCM」）
+        // ⇒ ⇒ 写通道 MUST 跨过核边界（DMA 是 **SoC 级**外设，I-TCM 是**核内**存储）
+        // ⇒ ⇒ 本组 16 根 = mux `m1` 的 AW(7) + W(5) + B(4)
+        //   （mux 的 m1 **没有** AR/R 面 ⇒ DMA 的读源不指向 I-TCM ⇒ 那 13 根仍核内 tie-off）
+        //
+        // ⚠️ 这是 **full 线**的端口面：mini 线**无** DMA ⇒ mini 零回归不受影响。
+        ch_in<ch_uint<32>> dma_aw_addr{"dma_aw_addr"};
+        ch_in<ch_uint<4>>  dma_aw_id{"dma_aw_id"};
+        ch_in<ch_uint<4>>  dma_aw_len{"dma_aw_len"};
+        ch_in<ch_uint<3>>  dma_aw_size{"dma_aw_size"};
+        ch_in<ch_uint<2>>  dma_aw_burst{"dma_aw_burst"};
+        ch_in<ch_bool>     dma_aw_valid{"dma_aw_valid"};
+        ch_out<ch_bool>    dma_aw_ready{"dma_aw_ready"};
+
+        ch_in<ch_uint<32>> dma_w_data{"dma_w_data"};
+        ch_in<ch_uint<4>>  dma_w_strb{"dma_w_strb"};
+        ch_in<ch_bool>     dma_w_last{"dma_w_last"};
+        ch_in<ch_bool>     dma_w_valid{"dma_w_valid"};
+        ch_out<ch_bool>    dma_w_ready{"dma_w_ready"};
+
+        ch_out<ch_uint<4>> dma_b_id{"dma_b_id"};
+        ch_out<ch_uint<2>> dma_b_resp{"dma_b_resp"};
+        ch_out<ch_bool>    dma_b_valid{"dma_b_valid"};
+        ch_in<ch_bool>     dma_b_ready{"dma_b_ready"};
     )
 
     Rv32iFullCoreTop(ch::Component* parent = nullptr,
@@ -208,22 +237,25 @@ public:
         mux.io().m0_r_ready <<= icache.io().r_ready;
         // ⚠️ `m0_r_id` 无消费者（I-L1 无 ID 字段）⇒ **不接**（保持 mux 内部驱动）
 
-        // ---- mux 的 m1（DMA 侧）= **本批 tie-off** ----
-        // ⚠️ **真实接入 = C-B4**（DMA boot）⇒ ⇒ 那时改本文件（把 tie-off 换成
-        //    DMA 主口驱动）⇒ ⇒ **本批不把它引成核端口**：引成端口就得由 SoC 级
-        //    驱动 ⇒ ⇒ 而 SoC 级本批**没有 DMA** ⇒ ⇒ 未驱动的输入端口读到未定义值
-        //    ⇒ ⇒ **零死端口**（ZERO-DEBT）比「先占位」更重要。
-        mux.io().m1_aw_addr  <<= ch_uint<32>(0_d);
-        mux.io().m1_aw_id    <<= ch_uint<4>(0_d);
-        mux.io().m1_aw_len   <<= ch_uint<4>(0_d);
-        mux.io().m1_aw_size  <<= ch_uint<3>(0_d);
-        mux.io().m1_aw_burst <<= ch_uint<2>(0_d);
-        mux.io().m1_aw_valid <<= ch_bool(false);
-        mux.io().m1_w_data   <<= ch_uint<32>(0_d);
-        mux.io().m1_w_strb   <<= ch_uint<4>(0_d);
-        mux.io().m1_w_last   <<= ch_bool(false);
-        mux.io().m1_w_valid  <<= ch_bool(false);
-        mux.io().m1_b_ready  <<= ch_bool(false);
+        // ---- mux 的 m1（DMA 侧）= **DMA 写通道**（C5 批 · ADR-084 Q0）----
+        // ⚠️ m1 的 **AR/R 面仍 tie-off**：DMA 的**读源**不是 I-TCM（ADR-084 Q0「源在
+        //    I-TCM 之外」）⇒ ⇒ mux 的 m1 只有 AW/W/B 三个通道被真实使用。
+        mux.io().m1_aw_addr  <<= io().dma_aw_addr;
+        mux.io().m1_aw_id    <<= io().dma_aw_id;
+        mux.io().m1_aw_len   <<= io().dma_aw_len;
+        mux.io().m1_aw_size  <<= io().dma_aw_size;
+        mux.io().m1_aw_burst <<= io().dma_aw_burst;
+        mux.io().m1_aw_valid <<= io().dma_aw_valid;
+        io().dma_aw_ready    <<= mux.io().m1_aw_ready;
+        mux.io().m1_w_data   <<= io().dma_w_data;
+        mux.io().m1_w_strb   <<= io().dma_w_strb;
+        mux.io().m1_w_last   <<= io().dma_w_last;
+        mux.io().m1_w_valid  <<= io().dma_w_valid;
+        io().dma_w_ready     <<= mux.io().m1_w_ready;
+        io().dma_b_id        <<= mux.io().m1_b_id;
+        io().dma_b_resp      <<= mux.io().m1_b_resp;
+        io().dma_b_valid     <<= mux.io().m1_b_valid;
+        mux.io().m1_b_ready  <<= io().dma_b_ready;
         mux.io().m1_ar_addr  <<= ch_uint<32>(0_d);
         mux.io().m1_ar_id    <<= ch_uint<4>(0_d);
         mux.io().m1_ar_len   <<= ch_uint<4>(0_d);
