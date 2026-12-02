@@ -1,3 +1,19 @@
+## 2026-12-02 — **C-B4 收口**：补 AC3 的单元级回归 + 抬 `test_rv32i_soc_dual_parity` 时限
+
+change `rv32i-full-dma-boot-2026-12` 的 **C7 批**（AC8 · AC9）。
+
+- **补 AC3 的单元级回归**：`tests/test_axi_dma_lite_regs.cpp` 新增
+  `AxiDmaLiteRegs: L6 基址无关译码（段内偏移）`（88 → **102 断言 / 12 用例**）——
+  以 `0x8010'6000` 基址写/读 `+0x08` MUST 命中，`+0x20` MUST **DECERR** 且不改寄存器。
+  · C3 批的「整地址比较」缺陷此前**只有端到端**覆盖（`test_dma_boot` 43 s）⇒ 现在有快的
+    单元级判据；变异 **M11**（还原整地址比较）⇒ 2 用例 / 10 断言失败 ⇒ **必红**。
+  · 锚点 `DUAL_BACKEND_PARITY_PAIRS` **337 → 338**（文件数 73 不变）。
+- **`test_rv32i_soc_dual_parity` 的 `TIMEOUT` 900 → 1500**（`examples/riscv-mini/CMakeLists.txt`）：
+  全量 `ctest -LE perf` 实测 **900.03 s 超时** ⇒ 单跑取证 **718 s**（暖缓存 · ctest 路径）·
+  判据本身 `60311 assertions / 18 test cases` **全绿** ⇒ ⇒ 该用例是双后端整装配逐拍比对，
+  时间由 Verilator 编译 + 逐拍解释器主导 ⇒ **只抬时限，判据未放松**。
+- 全量 `ctest -LE perf`：**284 / 285**（唯一失败 = 上条的超时，取证后改时限收敛）。
+
 ## 2026-12-02 — **DMA boot 端到端闭环**（MMIO 配置 → I-TCM 装载 → 跳转执行）+ 修两个真缺陷
 
 change `rv32i-full-dma-boot-2026-12` 的 **C6 批**（AC6 · 母 ACs4-3）。

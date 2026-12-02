@@ -167,14 +167,29 @@ mini 零回归 `tb_rv32i_soc` 24/0 · `tb_riscv_soc` 16/0 ·
 `test_dma_boot.cpp|…|11`（本批新增）与 `test_full_mmio.cpp|…|14`（**C4 批漏登记**）
 ⇒ ⇒ 该护栏的违规数 **3 → 1**（剩下那条 `test_rv32i_soc_dual_parity` 14≠15 是 §8 ② 的**预存红**）。
 
-## 7. C7 —— 收口（AC8 · AC9）
+## 7. C7 —— 收口（AC8 · AC9）· **已完成（2026-12-02）**
 
-- [ ] T7.1 全量 `cmake --build`（0 error）+ `ctest -LE perf`（全绿）+ `verify_examples_rtl_sim.sh`
-- [ ] T7.2 护栏：`verify_product_lines` / `guard_reachability` / `public_api_visibility` /
-      `input_port_required_registry` / `no_duplicate_rv32i_headers` / `test_counts` / `docs_links` /
-      `openspec_delta` / `openspec_purpose` / `example_only_headers` / `dual_backend_parity`
-- [ ] T7.3 文档：`AGENTS.md`（两处端口表 + `WHERE TO LOOK`）· `docs/CHANGELOG.md` · 两线 `AGENTS.md`
-- [ ] T7.4 验收报告 `.rddf/reviews/rv32i-full-dma-boot-2026-12-verify.md`（逐条 AC + 工具证据 + 遗留清扫）
+- [x] T7.1 全量 `cmake --build`（**0 error**）+ 全量 `ctest -LE perf`（**284 / 285**）+
+      `rv32i_rtl_sim_env.sh` / `verify_rv32i_official_rtl.sh` / `verify_examples_rtl_sim.sh`
+      ⇒ ⇒ 唯一失败 = `test_rv32i_soc_dual_parity` **Timeout 900 s**（实测单跑 **718 s** 暖缓存）
+      ⇒ 判据本身全绿 ⇒ `TIMEOUT 900 → 1500`（**只改时限**，注释写明依据；
+      取证见验收报告 §2.1）
+- [x] T7.2 护栏：`verify_product_lines` / `verify_guard_reachability` / `verify_public_api_visibility` /
+      `verify_input_port_required_registry` / `verify_no_duplicate_rv32i_headers` / `verify_test_counts` /
+      `verify_docs_links` / `verify_openspec_delta` / `verify_openspec_purpose` /
+      `verify_example_only_headers` / `verify_dual_backend_parity` / `verify_hierarchical_port_naming` /
+      `verify_agents_size` / `verify_full_fetch_isolation`（R1/R2/R3 + `--self-test`）
+      ⇒ ⇒ 全绿（**两条已登记预存红除外**：`verify_port_naming` 5 条 · `verify_example_assertion_quality` 14≠15 ·
+      `verify_example_test_wiring` 的 `test_rv32i_soc_dual_parity` 退出码 124 ⇒ 与 T7.1 同一台机器慢）
+- [x] T7.3 文档：根 `AGENTS.md`（3 个锚点 + 历史注记）· `docs/CHANGELOG.md`（C6 一条 + C7 一条）·
+      `include/cpu/AGENTS.md`（行数 + `[full-stall]` 叙事）· `examples/riscv-full/AGENTS.md`（C5 已改）·
+      `.rddf/checks/product-lines.md`（重生成）
+- [x] T7.4 验收报告 `.rddf/reviews/rv32i-full-dma-boot-2026-12-verify.md`
+      （逐条 AC + 工具证据 + 遗留清扫 + 已用轮次 1/3）
+- [x] **T7.6 补做 AC3 的单元级回归**（C3 批缺陷此前只有端到端覆盖）：
+      `tests/test_axi_dma_lite_regs.cpp` 新增 **L6 基址无关译码**（88 → **102 断言 / 12 用例**）
+      + 变异 **M11**（还原整地址比较 ⇒ 2 用例 / 10 断言失败 ⇒ 必红）
+      ⇒ ⇒ 锚点 `DUAL_BACKEND_PARITY_PAIRS` **337 → 338**
 - [ ] T7.5 归档（`openspec archive` + `rddf archive-sync`）+ 回填母 improvement 的 ACs4-3 + roadmap C-B4
 
 ## 8. 预存红（**非本批引入 · 如实登记**）

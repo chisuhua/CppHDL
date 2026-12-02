@@ -320,3 +320,46 @@ DUAL_BACKEND_TEST_PAIR(
         CHECK(b.read(0x08u) == 0u);
         CHECK(u64(sim.get_port_value(b.io.reg_start)) == 0u);
     });
+
+// ============================================================================
+// L6：**基址无关**的段内偏移译码（2026-12-02 · C-B4 C6 批补的回归）
+//
+// 判据来源 = capability `axi-dma-boot` 的「`AxiDmaLiteRegs` MUST 满足通用 AXI4-Lite
+// 从口形态」条款：上游互联（`AxiLiteCrossbar`）**不剥离基址** ⇒ 从设备看到的是**全局
+// 地址** ⇒ ⇒ 同一从设备在**任意 4 KiB 对齐基址**下 MUST 命中同一组偏移。
+//
+// ⚠️ 本条是 C3 批缺陷（用**整条 32 位地址**与偏移全等比较 ⇒ SoC 里永不命中 ⇒ MMIO
+//    写被吞、读恒 0）的**单元级**回归 —— 端到端那层由
+//    `examples/riscv-full-soc/tests/test_dma_boot.cpp` 承担。
+// ============================================================================
+DUAL_BACKEND_TEST_PAIR(
+    axi4::AxiDmaLiteRegs, "AxiDmaLiteRegs: L6 基址无关译码（段内偏移）", "[axi][dma][regs][dual]", [&]() {
+        // = `riscv::kDma.base`（库层地址表 · 此处写死字面量以免 lib 测试依赖 cpu/ 层）
+        constexpr std::uint32_t kBase = 0x8010'6000u;
+        // 段内 `0x20` 处**无**寄存器 ⇒ MUST DECERR（「取小步长低位」的别名形态会被它抓住）
+        constexpr std::uint32_t kAliasProne = kBase + 0x20u;
+
+        Bench b(sim, dev.instance().io());
+        b.reset();
+
+        // ① 非 0 基址下的写 MUST 命中（C3 的缺陷在此必红：整地址比较 ⇒ 恒 DECERR）
+        std::uint64_t resp = 0xFFFFu;
+        b.write(kBase + 0x08u, 0x1234'5678u, 0xFu, 1u, &resp);
+        CHECK(resp == 0u);   // OKAY
+        CHECK(u64(sim.get_port_value(b.io.reg_src_addr)) == 0x1234'5678u);
+
+        // ② 读 MUST 回最近写入值
+        std::uint64_t rresp = 0xFFFFu;
+        CHECK(b.read(kBase + 0x08u, &rresp) == 0x1234'5678u);
+        CHECK(rresp == 0u);
+
+        // ③ 段内 `0x20` MUST DECERR 且不改任何寄存器
+        std::uint64_t bad_w = 0xFFFFu;
+        b.write(kAliasProne, 0xDEAD'BEEFu, 0xFu, 1u, &bad_w);
+        CHECK(bad_w == 0x3u);   // DECERR
+        CHECK(u64(sim.get_port_value(b.io.reg_src_addr)) == 0x1234'5678u);
+
+        std::uint64_t bad_r = 0xFFFFu;
+        (void)b.read(kAliasProne, &bad_r);
+        CHECK(bad_r == 0x3u);
+    });
