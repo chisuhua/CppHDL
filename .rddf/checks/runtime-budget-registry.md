@@ -63,7 +63,7 @@ R4 `(key, layer, build_config)` 唯一；可选 `--build-dir <dir>` 用
 4. 复核完成后更新 `review_by`（或把 `action` 降为 `baseline` 且 `review_by` 改 `-`）。
 
 **fail-closed**：到期未做上述动作 ⇒ `verify_runtime_budget_registry.sh --check`
-判红 ⇒ `run_all_ported_tests.sh` / `verify_example_test_wiring.sh` 在启动时即退出 1
+判红 ⇒ `run_all_ported_tests.sh` / `scripts/verify_example_test_wiring.sh` 在启动时即退出 1
 （ADR-085 D4/D5）。
 
 ## 5. 范围说明（存量非 300 的 ctest TIMEOUT 不回溯登记）

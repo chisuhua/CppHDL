@@ -201,7 +201,7 @@ self_test() {
     run_case() {
         local name="$1" expect="$2" body="$3"
         write_reg "$body" "$tmp/reg.tsv"
-        RB_REGISTRY="$tmp/reg.tsv" RB_SKIP_REGISTRY_CHECK=0 \
+        RB_REGISTRY="$tmp/reg.tsv" \
             bash "${BASH_SOURCE[0]}" --check >/dev/null 2>&1
         rc=$?
         if { [ "$expect" = "red" ] && [ "$rc" -ne 0 ]; } || \
