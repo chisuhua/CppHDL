@@ -41,6 +41,13 @@ AR 与 AW/W 的相对时序被拉开）⇒ ⇒ **R1 目前是潜伏缺陷** ⇒ 
 - **写回通道的引入**（若将来 D-L1 改成 write-back ⇒ ⇒ B 通道就**不再是死端口** ⇒ ⇒ 那是另一个 change）；
 - **任何 ADR 决策**（本批不改决策面 ⇒ ⇒ 若 R3 的清理被判定为「改变 D-L1 的对外语义」⇒ ⇒ 交 architect）。
 
+> **登记形态先例（可直接复用）**：C-B5a 的 a3 批已走过一遍「移除 / 改名登记」的完整形态 ⇒ ⇒
+> `public-api-surface.md` 的「已移除 / 已改名的公开符号」节 + `.rddf/checks/public-api-removals.tsv`
+> 的**机械探针** + `scripts/verify_public_api_visibility.sh` 的**两个棘轮锚点**
+> （`EXPECTED_PROBES` / `EXPECTED_REMOVAL_ROWS`）⇒ ⇒ 本批 MUST 沿用该形态 ⇒ ⇒ 且
+> **新增登记 MUST 自行把护栏推红一次**（棘轮的有效性证据）。
+> ⚠️ **与 ADR-085 无关**（那是护栏预算口径）⇒ ⇒ 本批**不引用** ADR-085。
+
 ## 验收标准
 
 - [ ] **AC1（R1 修复 · 可判）** MUST 存在**库层级**用例构造「AW 已握手、W beat 未到」窗口并发起 AR

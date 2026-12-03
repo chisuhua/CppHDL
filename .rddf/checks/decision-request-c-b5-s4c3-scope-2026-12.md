@@ -170,9 +170,14 @@ DRAM 若也在 `0x8xxx_xxxx` 就会**同窗口** ⇒ ⇒ 必须像 `FullSocCross
   `FullSocInterconnectMap`（下标 == 从口下标 · MMIO 不进表 ⇒ **DECERR**）· DMA 数据面经互连
   （目标仍是 I-TCM）· mini 线零回归（八条全绿）· MMIO 继续挂 Lite 互联
 - **本次新增的两条待拾取项**（本文件此前只点名了 ADR-077 D1 的 addendum ⇒ ⇒ 现补齐）：
-  ① ⚠️ **待 architect**：ADR-078 **D11** 的 dated addendum（「DMA 数据面**不经** full 互连」须限定为
-  S4c-2 批内 · **决策面不变** = 目标仍是 I-TCM ⇒ ⇒ **builder 不单方面改 ADR**）——
-  与 §4.2 的「ADR-077 D1 的 dated addendum」并列，**两条都待 architect**
+  ① ✅ **已闭（2026-12-03）**：ADR-078 **D11** 的 dated addendum ⇒ ⇒ 载体 =
+  `docs/adr/ADR-078-dual-product-lines-and-full-line-scope.md` **§7.5**（+ §2.11 与 ADR-084 头部的
+  dated 指针）⇒ ⇒ 「DMA 目标 = I-TCM」**锁死** ⇒ ⇒ 「DMA 数据面**不经** full 互连」只作
+  **S4c-2 批内**的历史限定 ⇒ ⇒ 与 §4.2 的「ADR-077 D1 的 dated addendum」**两条均已闭**
+  （A2 载体 = `docs/adr/ADR-077-...md` §5 末尾 dated addendum）⇒ ⇒ 审稿 = oracle 2 轮 + critic 2 轮全闭
+  ⇒ ⇒ 记录 = `.rddf/reviews/ADR-085-runtime-guard-budget-and-timeout-semantics.md`
+  ⇒ ⇒ **副作用** = C-B6 的 Q1 候选收窄（「DMA 写 DRAM」被决策面排除）· C-B7 的 Q1 代价明确
+  ⇒ ⇒ **派生残余** = full 线 SoC 根的 `kind` 归属待裁决 ⇒ ⇒ roadmap **C-D3**
   ② ⚠️ **已知判据缺口**：**互连路由在 Verilog 侧是否等价 = 目前无判据**（U1–U6 只在解释器 +
   test-only 探针 · full 线 `VERILATOR_E2E_TOTAL=0` / dual parity = 0 ⇒ 产物级只覆盖 store/writeback
   事件，**不覆盖**「哪一路被选中」）⇒ ⇒ 归 **b 批**（互连必然进产品面）或独立 parity 扩展
@@ -186,5 +191,10 @@ DRAM 若也在 `0x8xxx_xxxx` 就会**同窗口** ⇒ ⇒ 必须像 `FullSocCross
   · 批次 c1–c3 · **未开工** ⇒ ⚠️ R2 / R3 属**公开 API 变更** ⇒ ⇒ 走「移除 / 改名登记」+ 机械探针）
 - **预存红与 CI 面已立项** = `guard-ci-red-debt-2026-12`（roadmap **C-D2** · 批次 g1–g5 · **未开工**
   ⇒ ⚠️ 其 **Q3**（运行时预算口径）**待用户裁决** ⇒ ⇒ 未裁决不得改预算默认值）
+- **立项产物已落地（2026-12-03）**：四个 change 各带一份 **improvement 草稿**
+  （`.rddf/improvements/{rv32i-full-l2-dram-2026-12, rv32i-full-interconnect-parity-2026-12,
+  rv32i-tcm-slave-cache-port-cleanup-2026-12, guard-ci-red-debt-2026-12}.md` · 5 段 · front-matter 合法）
+  ⇒ ⇒ 那是 rdd-builder P0 的**输入工件**；⚠️ `.rddf/state/.planner-handoff.json` 属 **rdd-planner 的
+  owns** ⇒ ⇒ **builder 不得手写** ⇒ ⇒ 若走增强层路径，须由 rdd-planner 更新 handoff
 - **母 improvement 已回填**：`.rddf/improvements/rv32i-soc-platform-2026-11.md` 的 `残余` 段
   （五项）与 `进度` 段已同步；roadmap `.rddf/roadmap/soc-bus-changes-2026-11.md` 的 C-B5 行 + §3.7 已更新

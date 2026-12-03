@@ -48,10 +48,19 @@ C-B5a 把「地址落到哪个从口」变成**产品行为**，并给了**互�
 
 ## 验收标准
 
+- [ ] **AC0（Q1 的裁决归属）** Q1（可观测手段）MUST 由 **architect** 裁决
+  ⇒ ⇒ **MUST NOT** 由 builder 自选 ⇒ ⇒ 若结论为「加根端口观测口」⇒ ⇒ 走 ADR-077 D3 的
+  dated 订正流程 ⇒ ⇒ 本批**不阻塞实施，阻塞开工**（T0.1 未闭不得进 p2）
 - [ ] **AC1（缺口界定）** MUST 有一份**逐层**的覆盖盘点（库层 / 装配层 / 产物级）⇒ ⇒ 且 MUST 明确
   「库层已由既有双后端用例覆盖」⇒ ⇒ **MUST NOT** 新建与 `test_axi_interconnect_4x4` 同型的库层用例
 - [ ] **AC2（可观测性 · 根端口面不变）** 「命中哪一路」 MUST 能从**根端口面 9 的既有端口**观测到
   ⇒ ⇒ **MUST NOT** 改根端口面（9）⇒ ⇒ 若不可能 ⇒ ⇒ 停下交 architect（不得擅自加端口）
+  ⇒ ⇒ ⚠️ **依据已从「约定」升为 ADR**：full 线的两级形态与**根端口面 9** 已写进
+  `docs/adr/ADR-077-two-level-tops-and-soc-composition.md` 的 **dated addendum**（2026-12-03 · §5 末尾）
+  ⇒ ⇒ 「加观测口」= 触碰 **ADR-077 D3** ⇒ ⇒ **Q1 = architect 裁决项**
+  ⇒ ⇒ ⚠️ 该 addendum 同时登记了**一条待裁决残余**：full 线 SoC 根的 `kind` 归属
+  （`kind=target` + `kind=hier` 两行 vs D4「单行 `kind=soc`」）⇒ ⇒ **不属本 change**，但
+  ⇒ ⇒ **本 change 的产物面判据 MUST NOT 依赖该归属的最终形态**（⇒ ⇒ 判据只依赖**窗口表语义**）
 - [ ] **AC3（产物面等价）** 同一激励下，解释器与 Verilog 产物 MUST 在可观测面**逐拍全等**
   ⇒ ⇒ 覆盖**至少两个窗口**（一命中 / 一未映射 ⇒ ⇒ 未映射侧 MUST 是 DECERR + ID 回显）
 - [ ] **AC4（手推期望值）** 判据的期望值 MUST **手推**（窗口下标 / DECERR 码 / ID 回显）

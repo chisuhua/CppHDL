@@ -40,13 +40,16 @@
 
 | # | 待补 | 归属 | 对本批的影响 |
 |---|---|---|---|
-| A1 | ADR-078 **D11** 的 dated addendum（「不经 full 互连」限定为 S4c-2 批内 · **目标仍是 I-TCM**）| `docs/adr/ADR-078-...md` §2.11 | 只影响 **DMA 写目标**的措辞 ⇒ ⇒ 本批**不阻塞**（DMA 目标不变） |
-| A2 | ADR-077 **D1** 的 dated addendum（full 线核复合体**不再含 TCM**）| `docs/adr/ADR-077-...md` §2.1 | 只影响**两线形态分叉**的措辞 ⇒ ⇒ 本批**不阻塞** |
+| A1 | ADR-078 **D11** 的 dated addendum | ✅ **已闭**（2026-12-03 · `docs/adr/ADR-078-...md` **§7.5** + §2.11 指针）⇒ ⇒ 「DMA 目标 = I-TCM」**锁死** | ⇒ ⇒ **「让 DMA 写 DRAM」这条路已被决策面排除** ⇒ ⇒ **Q1 的候选收窄为两条**（见 `design.md` §3 Q1）⇒ ⇒ 本批**不阻塞** |
+| A2 | ADR-077 **D1** 的 dated addendum | ✅ **已闭**（2026-12-03 · `docs/adr/ADR-077-...md` §5 末尾 dated addendum）⇒ ⇒ full 线两级形态 + **根端口面 9** 已写进 ADR | ⇒ ⇒ **Q1 的两条候选都落在 ADR-077 D3（根端口面）的管辖内** ⇒ ⇒ **Q1 = architect 裁决项** ⇒ ⇒ 本批**不阻塞实施，阻塞开工**（T0.1 未闭不得进 b1）|
 
 ⇒ ⇒ 两条**不阻塞本批实施**，但**归档前 MUST 有结论**（否则主 spec 与 ADR 的拓扑口径会继续分叉）。
 
 ## 验收标准
 
+- [ ] **AC0（Q1 的裁决归属）** Q1（DRAM 初值装载通道）MUST 由 **architect** 裁决
+  ⇒ ⇒ **MUST NOT** 由 builder 自选 ⇒ ⇒ 裁决 MUST 落在 ADR 面（`docs/adr/ADR-077-...md` 的
+  dated 订正或新 ADR）⇒ ⇒ 候选集已被 A1 收窄为两条（**「DMA 写 DRAM」已被排除**）
 - [ ] **AC1（库层地址表 · 单一真相）** L2 段与 DRAM 段 MUST 落在 `include/cpu/riscv/rv32i_mem_map.h`
   ⇒ ⇒ 与既有段 MUST **两两不重叠** ⇒ ⇒ 既有段的**地址与大小 MUST 逐字不变**
   ⇒ ⇒ 既有判据的期望值 MUST 逐字不变且仍绿

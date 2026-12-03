@@ -3,7 +3,10 @@
 > **母 improvement**：`.rddf/improvements/rv32i-soc-platform-2026-11.md`（残余项的同族）
 > **来源**：C-B5a 收口时的实测登记（`tasks.md §6` ①–⑥）+ CI 观察
 > **性质**：**只动护栏 / 登记面 / CI 配置** ⇒ ⇒ **不改产品行为**（除 CI 配置的口径变更）
-> **前置**：无（可独立开工）
+> **决策前置**：**`docs/adr/ADR-085-runtime-guard-budget-and-timeout-semantics.md`**（**Accepted** 2026-12-03
+>   · 用户裁决「预算不足 ⇒ **优化用例**，不是抬预算」⇒ ⇒ **D1–D5** 是本 change 的口径来源
+>   · 审稿 = oracle 2 轮 + critic 2 轮全闭 ⇒ ⇒ 记录 = `.rddf/reviews/ADR-085-*.md`）
+> **前置**：无（可独立开工）—— ⚠️ 但 **Q3 已由用户裁决**（= ADR-085 **D2** 的处置顺序）⇒ ⇒ 不再是未决项
 
 ## Why
 
@@ -52,11 +55,25 @@ C-B5a 收口时把**五条预存红**与**一条空转护栏**如实登记了（
   ⇒ ⇒ MUST 有 fixture 覆盖「文件含 raw string」这一形态
 - [ ] **AC3（① 命名债）** 5 条未登记端口 MUST **零残留**：或改名（⇒ ⇒ 产物端口名变更 ⇒ ⇒ 须同批更新
   期望源 / 契约表）或登记进豁免表（附根因 + 失效条件）⇒ ⇒ `verify_port_naming.sh` MUST 绿
-- [ ] **AC4（③ 预算口径）** 运行时护栏 MUST 区分「失败」与「超时」⇒ ⇒ 超时 MUST 报出**实测耗时**
-  ⇒ ⇒ MUST 有**书面口径**（抬预算 / 优化 / 登记）⇒ ⇒ **判据 MUST NOT 被放松**
-  ⇒ ⇒ `tb_riscv_soc` / `tb_riscv_full_soc` 的 30 s 超时 MUST 有明确结论
+- [ ] **AC4（③ 预算口径 · = ADR-085 D1–D4）** 运行时护栏 MUST 区分「失败」与「超时」
+  ⇒ ⇒ 超时 MUST 报出**实测耗时**⇒ ⇒ **MUST 仍使护栏整体判红**（退出码非零 · ADR-085 **D1**）
+  ⇒ ⇒ MUST 有**书面口径**（处置顺序 = ADR-085 **D2**：优化 → 登记抬预算 → known-failing）
+  ⇒ ⇒ **判据 MUST NOT 被放松**（ADR-085 **D3** 的允许/禁止清单）⇒ ⇒ 预算 MUST 按**构建配置**
+  分别定值（ADR-085 **D4**）⇒ ⇒ `tb_riscv_soc` / `tb_riscv_full_soc` 的 30 s 超时 MUST 有明确结论
+  ⇒ ⇒ ⚠️ **登记载体路径 MUST 在本 change 内点名**（ADR-085 **V1**）⇒ ⇒ 否则 AC4 不可勾选
+  ⇒ ⇒ ⚠️ 处置 MUST 走**优化用例**（用户裁决）⇒ ⇒ 抬预算只作**例外**（须理由 + 失效条件 + 复核期
+  ⇒ ⇒ 且复核期到期 MUST fail-closed（ADR-085 **D4**）
 - [ ] **AC5（⑤ CI 定位）** MUST 有 `main` 失败的**逐 job / step 定位结论** ⇒ ⇒ 每条 MUST 被
   **处置**或**登记**（含「早于本 change」的证据）⇒ ⇒ ⚠️ **MUST NOT** 存在「一直红所以不管」
+  ⇒ ⇒ ⚠️ **CI 全红是三条独立原因**（实测 run `46867171163`）⇒ ⇒ MUST **逐条**给结论：
+  ① **Debug job · ctest 9 条 `TIMEOUT 300`**（`test_dma_boot` · `test_full_line_fetch_divergence` ·
+  `test_rv32i_core_mmio` · `test_rv32i_csr_instructions` · `test_rv32i_trap_entry` ·
+  `test_rv32i_official_suite_g1..g4`）⇒ ⇒ 这 9 条**在本地同一 TIMEOUT 下全绿** ⇒ ⇒ 差异 =
+  **Debug（-O0）+ CI runner** ⇒ ⇒ 属**第 ① 层预算**（ADR-085 **D4**）⇒ ⇒ 处置走 ADR-085 **D2**
+  ② **Examples Runtime Guard · `tb_riscv_soc` >30 s**（`PASS 29 / FAIL 1`）⇒ ⇒ 属**第 ② 层预算**
+  ③ **Release job · `verify_address_map_single_truth` 20 项违规** ⇒ ⇒ **真实漂移**（`.verif` 半迁态
+  + 台账行数 2≠3 / 3≠2）+ **护栏自检输出混入**（`ADR-NOPE.md` · `状态非法：'已收囗'`）
+  ⇒ ⇒ ⚠️ **③ 不属 ADR-085 决策面**（ADR-085 **V10 ③**）⇒ ⇒ 只作**登记** ⇒ ⇒ 两类 MUST 分别处置
 - [ ] **AC6（零回归）** 本批改动的护栏 MUST 在**无改动**时保持原有判定口径（除本批明确放宽的项）
   ⇒ ⇒ 每个被改的护栏 MUST 跑 `--self-test`（若支持）⇒ ⇒ MUST 绿
 - [ ] **AC7（治理面）** 受影响的登记面 / 锚点 / 期望源 MUST 同批重算且全绿 ⇒ ⇒ 遗留清扫逐条闭合
@@ -69,4 +86,4 @@ C-B5a 收口时把**五条预存红**与**一条空转护栏**如实登记了（
 |---|---|
 | `scripts/update_test_count_anchors.sh` | ⚠️ 由「解析不到 ⇒ 跳过且绿」改为「**解析不到 ⇒ 判红**」⇒ ⇒ **MUST NOT** 再被当证据引用而不核 |
 | `scripts/verify_example_assertion_quality.sh` 的逐用例扫描 | ⚠️ 对 **raw string** 稳健 ⇒ ⇒ 覆盖范围**扩大**（原先漏检的用例**开始被检查**）⇒ ⇒ 可能暴露新违规 ⇒ ⇒ 那是**本批的目的**，MUST NOT 靠缩面消解 |
-| 运行时护栏（`verify_example_test_wiring.sh` / `run_all_ported_tests.sh`） | ⚠️ 「超时」与「失败」MUST 可区分 ⇒ ⇒ 超时不再被当成失败（若采纳 Q3 的口径）|
+| 运行时护栏（`verify_example_test_wiring.sh` / `run_all_ported_tests.sh`） | ⚠️ 「超时」与「失败」MUST 可区分（**报告类目单列**）⇒ ⇒ **但门内仍判红**（退出码非零）⇒ ⇒ 「超时 ≠ 失败」**只改报告口径，不改门的通过性**（= **ADR-085 D1** 的口径 · 措辞同步义务 = ADR-085 **V12**）|
