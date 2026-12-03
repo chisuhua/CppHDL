@@ -164,7 +164,9 @@ spec delta 的 Requirement 正文）写的是「后续写数据 MUST 被丢弃 �
   ⇒ ⇒ 实测分布（**修正 c1/c2 早期的「全部来自 full 线流水线头」**）：
   `rv32i_full_pipeline.h` **34** · `axi4/peripherals/axi_dma_lite_regs.h` **29** ·
   `stages/full_if_stage.h` **13** · `stages/if_stage.h` **2**
-  ⇒ ⇒ **别的 change 的债** ⇒ 本批**不顺手清理**（与 c1 的登记一致：79 → 78 后维持）；
+  ⇒ ⇒ **别的 change 的债** ⇒ 本批**不顺手清理**（与 c1 的登记一致：79 → 78 后维持）
+  ⇒ ⇒ ⚠️ **后续状态（2026-12-03 · C-D2 g3 批）**：这 78 条已按用户裁决**登记**进豁免表
+  （锚点 1354 → 1432 · 根因/失效条件见 `.rddf/checks/port-naming-debt.md`）⇒ ⇒ 该护栏现**全绿**；
 - `.rddf/checks/public-api-surface.md` 的历史行（`DCacheSync` 的 AXI 简化口 → **19 根**）
   ⇒ ⇒ **历史记述，不回溯改写**（本批新增的两行才是「B 通道移除」的登记）；
   ⚠️ 但其**迁移指引**里「MUST 改接 full **5 通道**」会误导下游 ⇒ ⇒ 已在同格加**指针**
