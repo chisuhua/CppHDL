@@ -70,7 +70,8 @@ R4 `(key, layer, build_config)` 唯一；可选 `--build-dir <dir>` 用
 
 ADR-085 V11 的「任何 TIMEOUT 调整 MUST 登记」是**本 ADR 生效后的流程约束**。
 本 change 只登记**本批调整/触及**的条目（现象⑥ 的 9 条 + 2 个 guard example）。
-存量里还有约 50 条显式非 300 的 `TIMEOUT`（verilator/perf/spanish-ported 等），
+存量里还有 **55 条**显式非 300 的 `TIMEOUT`（Release 配置实测 · `ctest --show-only=json-v1`；
+verilator/perf/spinalhdl-ported 等），
 它们在 ADR 之前就存在、且在调用点带理由（例如 `test_rv32i_soc_dual_parity` 的
 600→900→1500 注释、`add_dual_backend_test` 的 180 默认值）⇒ ⇒ **本批不回溯登记**
 （属范围外的历史存量；回溯会给本表灌入一批**没有 CI 实测**的数字，反而降低表的

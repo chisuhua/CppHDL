@@ -1,0 +1,136 @@
+# 交接：四个 change 的推进状态（2026-12-03 · builder 会话 · C-D2 **g4 完成**）
+
+> **本文件 = 上下文压缩产物** ⇒ ⇒ 下一轮**先读本文件** ⇒ ⇒ 再读
+> `.rddf/reviews/decision-recommendations-c-b6-c-b7-c-d3-2026-12-03.md`（裁决记录）
+> 与四个 change 的 `tasks.md`（进度载体）。
+> **工作树状态**：本文件写入时**干净**（HEAD = `c995fcbc`）⇒ ⇒ 本会话 **3** 个提交已落地
+> （**本交接件自身的提交在其后** ⇒ ⇒ 落库后共 **4** 个）。
+>
+> ⚠️ **上一份交接** = `next-session-2026-12-03-c.md`（其 §1 裁决 / §3 事实**仍然有效**）
+> ⇒ ⇒ 本文件是它的**续篇**（g4 已完成，故不重复 g4 的实现细节）。
+
+## 0. 一页速览（本会话做了什么）
+
+| # | 提交 | 内容 | 批次 |
+|---|---|---|---|
+| 1 | `6c41efdf` | **C-D2 g4**：运行时预算口径（超时 ≠ 失败但**门内仍判红** · 预算按构建配置登记 · 9 条 ctest + 2 个 guard example 全部有结论）| C-D2 |
+| 2 | `22aa1b7c` | g4 的补遗：`verify_example_test_wiring.sh` 启动检查接上 **ctest TIMEOUT 交叉核对**（V11）| C-D2 |
+| 3 | `c995fcbc` | g4 的**遗留清扫**：删掉已移除开关的残留 env（`RB_SKIP_REGISTRY_CHECK`）+ 修登记说明里的一处路径笔误 | C-D2 |
+
+⇒ ⇒ **本会话净结果**：C-D2 **g4 完成** ⇒ ⇒ 预存红 ①②③④ 四条已闭（① g3 / ② g2 / ③ g4 / ④ g1）
+⇒ ⇒ **只剩 g5（CI 定位与收口 + 验收 + 归档）**。
+
+## 1. g4 的三个决定（都有据 · 可复核）
+
+| 项 | 决定 | 依据 / 形态 |
+|---|---|---|
+| **11 个超预算条目的处置** | **D2 第 2 步（登记抬预算 · 例外）**，**不是**第 1 步（优化用例）| 9 条 ctest 的耗时由 **Debug `-O0` + 解释器**决定 ⇒ 压回 300 s 需**删 ISA 用例 / 换后端** ⇒ 分别触犯 D3「删覆盖」与「改判据」；2 个 TB 减拍属**产品 TB 行为变更** ⇒ 本 change Out of Scope；ADR-085 §6 明文「**构建配置差异 MUST NOT 被当作判据缺陷**」|
+| **预算的来源** | **CI run `46867171163`** 的 ctest 逐条耗时 + 5 条两配置用例实测的 **Debug/Release 倍率 6.4**（5.10–7.68）⇒ ⇒ Debug 预算按 **Release × ~10** 设 | ⚠️ **不是本机数字**（本机 4 核 · load ≈ 20 ⇒ 计时类证据不可跨机比较）⇒ ⇒ 登记表同时记**机器条件**（ADR-085 D4）|
+| **复核期** | 全部例外行 `review_by=2026-12-24` ⇒ ⇒ 到期未复核 ⇒ `--check` 判红 ⇒ ⇒ 两个护栏启动即 exit 1（D4 **fail-closed**）| 复核动作见 `.rddf/checks/runtime-budget-registry.md` §4 |
+
+⚠️ **V3 / V4 为空集**（本批**没有优化任何用例**）—— 这是**处置选择的结果**，不是遗漏 ⇒ ⇒
+理由已逐条落在 `tasks.md §4.1`。
+
+## 2. 四个 change 的当前状态
+
+| change | roadmap | task | 状态 | 下一步 |
+|---|---|---|---|---|
+| `guard-ci-red-debt-2026-12` | **C-D2** | **g1 + g2 + g3 + g4 已完成** | ✅ `6c41efdf` | **g5**：CI 定位 + 处置 + 验收报告（verifier 出）+ 归档（**见 §4**）|
+| `rv32i-tcm-slave-cache-port-cleanup-2026-12` | C-B8 | **c1 + c2 已完成**（16/20 task）| ✅ `c5f87ac5` | **c3 收口**：零回归复核 + **验收报告（verifier 出）** + 归档 + 回填母 improvement / roadmap 行 |
+| `rv32i-full-interconnect-parity-2026-12` | C-B7 | **p1 已完成**（6/15 task）| ✅ `988c52ce`（上一会话）| **p2 批**（T2.1–T2.5）：产物面判据（非零哨兵 write → `lw` readback 闭环 + DECERR **活性侧** liveness + 两种形态 + `verilator_e2e` 标签）⇒ ⇒ **MUST NOT 新建同型库层用例** |
+| `rv32i-full-l2-dram-2026-12` | C-B6 | **0/20** | ⏸ Q1 已闭（用户采纳 ①′）| **b1 批**（库层地址表 + 窗口表扩段 · **零行为变化**）⇒ ⇒ 前置 **T0.2 / T0.3 须先定**（Q2/Q3 = L2 形态与参数）⇒ ⇒ ⚠️ 中间态必须登记（s2/s3 在表里但仍 tie 0 ⇒ **路由但无响应**，不是 DECERR）|
+| （未建 change）| C-D3 | — | ⏸ 已裁决 = A | 前置 = **ADR-077 D4′ dated 订正**（下一轮 **architect** 回合 · oracle → critic · arch 档）⇒ ⇒ 实现层 MUST 先盘点护栏三桶消费面 |
+
+## 3. 关键事实（**可复核 · 下轮直接用**）
+
+### 3.1 g4 落地的载体（5 个 + 3 处接线）
+
+| 载体 | 作用 |
+|---|---|
+| `.rddf/checks/runtime-budget-registry.tsv` | **脚本可读的单一真相**（`#COLUMNS` 10 列 · 20 行数据）|
+| `.rddf/checks/runtime-budget-registry.md` | 人读说明（字段语义 / 复核纪律 / 范围说明）|
+| `scripts/verify_runtime_budget_registry.sh` | 校验器（`--check` / `--lookup` / `--build-dir` / `--self-test`）|
+| 根 `CMakeLists.txt` 的 `ch_apply_test_budget()` | configure 期读登记表 ⇒ 按 `Release` / `Debug` 覆盖 9 条慢 ctest 的 `TIMEOUT` |
+| `run_all_ported_tests.sh` + `scripts/verify_example_test_wiring.sh` | 两个护栏的**消费面**（超时独立计数 + 实测耗时 + **退出码仍非零**）|
+
+### 3.2 g4 的自证（都能重跑）
+
+| 证据 | 命令 / 形态 | 期望 |
+|---|---|---|
+| 登记表自证 | `bash scripts/verify_runtime_budget_registry.sh --self-test` | 1 基线 + 5 投毒 + 1 lookup 优先级 ⇒ 全 PASS |
+| ctest TIMEOUT 交叉核对 | `bash scripts/verify_runtime_budget_registry.sh --check --build-dir build`（+ `build-debug`）| 均 PASS（登记 == `ctest --show-only=json-v1` 的实际 TIMEOUT）|
+| **超时 ⇒ 仍判红**（V2 反向判据）| `RB_REPO_ROOT=<fixture> RB_REGISTRY=<合法表> bash run_all_ported_tests.sh <fixture>/build` | fixture 里放 `sleep 5` ⇒ **exit 1** + `TIMEOUT (>1s, elapsed 1s)` + 汇总 `TIMEOUT: 1`（`FAIL: 0`）|
+| **变异：超时不计入判红** | 同 fixture，把「超时」从最终判红条件去掉 | **exit 0** ⇒ ⇒ 证明真实现的红色**确实**依赖 TIMEOUT（V2 禁止形态会被这条 fixture 抓出）|
+| 表缺失 ⇒ fail-closed | 同 fixture，`RB_REGISTRY=<不存在的路径>` | **exit 1** + `ERROR: runtime budget registry is missing/invalid/stale` |
+| wiring 的 C3 超时单列 | fixture 的 ctest 条目 `TIMEOUT 1` + 实体 `sleep 5` | `**超时**（>1s, elapsed 1s）` 判违规；同批 `ok_test` 仍 PASS |
+
+### 3.3 g4 跑绿的护栏（改动后已复跑）
+
+`verify_openspec_delta`（R1–R4）· `verify_guard_reachability` · `verify_docs_links` ·
+`verify_agents_size` · `verify_test_counts` · `verify_openspec_purpose` ·
+`verify_roadmap_fragments` · `verify_dual_backend_parity` · `verify_runtime_budget_registry`（两套 build-dir + `--self-test`）
+
+### 3.4 g4 的 spec delta
+
+`openspec/changes/guard-ci-red-debt-2026-12/specs/example-runtime-coverage/spec.md`：
+**ADDED**（补「超时仍使护栏判红」）+ **MODIFIED**（完整重述「被跟踪的 example MUST 纳入自动化运行护栏」，
+把 `记为失败` 改成 `独立类目 + 实测耗时 + 门内仍判红`）⇒ ⇒ `verify_openspec_delta.sh` R1–R4 全绿。
+
+## 4. g5 —— CI 定位与收口（**下一轮的活**）
+
+`tasks.md §5` 的 6 条：**T5.1 已完成**（三条独立原因已定位，见下）⇒ ⇒ T5.2–T5.6 待做。
+
+### 4.1 已定位的三条 CI 失败原因（run `46867171163`）
+
+| # | 原因 | 归属 | 状态 |
+|---|---|---|---|
+| ① | Debug job 的 ctest **9 条 `TIMEOUT 300`**（第 ① 层预算）⇒ 本地同 TIMEOUT 全绿 ⇒ 差异 = **Debug `-O0` + CI runner** | ADR-085 决策面（V10 ①）| **g4 已处置**（按配置抬预算）⇒ ⇒ **待一次 CI run 验证转绿** |
+| ② | Examples Runtime Guard 的 `tb_riscv_soc` **>30 s**（第 ② 层预算）| 同上 | **g4 已处置**（登记 300 s）⇒ ⇒ 同上 |
+| ③ | Release job 的 `verify_address_map_single_truth` **20 项违规**（真实漂移 `.verif` 半迁态 + 台账 2≠3 / 3≠2 · **护栏自检输出混入** `ADR-NOPE.md` / `状态非法：'已收囗'`）| ⚠️ **不属 ADR-085 决策面**（= **V10 ③**）⇒ ⇒ 只作**登记** ⇒ ⇒ 处置归 **AC5** | **未处置**（g5 内做）|
+
+### 4.2 g5 的两个硬阻塞（**必须先解**）
+
+1. **需要一次 CI run** ⇒ ⇒ 需要 **push** ⇒ ⇒ **push MUST 等用户确认**（不得自行推）。
+   ⇒ 在 CI 转绿前，T5.2「每条失败 MUST 被处置或登记」**无法结案**（① ② 只是「已登记 + 已抬预算」，
+   **不是「已验证转绿」**）。
+2. **验收报告 MUST 由 verifier 角色出**（`.rddf/reviews/<change>-verify.md`）⇒ ⇒
+   builder **不得**自签 ⇒ ⇒ 走角色切换或派发 verifier 后端。
+
+### 4.3 g5 的推荐执行顺序
+
+1. T5.2 逐条处置/登记（③ 的 20 项违规归 AC5 ⇒ 单独列处置结论）
+2. T5.3 本批每个护栏跑 `--self-test` ⇒ 绿
+3. T5.4 登记面 / 锚点 / 期望源同批重算 ⇒ 全绿
+4. **push（用户确认）⇒ 等 CI run ⇒ 核 ① ② 转绿**
+5. T5.5 验收报告（verifier 出）
+6. T5.6 归档 + 回填母 improvement + roadmap 行
+
+## 5. 遗留 / 已知漂移（**记录 · 本批不修**）
+
+| # | 项 | 说明 | 归属 |
+|---|---|---|---|
+| ① | **`verify_product_lines.sh` 红**（预存红 ⑥）| `.rddf/checks/product-lines.md` 的 `DUAL_BACKEND_PARITY_PAIRS` = **338**，而根 `AGENTS.md` 已是 **339** ⇒ `gen_product_lines.py --check` 报陈旧 ⇒ 根因 = `009014b6`（C-B8 **c1**）改了 AGENTS 锚点但**未重生成** product-lines.md | **范围外**（C-B8 c1 的登记面同步债）⇒ ⇒ **只登记不修**；g5 或独立小批跑 `python3 scripts/gen_product_lines.py` 重生成（机械一行）|
+| ② | **C-B7 的 roadmap 行陈旧** | 行 34 / 354 仍写「**未开工**」，而 **p1 批已完成**（`988c52ce` · T0.x + T1.x 共 6 条 task 已勾）⇒ ⇒ 该 commit **未同步 roadmap** | C-B7 自己的 **T3.4**（「回填母 improvement + roadmap 行」）会一并修 ⇒ ⇒ **本批不碰**（范围外历史遗留）|
+| ③ | 存量非 300 的 ctest `TIMEOUT` **55 条**（Release 配置实测 · `ctest --show-only=json-v1`）| `spinalhdl_*`（30 s）· `perf_build_us`（30 s）· verilator 双后端（180/210/…）等 ⇒ ⇒ 在 ADR-085 之前就存在、且**调用点带理由** ⇒ ⇒ **不回溯登记**（会给表灌入没有 CI 实测的数字）⇒ ⇒ 后续若调整这些值 ⇒ MUST 按 schema 登记 | 已写进 `.rddf/checks/runtime-budget-registry.md` §5 |
+| ④ | 本机计时不可用 | 4 核 · load 常在 8–24（另一项目在编译）⇒ ⇒ **任何计时类证据 MUST 取 CI 数据** | 见 §1 第 2 行 |
+
+## 6. 纪律提醒（下轮直接照做）
+
+- **`git add` 逐条显式路径**（MUST NOT `git add -A`）—— 本仓多人 / 多会话并行。
+- **`git commit` 单独成段**：`git commit -F <msgfile>`，**`shell` 工具不要传 `workdir`**
+  （传了会被拼成 `cd ... &&` ⇒ commit-gate 以「必须单独成段」拒绝）。
+- **期望值 MUST 手推**（禁抄仿真输出）；**「两后端一致」不是正确性证据**（同构缺陷会一致地错）。
+- **改了 `include/**` / `src/**` ⇒ 跑 ctest 前 MUST 全量重建**（`cmake --build build -j$(nproc)`）
+  ⇒ ⇒ 只重建被点名的 target 时其余跑的是**旧二进制** ⇒ 假绿。
+- **计时类证据不可跨机比较** ⇒ ⇒ 登记 MUST 带机器条件（ADR-085 D4）。
+- **范围外的历史遗留只记录、不趁机清理**（本文件 §5 就是本批的登记面）。
+
+## 7. 后续候选批次（按「可独立推进 / 依赖」排序）
+
+| 序 | 批次 | 依赖 | 备注 |
+|---|---|---|---|
+| 1 | **C-D2 g5** | push（用户确认）+ CI run + verifier | §4 的完整配方在上 |
+| 2 | **C-B8 c3** | verifier（验收报告）| c1 + c2 已就位 ⇒ ⇒ 只差零回归复核 + 验收 + 归档 |
+| 3 | **C-B7 p2** | 无 | 判据设计已定（Q2/Q3 = 两者都要 / 加标签）⇒ ⇒ 可直接开工 |
+| 4 | **C-B6 b1** | **T0.2 / T0.3 定案**（L2 形态与参数）| 需用户或 architect 给 Q2/Q3 |
+| 5 | **C-D3** | **ADR-077 D4′ dated 订正**（architect 回合）| 前置是架构面 ⇒ ⇒ builder 不该自己动 ADR 决策 |
