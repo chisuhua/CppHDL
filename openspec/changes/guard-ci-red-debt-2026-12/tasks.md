@@ -104,12 +104,42 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
 
 ## 3. g3 —— ① 命名债
 
-- [ ] T3.1 按 Q2 结论处理 **未登记端口**（⚠️ **实测 = 78 条**，不是立项写的 5 条 ⇒ ⇒ **scope 变了**：
+- [x] T3.1 按 Q2 结论处理 **未登记端口** ⇒ ⇒ ⚠️ **实测 = 78 条**（不是立项写的 5 条 ⇒ ⇒ **scope 变了**：
       `rv32i_full_pipeline.h` **34** · `axi4/peripherals/axi_dma_lite_regs.h` **29** ·
-      `stages/full_if_stage.h` **13** · `stages/if_stage.h` **2**）⇒ ⇒ 需先确认「登记 / 具名」的取舍
-      （Q2 推荐「登记」是在 **5 条**前提下写的 ⇒ ⇒ 78 条时须重新确认）
-- [ ] T3.2 `verify_port_naming.sh` MUST 绿
-- [ ] T3.3 ⚠️ **测试文件注释里不得提及带 `rst_n` 的组件类名**（`verify_rst_n_wiring` 按**文本提及**判定）
+      `stages/full_if_stage.h` **13** · `stages/if_stage.h` **2**）
+      ⇒ ⇒ **用户裁决（2026-12-03）= 登记**（不是具名）⇒ ⇒ 已做，见 §3.1
+- [x] T3.2 `verify_port_naming.sh` MUST 绿 ⇒ ⇒ **R1 + R2 全绿**（1432 == 1432 · 双向一致）
+- [x] T3.3 ⚠️ **测试文件注释里不得提及带 `rst_n` 的组件类名**（`verify_rst_n_wiring` 按**文本提及**判定）
+      ⇒ ⇒ 本批**未新增**任何提及（`verify_rst_n_wiring` 绿）
+
+### 3.1 g3 批进度记录（2026-12-03 · builder）
+
+**裁决**：**登记**（用户 2026-12-03）。⚠️ 立项/design §3 Q2 的推荐是在「**5 条**」前提下写的
+⇒ ⇒ 实测是 **78 条、跨 4 个文件、含另一条产品线的较新文件**（`axi_dma_lite_regs.h` **29** 条）
+⇒ ⇒ **重新确认后**才执行（不按 5 条的旧前提静默处理 15 倍的量）。
+
+**做了什么**
+
+| 载体 | 变化 |
+|---|---|
+| `.rddf/checks/port-naming-exempt.tsv` | 用 `port_naming.py --write-registry` **整表重生成**（机器面唯一写入口）⇒ ⇒ **+78 行 · 0 行改动/删除**（diff 已核） |
+| `scripts/verify_port_naming.sh` | `EXPECTED_EXEMPT_PORTS` **1354 → 1432**（并补齐 c2 的 1358 → 1354 与本次两段来历） |
+| `.rddf/checks/port-naming-debt.md` | **新建** = 人读的债登记：判据 / 78 条的分布与根因 / **失效条件** / 退出条件与归属 / 复核命令 |
+
+**失效条件（为什么「登记」不是把债藏起来）**：棘轮身份 = **逐端口的声明文本**
+⇒ ⇒ 端口被删 / 改名 / 改类型 / **被具名** ⇒ ⇒ 该行 stale ⇒ **反向判红**
+⇒ ⇒ 债只许减不许增；**新增**未具名端口仍立刻红。
+⇒ ⇒ **自证**：`--self-test` 的 M3（豁免文件新增未命名端口 ⇒ 正向红）+ M4（登记表少一行 ⇒ 反向红）
+在本批之后**仍然各自必红**（还原复绿）⇒ ⇒ 棘轮的判别力**未被 78 行稀释**。
+
+**验证**
+
+| 判据 | 命令 | 结果 |
+|---|---|---|
+| 护栏本体（预存红 ① 的收口） | `scripts/verify_port_naming.sh` | **PASS**（R1 2174 端口 / 1432 不合规 / 1432 登记 · 逐端口双向一致；R2 锚点 1432） |
+| 棘轮判别力 | `scripts/verify_port_naming.sh --self-test` | **PASS**（M1 正向对照 · M2 P1 · M3 正向 · M4 反向 · 还原复绿） |
+| rst_n 未新增提及 | `scripts/verify_rst_n_wiring.sh` | PASS |
+
 
 ## 4. g4 —— ③ 运行时预算口径（= **ADR-085 D1–D4**）
 
@@ -149,7 +179,7 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
 
 | # | 护栏 | 现象 | 收口批次 |
 |---|---|---|---|
-| ① | `verify_port_naming.sh` | 5 条未登记端口 | g3 |
+| ① | `verify_port_naming.sh` | ~~5 条未登记端口~~ ⇒ ⇒ **实测 78 条** ⇒ ⇒ ~~**g3**~~ ⇒ ⇒ **g3 批已收口**（用户裁决 = 登记；债的根因 / 失效条件 / 退出条件 = `.rddf/checks/port-naming-debt.md`；`--self-test` M1–M4 仍各自必红）| g3 ✅ |
 | ② | `verify_example_assertion_quality.sh` | 逐用例 14 ≠ 15 ⇒ ~~**g2**~~ ⇒ ⇒ **g2 批已修**（真因 = C++14 **数字分隔符**被误当字符字面量 ⇒ brace 失衡；raw string 同批加固）⇒ ⇒ 现 **15 == 15** · 全绿 | g2 ✅ |
 | ③ | `verify_example_test_wiring.sh` / `run_all_ported_tests.sh` | 退出码 124 | g4 |
 | ④ | `update_test_count_anchors.sh --check` | ~~**空转**（假绿）~~ ⇒ ⇒ **g1 批已修**（分组形态真比较 + 三条 fail-closed + `--self-test` 三份投毒）⇒ ⇒ ⚠️ **它不在 CI**（是**工具**不是**门**）⇒ ⇒ CI 侧的锚点守门仍由 `verify_test_counts.sh` 承担（已在 CI）⇒ ⇒ 「加进 CI」归 **g5 批** | g1 ✅ |
