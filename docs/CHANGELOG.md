@@ -1,3 +1,27 @@
+## 2026-12-03 — **C-D2 g1**：锚点更新工具改 fail-closed（分组形态真比较 · 解析不到即判红）
+
+change `guard-ci-red-debt-2026-12` 的 **g1 批**（AC1 · 预存红 ④）。
+
+- **缺陷**：`scripts/update_test_count_anchors.sh` 的锚点解析只认**标量**形态
+  （`grep -oE "^[-*] ${key}: [0-9]+"`）⇒ ⇒ 而锚点自 ADR-078 S4c-0 起是**分组**形态
+  （`- CTEST_TOTAL: lib=289, riscv-mini=2, riscv-full=6`）⇒ ⇒ **五个锚点全报**
+  「AGENTS.md 里没有该锚点 ⇒ 跳过」⇒ ⇒ `drift` 恒 0 ⇒ ⇒ **以绿退出** ⇒ ⇒ **假绿**
+  ⇒ ⇒ 而它被多份验收报告当**证据**引用 ⇒ ⇒ 「证据」本身不可信。
+- **修法**（**不另立第二套口径**）：可比较的量 = **各组之和**
+  ⇒ ⇒ 与 `verify_test_counts.sh`（锚点「和」== 实测总数）与
+  `verify_example_test_wiring.sh`（C2）**同一口径** ⇒ ⇒ 旧形态（标量）**仍兼容**。
+  ⚠️ 三条 **fail-closed** 路径：① 锚点行**不存在** ② 分组串**非法** ③ **取不到实际值**
+  ⇒ ⇒ `--check` 的退出码 = **2**（「判不了」≠「绿」）。
+- **自证**（新增 `--self-test` · 三份投毒各自必红 + 基线绿）：① **分组**锚点的 `lib` 组 +1
+  ② 锚点行**整行删掉** ③ 分组串**非法**（`lib=abc`）。
+- **apply 模式**：分组锚点**保持分组结构**逐组重写（**不是**把总数塞进第一组 ⇒ 那会破坏
+  `verify_test_counts.sh` 的逐组判据）⇒ ⇒ `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` 的逐组值由
+  `scripts/lib/product_lines.py --counts` 派生（= 与 `verify_test_counts.sh` 同源 ⇒ ⇒ 漂移会
+  **护栏红**而非静默分叉）；其余三个锚点的逐组归属**不可从工具推导** ⇒ ⇒ 差额落第一桶
+  （= 仓内既有约定：`DUAL_BACKEND_PARITY_*` 的第一桶是历史遗留桶）。
+- ⚠️ **该脚本不在 CI**（是**工具**不是**门**）⇒ ⇒ 它的 fail-closed 只在被调用时生效
+  ⇒ ⇒ CI 侧的锚点守门由 `verify_test_counts.sh` 承担（已在 CI）⇒ ⇒ 「加进 CI」归 **g5 批**。
+
 ## 2026-12-03 — **C-B8 c1**：修 `TcmAxiSlave` 的 AR/W 并发窗口（写入被静默丢弃）
 
 change `rv32i-tcm-slave-cache-port-cleanup-2026-12` 的 **c1 批**（AC1 / AC2 · R1）。

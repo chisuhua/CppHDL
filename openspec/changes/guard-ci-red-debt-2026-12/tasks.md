@@ -12,10 +12,39 @@
 
 ## 1. g1 —— ④ 锚点护栏 fail-closed
 
-- [ ] T1.1 `scripts/update_test_count_anchors.sh` 支持**分组形态**锚点（`lib=…, riscv-…=…`）
-- [ ] T1.2 解析不到锚点 ⇒ ⇒ MUST **判红**（MUST NOT 「跳过」而绿）
-- [ ] T1.3 **投毒自证**：改一个锚点 ⇒ ⇒ 必红 ⇒ ⇒ 还原 ⇒ 复绿（自证形态 MUST 可重复）
-- [ ] T1.4 既有用法兼容（`--check` / `--dry-run` / `apply`）
+- [x] T1.1 `scripts/update_test_count_anchors.sh` 支持**分组形态**锚点（`lib=…, riscv-…=…`）
+      ⇒ ⇒ **可比较的量 = 各组之和**（与 `verify_test_counts.sh` 的锚点「和」判据 +
+      `verify_example_test_wiring.sh` 的 C2 **同一口径** ⇒ ⇒ 不另立第二套实现）
+      ⇒ ⇒ 旧形态（标量 `- <KEY>: <N>`）**仍兼容**（= 分组的退化情形）
+- [x] T1.2 解析不到锚点 ⇒ ⇒ MUST **判红**（MUST NOT 「跳过」而绿）
+      ⇒ ⇒ 三条 fail-closed 路径：① 锚点行**不存在** ② 锚点行存在但**分组串非法**
+      ③ **取不到实际值**（工具挂了 ⇒ ⇒ 无法判定 ⇒ ⇒ 判红）⇒ ⇒ `--check` 的退出码 = **2**
+- [x] T1.3 **投毒自证**：改一个锚点 ⇒ ⇒ 必红 ⇒ ⇒ 还原 ⇒ 复绿（自证形态 MUST 可重复）
+      ⇒ ⇒ 新增 `--self-test`（三份投毒：① **分组**锚点 `lib` 组 +1 ② 锚点行**整行删掉**
+      ③ 分组串**非法**（`lib=abc`）⇒ ⇒ 各自必红 + 基线绿）⇒ ⇒ **自证形态可重复**（每次运行重跑）
+- [x] T1.4 既有用法兼容（`--check` / `--dry-run` / `apply`）⇒ ⇒ 三种模式保留 + 新增 `--agents <path>`
+      （自证用）⇒ ⇒ ⚠️ **apply 模式对分组锚点 MUST 保持分组结构** ⇒ ⇒ 逐组重写（**不是**把总数
+      塞进第一组 ⇒ 那会破坏 `verify_test_counts.sh` 的逐组判据）⇒ ⇒ `CTEST_TOTAL` /
+      `VERILATOR_E2E_TOTAL` 的逐组值由 `scripts/lib/product_lines.py --counts` 派生
+      （= `verify_test_counts.sh` 同源 ⇒ ⇒ 漂移会**护栏红**而非静默分叉）
+      ⇒ ⇒ 其余三个锚点的**逐组归属不可从工具推导** ⇒ ⇒ 差额落第一桶（= 仓内既有约定：
+      `DUAL_BACKEND_PARITY_*` 的第一桶是历史遗留桶 · lib 级测试也计在那一桶）
+
+### 1.1 g1 批进度记录（2026-12-03 · builder）
+
+**旧实现的空转机理（实测复现）**：锚点行是 `- CTEST_TOTAL: lib=289, riscv-mini=2, riscv-full=6`
+⇒ ⇒ 旧实现的 `grep -oE "^[-*] ${key}: [0-9]+"` **匹配不到**（分组形态不是标量）
+⇒ ⇒ `documented` 为空 ⇒ ⇒ 五个锚点全走「AGENTS.md 里没有该锚点 ⇒ 跳过」分支
+⇒ ⇒ `drift` 恒 0 ⇒ ⇒ **以绿退出** ⇒ ⇒ **假绿** ⇒ ⇒ 而它被多份验收报告当**证据**引用。
+
+**本版的处置**：① 分组形态**真比较**（各组之和 vs 实测总数）⇒ ⇒ 漂移能被发现；
+② 解析不到 / 取不到 ⇒ ⇒ **判红**（exit 2）⇒ ⇒ 「判不了」≠「绿」；
+③ `--self-test` 三份投毒各自必红 + 基线绿。
+
+⚠️ **实测纠正立项时的描述**：立项（`proposal.md` 的 Why 表 ④）写「五锚点全报**没有该锚点 ⇒ 跳过**」
+⇒ ⇒ **逐字属实**（实测复现）⇒ ⇒ 但**「空转」的另一半**是「取不到实际值 ⇒ 跳过」
+⇒ ⇒ 本版把它也改成 fail-closed（**同一类假绿** ⇒ ⇒ 一并收）。
+
 
 ## 2. g2 —— ② 分析器对 raw string 稳健
 
@@ -71,5 +100,5 @@
 | ① | `verify_port_naming.sh` | 5 条未登记端口 | g3 |
 | ② | `verify_example_assertion_quality.sh` | 逐用例 14 ≠ 15 | g2 |
 | ③ | `verify_example_test_wiring.sh` / `run_all_ported_tests.sh` | 退出码 124 | g4 |
-| ④ | `update_test_count_anchors.sh --check` | **空转**（假绿）| g1 |
+| ④ | `update_test_count_anchors.sh --check` | ~~**空转**（假绿）~~ ⇒ ⇒ **g1 批已修**（分组形态真比较 + 三条 fail-closed + `--self-test` 三份投毒）⇒ ⇒ ⚠️ **它不在 CI**（是**工具**不是**门**）⇒ ⇒ CI 侧的锚点守门仍由 `verify_test_counts.sh` 承担（已在 CI）⇒ ⇒ 「加进 CI」归 **g5 批** | g1 ✅ |
 | ⑤ | CI `main` | 最近 5 次 run 全 failure | g5 |
