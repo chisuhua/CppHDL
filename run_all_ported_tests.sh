@@ -5,6 +5,7 @@
 #
 # 用法: ./run_all_ported_tests.sh [build_dir]
 #   build_dir: 构建目录，默认为 build
+#   --self-test: 判别力自证（构造 fixture ⇒ 断言本护栏的超时/失败/登记语义）
 #
 # 返回值: 0=全部通过, 非0=有失败
 #
@@ -59,6 +60,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="${RB_REPO_ROOT:-$SCRIPT_DIR}"
 cd "$REPO_ROOT"
 
+SELF_TEST=0
+if [ "${1:-}" = "--self-test" ]; then
+    SELF_TEST=1
+    shift
+fi
+
 BUILD_DIR="${1:-${BUILD_DIR:-build}}"
 EXAMPLES_DIR="$REPO_ROOT/examples"
 LOG_DIR=""
@@ -84,6 +91,138 @@ RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[0;33m'
 NC='\033[0m'
+
+# ---------------------------------------------------------------------------
+# --self-test：判别力自证（ADR-085 D1 / D4 · V2）
+#
+# 五条断言（每条都由一个 fixture 触发 ⇒ 期望的退出码 / 报告形态）：
+#   ① 必超时的 example ⇒ **门内仍判红**（退出码 ≠ 0）+ 报告类目是 `TIMEOUT`
+#      （**不是** `FAIL`）+ MUST 报出实测耗时；
+#   ② 正常 example ⇒ 绿（退出码 0）；
+#   ③ 非超时的失败 ⇒ 计入 `FAIL`（与 `TIMEOUT` 分开计数）；
+#   ④ 登记表缺失 ⇒ **启动即红**（D4 fail-closed）；
+#   ⑤ 登记表的例外行过了复核期 ⇒ **启动即红**（D4 fail-closed）。
+#
+# ⚠️ ① 是 ADR-085 D1 的**禁止形态**的反向判据：若有人把「超时」从最终判红
+#    条件里去掉（变成「超时不计数 ⇒ exit 0」）⇒ ① 期望的退出码从 1 变 0
+#    ⇒ ⇒ **本自证转红** ⇒ ⇒ D1 的红线从此有机械护栏（不靠人读代码）。
+# ⚠️ fixture MUST 提供一张**合法**的登记表（`RB_REGISTRY`）⇒ ⇒ 它同样被校验
+#    ⇒ ⇒ 没有「跳过校验」的开关（那正是 D5 禁止的形态）。
+# ---------------------------------------------------------------------------
+self_test() {
+    local fails=0
+    # ⚠️ trap 的目标 MUST 是**全局**变量：`local` 变量在函数返回后即出作用域
+    #    ⇒ 脚本退出时 EXIT trap 会撞上 `set -u` 的 unbound variable。
+    SELF_TEST_TMP="$(mktemp -d)"
+    trap 'rm -rf "$SELF_TEST_TMP"' EXIT INT TERM
+    local tmp="$SELF_TEST_TMP"
+
+    local HDR='#COLUMNS: key layer build_config measured_s basis budget_s action review_by machine note'
+
+    # 建一个 fixture 仓根：1 个被跟踪的 example + 一张登记表。
+    # $1=fixture 目录  $2=example 名  $3=example 脚本正文  $4=登记表数据行（可空）
+    mk_fixture() {
+        local dir="$1" name="$2" body="$3" row="$4"
+        mkdir -p "$dir/examples" "$dir/build/examples"
+        printf 'set(CH_TRACKED_EXAMPLE_TARGETS\n    %s\n)\n' "$name" > "$dir/examples/CMakeLists.txt"
+        printf '%s\n' "$body" > "$dir/build/examples/$name"
+        chmod +x "$dir/build/examples/$name"
+        {
+            printf '%s\n' "$HDR"
+            [ -n "$row" ] && printf '%s\n' "$row"
+        } > "$dir/registry.tsv"
+    }
+
+    expect() {
+        local label="$1" want_rc="$2" want_grep="$3" out="$4" rc="$5" ok=1
+        [ "$rc" = "$want_rc" ] || ok=0
+        if [ -n "$want_grep" ]; then
+            grep -aqE "$want_grep" "$out" || ok=0
+        fi
+        if [ "$ok" -eq 1 ]; then
+            printf "  ${GREEN}PASS${NC}  %s（exit %s）\n" "$label" "$rc"
+        else
+            printf "  ${RED}FAIL${NC}  %s（exit %s，期望 exit %s / grep '%s'）\n" \
+                "$label" "$rc" "$want_rc" "$want_grep"
+            fails=$((fails + 1))
+        fi
+    }
+
+    echo "=== run_all_ported_tests --self-test（ADR-085 D1/D4 判别力）==="
+
+    # ① 必超时 ⇒ 判红 + TIMEOUT 类目 + 报 elapsed
+    local d1="$tmp/case1"
+    mk_fixture "$d1" selftest_slow '#!/bin/sh
+sleep 5' "selftest_slow	guard-example	any	0.5	measured	1	baseline	-	self-test	fixture"
+    local out1="$tmp/out1"
+    set +e
+    RB_REPO_ROOT="$d1" RB_REGISTRY="$d1/registry.tsv" \
+        bash "$SCRIPT_DIR/run_all_ported_tests.sh" "$d1/build" > "$out1" 2>&1
+    local rc1=$?
+    set -e
+    expect "timeout ⇒ 门内仍判红" 1 "TIMEOUT \(>1s, elapsed [0-9]+s\)" "$out1" "$rc1"
+    expect "timeout ⇒ 独立类目（TIMEOUT: 1 / FAIL: 0）" 1 "TIMEOUT:[[:space:]]+1" "$out1" "$rc1"
+    grep -aqE "FAIL:[[:space:]]+0" "$out1" || {
+        printf "  ${RED}FAIL${NC}  timeout MUST NOT 被计入 FAIL（类目单列）\n"; fails=$((fails + 1)); }
+
+    # ② 正常 ⇒ 绿
+    local d2="$tmp/case2"
+    mk_fixture "$d2" selftest_ok '#!/bin/sh
+exit 0' "selftest_ok	guard-example	any	0.5	measured	10	baseline	-	self-test	fixture"
+    local out2="$tmp/out2"
+    set +e
+    RB_REPO_ROOT="$d2" RB_REGISTRY="$d2/registry.tsv" \
+        bash "$SCRIPT_DIR/run_all_ported_tests.sh" "$d2/build" > "$out2" 2>&1
+    local rc2=$?
+    set -e
+    expect "正常 example ⇒ 绿" 0 "PASS:[[:space:]]+1" "$out2" "$rc2"
+
+    # ③ 非超时的失败 ⇒ 计入 FAIL（与 TIMEOUT 分开）
+    local d3="$tmp/case3"
+    mk_fixture "$d3" selftest_fail '#!/bin/sh
+exit 3' "selftest_fail	guard-example	any	0.5	measured	10	baseline	-	self-test	fixture"
+    local out3="$tmp/out3"
+    set +e
+    RB_REPO_ROOT="$d3" RB_REGISTRY="$d3/registry.tsv" \
+        bash "$SCRIPT_DIR/run_all_ported_tests.sh" "$d3/build" > "$out3" 2>&1
+    local rc3=$?
+    set -e
+    expect "非超时失败 ⇒ 判红且计入 FAIL" 1 "FAIL:[[:space:]]+1" "$out3" "$rc3"
+
+    # ④ 登记表缺失 ⇒ 启动即红（D4 fail-closed）
+    local out4="$tmp/out4"
+    set +e
+    RB_REPO_ROOT="$d2" RB_REGISTRY="$tmp/does-not-exist.tsv" \
+        bash "$SCRIPT_DIR/run_all_ported_tests.sh" "$d2/build" > "$out4" 2>&1
+    local rc4=$?
+    set -e
+    expect "登记表缺失 ⇒ 启动即红" 1 "runtime budget registry is missing/invalid/stale" "$out4" "$rc4"
+
+    # ⑤ 例外行过了复核期 ⇒ 启动即红（D4 fail-closed）
+    local d5="$tmp/case5"
+    mk_fixture "$d5" selftest_stale '#!/bin/sh
+exit 0' "selftest_stale	guard-example	any	0.5	measured	10	raise-with-registration	2000-01-01	self-test	fixture"
+    local out5="$tmp/out5"
+    set +e
+    RB_REPO_ROOT="$d5" RB_REGISTRY="$d5/registry.tsv" \
+        bash "$SCRIPT_DIR/run_all_ported_tests.sh" "$d5/build" > "$out5" 2>&1
+    local rc5=$?
+    set -e
+    expect "例外过复核期 ⇒ 启动即红" 1 "runtime budget registry is missing/invalid/stale" "$out5" "$rc5"
+
+    echo ""
+    if [ "$fails" -eq 0 ]; then
+        printf "${GREEN}✅ run_all_ported_tests --self-test: PASS（5 条断言全绿）${NC}\n"
+        return 0
+    fi
+    printf "${RED}❌ run_all_ported_tests --self-test: %s 条断言未通过${NC}\n" "$fails" >&2
+    return 1
+}
+
+if [ "$SELF_TEST" -eq 1 ]; then
+    self_test
+    exit $?
+fi
 
 if [ ! -d "$BUILD_DIR" ]; then
     echo "ERROR: Build directory '$BUILD_DIR' not found"

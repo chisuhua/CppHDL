@@ -1397,6 +1397,35 @@ jobs:
       shell: bash
       run: scripts/verify_example_test_wiring.sh
 
+    - name: Verify example test wiring (self-test)
+      # Negative control for the wiring guardrail's runtime verdict (C3).
+      # The fixture is a MINIMAL repo root (its own CMakeLists.txt / AGENTS.md /
+      # examples/ tree) => the guard runs against it end-to-end:
+      #   1) all-fast             => green
+      #   2) one entry times out  => red + the report form is "timeout (>Ns, elapsed Ns)"
+      #      (NOT the generic "exit code != 0" wording) => timeout vs failure is
+      #      DISTINGUISHABLE in the report (ADR-085 D1)
+      #   3) registry missing     => red at startup (ADR-085 D4 fail-closed)
+      # WHY a separate step: without it, "the timeout verdict is wired up" is only
+      # a claim in a comment -- the mutations are what make it mechanical.
+      shell: bash
+      run: scripts/verify_example_test_wiring.sh --self-test
+
+    - name: Verify runtime budget registry
+      # The runtime-budget registry (.rddf/checks/runtime-budget-registry.tsv)
+      # is the single source of truth for the runtime budgets; both runtime
+      # guards consume it and fail closed on a broken table (ADR-085 D4/D5).
+      # Pure static check (schema + review period) => runs on every PR.
+      shell: bash
+      run: scripts/verify_runtime_budget_registry.sh --check
+
+    - name: Verify runtime budget registry (self-test)
+      # Negative control: 5 poisoned registries MUST each turn the checker red
+      # (budget <= measured / review period expired / illegal action / wrong
+      # field count / duplicate key) => the checker is not a constant-green.
+      shell: bash
+      run: scripts/verify_runtime_budget_registry.sh --self-test
+
     - name: Verify example assertion quality
       # Assertion-quality guardrail (split out of verify_example_test_wiring.sh
       # on 2026-10-24): the wiring guardrail owns *attribution* (is the test
@@ -1833,6 +1862,15 @@ jobs:
     - name: Build examples
       shell: bash
       run: cmake --build build --target all-examples -j$(nproc 2>/dev/null || echo 4)
+
+    - name: Run examples runtime guard (self-test)
+      # Negative control for the runtime guard's verdict semantics (ADR-085 D1):
+      # a fixture repo root with one always-timing-out example MUST turn the
+      # guard red AND report the timeout as its OWN class (TIMEOUT: 1, FAIL: 0)
+      # with the measured elapsed time => "timeout != failure" is a mechanical
+      # property, and "timeout still fails the gate" is too.
+      shell: bash
+      run: bash run_all_ported_tests.sh --self-test
 
     - name: Run examples runtime guard
       shell: bash
@@ -2409,6 +2447,15 @@ jobs:
       # Portable bash + grep + awk + find (runs on every OS in the matrix).
       shell: bash
       run: scripts/verify_example_test_wiring.sh
+
+    - name: Verify example test wiring (self-test)
+      # Negative control for the wiring guardrail's runtime verdict (C3):
+      # a MINIMAL repo-root fixture is driven through three shapes (all-fast =>
+      # green / one entry times out => red with the "timeout (>Ns, elapsed Ns)"
+      # report form / registry missing => red at startup).
+      # => the timeout verdict is mechanical, not a comment.
+      shell: bash
+      run: scripts/verify_example_test_wiring.sh --self-test
 
     - name: Verify example assertion quality
       # Assertion-quality guardrail (split out of verify_example_test_wiring.sh

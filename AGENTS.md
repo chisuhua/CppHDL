@@ -400,7 +400,7 @@ A Phase is **NOT** complete until ALL three pass:
 | 头 / API 面 | `verify_header_odr` · `verify_header_self_contained` · `verify_example_only_headers` · `verify_downstream_consumer` · `verify_public_api_visibility` |
 | RV32I / 存储时序 | `verify_no_duplicate_rv32i_headers` · `verify_dtcm_read_timing` · `verify_rv32i_fw_dump` · `verify_rv32i_fw_init_rtl` |
 | 层次化 / RTL 产物 | `verify_hierarchical_rtl` · `verify_hierarchical_p8` · `verify_hier_corpus_coverage` · `verify_hierarchical_tree_extract` · `verify_flat_rtl_emit` · `verify_examples_rtl_sim` · `verify_examples_rtl_sim_coverage` · `verify_rv32i_official_rtl` |
-| examples 测试 | `verify_example_test_wiring` · `verify_example_assertion_quality` · `verify_assertion_quality_fixtures` · `verify_dual_backend_parity` · `verify_test_counts` · `verify_perf_baseline_anchors` |
+| examples 测试 | `verify_example_test_wiring` · `verify_example_assertion_quality` · `verify_assertion_quality_fixtures` · `verify_dual_backend_parity` · `verify_test_counts` · `verify_perf_baseline_anchors` · `verify_runtime_budget_registry` |
 | JIT / verilator | `verify_jit_golden_coverage` · `verify_verilator_pch` |
 | 弃用治理 | `verify_deprecation_callsites` · `verify_deprecation_calendar_gate` |
 | 簿记 / 治理 | `verify_agents_size` · `verify_arch_ledger_residuals` · `verify_ledger_evidence` · `verify_roadmap_fragments` · `verify_docs_links` · `verify_guard_reachability` · `verify_openspec_delta` · `verify_openspec_purpose` |

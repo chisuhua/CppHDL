@@ -50,7 +50,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
   [0;32m✅ R0 派生器 + CI 配置 + 登记表 齐备[0m
 | 脚本 | 调用入口 | 排除类型 | 最近一次 executed+绿 |
 |---|---|---|---|
-| `run_all_ported_tests.sh` | `examples-runtime:Run examples runtime guard` | `none` | — |
+| `run_all_ported_tests.sh` | `examples-runtime:Run examples runtime guard (self-test)`, `examples-runtime:Run examples runtime guard` | `none` | — |
 | `scripts/run_all_samples.sh` | `samples-regression:Run samples regression guard` | `none` | — |
 | `scripts/verify_address_map_single_truth.sh` | `build-and-test:Verify address map single truth (registry guard)`, `build-and-test:Verify address map single truth (self-test)` | `none` | — |
 | `scripts/verify_agents_size.sh` | `build-and-test:Verify root AGENTS.md size cap`, `build-and-test:Verify root AGENTS.md size cap guard self-test`, `pr-verilator-fast:Verify root AGENTS.md size cap`, `pr-verilator-fast:Verify root AGENTS.md size cap guard self-test` | `none` | — |
@@ -69,7 +69,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_dual_backend_parity.sh` | `build-and-test:Verify dual-backend parity coverage count`, `build-and-test:Verify dual-backend parity guard self-test`, `pr-verilator-fast:Verify dual-backend parity coverage count`, `pr-verilator-fast:Verify dual-backend parity guard self-test` | `none` | — |
 | `scripts/verify_example_assertion_quality.sh` | `build-and-test:Verify example assertion quality`, `pr-verilator-fast:Verify example assertion quality` | `none` | — |
 | `scripts/verify_example_only_headers.sh` | `build-and-test:Verify example-only headers stay out of include/`, `build-and-test:Verify example-only headers guard self-test` | `none` | — |
-| `scripts/verify_example_test_wiring.sh` | `build-and-test:Verify example test wiring`, `pr-verilator-fast:Verify example test wiring` | `none` | — |
+| `scripts/verify_example_test_wiring.sh` | `build-and-test:Verify example test wiring`, `build-and-test:Verify example test wiring (self-test)`, `pr-verilator-fast:Verify example test wiring`, `pr-verilator-fast:Verify example test wiring (self-test)` | `none` | — |
 | `scripts/verify_examples_rtl_sim.sh` | `pr-verilator-fast:Verify examples RTL simulation (independent Verilog TB)`, `pr-verilator-fast:Verify examples RTL simulation (independent Verilog TB) self-test` | `gate-event-only` | — |
 | `scripts/verify_examples_rtl_sim_coverage.sh` | `build-and-test:Verify examples RTL sim coverage registration`, `build-and-test:Verify examples RTL sim coverage registration (self-test)` | `none` | — |
 | `scripts/verify_flat_rtl_emit.sh` | `build-and-test:Verify flat RTL emit products`, `build-and-test:Verify flat RTL emit products (self-test)`, `pr-verilator-fast:Verify flat RTL emit products (verilator required)`, `pr-verilator-fast:Verify flat RTL emit products (self-test)`, `nightly-verilator:Verify flat RTL emit products (verilator required)`, `nightly-verilator:Verify flat RTL emit products (self-test)` | `gate-event-only` | — |
@@ -104,6 +104,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_riscv_soc_core_ports.sh` | `pr-verilator-fast:Verify RV32I core-complex port contract (ADR-077 V5 · ADR-078 AC4 · both product lines)`, `pr-verilator-fast:Verify RV32I core-complex port contract self-test` | `gate-event-only` | — |
 | `scripts/verify_roadmap_fragments.sh` | `build-and-test:Verify roadmap fragments consistency`, `build-and-test:Verify roadmap fragments consistency (self-test)`, `pr-verilator-fast:Verify roadmap fragments consistency`, `pr-verilator-fast:Verify roadmap fragments consistency (self-test)` | `none` | — |
 | `scripts/verify_rst_n_wiring.sh` | `build-and-test:Verify rst_n wiring`, `pr-verilator-fast:Verify rst_n wiring` | `none` | — |
+| `scripts/verify_runtime_budget_registry.sh` | `build-and-test:Verify runtime budget registry`, `build-and-test:Verify runtime budget registry (self-test)` | `none` | — |
 | `scripts/verify_rv32i_elf_e2e.sh` | `build-and-test:Verify RV32I ELF to init_data end-to-end chain`, `build-and-test:Verify RV32I ELF to init_data end-to-end chain (self-test)` | `none` | — |
 | `scripts/verify_rv32i_fw_dump.sh` | `build-and-test:Verify RV32I firmware dumper / ELF loader (L4/L5)`, `build-and-test:Verify RV32I firmware dumper / ELF loader (L4/L5) (self-test)` | `none` | — |
 | `scripts/verify_rv32i_fw_init_rtl.sh` | `build-and-test:Verify RV32I firmware init in emitted product (L2/L6)`, `build-and-test:Verify RV32I firmware init in emitted product (L2/L6)` | `none` | — |

@@ -1,3 +1,37 @@
+## 2026-12-03 — **C-D2 g5**：两个运行时护栏补齐 `--self-test` + 新护栏进 CI + 预存红 ⑥ 收口
+
+change `guard-ci-red-debt-2026-12` 的 **g5 批**（AC5 / AC6 / AC7 · T5.2–T5.4）。
+
+**用户可见变更（CI 口径 · 非产品行为）**
+
+- `run_all_ported_tests.sh` **新增 `--self-test`**：5 条断言（必超时 ⇒ **exit ≠ 0** + 报告类目
+  `TIMEOUT` 而非 `FAIL` + 报出实测耗时 / 正常 ⇒ 绿 / 非超时失败 ⇒ 计入 `FAIL` / 登记表缺失 ⇒
+  启动即红 / 例外过复核期 ⇒ 启动即红）⇒ ⇒ **D1 的红线从此有机械护栏**。
+  ⚠️ 负向对照已实跑：把 `TIMEOUT` 从最终判红条件里去掉 ⇒ exit 0 ⇒ **自证转红**。
+- `scripts/verify_example_test_wiring.sh` **新增 `--self-test`**：fixture = **最小仓根**
+  （自带 `CMakeLists.txt` / `AGENTS.md` / `examples/` / 登记表）⇒ ⇒ 端到端 3 条断言
+  （全快 ⇒ 绿 / 必超时 ⇒ 判红 + 报告形态是「**超时**（>Ns, elapsed Ns）」/ 登记表缺失 ⇒ 启动即红）
+  ⇒ ⇒ 负向对照两条（超时不算违规 ⇒ 红 / 超时退化成普通失败 ⇒ 红）。
+  ⚠️ 为此新增 `RB_REPO_ROOT`（**只给自证 fixture 用** · 正常运行不设）+ `SCRIPT_DIR` / `REPO_ROOT` 分离。
+- **新护栏 `scripts/verify_runtime_budget_registry.sh` 第一次有直接门**（此前只被两个运行时护栏
+  **间接**覆盖）⇒ ⇒ `build-and-test` job 加 `--check` + `--self-test` 两个 step。
+- 其余新增 step：`Verify example test wiring (self-test)`（`build-and-test` + `pr-verilator-fast`）
+  与 `Run examples runtime guard (self-test)`（`examples-runtime`）。
+- `.rddf/checks/guard-reachability.md` **定点更新 3 行**（新增 1 个脚本 + 3 个调用入口）。
+- 根 `AGENTS.md` 的护栏索引 `examples 测试` 行 **+1 条**（`verify_runtime_budget_registry`）。
+
+**预存红 ⑥ 收口**：`verify_product_lines.sh` 的 C1（`product-lines.md` 的
+`DUAL_BACKEND_PARITY_PAIRS` = 338 vs 根 `AGENTS.md` = 339）⇒ ⇒ 用
+`python3 scripts/gen_product_lines.py` 重生成（**只有那 1 行**差）⇒ ⇒ 护栏绿 + `--self-test` 绿。
+
+**③（`verify_address_map_single_truth` · 23 项违规）只作登记 · 不在本批修**：full / full-soc 两条
+**新**产品线的地址表**从未登记**进 `.rddf/checks/address-map-sites.tsv`（该表明令**手写** ⇒ ⇒ 登记 =
+逐条手推期望值）⇒ ⇒ 那两条线的地址表**仍在演进**（C-B6 的 L2 / DRAM = 0/20 task）⇒ ⇒ 现在登记
+⇒ ⇒ 立刻又陈旧 ⇒ ⇒ 反而制造新的红 ⇒ ⇒ **归属 = full / full-soc 线**，不在本 change。
+
+**CI 全红的 ①② 两条已处置**（g4 批按构建配置登记抬预算 · 复核期 2026-12-24）⇒ ⇒ **仍需一次 CI run
+验证转绿** ⇒ ⇒ 需要 push ⇒ ⇒ 等用户确认。
+
 ## 2026-12-03 — **C-D2 g4**：运行时预算口径（超时 ≠ 失败但**门内仍判红** · 预算按构建配置登记）
 
 change `guard-ci-red-debt-2026-12` 的 **g4 批**（AC4 · ADR-085 D1–D4 · V1–V7 / V11 / V12 · 预存红 ③）。

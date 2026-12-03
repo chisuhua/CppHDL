@@ -247,11 +247,78 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
       >30 s（第 ② 层预算）③ Release job 的 `verify_address_map_single_truth` **20 项违规**（真实漂移
       `.verif` 半迁态 + 台账 2≠3 / 3≠2 · **护栏自检输出混入** `ADR-NOPE.md` / `状态非法：'已收囗'`）
       ⇒ ⇒ ⚠️ **③ 不属 ADR-085 决策面**（= **V10 ③**）⇒ ⇒ 只作**登记** ⇒ ⇒ 处置归 **AC5**
-- [ ] T5.2 每条失败 MUST 被处置或登记（含「早于本 change」的证据）⇒ ⇒ **MUST NOT**「一直红所以不管」
-- [ ] T5.3 本批改动的每个护栏 MUST 跑 `--self-test` ⇒ ⇒ 绿
-- [ ] T5.4 登记面 / 锚点 / 期望源同批重算且全绿
+- [x] T5.2 每条失败 MUST 被处置或登记（含「早于本 change」的证据）⇒ ⇒ **MUST NOT**「一直红所以不管」
+      ⇒ ⇒ **三条逐条给结论**（AC5）：
+      · **①**（Debug job · ctest 9 条 `TIMEOUT 300`）⇒ ⇒ **已处置** = g4 批按构建配置登记抬预算
+      （`.rddf/checks/runtime-budget-registry.tsv` 的 9 条 `Debug` 行 · 复核期 2026-12-24）
+      · **②**（Examples Runtime Guard · `tb_riscv_soc` >30 s）⇒ ⇒ **已处置** = g4 批登记 300 s
+      （`guard-example` 行 · 同一复核期）
+      · **③**（Release job · `verify_address_map_single_truth`）⇒ ⇒ **只作登记**（AC5 明文：
+      「③ 不属 ADR-085 决策面 ⇒ ⇒ 只作登记」）⇒ ⇒ 登记内容见 §5.1「③ 的登记」⇒ ⇒
+      **归属 = 地址映射登记面那条线**（full / full-soc 产品线的地址表登记），**不属本 change**
+- [x] T5.3 本批改动的每个护栏 MUST 跑 `--self-test` ⇒ ⇒ 绿
+      ⇒ ⇒ **g5 批补齐**（此前 g4 改过的两个运行时护栏**没有** `--self-test` ⇒ ⇒ 护栏约定
+      「每个都支持 `--self-test`」被破）⇒ ⇒ 两个护栏**新增** `--self-test`（判别力自证见 §5.1）
+      + 新护栏 `verify_runtime_budget_registry.sh` 的 `--self-test` ⇒ ⇒ **三个都进 CI**
+      ⇒ ⇒ AC6 的「若支持 ⇒ MUST 绿」从「不适用」变成「**已跑且绿**」
+- [x] T5.4 登记面 / 锚点 / 期望源同批重算且全绿
+      ⇒ ⇒ **本批触及的**：`.rddf/checks/guard-reachability.md`（CI 引用集变了 ⇒ 定点更新 3 行）·
+      `.rddf/checks/product-lines.md`（预存红 ⑥ 重生成）· 根 `AGENTS.md` 的护栏索引（+1 条）·
+      锚点 `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` / `EXAMPLES_TEST_SOURCES`
+      **本批不变**（无新增 / 移除测试 target ⇒ ⇒ `verify_test_counts.sh` 绿）
+      ⇒ ⇒ ⚠️ **不属本批的**：`address-map-sites.tsv`（③ 的登记面）⇒ ⇒ 见 T5.2 的归属说明
 - [ ] T5.5 验收报告（逐条 AC + 工具证据 + 遗留清扫 + 已用轮次）
+      ⇒ ⇒ ⛔ **受阻**：验收报告 MUST 由 **verifier** 角色出（builder 不得自签）
 - [ ] T5.6 归档 + 回填母 improvement + roadmap 行
+      ⇒ ⇒ ⛔ **受阻**：① 依赖 T5.5；② **需要一次 CI run 验证 ① ② 转绿** ⇒ ⇒ 需要 **push**
+      ⇒ ⇒ **push 等用户确认**
+
+### 5.1 g5 批进度记录（2026-12-03 · builder）
+
+**① 两个运行时护栏补齐 `--self-test`（T5.3 的前置）**
+
+此前 g4 改过的两个护栏**没有** `--self-test` ⇒ ⇒ 护栏约定「每个都支持 `--self-test`
+（投毒 → 必红 → 还原复绿）」在它们身上是破的 ⇒ ⇒ **g5 批补齐**：
+
+| 护栏 | 自证内容 | 负向对照（已实跑）|
+|---|---|---|
+| `run_all_ported_tests.sh` | 5 条断言：① 必超时 ⇒ **exit ≠ 0** + 报告类目 `TIMEOUT`（**不是** `FAIL`）+ 报出实测耗时 ② 正常 ⇒ exit 0 ③ 非超时失败 ⇒ 计入 `FAIL` ④ 登记表缺失 ⇒ 启动即红 ⑤ 例外过复核期 ⇒ 启动即红 | **变异「把 `TIMEOUT` 从最终判红条件里去掉」⇒ exit 0 ⇒ 自证转红**（M1）|
+| `scripts/verify_example_test_wiring.sh` | 3 条断言（fixture = **最小仓根**：自带 `CMakeLists.txt` / `AGENTS.md` / `examples/` / 登记表 ⇒ 护栏端到端跑）：① 全快 ⇒ 绿 ② 必超时 ⇒ 判红 + 报告形态是「**超时**（>Ns, elapsed Ns）」 ③ 登记表缺失 ⇒ 启动即红 | **M1「超时不算违规」⇒ exit 0 ⇒ 自证转红**；**M2「超时退化成普通失败」⇒ 报告形态消失 ⇒ 自证转红** |
+
+⚠️ fixture **不绕过校验**：自证用的是一张**合法**的登记表（`RB_REGISTRY` / fixture 自带）⇒ ⇒
+「表读不到 ⇒ 跳过 ⇒ 绿」（ADR-085 D5 禁止的形态）在自证里也做不到。
+⚠️ `verify_example_test_wiring.sh` 为此新增 `RB_REPO_ROOT`（只给自证 fixture 用 · 正常运行不设）
++ `SCRIPT_DIR` / `REPO_ROOT` 分离（helper 脚本从 `SCRIPT_DIR` 找 ⇒ 不随数据根漂移）。
+
+**② CI 接线**
+
+| step | job | 作用 |
+|---|---|---|
+| `Verify runtime budget registry` | `build-and-test` | 新护栏**第一次有直接门**（此前只被两个运行时护栏**间接**覆盖 ⇒ 表坏了要等那两个红）|
+| `Verify runtime budget registry (self-test)` | `build-and-test` | 5 条投毒各自必红 |
+| `Verify example test wiring (self-test)` | `build-and-test` + `pr-verilator-fast` | 3 条断言（见上）|
+| `Run examples runtime guard (self-test)` | `examples-runtime` | 5 条断言（见上）|
+
+⇒ ⇒ `.rddf/checks/guard-reachability.md` **定点更新 3 行**（新增 1 个脚本 + 3 个调用入口）
+⇒ ⇒ `verify_guard_reachability.sh` 绿（66 个被引用脚本 · 双向 1:1）。
+
+**③ 预存红 ⑥ 收口**：`verify_product_lines.sh` 的 C1（`product-lines.md` 的
+`DUAL_BACKEND_PARITY_PAIRS` = 338 vs 根 `AGENTS.md` = 339）⇒ ⇒ 用
+`python3 scripts/gen_product_lines.py` **重生成**（`--print | diff` 确认**只有那 1 行**差）
+⇒ ⇒ `verify_product_lines.sh` 绿 + `--self-test` 绿。
+
+**④ ③ 的登记（`verify_address_map_single_truth` · 23 项违规 · 不属本批）**
+
+| 项 | 内容 |
+|---|---|
+| 现象 | `[R-a] 命中但**未登记**` ×23：`examples/riscv-full-soc/src/full_soc_interconnect_map.h` 的 `kMmioBase` / `kMmioBytes` · `examples/riscv-full-soc/src/rv32i_full_soc_top.h` 的 `kClint` / `kDma` / `kGpio` / `kI2c` / `kPwm` / `kSpi` / `kTimer` / `kUart` 的 `.base` / `.size` · `examples/riscv-full/src/rv32i_full_core_top.h` 的 `kMmioBase` / `kMmioBytes` · `examples/riscv-full-soc/tests/test_dma_boot.cpp` · `examples/riscv-full-soc/tests/test_full_interconnect.cpp` · `examples/riscv-full/tests/test_full_mmio.cpp` |
+| 根因 | full / full-soc 两条**新**产品线的地址表**从未登记**进 `.rddf/checks/address-map-sites.tsv`（该表**明令手写** ⇒ ⇒ 登记 = 逐条**手推**期望值）|
+| 处置 | **只作登记**（AC5 明文「③ 不属 ADR-085 决策面 ⇒ ⇒ 只作登记」）⇒ ⇒ **不属本 change** ⇒ ⇒ **归属 = full / full-soc 线**（C-B4 / C-B5 / C-B6 / C-B7 的地址表登记面）⇒ ⇒ **不在本批修**（理由：那两条线的地址表**仍在演进**（C-B6 的 L2 / DRAM = 0/20 task）⇒ ⇒ 现在手写登记 ⇒ ⇒ 立刻又陈旧 ⇒ ⇒ 反而制造新的红）|
+| 证据 | `bash scripts/verify_address_map_single_truth.sh` ⇒ exit 1 · 23 项（CI run `46867171163` 时是 20 项 ⇒ ⇒ **已增长** ⇒ ⇒ 更说明它属**别的线的在途工作**）|
+
+**⑤ 正常路径未被破坏**：`verify_example_test_wiring.sh`（非自证模式）实测 C0 ✓（`enable_testing()`
+第 313 行 < `add_subdirectory(examples)` 第 325 行）· C1 ✓（无违规）· C2 ✓（锚点 32 == 实测 32）
+· C3 正常进入并逐条跑 ⇒ ⇒ 冒烟跑到一半被本次会话的 `timeout` 截断（**预期**：C3 要跑全套 ctest）。
 
 ## 6. 预存红（本批要收的项：①–⑥）
 
@@ -262,4 +329,4 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
 | ③ | `verify_example_test_wiring.sh` / `run_all_ported_tests.sh` | 退出码 124（超时与失败混同）| **g4 批已收口**：超时独立计数 + 实测耗时 + **门内仍判红**（D1/V2）· 预算按配置登记（`.rddf/checks/runtime-budget-registry.tsv` + `ch_apply_test_budget()`）⇒ 9 条 ctest + 2 个 guard example 有结论；⚠️ **CI 是否转绿**归 **g5/V6** | g4 ✅ |
 | ④ | `update_test_count_anchors.sh --check` | ~~**空转**（假绿）~~ ⇒ ⇒ **g1 批已修**（分组形态真比较 + 三条 fail-closed + `--self-test` 三份投毒）⇒ ⇒ ⚠️ **它不在 CI**（是**工具**不是**门**）⇒ ⇒ CI 侧的锚点守门仍由 `verify_test_counts.sh` 承担（已在 CI）⇒ ⇒ 「加进 CI」归 **g5 批** | g1 ✅ |
 | ⑤ | CI `main` | 最近 5 次 run 全 failure | g5 |
-| ⑥ | `verify_product_lines.sh` | **C1 发现集 != 登记集**：`.rddf/checks/product-lines.md` 的 `DUAL_BACKEND_PARITY_PAIRS` = **338**，而根 `AGENTS.md` 已是 **339**（`009014b6` · C-B8 **c1** 重算锚点时**未重生成** product-lines.md）⇒ ⇒ `gen_product_lines.py --check` 报陈旧 | **范围外**（C-B8 c1 的登记面同步债）⇒ **只登记不修**；g5 或独立小批用 `scripts/gen_product_lines.py` 重生成（机械一行）|
+| ⑥ | `verify_product_lines.sh` | **C1 发现集 != 登记集**：`.rddf/checks/product-lines.md` 的 `DUAL_BACKEND_PARITY_PAIRS` = **338**，而根 `AGENTS.md` 已是 **339**（`009014b6` · C-B8 **c1** 重算锚点时**未重生成** product-lines.md）⇒ ⇒ `gen_product_lines.py --check` 报陈旧 | **g5 批已收口**：`python3 scripts/gen_product_lines.py` 重生成（`--print | diff` 确认**只差那 1 行**）⇒ ⇒ `verify_product_lines.sh` 绿 + `--self-test` 绿 | g5 ✅ |

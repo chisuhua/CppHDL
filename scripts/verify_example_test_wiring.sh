@@ -65,8 +65,167 @@
 
 set -uo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# `SCRIPT_DIR` = 本脚本所在目录（helper 脚本从这里找）。
+# `REPO_ROOT` = 数据根（CMakeLists.txt / AGENTS.md / examples/）。
+# ⚠️ `RB_REPO_ROOT` 只用于**自证 fixture**（--self-test 构造一个最小仓根），
+#    正常运行 MUST 不设它。
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="${RB_REPO_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}"
 cd "$REPO_ROOT"
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
+NC='\033[0m'
+
+SELF_TEST=0
+if [ "${1:-}" = "--self-test" ]; then
+    SELF_TEST=1
+    shift
+fi
+
+# ---------------------------------------------------------------------------
+# --self-test：判别力自证（ADR-085 D1 / D4 · V2）
+#
+# 三条断言（每条由一个**最小仓根 fixture** 触发）：
+#   ① 全部快 ⇒ 绿（退出码 0）；
+#   ② 某个 CTest 条目**必超时** ⇒ 判红 + 报告形态是「**超时**（>Ns, elapsed Ns）」
+#      （**不是**「退出码 ≠ 0」的泛化措辞）⇒ ⇒ 超时与失败**可区分**；
+#   ③ 登记表缺失 ⇒ **启动即红**（D4 fail-closed）。
+#
+# ⚠️ ② 是 ADR-085 D1 的**禁止形态**的反向判据：若有人把超时退化成普通失败
+#    （或反过来，把「超时」从判红条件里去掉）⇒ ② 的退出码 / 报告形态期望
+#    立刻对不上 ⇒ ⇒ **本自证转红**。
+# ⚠️ fixture MUST 提供一张**合法**的登记表 ⇒ ⇒ 它同样被校验（没有跳过开关）。
+# ---------------------------------------------------------------------------
+self_test() {
+    local fails=0
+    # ⚠️ trap 的目标 MUST 是**全局**变量：`local` 变量在函数返回后即出作用域。
+    SELF_TEST_TMP="$(mktemp -d)"
+    trap 'rm -rf "$SELF_TEST_TMP"' EXIT INT TERM
+    local fix="$SELF_TEST_TMP/fixture"
+    local log="$SELF_TEST_TMP/cmake.log"
+
+    mkdir -p "$fix/examples/riscv-mini/tests" "$fix/.rddf/checks" "$fix/scripts"
+
+    # ① 最小仓根：`enable_testing()` MUST 在 `add_subdirectory(examples)` 之前（C0）
+    cat > "$fix/CMakeLists.txt" <<'EOF'
+cmake_minimum_required(VERSION 3.14)
+project(wiring_self_test CXX)
+enable_testing()
+add_subdirectory(examples)
+EOF
+
+    # ② examples/CMakeLists.txt：被跟踪集合（护栏的 note 面）
+    cat > "$fix/examples/CMakeLists.txt" <<'EOF'
+set(CH_TRACKED_EXAMPLE_TARGETS
+    ok_test
+    slow_test
+)
+add_subdirectory(riscv-mini)
+EOF
+
+    # ③ 子目录：`ok_test` 由真实 C++ 源编译并进 CTest（C1 的归属面）；
+    #    `slow_test` 只注册名字 ⇒ 二进制由 fixture 直接放进去 ⇒ 便于切换
+    #    「快 / 必超时」两种形态而无需重新构建。
+    cat > "$fix/examples/riscv-mini/CMakeLists.txt" <<'EOF'
+add_executable(ok_test tests/test_ok.cpp)
+set_target_properties(ok_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/examples)
+add_test(NAME ok_test COMMAND ok_test)
+
+add_test(NAME slow_test COMMAND slow_test)
+set_tests_properties(slow_test PROPERTIES TIMEOUT 1)
+EOF
+
+    # ④ 测试源（含 `TEST_CASE(` ⇒ 计入 C2 的源文件基数）
+    cat > "$fix/examples/riscv-mini/tests/test_ok.cpp" <<'EOF'
+#define TEST_CASE(name) int main() { return 0; }
+TEST_CASE(fixture_ok)
+EOF
+
+    # ⑤ 锚点：测试源文件数 == 1（C2 的守恒面）
+    cat > "$fix/AGENTS.md" <<'EOF'
+- EXAMPLES_TEST_SOURCES: riscv-mini=1
+EOF
+
+    # ⑥ 预算登记表（fixture 的一次性合法表）：`slow_test` 的 ctest TIMEOUT = 1
+    {
+        printf '#COLUMNS: key layer build_config measured_s basis budget_s action review_by machine note\n'
+        printf 'slow_test\tctest\tany\t0.5\tmeasured\t1\tbaseline\t-\tself-test\tfixture\n'
+    } > "$fix/.rddf/checks/runtime-budget-registry.tsv"
+
+    # ⑦ helper 脚本：软链到仓内真身 ⇒ fixture 的仓根因此是它的 REPO_ROOT
+    ln -s "$SCRIPT_DIR/verify_runtime_budget_registry.sh" \
+          "$fix/scripts/verify_runtime_budget_registry.sh"
+
+    if ! cmake -S "$fix" -B "$fix/build" -DCMAKE_BUILD_TYPE=Release > "$log" 2>&1 \
+       || ! cmake --build "$fix/build" -j2 >> "$log" 2>&1; then
+        printf "${RED}FAIL${NC}  fixture 构建失败（cmake 日志：%s）\n" "$log" >&2
+        return 1
+    fi
+
+    # 跑一次护栏 ⇒ 输出落 $1，返回退出码
+    run_guard() {
+        local out="$1" rc
+        RB_REPO_ROOT="$fix" bash "$SCRIPT_DIR/verify_example_test_wiring.sh" \
+            "$fix/build" > "$out" 2>&1
+        rc=$?
+        printf '%s' "$rc"
+        return 0
+    }
+
+    expect() {
+        local label="$1" want_rc="$2" want_grep="$3" out="$4" rc="$5" ok=1
+        [ "$rc" = "$want_rc" ] || ok=0
+        if [ -n "$want_grep" ]; then
+            grep -aqE "$want_grep" "$out" || ok=0
+        fi
+        if [ "$ok" -eq 1 ]; then
+            printf "  ${GREEN}PASS${NC}  %s（exit %s）\n" "$label" "$rc"
+        else
+            printf "  ${RED}FAIL${NC}  %s（exit %s，期望 exit %s / grep '%s'）\n" \
+                "$label" "$rc" "$want_rc" "$want_grep"
+            fails=$((fails + 1))
+        fi
+    }
+
+    echo "=== verify_example_test_wiring --self-test（ADR-085 D1/D4 判别力）==="
+
+    # ① 全快 ⇒ 绿
+    printf '#!/bin/sh\nexit 0\n' > "$fix/build/examples/slow_test"
+    chmod +x "$fix/build/examples/slow_test"
+    local out1="$SELF_TEST_TMP/out1"
+    local rc1; rc1="$(run_guard "$out1")"
+    expect "全快 ⇒ 绿" 0 "" "$out1" "$rc1"
+
+    # ② 必超时 ⇒ 判红 + 「超时」类目 + 报实测耗时
+    printf '#!/bin/sh\nsleep 5\n' > "$fix/build/examples/slow_test"
+    chmod +x "$fix/build/examples/slow_test"
+    local out2="$SELF_TEST_TMP/out2"
+    local rc2; rc2="$(run_guard "$out2")"
+    expect "必超时 ⇒ 门内仍判红" 1 "" "$out2" "$rc2"
+    expect "必超时 ⇒ 报告形态是「超时（>Ns, elapsed Ns）」" 1 "超时.*>1s, elapsed [0-9]+s" "$out2" "$rc2"
+
+    # ③ 登记表缺失 ⇒ 启动即红（D4 fail-closed）
+    mv "$fix/.rddf/checks/runtime-budget-registry.tsv" "$SELF_TEST_TMP/registry.bak"
+    local out3="$SELF_TEST_TMP/out3"
+    local rc3; rc3="$(run_guard "$out3")"
+    expect "登记表缺失 ⇒ 启动即红" 1 "runtime budget registry missing/invalid/stale" "$out3" "$rc3"
+    mv "$SELF_TEST_TMP/registry.bak" "$fix/.rddf/checks/runtime-budget-registry.tsv"
+
+    echo ""
+    if [ "$fails" -eq 0 ]; then
+        printf "${GREEN}✅ verify_example_test_wiring --self-test: PASS（3 条断言全绿）${NC}\n"
+        return 0
+    fi
+    printf "${RED}❌ verify_example_test_wiring --self-test: %s 条断言未通过${NC}\n" "$fails" >&2
+    return 1
+}
+
+if [ "$SELF_TEST" -eq 1 ]; then
+    self_test
+    exit $?
+fi
 
 BUILD_DIR="${1:-build}"
 if [ ! -d "$BUILD_DIR" ]; then
@@ -75,14 +234,11 @@ if [ ! -d "$BUILD_DIR" ]; then
     exit 1
 fi
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
-NC='\033[0m'
 
 violations=0
 note()  { printf "  %s\n" "$1"; }
 violation() { printf "${RED}VIOLATION${NC} %s\n" "$1" >&2; violations=$((violations+1)); }
+
 
 # ---------------------------------------------------------------------------
 # ADR-085 D4：预算登记表 MUST 存在/schema 合法/无过期例外（fail-closed）。
