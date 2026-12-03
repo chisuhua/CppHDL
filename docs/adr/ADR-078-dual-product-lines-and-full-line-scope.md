@@ -134,6 +134,10 @@
 > ⇒ ⇒ 两个 master 争同一从口 ⇒ ⇒ **I-TCM 从口共享形态 = ADR-084 的 D1（B：2:1 单事务串行 mux）**；
 > **保留** = 「**DMA 目标 = I-TCM**」与「**不经 full 互连**」（mux 不是 full 互连）。
 > ⇒ ⇒ 本条其余文本作为**历史论证**保留（只读 D11 的读者**不会**知道自己看到的是旧论证 ⇒ 故此处必须留注记）。
+>
+> ⚠️ **2026-12-03 · S4c-3a ——「不经 full 互连」这一限定词已过期**（dated 订正 · **决策面不变**）：
+> 「**DMA 目标 = I-TCM**」**逐字保留**；而「不经 full 互连」自 S4c-3a 起**不再成立**（DMA 写经 SoC 级
+> full 互连 **m1 → s0**）⇒ ⇒ **本条应读作「在 S4c-2 批内直连」** ⇒ ⇒ 详见 **§7.5**。
 
 事实 ⑩ ⇒ 1 master × 1 slave **无需互连 IP** ⇒ ⇒ full 互连留到 S4c-3。
 
@@ -323,3 +327,30 @@ MUST NOT 把 `AxiDma` 的任何行为写进 AC**。
   覆盖 full `TcmAxiSlave`。
 - **载体**：`docs/adr/ADR-084-d4prime-i-tcm-port-sharing.md`（Accepted · 审稿
   `.rddf/reviews/ADR-084-d4prime-i-tcm-port-sharing.md`）。
+
+### 7.5 2026-12-03 · S4c-3a —— D11 的**拓扑限定词**过期（dated 订正 · **决策面不变**）
+
+- **订正对象**（**表述与实现的收敛**）：§2.11 **D11** 标题里的「**不经 full 互连**」这一**拓扑限定词**
+  （以及 §7.4 末尾继承的同一句「D11 的『DMA 目标 = I-TCM』『不经 full 互连』**保留**」）。
+  **前值**：`AxiDma` 的数据面**直连** `TcmAxiSlave` → I-TCM（**不经** full 互连）——该表述
+  **在 S4c-2 批内成立**。
+  **后值**：自 **S4c-3a** 起，DMA 的写**经 SoC 级 full 互连**落地
+  （核 I 侧主口 `i_*` → `AxiInterconnect4x4` 的 **m1** → **s0** = SoC 级 I-TCM 从口）⇒ ⇒
+  「**直连**」只在 **S4c-2 批内**成立。
+- **决策面变化**：**D11 的决策逐字不变** —— 「DMA 的**写目标** = **I-TCM**」不变 ⇒ ⇒ 失效的只是
+  **论证**：「本批 1 master × 1 slave ⇒ 无需互连 IP」把「不经互连」推成**必然**（与 §7.4 已失效的
+  那条论证**同一根因**：前提变了）⇒ ⇒ **D1–D14 全部不变**（含 **D12** 行为测试 MUST 补齐）。
+- **三条依据**：① **S4c-3a 已落地**（互连 + SoC 级 I/D-TCM 从口 + 窗口表，2026-12-03 归档）
+  ⇒ ⇒ full 互连的 **m1** 侧已接入 ⇒ ⇒ 拓扑**不再**是「1 × 1」；
+  ② **决策面（目标 = I-TCM）未变** ⇒ ⇒ 属 dated 订正，**不触** §2 决策条目；
+  ③ 与 §7.4 **口径连续**（§7.4 把「共享形态」写成 dated 订正；本条把「不经互连」也写成 dated 订正）
+  ⇒ ⇒ §7.4 的那句「不经 full 互连**保留**」应读作「**在 S4c-2 批内保留**」。
+- **不得被视为放松的项**：DMA 的**目标**仍 MUST 是 **I-TCM**（任何「改成写 DRAM / L2」的提案
+  MUST 另走**取代**流程）⇒ ⇒ MMIO 面（**D6** / **D10**）不变 ⇒ ⇒ **D12** 不变。
+- **载体**：`openspec/changes/archive/2026-12-03-rv32i-full-interconnect-2026-12/`（change
+  `rv32i-full-interconnect-2026-12`）⇒ ⇒ 主 spec `openspec/specs/axi-dma-boot`（**MODIFIED**：
+  「**目标** MUST 是 I-TCM」）与 `openspec/specs/axi-interconnect-routing`（**ADDED Requirements**）
+  **已与本条一致**。
+  ⚠️ **口径订正（以 delta 文件头为准）**：该 change 的 `proposal.md` 的「What Changes 第 7 条」把
+  `axi-interconnect-routing` 写成 **MODIFIED**，而其 delta 文件头是 `## ADDED Requirements`
+  ⇒ ⇒ 二者不一致 ⇒ ⇒ **以 delta 文件头为准**（= ADDED）⇒ ⇒ 已归档件**不改写**，此处登记。

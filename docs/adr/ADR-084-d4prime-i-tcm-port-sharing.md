@@ -7,6 +7,10 @@
 - **关联 change**: **未立项**（落地载体 = roadmap 的 **C-B3 / C-B4**）⇒ **实施前置** = D3 的「先修 `TcmAxiSlave` 的 B 保持」批
 - **取代关系**: **部分取代 ADR-078 D11** —— **失效** = 「1 master × 1 slave」这一论证（及由其推出的「无需互连 IP」）；
   **保留** = 「DMA 目标 = I-TCM」**与**「**不经 full 互连**」（B 用一个 2:1 串行 mux，不是 full 互连）
+  ⇒ ⚠️ **2026-12-03 · S4c-3a dated 订正**：本条**保留项**里的「不经 full 互连」自 S4c-3a 起**过期**
+  （DMA 写由**直连**改为**经 SoC 级 full 互连** m1 → s0 ⇒ ⇒ 变的是**拓扑**，不是「1 master × 1 slave」
+  —— 后者自 `ba66c70` 起已由本 ADR 失效）⇒ ⇒ **决策面（目标 = I-TCM）不变** ⇒ ⇒ 详见
+  `docs/adr/ADR-078-dual-product-lines-and-full-line-scope.md` **§7.5**
 - **超长自检**: 正文 < 250 行 · 无外置载体（本篇**即**裁决面）
 
 ---

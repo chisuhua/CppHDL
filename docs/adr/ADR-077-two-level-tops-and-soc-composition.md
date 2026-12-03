@@ -234,3 +234,49 @@ planner 已立项（`.rddf/improvements/rv32i-soc-platform-2026-11.md` + `riscv-
 > ⇒ ⇒ 机械判据 = `--check-products`（module 集 12 · 端口 10 · 未驱动 0 · lint · 双形态等价）。
 - [ ] **V11** 核复合体产品的 `rtl-hierarchical-output` 判据仍绿：**8 module** + 7 个 stage module 名齐（既有 Scenario 不变）
 - [ ] **V12** 反向判据：① **变异施加在观测集**（只留 `store_count`）⇒ **V4 必红**（变化观测量 = 1 < 2）⇒ ⚠️ **MUST NOT** 改 C++ 侧（编译期先失败 ⇒ 假绿）② 断开 `SocTraceCounter` 的任一 `ch_in`（`store_event` / `retire_event`）⇒ **V3 必红**（后代未驱动 ≠ 0 ⇒ ADR-072 D1-f fail-closed）
+
+> ### dated addendum（2026-12-03 · change `rv32i-full-interconnect-2026-12` / **S4c-3a**）
+>
+> **决策不变**（D1 两级顶层分工 / D2 模块类型名 = 非契约 / D3 `prog_*` 保留为 SoC 根端口 /
+> D4 单行 `kind=soc`）⇒ ⇒ 本条只订正 **full 线**的**组成**与**两线形态分叉的理由**：
+>
+> | 判据 | mini 线 | **full 线**（S4c-3a 后）| 原因 |
+> |---|---|---|---|
+> | 核复合体**是否含 TCM** | 含（I-TCM + D-TCM 在核内）| **不含**（两个 TCM **外移到 SoC 级**）| 「核 = 可替换 IP」⇒ ⇒ **换内存只改 SoC 侧**（这正是 S4c-3a 的目的）|
+> | 核端口面 | 53 | **117** | 两组 **AXI4-full 主口**（D 侧 `d_*` **22** 根 · I 侧 `i_*` **29** 根）|
+> | SoC 根端口面 | 10 | **9** | `prog_*` 仍是 **SoC 根**端口（**D3 不变** ⇒ full 线反而更贴 D3 的意图）|
+> | SoC 级内存层次 | 核内 TCM | 核 + **SoC 级互连**（`AxiInterconnect4x4`）+ SoC 级 I/D-TCM | 互连就位 ⇒ ⇒ **L2 / DRAM 的挂点已备**（ADR-078 D5 的 S4c-3）|
+>
+> ⇒ ⇒ **D1 的「两级顶层分工」逐字不变**：full 线同样是「**IP 级核**（`Rv32iFullCoreTop`）+ **SoC 级根**
+> （`Rv32iFullSocTop`）」两级 ⇒ ⇒ 两线的分叉**只在「核内是否含 TCM」** ⇒ ⇒ 该分叉是「可替换 IP」的
+> **代价**，**不是决策分叉** ⇒ ⇒ 真要把它并回同一形态，MUST 走**取代**流程。
+> ⇒ ⇒ **D2 不变**（`Rv32iFullCoreTop` / `Rv32iFullSocTop` = 当前产品名 · 非契约）。
+> ⇒ ⇒ **D4（`kind=soc` 单行）的决策面不变，但本次 dated 订正给它划了适用边界** ——
+> **事实登记**（覆盖表 `.rddf/checks/examples-rtl-sim-targets.tsv` 的当前登记）：
+> `tb_riscv_soc` = **一行 `kind=soc`**（层次化为默认形态 ⇒ 不建 `hier` 行 ⇒ ⇒ 符合 D4）；
+> `tb_riscv_full_soc` = **`kind=target`（扁平）+ `riscv-full-rv32i-soc-hier`（`kind=hier`，层次化）两行**
+> ⇒ ⇒ 与 D4 的字面（「SoC 产品用单行 `kind=soc`」）**不一致** ⇒ ⇒ **D4 的适用边界 = 仅限「层次化形态为
+> 默认、且扁平形态未被单独登记」的产品**（= mini 线 SoC 根）⇒ ⇒ full 线**采用 ADR-073 的「两形态都
+> 交付」形态** ⇒ ⇒ 它占两个桶**有信息增量**（两个**不同的**发射产物，不是 D4 所否决的「同一件产物
+> 描述两次」）⇒ ⇒ **D4 的决策面（`kind` 编码产品类型 · 不为层次化形态额外建行）逐字不变**。
+> ⚠️ **full 线 SoC 根的 `kind` 归属本身 = 待裁决**（它当前以 `kind=target` 登记一个 **SoC 层产品**的
+> 扁平形态 ⇒ ⇒ 与 D4「`kind` 编码产品类型」的语义有张力）⇒ ⇒ **本 addendum 不裁决**该归属
+> ⇒ ⇒ 理由：任何修正都会改动锚点 `REGISTERED_TARGETS` / `REGISTERED_SOC` / `REGISTERED_HIER`
+> 与消费它们的护栏口径 ⇒ ⇒ **属独立 change 的范围**（**不得**在本 dated 订正中顺手改登记面）
+> ⇒ ⇒ **登记面在裁决前维持现状**（事实登记）⇒ ⇒ 残余见 §5 末尾的登记条目。
+> ⇒ ⇒ **机械判据**：核侧契约表 `examples/riscv-full/AGENTS.md`（**117** 行）· SoC 侧根端口面 = **9**
+> （护栏 `verify_riscv_soc_core_ports.sh --line riscv-full`）· 层次化产物 **17 module**。
+> ⇒ ⇒ **载体**：`openspec/changes/archive/2026-12-03-rv32i-full-interconnect-2026-12/` ·
+> capability `rv32i-full-memory-bus`（**新建**）· `rv32i-mmio-channel`（MODIFIED）。
+> ⚠️ 本 addendum **不改** D1–D4 的任何决策条目（D4 只被**划定适用边界**，见上）。
+>
+> > **残余登记（2026-12-03 · 本 addendum 派生）**：**full 线 SoC 根的 `kind` 归属 = 待裁决**
+> > （登记面现状 = `kind=target`（扁平）+ `kind=hier`（层次化）**两行** ⇒ ⇒ 与 D4「SoC 产品用单行
+> > `kind=soc`」**字面不一致** ⇒ ⇒ 本批**不裁决**：任何修正都会改动锚点 `REGISTERED_TARGETS` /
+> > `REGISTERED_SOC` / `REGISTERED_HIER` 与消费它们的护栏口径 ⇒ ⇒ **属独立 change 的范围**
+> > ⇒ ⇒ **登记面在裁决前维持现状**（事实登记）⇒ ⇒ 归属 = roadmap 的**独立行**
+> > （`.rddf/roadmap/soc-bus-changes-2026-11.md`）· 责任面 = 覆盖表登记 + 三个锚点 +
+> > `verify_examples_rtl_sim` 的桶口径 ⇒ ⇒ **MUST NOT** 在本 ADR 批顺手改登记面。
+> > ⚠️ 另有一条**同族登记面陈旧**（非本 ADR 责任）：`.rddf/checks/examples-rtl-sim-targets.tsv` 的
+> > full 线 hier 行 note 仍写「层次化产物 = **14** module」⇒ ⇒ S4c-3a 后实测 = **17**
+> > ⇒ ⇒ 属**登记面同步债**（`rv32i-full-interconnect-2026-12` 的收尾债）⇒ ⇒ 记 backlog。
