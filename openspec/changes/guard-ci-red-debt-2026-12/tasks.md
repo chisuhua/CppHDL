@@ -143,6 +143,36 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
 
 ## 4. g4 —— ③ 运行时预算口径（= **ADR-085 D1–D4**）
 
+> ### dated（2026-12-03 · builder · **开工前的两条实测事实**）
+>
+> ⚠️ **事实 ①**：ADR-085 现象⑥ 的 **9 条**（`test_rv32i_core_mmio` · `test_rv32i_csr_instructions`
+> · `test_rv32i_trap_entry` · `test_rv32i_official_suite_g1..g4` · `test_dma_boot` ·
+> `test_full_line_fetch_divergence`）**全部是 `base` 标签** ⇒ ⇒ **不依赖 verilator**
+> ⇒ ⇒ **本地可测 Debug 配置的耗时**（`-DCMAKE_BUILD_TYPE=Debug -DBUILD_VERILATOR=OFF`
+> 的独立构建树 `build-debug/` · 已建好）⇒ ⇒ D4 的「按配置分别定值」**可实测**，不必靠猜。
+>
+> ⚠️ **事实 ②**：`test_rv32i_official_suite_g3` **已经**是 `TIMEOUT 600`
+> （`examples/riscv-mini/CMakeLists.txt:155` · 2026-12-01 改的，理由「实测 202–204 s ⇒ 余量仅 ~32%」）
+> ⇒ ⇒ 它**没有任何登记** ⇒ ⇒ **正是 ADR-085 V11 要治的形态**（「只改 TIMEOUT 数字而不登记」）
+> ⇒ ⇒ g4 MUST 把它纳入新登记载体（或改回有依据的值）⇒ ⇒ **不得当作「既有惯例」放过**。
+>
+> ⚠️ **口径提醒**：本机 **4 核 · load 常在 8–25** ⇒ ⇒ 计时类证据**不可跨机器比较**
+> ⇒ ⇒ 登记 MUST 同时记**机器条件**（核数 / 负载 · ADR-085 D4 明文要求）⇒ ⇒ 且
+> 「实测」只作**预算依据**，不作正确性证据（正确性判据只看断言）。
+>
+> **g4 的落地清单（本会话未做完 · 交接给下一会话）**：
+> ① `run_all_ported_tests.sh`：**超时与失败分开计数 + 超时 MUST 报实测耗时 + 超时仍使退出码非零**
+> （ADR-085 **D1** + **V2** 的反向判据：把超时改成「不计入失败数」的变异 MUST 转红）；
+> ② `scripts/verify_example_test_wiring.sh`：同一条口径（它现在是硬编码 `timeout 300`）；
+> ③ **脚本可读的登记载体**（目标 / 实测 / **构建配置** / 预算 / 处置 / **复核期**）+
+> **复核期到期 fail-closed**（D4 · 先例 = `run_all_ported_tests.sh` 自带的 known-failing STALE 检查）
+> ⇒ ⇒ 落点建议 `.rddf/checks/runtime-budget-registry.tsv`（**脚本可读** ⇒ 否则 fail-closed 无法机械化）；
+> ④ `ctest` 的 `TIMEOUT` **按配置分别定值**（含事实② 的 600 ⇒ 登记）；
+> ⑤ **spec delta**：capability `example-runtime-coverage` 的主 spec 措辞（「超时**记为失败**」）
+> MUST 同步为「**报告类目单列** · **门内仍判红**」（**V12** · MODIFIED MUST **逐字完整重述**）；
+> ⑥ V3 / V4：若走「优化用例」路径 ⇒ MUST 保留**变异自证**且**逐条核「判据强度未降」**。
+
+
 - [ ] T4.1 按 **ADR-085 D2** 的顺序实施：**优化用例（首选）** → 登记抬预算（例外）→ known-failing
       ⇒ ⇒ **判据 MUST NOT 被放松**（= D3 的允许/禁止清单）
 - [ ] T4.2 超时 MUST 与失败**可区分**（护栏输出形态）⇒ ⇒ ⚠️ **但门内仍判红**（退出码非零 = **D1**）
