@@ -63,7 +63,9 @@ live_elif.cpp|1|1|1|1
 word_boundary.cpp|0|0|1|0
 throws_only.cpp|1|0|1|1
 succeed_only.cpp|0|0|1|0
-identifier_lookalike.cpp|2|0|2|1,1"
+identifier_lookalike.cpp|2|0|2|1,1
+digit_separator.cpp|2|0|1|2
+raw_string.cpp|2|0|1|2"
 
 echo "=== verify_assertion_quality_fixtures: 断言质量护栏的 fixture 自检 ==="
 

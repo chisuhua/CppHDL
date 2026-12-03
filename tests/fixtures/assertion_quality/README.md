@@ -13,7 +13,7 @@ C 子集词法分析，而 C1（`riscv-mini-test-triage-2026-10`）在连续三�
 | 6 | `#elif` 死分支被计入；`#ifdef` 的 `#else` 被当活代码 | 条件编译状态机不完整 |
 
 ⇒ 护栏进了 CI 却**没有任何可执行的期望值**：「它到底认什么」只有散文描述。
-本目录的 11 个 fixture 就是那份**可执行的期望值**。
+本目录的 **13** 个 fixture 就是那份**可执行的期望值**。
 
 ## 每个 fixture 钉住一种机制
 
@@ -30,6 +30,8 @@ C 子集词法分析，而 C1（`riscv-mini-test-triage-2026-10`）在连续三�
 | `throws_only.cpp` | 只有 `REQUIRE_THROWS` | `A`=1 |
 | `succeed_only.cpp` | 只有 `SUCCEED()`（**故意违反** C4b 的反例） | `A`=0 |
 | `identifier_lookalike.cpp` | `MY_TEST_CASE(` 这类含 `TEST_CASE` 子串的标识符 | `A`=2（**钉住已登记的局限**：名字错位、计数不错） |
+| `digit_separator.cpp` | C++14 **数字分隔符**（`{1, 0x1234<撇号>5000ull},`）⇒ 撇号不是字符字面量的起点 | `A`=2，`C`=[2]（旧扫描器：**零 `C` 行** ⇒ 14≠15 的真因） |
+| `raw_string.cpp` | **raw string** 内容（裸 `"` + 孤立 `}`）不参与 brace-matching | `A`=2，`C`=[2]（旧扫描器：`C`=0 ⇒ 断言全落在用例体外） |
 
 期望值**写死**在 `scripts/verify_assertion_quality_fixtures.sh` 的期望表 +
 每个 fixture 的文件头注释里 ⇒ **不得由实现反推**（那会变成循环论证）。

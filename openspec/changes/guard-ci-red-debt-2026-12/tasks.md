@@ -48,10 +48,59 @@
 
 ## 2. g2 —— ② 分析器对 raw string 稳健
 
-- [ ] T2.1 `scripts/lib/assertion_quality.sh` 的逐用例扫描 MUST 跳过 raw string 区段**且计入**
-- [ ] T2.2 `test_rv32i_soc_dual_parity` MUST 报「逐用例计数 == 分析器字面用例数」
-- [ ] T2.3 fixture MUST 覆盖「文件含 raw string」形态 ⇒ ⇒ `verify_assertion_quality_fixtures.sh` 绿
-- [ ] T2.4 ⚠️ 覆盖扩大后**暴露的新违规 MUST 逐条处置**（MUST NOT 靠缩面消解）
+- [x] T2.1 `scripts/lib/assertion_quality.sh` 的逐用例扫描 MUST 跳过 raw string 区段**且计入**
+      ⇒ ⇒ 实现 = `inrs` / `rsend`（**跨行**状态机 · `R"<delim>( ... )<delim>"` ⇒ 内容不计数、
+      **所在用例照常计入**）⇒ ⇒ ⚠️ **同时修了实测的**真实**根因**（见 §2.1）
+- [x] T2.2 `test_rv32i_soc_dual_parity` MUST 报「逐用例计数 == 分析器字面用例数」
+      ⇒ ⇒ **15 == 15**（修前 14 ≠ 15）
+- [x] T2.3 fixture MUST 覆盖「文件含 raw string」形态 ⇒ ⇒ `verify_assertion_quality_fixtures.sh` 绿
+      ⇒ ⇒ 新增 **2** 个 fixture：`raw_string.cpp` + `digit_separator.cpp`（各自带判别力证据）
+- [x] T2.4 ⚠️ 覆盖扩大后**暴露的新违规 MUST 逐条处置**（MUST NOT 靠缩面消解）
+      ⇒ ⇒ 实测：**无新违规**（32 个源里只有 1 个计数变化 ⇒ 见 §2.1 的 Δ 表）
+
+### 2.1 g2 批进度记录（2026-12-03 · builder）
+
+⚠️ **实测纠正立项时的归因（如实登记）**：立项写的是「分析器对 **raw string** 不稳健」
+⇒ ⇒ raw string **确实是**一个真实隐患（旧扫描器只认 `"..."` ⇒ 内容里的裸 `"` 会提前收尾），
+**但它不是** `test_rv32i_soc_dual_parity` 的 14≠15 的根因。真因 = **C++14 数字分隔符**：
+
+```
+        {1, 0x1234'5000ull},
+```
+`{` 在撇号**之前**、`}` 在**之后** ⇒ 旧扫描器把撇号当**字符字面量**开头 ⇒ 吞掉 `}` ⇒
+brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写回期望表里全是这种形态）
+的收尾 `}` 永远等不到 ⇒ **一条 `C` 行都不产出** ⇒ 14 ≠ 15。
+`A`（断言总数）不受影响 ⇒ 这解释了「为什么只有逐用例计数红、断言总数不红」。
+
+**修法（两件，同一份分析器）**
+
+| # | 机制 | 判据 |
+|---|---|---|
+| ① | **数字分隔符**：撇号左侧是数字/十六进制字母 **且** 左侧 token 里含数字 ⇒ 是数值字面量的一部分（`is_digit_sep()`） | 反向对照：字符字面量的撇号左侧是 `(` / 空格 / `,` ⇒ 仍按字面量处理（fixture `digit_separator.cpp` 的 `'t'` 等） |
+| ② | **raw string**：`R"<delim>( ... )<delim>"` ⇒ `inrs` / `rsend` 跨行状态机，内容跳过；**所在用例照常计入** | fixture `raw_string.cpp`（内容里带孤立 `}` + 裸 `"` ⇒ 旧扫描器必失衡） |
+
+**判别力证据（同一 fixture，旧 lib vs 新 lib）**
+
+| fixture | HEAD 版 lib | 本版 lib |
+|---|---|---|
+| `digit_separator.cpp` | `A 2 S 0 E 1` —— **零 `C` 行** ⇒ E 不符 | `A 2 S 0 E 1` + `C 2` ✓ |
+| `raw_string.cpp` | `C 0`（内容里的 `}` 提前闭合用例体 ⇒ 4 条断言全落在体外） | `C 2` ✓ |
+| 真源 `test_rv32i_soc_dual_parity.cpp` | `C` 行 **14** / `E 15` | `C` 行 **15** / `E 15` ✓ |
+
+**T2.4 的 Δ 扫描（32 个源文件 · 旧 vs 新 · `A`/`C` 行数）**
+
+只有 **1** 个文件变化：`test_rv32i_soc_dual_parity.cpp` 的 `C` **14 → 15**（`A` 恒 208）
+⇒ ⇒ **无任何文件的 `A` 变化** ⇒ ⇒ `CH4_ANCHOR` 的 25 条下限**逐字不动**（也不需要动）
+⇒ ⇒ 覆盖扩大**没有**暴露新违规（35 个用例全部 ≥ 1 条断言）。
+
+**验证**
+
+| 判据 | 命令 | 结果 |
+|---|---|---|
+| fixture 自检（C1/C2/C3/C4/C5） | `scripts/verify_assertion_quality_fixtures.sh` | **PASS**（13 个 fixture · 含 2 个新增） |
+| 护栏本体（预存红 ② 的收口） | `scripts/verify_example_assertion_quality.sh` | **PASS**（修前 1 处违规 ⇒ 现 0） |
+| `test_rv32i_soc_dual_parity` 逐用例 | 同上（C4b 行） | 「**15** 个字面用例，每个都 ≥ 1 条断言」 |
+
 
 ## 3. g3 —— ① 命名债
 
@@ -98,7 +147,7 @@
 | # | 护栏 | 现象 | 收口批次 |
 |---|---|---|---|
 | ① | `verify_port_naming.sh` | 5 条未登记端口 | g3 |
-| ② | `verify_example_assertion_quality.sh` | 逐用例 14 ≠ 15 | g2 |
+| ② | `verify_example_assertion_quality.sh` | 逐用例 14 ≠ 15 ⇒ ~~**g2**~~ ⇒ ⇒ **g2 批已修**（真因 = C++14 **数字分隔符**被误当字符字面量 ⇒ brace 失衡；raw string 同批加固）⇒ ⇒ 现 **15 == 15** · 全绿 | g2 ✅ |
 | ③ | `verify_example_test_wiring.sh` / `run_all_ported_tests.sh` | 退出码 124 | g4 |
 | ④ | `update_test_count_anchors.sh --check` | ~~**空转**（假绿）~~ ⇒ ⇒ **g1 批已修**（分组形态真比较 + 三条 fail-closed + `--self-test` 三份投毒）⇒ ⇒ ⚠️ **它不在 CI**（是**工具**不是**门**）⇒ ⇒ CI 侧的锚点守门仍由 `verify_test_counts.sh` 承担（已在 CI）⇒ ⇒ 「加进 CI」归 **g5 批** | g1 ✅ |
 | ⑤ | CI `main` | 最近 5 次 run 全 failure | g5 |

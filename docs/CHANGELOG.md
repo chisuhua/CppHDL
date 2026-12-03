@@ -1,3 +1,28 @@
+## 2026-12-03 — **C-D2 g2**：断言分析器修「数字分隔符 / raw string」两种词法误判（预存红 ② 收口）
+
+change `guard-ci-red-debt-2026-12` 的 **g2 批**（AC2 · 预存红 ②）。
+
+- **现象**：`verify_example_assertion_quality.sh` 对 `test_rv32i_soc_dual_parity.cpp`
+  报「逐用例计数（**14**）≠ 字面用例数（**15**）」⇒ ⇒ 一个用例的 `C` 行**整条消失**。
+- ⚠️ **实测纠正立项时的归因**：立项写的是「分析器对 **raw string** 不稳健」⇒ ⇒
+  raw string **确实是**真实隐患（旧扫描器只认 `"..."` ⇒ 内容里的裸 `"` 会提前收尾），
+  **但不是**本次 14≠15 的根因。真因 = **C++14 数字分隔符**：
+  `{1, 0x1234'5000ull},` 的 `{` 在撇号**之前**、`}` 在**之后** ⇒ 撇号被当**字符字面量**
+  开头 ⇒ 吞掉 `}` ⇒ brace 深度 **+1/行** ⇒ 末个用例（写回期望表全是该形态）的收尾 `}`
+  永远等不到 ⇒ **零 `C` 行**。（`A` 不受影响 ⇒ 解释了「只有逐用例计数红」。）
+- **修法**（同一份分析器 · `scripts/lib/assertion_quality.sh`）：
+  ① **数字分隔符**判据 —— 撇号左侧是数字/十六进制字母**且**左侧 token 含数字 ⇒ 属数值字面量
+  （反向对照：字符字面量的撇号左侧是 `(` / 空格 / `,` ⇒ 仍按字面量处理）；
+  ② **raw string** —— `R"<delim>( ... )<delim>"` 用 `inrs` / `rsend` **跨行**状态机跳过内容
+  （内容不计数、**所在用例照常计入**）。
+- **规格（fixture）**：新增 `digit_separator.cpp` / `raw_string.cpp`（各自钉住一种误判形态）；
+  判别力：旧 lib 下前者**零 `C` 行**、后者 `C 0`；新 lib 下都是 `C 2`。fixture 共 **13** 个。
+- **T2.4（覆盖扩大 ⇒ 无新违规）**：32 个 examples 测试源的旧/新扫描对比 ⇒ ⇒ **只有 1 个文件**
+  变化（`test_rv32i_soc_dual_parity` 的 `C` **14 → 15**，`A` 恒 208）⇒ ⇒
+  `CH4_ANCHOR` 的 25 条下限**逐字不动**，35 个用例全部 ≥ 1 条断言。
+- **结果**：`verify_example_assertion_quality.sh` 由「1 处违规」转为 **PASS**
+  （同时收口 C-B8 c2 条目里登记的预存红 ②）；`verify_assertion_quality_fixtures.sh` PASS。
+
 ## 2026-12-03 — **C-B8 c2**：移除两族死端口（`TcmAxiSlave::tcm_ready` · `DCacheSync` 的 B 通道）
 
 change `rv32i-tcm-slave-cache-port-cleanup-2026-12` 的 **c2 批**（AC3 / AC4 · R2 / R3）。

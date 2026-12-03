@@ -36,6 +36,10 @@
 #
 # ⚠️ 能力边界（如实声明；第四/五/六轮对抗审稿各纠正过一次，**勿再夸张**）：
 #   ① **已覆盖**：整行/行尾/跨行块注释、字符串与字符字面量、
+#      **C++14 数字分隔符**（`1<撇号>000` / `0x1234<撇号>5678` ⇒ 按数值字面量处理，
+#      不当字符字面量 ⇒ 2026-12-03 · C-D2 g2 修的**真实** 14≠15 根因）、
+#      **raw string**（`R"<delim>( ... )<delim>"` · 可跨行 ⇒ **内容不计数**，
+#      所在用例照常计入）、
 #      宏体（`#define` 行**整行不计**）、词边界（`MYREQUIRE(` / `XCHECK(` 不计）、
 #      按**出现次数**计（同一行两条都算）、Catch2 的 throws/nothrow/STATIC 系断言宏。
 #      条件编译：`#if <字面常量>` 求值；`#if 0` 区段跳过但**其 `#else` 之后的活代码计入**；
@@ -52,6 +56,9 @@
 #   ③ **不防「等量替换」**：把 `REQUIRE(pc == X)` 换成 `REQUIRE(1 == 1)` 断言数
 #      不变 ⇒ 任何计数守恒都发现不了 ⇒ 由 **code review** 承担。
 #      脚本 MUST NOT 声称覆盖它。
+#      ③b **raw string 的编码前缀不识别**（只认裸 `R"` ⇒ `u8R"` / `LR"` 按普通字符串处理）
+#      ⇒ ⇒ 该形态若内容里带裸 `"` 会**误报**（红），**不会漏报**（与「宁可少算」同向）。
+#      仓内无该形态；出现时先补 fixture 再扩（本文件 ① 已覆盖裸 `R"` · 可跨行）。
 #   ④ **逐用例扫描用「子串」匹配用例宏**（2026-10-26 实测确认的局限）：
 #      END 块里按 `substr(t, pos, 9) == "TEST_CASE"` 等**子串**找用例起点，
 #      而不是「行首的用例宏」⇒ 任何**含该子串的标识符**（如 `MY_TEST_CASE(`）
@@ -73,7 +80,31 @@
 analyze_source() {
     awk 'BEGIN {
     SQ = "\047"; inbc = 0; depth = 0; pending = ""; live = ""; nc = 0; sk = 0
+    inrs = 0; rsend = ""
     ASM = "(REQUIRE_THROWS_MATCHES|CHECK_THROWS_MATCHES|REQUIRE_THROWS_WITH|CHECK_THROWS_WITH|REQUIRE_THROWS_AS|CHECK_THROWS_AS|REQUIRE_NOTHROW|CHECK_NOTHROW|REQUIRE_THROWS|CHECK_THROWS|REQUIRE_FALSE|CHECK_FALSE|STATIC_REQUIRE|STATIC_CHECK|REQUIRE|CHECK)"
+}
+# 撇号在 C++ 里有两种角色：**数字分隔符**（C++14 的 1<撇号>000 / 0x1234<撇号>5678）
+# 与**字符字面量**的边界。本函数判前者。
+# ⚠️ 判据（2026-12-03 · C-D2 g2 实测的**真实** 14≠15 根因）：
+#    分隔符**两侧都是数字/十六进制字母**，且**向左扫到 token 边界**时 token 里含数字
+#    （⇒ 它是**数值字面量**）。反向对照：字符字面量的撇号左侧是 ( / 空格 / , 等
+#    ⇒ 不是分隔符 ⇒ 仍按字符字面量处理。
+# ⚠️ 为什么必须区分：`{1, 0x1234<sep>5000ull},` 里 `{` 在撇号**之前**、`}` 在**之后**
+#    ⇒ 误当字符字面量会吞掉**后者** ⇒ brace 深度 +1/行 ⇒ 该用例的 `}` 永远等不到
+#    ⇒ **一条 `C` 行都产不出来**（正是 `test_rv32i_soc_dual_parity` 的 14≠15）。
+function is_digit_sep(s, i,   prev, nxt, j, ch, has) {
+    if (i <= 1) return 0
+    prev = substr(s, i - 1, 1)
+    nxt  = substr(s, i + 1, 1)
+    if (prev !~ /[0-9A-Fa-f]/ || nxt !~ /[0-9A-Fa-f]/) return 0
+    j = i - 1; has = 0
+    while (j >= 1) {
+        ch = substr(s, j, 1)
+        if (ch !~ /[0-9A-Za-z_.]/) break
+        if (ch ~ /[0-9]/) has = 1
+        j--
+    }
+    return has
 }
 function total_skip(   i) {
     for (i = 1; i <= depth; i++) if (gskip[i]) return 1
@@ -105,6 +136,12 @@ function count_asserts(str,   cnt, s) {
     pending = ""
 
     keep = ""; out = ""; i = 1; n = length(line); instr = 0; inchr = 0
+    # raw string 跨行：本行开头若仍在 raw string 里 ⇒ 先找结束序列 `)<delim>"`。
+    if (inrs) {
+        k = index(line, rsend)
+        if (k == 0) next
+        i = k + length(rsend); inrs = 0
+    }
     while (i <= n) {
         c = substr(line, i, 1); two = substr(line, i, 2)
         if (inbc) { if (two == "*/") { inbc = 0; i += 2 } else { i++ }; continue }
@@ -121,7 +158,24 @@ function count_asserts(str,   cnt, s) {
         if (two == "/*") { inbc = 1; i += 2; continue }
         if (two == "//") break
         if (c == "\"") { instr = 1; keep = keep c; i++; continue }
-        if (c == SQ) { inchr = 1; keep = keep c; i++; continue }
+        # raw string：`R"<delim>( ... )<delim>"`（delim 可为空 · 可跨行）
+        # ⚠️ 内容**不参与任何计数**（它是数据，不是代码）；但**所在用例照常计入**
+        #    ⇒ 逐用例计数仍 == 字面用例数（`aq_violation_reason` 的判据）。
+        if (c == "R" && substr(line, i + 1, 1) == "\"" && \
+            (i == 1 || substr(line, i - 1, 1) !~ /[A-Za-z0-9_]/)) {
+            j = i + 2; delim = ""
+            while (j <= n && substr(line, j, 1) != "(") { delim = delim substr(line, j, 1); j++ }
+            if (j <= n) {
+                rsend = ")" delim "\""
+                inrs = 1
+                i = j + 1
+                k = index(substr(line, i), rsend)
+                if (k > 0) { i = i + k - 1 + length(rsend); inrs = 0 }
+                else next
+                continue
+            }
+        }
+        if (c == SQ && !is_digit_sep(line, i)) { inchr = 1; keep = keep c; i++; continue }
         keep = keep c; out = out c; i++
     }
 
@@ -245,14 +299,15 @@ aq_violation_reason() {
         return 0
     fi
     # ⚠️ 结束标记**只证明 awk 跑到 END**，不证明**逐用例扫描真的产出了 `C` 行**。
-    #    失效形态（第九轮对抗审稿 SHOULD_FIX）：源文件里含 raw string
-    #    （`R"( ... )"`）⇒ 其中的裸 `{` / `"` 破坏扫描器的 brace-matching
-    #    ⇒ 一行 `C` 都没产出 ⇒ 原实现会打「0 个字面用例，每个都 ≥ 1 条断言」并
-    #    以 0 违规退出（假绿）。⇒ 逐用例计数 MUST 与 `E` 行携带的字面用例数**相等**。
+    #    失效形态（第九轮对抗审稿 SHOULD_FIX；2026-12-03 · C-D2 g2 修正了**归因**）：
+    #    源文件里含**数字分隔符**（`{1, 0x1234<撇号>5000ull},`）或 **raw string**
+    #    （`R"( ... )"`）⇒ 其中被误判的字面量/跳过的区段破坏扫描器的 brace-matching
+    #    ⇒ `C` 行缺失（或该用例的断言被吞）⇒ 原实现会打「0 个字面用例，每个都 ≥ 1 条断言」
+    #    并以 0 违规退出（假绿）。⇒ 逐用例计数 MUST 与 `E` 行携带的字面用例数**相等**。
     _aq_ncases="$(printf '%s\n' "$_aq_out" | grep -c '^C ' || true)"
     _aq_e_nc="$(printf '%s\n' "$_aq_out" | awk '/^E /{print $2; exit}')"
     if [ "$_aq_ncases" != "$_aq_e_nc" ]; then
-        printf '%s 的逐用例计数（%s）与分析器报告的字面用例数（%s）不符 —— 逐用例扫描**未完整执行**（如 raw string 破坏 brace-matching）MUST 视为违规\n' \
+        printf '%s 的逐用例计数（%s）与分析器报告的字面用例数（%s）不符 —— 逐用例扫描**未完整执行**（如 raw string / 数字分隔符破坏 brace-matching）MUST 视为违规\n' \
             "$_aq_src" "$_aq_ncases" "$_aq_e_nc"
         return 0
     fi
