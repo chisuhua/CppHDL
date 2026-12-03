@@ -507,7 +507,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      = C2 批 `tests/test_full_fetch_backpressure.cpp` 新增 **4** 个 dual pair（A4-1/2/3-4-5/6）。
      ⚠️ 2026-12-01（同 change 的 C3 批）315 → 320：
      = C3 批 `tests/test_full_fetch_golden.cpp` 新增 **5** 个 dual pair（A5-1..A5-7）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=338, riscv-full=0
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=339, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
@@ -515,7 +515,12 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 本行分组的第一桶名是**历史遗留**（lib 级测试也计在该桶）⇒ 新增 lib 测试一律加在这里。
      ⚠️ 2026-12-02（同 change 的 C7 收口批）337 → **338**：
      `tests/test_axi_dma_lite_regs.cpp` 新增 **L6**（基址无关的段内偏移译码 = C3 批缺陷的
-     单元级回归）⇒ 1 个新 dual pair（文件数 73 不变）。 -->
+     单元级回归）⇒ 1 个新 dual pair（文件数 73 不变）。
+     ⚠️ 2026-12-03（change `rv32i-tcm-slave-cache-port-cleanup-2026-12` 的 c1 批）338 → **339**：
+     `tests/test_tcm_axi_slave.cpp` 新增 **1** 个 dual pair（「AW 已握手 · W 未到」窗口里的
+     AR 不得吞掉 W beat = 库层级行为判据 · R1）⇒ **文件数 73 不变**（该文件已有 macro）
+     ⇒ ⇒ `VERILATOR_E2E_TOTAL` 不变（`verilator_e2e` 是 **ctest target 级**标签 ⇒ 该
+     target 本已带标）⇒ ⇒ `CTEST_TOTAL` 不变（target 数不变）。 -->
 <!-- CI anchor: examples 内测试源文件数的**单一真相**（护栏
      scripts/verify_example_test_wiring.sh 的 C2 与之比对）。
      ⚠️ 它防的是「源文件与其 CMake 声明**一起**被删除」的静默缩面 ——

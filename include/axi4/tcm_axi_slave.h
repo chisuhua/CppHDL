@@ -113,8 +113,20 @@ public:
         ch_reg<ch_uint<4>>  r_left{0_d, "r_left"};          // 剩余 beat 数（0 = 最后一个）
         ch_reg<ch_uint<ID_WIDTH>> r_id_reg{0_d, "r_id_reg"};
 
+        // ⚠️ **写方向的在途标志**（`w_active`）—— 声明在读通路**之前**：
+        //    读方向的 `ar_ready` MUST 看它（单口互斥，见下方注释）。
+        //    置位 = AW 已握手；清零 = 末拍 W 被接受 ⇒ ⇒ 「写数据在途」窗口 = `w_active` 为 1。
+        ch_reg<ch_bool>     w_active{false, "w_active"};
+
         ch_bool ar_fire = io().ar_valid & io().ar_ready;
-        io().ar_ready <<= !r_active & !io().aw_valid;  // 单口：与写互斥（读优先）
+        // ⚠️ **单口互斥：`ar_ready` MUST 同时看 `!w_active`**（2026-12-03 · C-B8 R1 修复）。
+        //    反例（修复前的形态）：`ar_ready` 只看 `!r_active & !aw_valid` ⇒ ⇒ 在
+        //    「AW 已握手 · W beat 未到」的窗口里 AR **仍会被接受** ⇒ ⇒ `r_active` 置位
+        //    ⇒ ⇒ 随后到达的 W beat 被 `tcm_wr_valid` 的 `!r_active` 门控**丢弃**
+        //    ⇒ ⇒ 写入**静默丢失**（AXI 侧照样回 B=OKAY ⇒ 无报错、无告警）。
+        //    契约载体 = `openspec/specs/axi-slave-conformance/spec.md`
+        //    「从设备 MUST NOT 在写数据在途时接受读地址」。
+        io().ar_ready <<= !r_active & !w_active & !io().aw_valid;  // 单口：与写互斥（读优先）
 
         // 发 TCM 读（每 beat 一次；`r_pending=0` ⇒ 上一 beat 已被取走）
         ch_bool tcm_rd_valid = r_active & !r_pending;
@@ -152,7 +164,6 @@ public:
         // =====================================================================
         // 写通路：AW 握手 ⇒ W 逐 beat 写 TCM ⇒ 最后一个 beat 回 B
         // =====================================================================
-        ch_reg<ch_bool>     w_active{false, "w_active"};
         ch_reg<ch_uint<ADDR_WIDTH>> w_addr{0_d, "w_addr"};
         ch_reg<ch_uint<ID_WIDTH>> w_id_reg{0_d, "w_id_reg"};
         // ⚠️ 写响应保持（AXI4 要求 `bvalid` 保持到 `bready` 握手；组合脉冲会被合规 master 等死）

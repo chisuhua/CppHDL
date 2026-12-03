@@ -197,6 +197,160 @@ DUAL_BACKEND_TEST_PAIR(
     });
 
 // ============================================================================
+// R1 回归：「AW 已握手 · W beat 未到」窗口里并发发 AR
+//   （change `rv32i-tcm-slave-cache-port-cleanup-2026-12` · AC1）
+// ============================================================================
+// ⚠️ **为什么必须库层级构造**：C-B5a 的判据（U7）在 SoC 端到端**测不到**本形态
+//    （D-L1 write-through + 互连串行化 ⇒ ⇒ AR 与 AW/W 的相对时序被拉开）
+//    ⇒ ⇒ 不得靠「碰巧不触发」⇒ ⇒ 直接在从口上构造那个窗口。
+//
+// ⚠️ **手推期望（禁抄仿真输出）**：
+//   - 拍 1：AW（`aw_len=0` ⇒ 单 beat · 字节地址 0x40）握手 ⇒ ⇒ `w_active` 置位
+//     ⇒ ⇒ 写方向进入「**写数据在途**」窗口（`w_ready` 随之拉高，只差 W 数据）；
+//   - 拍 2（窗口内）：`w_valid=0`（W beat **未到**）+ 并发发 AR
+//     ⇒ ⇒ **契约**：从设备 MUST NOT 在写数据在途时接受读地址
+//     ⇒ ⇒ 故此刻 `ar_ready` MUST 为 **0**（`!w_active` 门控）
+//     ⇒ ⇒ 反例（缺陷形态）：`ar_ready` 只看 `!r_active` ⇒ ⇒ AR 被接受 ⇒ ⇒
+//       `r_active` 置位 ⇒ ⇒ 随后到达的 W beat 被 `tcm_wr_valid` 的 `!r_active`
+//       门控**丢弃** ⇒ ⇒ **写入静默丢失**（B 仍回 OKAY ⇒ 零报错）；
+//   - 拍 3：W beat 到达（值 = 哨兵 `0xDEADBEEF`）⇒ ⇒ 该写 MUST **真的落进 TCM**；
+//   - 拍 4：B 响应（`bresp` = OKAY）⇒ ⇒ 写事务完成；
+//   - 窗口里发起的那笔读 MUST 在有界拍内回完（`r_last=1`）⇒ ⇒ **从口不死锁**；
+//   - 写完成之后再发一笔**新**读（addr 0x40）⇒ ⇒ MUST 读到哨兵
+//     ⇒ ⇒ **判别点**：缺陷形态下写入已被丢弃 ⇒ ⇒ 读回 **0**（≠ 哨兵）⇒ 转红。
+//   ⚠️ 哨兵 MUST 非零（0 会让「写生效」与「未写」在读回侧**不可区分** ⇒ 判据恒绿）。
+DUAL_BACKEND_TEST_PAIR(
+    TcmSlaveDut,
+    "TcmAxiSlave: 「AW 已握手 · W 未到」窗口里的 AR 不得吞掉 W beat（写生效 + 从口不死锁）",
+    "[axi4][tcm-slave][ar-w-window][dual]",
+    [&]() {
+        auto& io = dev.instance().io();
+
+        // 默认态
+        sim.set_input_value(io.ar_valid, 0); sim.set_input_value(io.ar_addr, 0);
+        sim.set_input_value(io.ar_len, 0);  sim.set_input_value(io.ar_size, 2);
+        sim.set_input_value(io.ar_burst, 1); sim.set_input_value(io.r_ready, 1);
+        sim.set_input_value(io.aw_valid, 0); sim.set_input_value(io.aw_addr, 0);
+        sim.set_input_value(io.aw_len, 0);  sim.set_input_value(io.aw_size, 2);
+        sim.set_input_value(io.aw_burst, 1);
+        sim.set_input_value(io.w_valid, 0); sim.set_input_value(io.w_data, 0);
+        sim.set_input_value(io.w_strb, 0xF); sim.set_input_value(io.w_last, 0);
+        sim.set_input_value(io.bready, 1);
+        sim.set_input_value(io.rst_n, 1);   // 低有效复位：MUST 保持释放
+
+        constexpr uint64_t kSentinel = 0xDEADBEEFull;  // ⚠️ 非零哨兵
+        constexpr uint64_t kAddr     = 0x40;           // 4 字节对齐 ⇒ 车道 0
+
+        int ticks = 0;
+
+        // ---- 拍 1：AW 握手（单 beat）⇒ 写方向进入「写数据在途」----
+        sim.set_input_value(io.aw_addr, kAddr);
+        sim.set_input_value(io.aw_len, 0);
+        sim.set_input_value(io.aw_valid, 1);
+        sim.tick(); ++ticks;
+        sim.set_input_value(io.aw_valid, 0);
+        // AW 被接受 ⇒ 写通路就绪（`w_ready` 拉高 ⇒ 只差 W 数据）
+        REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.w_ready)) == 1u);
+
+        // ---- 拍 1.5：**窗口态**求值（全部 valid 拉低 ⇒ `ar_ready` 反映
+        //      「写数据在途」的真实就绪态 —— ⚠️ MUST 先求值再读：
+        //      `get_port_value` 读的是**上一次 tick 的组合结果** ⇒ 不先 tick
+        //      就会读到「`aw_valid` 仍为 1」的陈旧值 ⇒ ⇒ 断言恒绿（假判据））----
+        sim.set_input_value(io.aw_valid, 0);
+        sim.set_input_value(io.ar_valid, 0);
+        sim.set_input_value(io.w_valid, 0);
+        sim.tick(); ++ticks;
+        // ⚠️ 契约面（spec delta 的 Scenario）：写数据在途时来的读地址 MUST 被挡住
+        //    （用 `CHECK` 而非 `REQUIRE` ⇒ ⇒ 一次变异运行能同时暴露**全部**判别点）
+        CHECK(static_cast<uint64_t>(sim.get_port_value(io.ar_ready)) == 0u);
+        // ⚠️ 合规 master 的握手判定：`ar_ready` **不依赖** `ar_valid`
+        //    ⇒ ⇒ 此处的读数 = 「下一拍 AR 会不会被接受」的答案（寄存器态未变 ⇒ 值有效）
+        const bool ar_fire_next =
+            static_cast<uint64_t>(sim.get_port_value(io.ar_ready)) != 0u;
+
+        // ---- 拍 2：**窗口**（W beat 未到）+ 并发发 AR ----
+        sim.set_input_value(io.ar_addr, kAddr);
+        sim.set_input_value(io.ar_len, 0);
+        sim.set_input_value(io.ar_valid, 1);
+        sim.tick(); ++ticks;
+        // AXI：一次请求 ⇒ 一次握手 ⇒ 握手后 MUST 撤 VALID（否则会多发一笔读）
+        if (ar_fire_next) sim.set_input_value(io.ar_valid, 0);
+
+        // ---- 拍 3：W beat 到达（**严格晚于 AR** ⇒ 这才是缺陷的触发窗口）----
+        sim.set_input_value(io.w_valid, 1);
+        sim.set_input_value(io.w_data, kSentinel);
+        sim.set_input_value(io.w_strb, 0xF);
+        sim.set_input_value(io.w_last, 1);
+        sim.tick(); ++ticks;
+        sim.set_input_value(io.w_valid, 0);
+        sim.set_input_value(io.w_last, 0);
+
+        // ---- B 响应（写完成）⇒ `bresp` = OKAY ----
+        REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.bvalid)) == 1u);
+        REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.b_resp)) == 0u);
+
+        // ---- 等 AR 被接受（合规 master：VALID 保持到 READY）----
+        //   修复形态：写完成后 `ar_ready` 转 1 ⇒ ⇒ AR 在下一拍被接受
+        //   缺陷形态：AR 已在拍 2 被接受 ⇒ ⇒ 此处 MUST NOT 再接受第二笔
+        bool ar_taken = ar_fire_next;
+        for (int k = 0; k < 8 && !ar_taken; ++k) {
+            const bool ready =
+                static_cast<uint64_t>(sim.get_port_value(io.ar_ready)) != 0u;
+            sim.tick(); ++ticks;
+            if (ready) { ar_taken = true; sim.set_input_value(io.ar_valid, 0); }
+        }
+        REQUIRE(ar_taken);   // AR MUST 被接受（从口不得挂死）
+
+        // ---- 窗口里发起的那笔读 MUST 在有界拍内回完（从口不死锁）----
+        //   手推上界：AR 在写完成后被接受 ⇒ ⇒ TCM 读 1 拍 + 呈现 1 拍 ⇒ ≤ 8 拍
+        uint64_t win_rdata = 0;
+        bool win_done = false;
+        for (int k = 0; k < 16 && !win_done; ++k) {
+            if (static_cast<uint64_t>(sim.get_port_value(io.r_valid)) != 0u) {
+                win_rdata = static_cast<uint64_t>(sim.get_port_value(io.r_data));
+                win_done = static_cast<uint64_t>(sim.get_port_value(io.r_last)) != 0u;
+            }
+            if (win_done) break;
+            sim.tick(); ++ticks;
+        }
+        REQUIRE(win_done);   // 从口 MUST NOT 死锁（窗口里的读 MUST 回得完）
+        // ⚠️ **判别点 ②**：契约禁止「写数据在途时接受 AR」⇒ ⇒ 该读 MUST 被**推迟**到
+        //    写之后被服务 ⇒ ⇒ 它读到的是**写后**的值（哨兵）
+        //    ⇒ ⇒ 缺陷形态下（AR 在窗口里被接受 ⇒ 读先于写被服务）读到的是**旧值 0**
+        CHECK(win_rdata == kSentinel);
+        sim.set_input_value(io.ar_valid, 0);
+
+        const int ticks_alt = ticks;   // 吞吐测量点（写/读交替的拍数）
+        // 吞吐观测（写/读交替 ⇒ AW 到「窗口读回完」的拍数）
+        std::cout << "[R1-throughput] alt write->read: AW..window-read-done = "
+                  << ticks_alt << " ticks\n";
+
+        // ---- 写完成之后再发一笔**新**读 ⇒ MUST 读到哨兵（判别点）----
+        sim.set_input_value(io.ar_addr, kAddr);
+        sim.set_input_value(io.ar_len, 0);
+        sim.set_input_value(io.ar_valid, 1);
+        for (int k = 0; k < 8; ++k) {   // 等 AR 被接受（AXI：VALID 不得等 READY）
+            if (static_cast<uint64_t>(sim.get_port_value(io.ar_ready)) != 0u) break;
+            sim.tick(); ++ticks;
+        }
+        sim.tick(); ++ticks;             // ← 这一拍 AR 握手
+        sim.set_input_value(io.ar_valid, 0);
+
+        uint64_t readback = 0;
+        bool got = false;
+        for (int k = 0; k < 16 && !got; ++k) {
+            if (static_cast<uint64_t>(sim.get_port_value(io.r_valid)) != 0u) {
+                readback = static_cast<uint64_t>(sim.get_port_value(io.r_data));
+                got = static_cast<uint64_t>(sim.get_port_value(io.r_last)) != 0u;
+            }
+            if (got) break;
+            sim.tick(); ++ticks;
+        }
+        REQUIRE(got);
+        REQUIRE(readback == kSentinel);   // ← 缺陷形态下写入被丢弃 ⇒ 读回 0 ⇒ 转红
+    });
+
+// ============================================================================
 // 写响应保持（ADR-084 D3 · `TcmAxiSlave.bvalid` MUST 保持到 `bready`）
 // ============================================================================
 // ⚠️ 手推期望（**禁抄仿真输出**）：

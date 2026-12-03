@@ -861,6 +861,7 @@ include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> ar_valid	既有债·基线豁免
 include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> aw_valid	既有债·基线豁免
 include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> bready	既有债·基线豁免
 include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> r_ready	既有债·基线豁免
+include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> rst_n	既有债·基线豁免
 include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> tcm_ready	既有债·基线豁免
 include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> w_last	既有债·基线豁免
 include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> w_valid	既有债·基线豁免
