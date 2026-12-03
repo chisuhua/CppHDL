@@ -17,8 +17,9 @@
 #          「MEM 反压释放沿重执行」修复**只落 full 线**，共享件 MUST 零 diff
 #          ⇒ mini 线行为逐字不变 ⇒ ⇒ 差异**有意**且 MUST 被标记）
 #      非白名单差异 ⇒ 红（fork 漂移 = 缺陷）。
-#   R3 **共享件零 diff**：`stages/if_stage.h` 与 `rv32i_pipeline.h` 相对 BASELINE
-#      MUST 零 diff（AC-1）。
+#   R3 **共享件零 diff**：`stages/if_stage.h` 与 `rv32i_pipeline.h` 的**内容**
+#      MUST 等于基线 blob（AC-1）⇒ ⇒ **按内容哈希判，不按 commit 引用判**
+#      （理由见下面 `SHARED_*_BLOB` 的注释：浅克隆下 commit 取不到）。
 #
 # 判别力自证（`--self-test`）：三份投毒 ⇒ **各自必红**；基线 MUST 绿。
 #   ① 产物里改一个端口位宽 ⇒ R1 红
@@ -36,7 +37,23 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SHARED_IF="$ROOT/include/cpu/pipeline/stages/if_stage.h"
 SHARED_PIPE="$ROOT/include/cpu/pipeline/rv32i_pipeline.h"
 FULL_PIPE="$ROOT/include/cpu/pipeline/rv32i_full_pipeline.h"
-BASELINE="d77c560db882fb5cc9c9b46687084390d856efea"   # change 起点的父（tasks.md §0）
+
+# ── R3 的基线 = **内容 blob SHA**（不是 commit 引用）──────────────────────────
+# ⚠️ 为什么不用 `git show <commit>:<path> | diff`：CI 的 `actions/checkout`
+#    默认 `fetch-depth: 1`（浅克隆）⇒ ⇒ 基线 commit `d77c560`（**112 个提交之前**）
+#    **取不到** ⇒ ⇒ `git show … 2>/dev/null` 左岸变成**空** ⇒ ⇒ `diff` 判「有差异」
+#    ⇒ ⇒ 该护栏在 CI **恒红**、在本地（完整历史）**恒绿**
+#    （2026-12-03 实测：CI run `47122014773` 的两个 matrix leg 都红在这一条，
+#      而 `git log d77c560..HEAD -- <两文件>` 为**空** ⇒ 内容其实一字未改）。
+# ⇒ ⇒ 基线改成**内容哈希**：`git hash-object --stdin < file` 不需要任何历史
+#    ⇒ ⇒ 浅克隆下同样可判；且「内容相等」本来就是 R3 的语义（commit 只是载体）。
+# 期望值来源 = 基线 commit `d77c560`（change `rv32i-full-fetch-bus-2026-11` 的起点父）
+#   里的同名 blob ⇒ ⇒ 重算： `git rev-parse d77c560:include/cpu/pipeline/stages/if_stage.h`
+# ⚠️ 共享件被**合法修改**时（共享改进 ⇒ 两条线同时受益）⇒ MUST 显式**抬基线**：
+#    重跑 `git hash-object --stdin < path` 替换下面的值 + 记一行 dated 注释。
+#    与 perf 基线 / `port-naming-exempt.tsv` 同族的「基线 + 显式重生成」纪律。
+SHARED_IF_BLOB="843e10aebc039c0e8820a50b13457f4a768d20fc"     # stages/if_stage.h
+SHARED_PIPE_BLOB="3c018d0f3fce90db4cf236608a9cb505edacb1d0"  # rv32i_pipeline.h
 EMITTER="${RV32I_HIER_EMITTER:-$ROOT/build/examples/riscv-mini/tb_rv32i_soc}"
 
 green() { printf '\033[0;32m%s\033[0m\n' "$*"; }
@@ -126,16 +143,27 @@ print("  ✅ R2 差异全部落在白名单（文件头 / 类名 / `[full-fetch]
 PY
 }
 
-# ── R3：共享件相对 BASELINE 零 diff ────────────────────────────────────────
+# ── R3：共享件内容 == 基线 blob（**不依赖 git 历史** ⇒ 浅克隆可判）──────────
+# 单文件比对：`git hash-object --stdin` 对**任意路径**的文件都能算内容哈希
+# （不需要文件在仓内 ⇒ ⇒ self-test 的注入副本走**同一条**判据）。
+_r3_one() {
+    local f="$1" want="$2" label="$3" got
+    got="$(git -C "$ROOT" hash-object --stdin < "$f" 2>/dev/null)"
+    if [ "$got" != "$want" ]; then
+        red "❌ R3：共享件内容 != 基线（AC-1 要求零 diff）：${label}"
+        printf '       基线 blob = %s\n       实际 blob = %s\n' "$want" \
+            "${got:-<取不到：文件不存在>}"
+        printf '       ⇒ ⇒ 若是**有意的**共享改进 ⇒ 抬基线（git hash-object --stdin < %s）并记 dated 注释\n' "${label}"
+        return 1
+    fi
+    return 0
+}
+
 r3_shared_untouched() {
-    local bad=0 f
-    for f in "$SHARED_IF" "$SHARED_PIPE"; do
-        if ! git -C "$ROOT" show "$BASELINE:${f#$ROOT/}" 2>/dev/null | diff -q - "$f" >/dev/null; then
-            red "❌ R3：共享件与 BASELINE（${BASELINE:0:7}）有差异：${f#$ROOT/}（AC-1 要求零 diff）"
-            bad=1
-        fi
-    done
-    [ "$bad" -eq 0 ] && printf '  ✅ R3 共享件零 diff（`stages/if_stage.h` + `rv32i_pipeline.h`）\n'
+    local bad=0
+    _r3_one "$SHARED_IF" "$SHARED_IF_BLOB" "include/cpu/pipeline/stages/if_stage.h" || bad=1
+    _r3_one "$SHARED_PIPE" "$SHARED_PIPE_BLOB" "include/cpu/pipeline/rv32i_pipeline.h" || bad=1
+    [ "$bad" -eq 0 ] && printf '  ✅ R3 共享件 == 基线内容（`stages/if_stage.h` + `rv32i_pipeline.h`）\n'
     return $bad
 }
 
@@ -218,20 +246,16 @@ PY
     return $rc
 }
 
-# R3 的可注入版本（self-test 用）
+# R3 的可注入版本（self-test 用）：与真实判据**共用** `_r3_one`（同一套判定）
 r3_shared_untouched_with() {
-    local f1="$1" f2="$2" bad=0
-    for f in "$f1" "$f2"; do
-        if ! git -C "$ROOT" show "$BASELINE:${f#$ROOT/}" 2>/dev/null | diff -q - "$f" >/dev/null; then
-            bad=1
-        fi
-    done
-    [ "$bad" -eq 0 ] && return 0
-    return 1
+    local bad=0
+    _r3_one "$1" "$SHARED_IF_BLOB" "self-test 注入副本(if_stage)" >/dev/null 2>&1 || bad=1
+    _r3_one "$2" "$SHARED_PIPE_BLOB" "self-test 注入副本(rv32i_pipeline)" >/dev/null 2>&1 || bad=1
+    return $bad
 }
 
 case "${1:-}" in
-    "")          emit_and_check && { green "✅ verify_full_fetch_isolation: PASS（R1 portset-eq · R2 白名单 · R3 共享件零 diff）"; exit 0; } || { red "❌ verify_full_fetch_isolation: FAIL"; exit 1; } ;;
+    "")          emit_and_check && { green "✅ verify_full_fetch_isolation: PASS（R1 portset-eq · R2 白名单 · R3 共享件 == 基线内容）"; exit 0; } || { red "❌ verify_full_fetch_isolation: FAIL"; exit 1; } ;;
     --self-test) self_test; exit $? ;;
     *)           red "未知参数：$1（允许：--self-test）"; exit 2 ;;
 esac

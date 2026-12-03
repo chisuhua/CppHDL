@@ -36,6 +36,17 @@ full / full-soc 两条**新**产品线的地址表**从未登记**进 `.rddf/che
 （第 250 行）就中止 ⇒ ⇒ `Verify address map single truth`（第 727 行）**从未跑到** ⇒ ⇒ 修好 ⑥ 之后
 ③ 才会露出来 ⇒ ⇒ 只登记不修的话 **push 后 CI 仍红**（红点从 3 个减到 1 个，但仍是红的）。
 
+**第四个红（修完前四个之后露出来的）**：`verify_full_fetch_isolation.sh` 的 R3 用
+`git show <基线 commit> | diff` 判内容 ⇒ ⇒ CI 浅克隆（`fetch-depth: 1`）取不到 112 个提交之前的
+基线 ⇒ ⇒ 把「无法取证」误判成「内容漂移」⇒ ⇒ **CI 恒红 / 本地恒绿** ⇒ ⇒ 基线改成**内容 blob SHA**
+（`git hash-object --stdin`，不查历史）+ 失败信息打印基线/实际 blob + self-test 与真实判据共用同一函数
+⇒ ⇒ 浅克隆复现（`git show` rc=128 vs `hash-object` == pin）与哈希口径独立复核都已做。
+详见 change `tasks.md` §5.1 ⑥。
+
+**CI run `47122014773` 的实测结论（按 step 判，不看 job 总状态）**：
+② `Run examples runtime guard` ✅ · ⑥ `Verify product lines registry` ✅ · ③ `Verify address map
+single truth` ✅ · ① `Run tests`（Debug 9 条 TIMEOUT）✅ · 剩下唯一红 = 上述浅克隆假红。
+
 **CI 全红的 ①② 两条已处置**（g4 批按构建配置登记抬预算 · 复核期 2026-12-24）⇒ ⇒ **仍需一次 CI run
 验证转绿** ⇒ ⇒ 需要 push ⇒ ⇒ 等用户确认。
 

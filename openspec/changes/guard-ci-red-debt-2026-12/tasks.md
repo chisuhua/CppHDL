@@ -328,6 +328,25 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
 第 313 行 < `add_subdirectory(examples)` 第 325 行）· C1 ✓（无违规）· C2 ✓（锚点 32 == 实测 32）
 · C3 正常进入并逐条跑 ⇒ ⇒ 冒烟跑到一半被本次会话的 `timeout` 截断（**预期**：C3 要跑全套 ctest）。
 
+**⑥ 第四个 CI 红（修 ①②③⑥ 之后**露出来**的）：`verify_full_fetch_isolation.sh` 的浅克隆假红**
+
+⚠️ **这是同一「被前面 step 挡住」的模式**：`Verify full-line fetch fork isolation`（ci.yml 第 813 行）
+排在 `Verify address map single truth`（第 727 行）**之后** ⇒ ⇒ 前三个红修好前它从未跑到。
+
+| 项 | 内容 |
+|---|---|
+| 现象 | CI run `47122014773` 的两个 matrix leg 都红在 R3：`共享件与 BASELINE（d77c560）有差异：include/cpu/pipeline/stages/if_stage.h` / `…/rv32i_pipeline.h` |
+| **本地却绿** | `bash scripts/verify_full_fetch_isolation.sh` ⇒ PASS；且 `git log d77c560..HEAD -- <两文件>` **为空** ⇒ ⇒ **内容一字未改** |
+| 真因 | R3 的实现是 `git show "$BASELINE:$path" 2>/dev/null \| diff -q - "$f"` ⇒ ⇒ CI 的 `actions/checkout` 默认 **`fetch-depth: 1`**（浅克隆）⇒ ⇒ `d77c560`（**112 个提交之前**）**取不到** ⇒ ⇒ `git show` 的左岸是**空** ⇒ ⇒ `diff` 判「有差异」⇒ ⇒ **把「无法取证」误判成「内容漂移」** ⇒ ⇒ CI 恒红 / 本地恒绿 |
+| 判据修法 | 基线从 **commit 引用** 改成 **内容 blob SHA**：`git hash-object --stdin < file`（**不查历史** ⇒ 浅克隆可判）· 期望值 = `git rev-parse d77c560:<path>` 的 blob ⇒ ⇒ `SHARED_IF_BLOB=843e10ae…` / `SHARED_PIPE_BLOB=3c018d0f…`（**手写**，并附重算命令 + 「合法修改共享件 ⇒ MUST 抬基线」纪律）|
+| 失败的**信息面**也修了 | 旧消息只有「有差异」（误导）⇒ ⇒ 新消息打印**基线 blob / 实际 blob** + 抬基线的命令 |
+| self-test 顺带变**真判别** | 旧 `r3_shared_untouched_with` 对注入副本调 `git show "$BASELINE:/tmp/…"` ⇒ ⇒ **因路径不在仓内而失败** ⇒ ⇒ 投毒 ③ 一直是「红得对了、红得不是理由」⇒ ⇒ 现在与真实判据**共用** `_r3_one` ⇒ ⇒ 投毒 ③ 的红来自**内容哈希不等** |
+| 证据 1（浅克隆复现 + 修复有效）| `git clone --depth=1` 到临时目录后：`git show d77c560:…` ⇒ **rc=128**（复现 CI 条件）；`git hash-object --stdin < …/if_stage.h` ⇒ `843e10ae…` ⇒ ⇒ **== 基线 pin ✓** |
+| 证据 2（哈希口径独立复核）| git blob 哈希 = `sha1("blob <len>\\0" + content)` ⇒ ⇒ 用 python `hashlib` 重算，与 `git hash-object` **逐字相同** |
+| 证据 3 | 改后 `verify_full_fetch_isolation.sh` ⇒ PASS · `--self-test` ⇒ PASS（三份投毒各自转红 · 基线绿）|
+| 同类隐患排查 | 其余 `git show` 用法：`verify_input_port_additions.sh:87`（`rev-parse --verify` 失败 ⇒ **硬失败**）· `measure_new_input_ports.sh:45`（取不到 commit ⇒ **fail-closed exit 2**）· `verify_perf_baseline_anchors.sh:360`（CI step **显式 fetch base branch**）⇒ ⇒ **只有本护栏**把「取不到」当「有差异」|
+| 补充证据（后面还有没有红）| 把 ci.yml 里第 813 行**之后**的全部 57 个 step/脚本在本地逐个跑 ⇒ ⇒ **0 个失败** ⇒ ⇒ 本护栏是**最后一个**红 |
+
 ## 6. 预存红（本批要收的项：①–⑥）
 
 | # | 护栏 | 现象 | 收口批次 |
