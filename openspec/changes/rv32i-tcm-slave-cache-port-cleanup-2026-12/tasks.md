@@ -162,7 +162,21 @@ spec delta 的 Requirement 正文）写的是「后续写数据 MUST 被丢弃 �
   ⇒ ⇒ 全部来自 full 线流水线头（`rv32i_full_pipeline.h` / `full_if_stage.h` / `if_stage.h`）
   ⇒ ⇒ **别的 change 的债** ⇒ 本批**不顺手清理**（与 c1 的登记一致：79 → 78 后维持）；
 - `.rddf/checks/public-api-surface.md` 的历史行（`DCacheSync` 的 AXI 简化口 → **19 根**）
-  ⇒ ⇒ **历史记述，不回溯改写**（本批新增的两行才是「B 通道移除」的登记）。
+  ⇒ ⇒ **历史记述，不回溯改写**（本批新增的两行才是「B 通道移除」的登记）；
+  ⚠️ 但其**迁移指引**里「MUST 改接 full **5 通道**」会误导下游 ⇒ ⇒ 已在同格加**指针**
+  （「2026-12-03 起 B 通道已移除 ⇒ 当前 = AR/R/AW/W **4 通道**；该行是 2026-11-23 的历史口径」）
+  ⇒ ⇒ 行/second-column 未动 ⇒ ⇒ R2 行数锚点不受影响。
+
+**范围外既有漂移（**只登记 · 不改** ⇒ ⇒ 交 architect 的 dated 订正）**
+
+| # | 载体 | 事实 | 为什么不改 |
+|---|---|---|---|
+| ① | `docs/adr/ADR-079-...md:28`（事实 ⑨）| 「D 侧是 D-L1（组合 `ready` + 读写 **5 通道**）」⇒ ⇒ 本批移除 B 后 = **4 通道** | ① 已签批 ADR 的**表格行**不属「描述性措辞豁免」⇒ 要 oracle → critic（architect 路径）；② 该事实只服务「协议层同型」的**类比**⇒ ⇒ **决策面零影响**（full 线取指仍走 AXI4-full） |
+| ② | `docs/adr/ADR-084-...md:42`（事实 ⑨）与 `:106`（§3 共性必修表）| 引用 `d_cache_sync.h:314` 的 `b_ready <<= true` 为「掩盖项」，要求「**至少登记为已知前提**」 | 该行代码**已不存在**（端口移除 ⇒ 掩盖项被**消除**，超出 ADR 的最低要求）⇒ ⇒ 表格行的订正同上归 architect |
+| ③ | `.rddf/handoffs/next-session-2026-12-03-b.md:53` · `.rddf/improvements/axi-tcm-slave-b-response-hold-2026-11.md:56` | 提到 `DCacheSync` 的 `b_resp` / `b_valid` | **历史快照**（handoff / improvement 当时的证据）⇒ ⇒ 不改写 |
+
+⚠️ ①② 的**处置建议**（给下一轮）：一次 architect 回合里做 **ADR-079 / ADR-084 的 dated 订正**（只改事实行 + 指向本 change 的 c2 批）⇒ ⇒ **不需要**重开决策。
+
 
 
 ## 3. c3 —— 收口

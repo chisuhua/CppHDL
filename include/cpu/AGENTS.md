@@ -31,7 +31,7 @@ include/cpu/                             # 32 headers, 9526 lines（2026-12-01 �
 │   │                                          # · **AXI4-full 读通道 11 根**（只读）+ 4-beat burst fill
 │   │                                          # · 按 `addr[3:2]` 选 lane（「假 line」已修 · S4c-1a）
 │   ├── d_cache_sync.h                        # **hit 1 拍**（tag/data 组合读 + `rdata` 保持寄存器）
-│   │                                          # · **AXI4 full 主口** · 4-beat burst fill · 真 line（S3）
+│   │                                          # · **AXI4 full 主口**（**AR/R/AW/W** · 无 B）· 4-beat burst fill · 真 line（S3）
 │   ├── i_cache_async.h / d_cache_async.h     # 0-cycle aread — TCM-style 备选
 │   ├── i_cache_complete.h / d_cache_complete.h  # 兼容 shim (= *_sync.h 别名)
 │   ├── i_cache_prefetch.h                    # wrapper (instance ICacheSync)
