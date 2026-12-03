@@ -14,6 +14,8 @@ change `guard-ci-red-debt-2026-12` 的 **g4 批**（AC4 · ADR-085 D1–D4 · V1
   ⇒ ⇒ 根 `CMakeLists.txt` 的 `ch_apply_test_budget()` 在 configure 期读取它，按
   `Release` / `Debug` 覆盖 ctest `TIMEOUT`（`ctest --show-only=json-v1` 交叉核对两套配置均一致）。
 - 两个护栏在启动时校验登记表；**表缺失 / schema 坏 / 例外过复核期 ⇒ 直接判红**（ADR-085 D4/D5）。
+  `verify_example_test_wiring.sh` 还以 `--build-dir` 做 **ctest TIMEOUT 交叉核对**（V11）⇒
+  「改 CMake 未改登记 / 改登记未改 CMake」都会判红。
 - capability `example-runtime-coverage` 的主 spec 措辞同步：「超时**记为失败**」→
   「**独立类目 + 实测耗时 + 门内仍判红**」（delta 用 **MODIFIED 完整重述**该 Requirement）。
 

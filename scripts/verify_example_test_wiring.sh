@@ -90,8 +90,10 @@ violation() { printf "${RED}VIOLATION${NC} %s\n" "$1" >&2; violations=$((violati
 # ⚠️ 没有「跳过校验」的开关：自证 fixture 通过 `RB_REGISTRY=<fixture 表>`
 #    提供一张**合法**表（它同样被校验），而不是绕过校验。
 # ---------------------------------------------------------------------------
-if ! bash "$REPO_ROOT/scripts/verify_runtime_budget_registry.sh" --check >/dev/null; then
-    printf "${RED}❌ runtime budget registry missing/invalid/stale（ADR-085 D4 fail-closed）${NC}\n" >&2
+# 同时做 V11 交叉核对：登记表的 `ctest` 行 MUST == 本构建目录的实际 TIMEOUT
+# （防「改了 CMake 没改登记」或反之的静默分叉）。
+if ! bash "$REPO_ROOT/scripts/verify_runtime_budget_registry.sh" --check --build-dir "$BUILD_DIR" >/dev/null; then
+    printf "${RED}❌ runtime budget registry missing/invalid/stale or ctest TIMEOUT drift（ADR-085 D4/D5 · V11）${NC}\n" >&2
     exit 1
 fi
 

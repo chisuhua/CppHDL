@@ -232,7 +232,9 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
 
 **机械交叉核对（V11）**：`verify_runtime_budget_registry.sh --check --build-dir build`
 与 `--build-dir build-debug` **均 PASS**（登记表的 `ctest` 行 == `ctest --show-only=json-v1`
-的实际 TIMEOUT，Release / Debug 两套配置逐条一致）。
+的实际 TIMEOUT，Release / Debug 两套配置逐条一致）。`verify_example_test_wiring.sh`
+的启动检查**已接上**该交叉核对（`--build-dir "$BUILD_DIR"`）⇒ ⇒ 改 CMake 未改登记 /
+改登记未改 CMake **都会让它判红**。
 
 **登记表的自证**：`--self-test` = 1 条基线 + 5 条投毒（预算不大于实测 / 复核期已过 / action 非法 /
 字段数错 / 重复键）+ 1 条 lookup 优先级 ⇒ 全 PASS。
