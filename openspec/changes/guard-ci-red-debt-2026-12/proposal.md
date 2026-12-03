@@ -16,7 +16,7 @@ C-B5a 收口时把**五条预存红**与**一条空转护栏**如实登记了（
 | # | 项 | 形状 | 危害 |
 |---|---|---|---|
 | ① | `verify_port_naming.sh` 5 条未登记端口（`tcm_axi_slave.h` 的 `rst_n` · `rv32i_full_pipeline.h` 的 4 根）| 债 | 命名护栏对存量债**已知**（登记在案）⇒ ⇒ 但每加一个组件就多一份手工登记 |
-| ② | `verify_example_assertion_quality.sh`：`test_rv32i_soc_dual_parity` 逐用例计数 **14 ≠ 15** | 分析器**局限** | raw string 破坏 brace-matching ⇒ ⇒ 逐用例扫描**未完整执行** ⇒ ⇒ 该文件后半段的用例**没被检查** |
+| ② | `verify_example_assertion_quality.sh`：`test_rv32i_soc_dual_parity` 逐用例计数 **14 ≠ 15** | 分析器**局限** | raw string 破坏 brace-matching ⇒ ⇒ 逐用例扫描**未完整执行** ⇒ ⇒ 该文件后半段的用例**没被检查**<br>⚠️ **实测纠正（2026-12-03 · g2 批）**：本次 14≠15 的**真因 = C++14 数字分隔符**（`{1, 0x1234<撇号>5000ull},` 的 `}` 被撇号误判吞掉）⇒ raw string 是**同批加固**的真实隐患，**不是**本次的根因 |
 | ③ | `verify_example_test_wiring.sh` / `run_all_ported_tests.sh` 的 **124**（`test_rv32i_soc_dual_parity` · `tb_riscv_soc` · `tb_riscv_full_soc`）| 预算 | 护栏内置 30 s / 300 s 预算 ⇒ ⇒ 在**慢机**上把「慢」误判成「失败」⇒ ⇒ CI 上也红（`PASS 29 / FAIL 1`）|
 | ④ | **`update_test_count_anchors.sh --check` 空转** | ⚠️ **假绿** | 解析式只认**标量**锚点，而 S4c-0 起锚点是**分组**（`lib=…`）⇒ ⇒ 五个锚点全报「没有该锚点 ⇒ 跳过」且**以绿退出** ⇒ ⇒ 而它被多份验收报告当**证据引用** |
 | ⑤ | CI `main` 最近 **5 次 run 全 failure**（含 docs-only 提交）| 🔴 **面红** | 早于 C-B5a ⇒ ⇒ **不是**本 change 引入 ⇒ ⇒ 但它意味着**任何新提交都在红 CI 上**⇒ ⇒ 无法用 CI 当门 |

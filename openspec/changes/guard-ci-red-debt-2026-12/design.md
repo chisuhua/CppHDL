@@ -13,7 +13,7 @@
 | # | 现状（实测） | 目标 |
 |---|---|---|
 | ④ | `update_test_count_anchors.sh` 的解析式 = `^[-*] KEY: [0-9]+` ⇒ 分组锚点（`lib=289, riscv-mini=2, …`）**匹配不到** ⇒ ⇒ 五个锚点全「跳过」⇒ ⇒ 退出码 0 | 支持分组形态 ⇒ ⇒ 匹配不到 ⇒ ⇒ **判红**（fail-closed）|
-| ② | `scripts/lib/assertion_quality.sh` 的逐用例扫描用 **brace-matching** 定位用例 ⇒ ⇒ raw string 里的 `{`/`}` 破坏配对 ⇒ ⇒ 计数偏少（14 vs 15）| 扫描 MUST 对 raw string 稳健（跳过 raw string 区段**并**计入）⇒ ⇒ 计数 == 分析器报告 |
+| ② | `scripts/lib/assertion_quality.sh` 的逐用例扫描用 **brace-matching** 定位用例 ⇒ ⇒ raw string 里的 `{`/`}` 破坏配对 ⇒ ⇒ 计数偏少（14 vs 15）| 扫描 MUST 对 raw string 稳健（跳过 raw string 区段**并**计入）⇒ ⇒ 计数 == 分析器报告 <br>⚠️ **实测纠正（2026-12-03 · g2 批）**：14≠15 的真因 = **C++14 数字分隔符**（撇号被当字符字面量 ⇒ `}` 被吞）⇒ ⇒ raw string 同批加固（真实隐患，但非本次根因）|
 | ① | `verify_port_naming.sh` 的豁免表缺 5 条（`tcm_axi_slave.h` 的 `rst_n` · `rv32i_full_pipeline.h` 的 4 根）| 改名 或 登记（附根因 + 失效条件）|
 | ③ | 护栏内置 30 s（`run_all_ported_tests`）/ 300 s（`verify_example_test_wiring`）⇒ ⇒ 慢机上把「慢」当「失败」| 超时 MUST 可区分 + MUST 报实测耗时 + MUST 有书面口径 |
 | ⑤ | `main` 最近 5 次 run 全 failure（Debug / Release / Examples Runtime Guard）| 逐 job / step 定位 ⇒ 处置 或 登记 |
