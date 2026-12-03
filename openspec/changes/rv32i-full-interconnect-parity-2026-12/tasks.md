@@ -17,6 +17,11 @@
 ## 1. p1 —— 盘点与定案
 
 - [ ] T1.1 三层覆盖盘点表（落 `.rddf/checks/` 或本 change 的 `design.md` §2）
+      ⇒ ⇒ ⚠️ **三个必答项**（architect 建议书 §2.5 第 3 条 · **MUST 先答再动判据**）：
+      ① **full 核 D 侧吃 DECERR 后是「继续」还是「trap」**（mini 先例 = 继续）⇒ ⇒ 决定 liveness 判据的
+      **手推终值**；② `tb_riscv_full_soc` 对**未知 CLI flag** 的解析行为（决定护栏 ④″ 是 fail-open 还是
+      fail-closed）⇒ ⇒ 与 C-D3 的盘点联动；③ **哨兵值 MUST 非零**（0 时「正确值」与「DECERR 应答数据」
+      不可区分）⇒ ⇒ 且 `store_count` / `writeback_count` **只能作辅助**（对路由盲）
 - [ ] T1.2 引用既有 `test_axi_interconnect_4x4` 双后端用例（**MUST NOT** 新建同型库层用例）
 - [ ] T1.3 观测方案落 `design.md` §3（**留痕** + 根端口面 9 不变的自证）
 

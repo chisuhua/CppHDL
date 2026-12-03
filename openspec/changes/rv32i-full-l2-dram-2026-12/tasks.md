@@ -18,6 +18,12 @@
 ## 1. b1 —— 地址表 + 窗口表扩段（**零行为变化**）
 
 - [ ] T1.1 `include/cpu/riscv/rv32i_mem_map.h` 加 L2 段与 DRAM 段（两两不重叠 + 编译期断言）
+      ⇒ ⇒ ⚠️ **必答项（architect 建议书 §7）**：`openspec/specs/verilator-rv32i-e2e/spec.md:185` 的
+      `prog_*` 条款归属 —— **已核实为 mini 线专属**（上下文 = `Rv32iPipelineTop` 装配 `InstrTCM`/`DataTCM`）
+      ⇒ ⇒ 与 full 线的 `prog_*` 语义变更**无碰撞** ⇒ ⇒ 但**实施时 MUST 复核该行未被泛化**
+      （若已被改成两线通用 ⇒ ⇒ spec delta 面再加一条）
+      ⇒ ⇒ ⚠️ **设备与窗口的绑定 MUST 在本批定**（s2 = L2 · s3 = DRAM —— 与 roadmap / design §2 一致；
+      **结构性事实** = 窗口下标 == 从口下标 ⇒ ⇒ w2 ↔ s2 · w3 ↔ s3）
 - [ ] T1.2 `FullSocInterconnectMap` 加两段（逐段 `static_assert` + MMIO 非重叠断言仍在）
 - [ ] T1.3 既有段的地址与大小**逐字未变** ⇒ ⇒ 既有判据逐字仍绿
 - [ ] T1.4 ⚠️ **中间态登记**：s2 / s3 已在表里但**仍 tie 0** ⇒ ⇒ 访问这两段 = **路由但无响应**

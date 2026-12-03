@@ -38,8 +38,8 @@ struct FullSocInterconnectMap {
     static constexpr axi4::AxiAddrWindow windows[4] = {
         {riscv::kItcm.base, riscv::kItcm.size},   // w0 → s0 = SoC 级 I-TCM
         {riscv::kDtcm.base, riscv::kDtcm.size},   // w1 → s1 = SoC 级 D-TCM
-        {0xF000'0000ull, 0x1000ull},              // w2 → s2 = 预留（b 批的 DRAM · tie 0）
-        {0xF001'0000ull, 0x1000ull},              // w3 → s3 = 预留（b 批的 L2 · tie 0）
+        {0xF000'0000ull, 0x1000ull},              // w2 → s2 = 预留（b 批的 L2 · write-through · tie 0）
+        {0xF001'0000ull, 0x1000ull},              // w3 → s3 = 预留（b 批的 DRAM · 可编程数组 · tie 0）
     };
 };
 

@@ -23,6 +23,11 @@
 
 ⇒ ⇒ **Q1 选 ① 时**（不改任何端口面）本批可在**不碰 architect** 的前提下开工
 ⇒ ⇒ **Q1 选 ②/③ 时** ⇒ ⇒ **停下交 architect**（不得擅自改端口面或四件套口径）
+⇒ ⇒ ⚠️ **裁决状态（2026-12-03）**：architect 已给出**推荐 = ①**（接受边界 · 根端口面 **9 不变** ·
+**命中侧哨兵闭环**（非零哨兵 write → readback）+ **DECERR 活性侧 liveness**（mini A8 同型）·
+**码值 / ID 回显 / `rlast`** 归互连层）⇒ ⇒ 载体 =
+`.rddf/reviews/decision-recommendations-c-b6-c-b7-c-d3-2026-12-03.md` §2（oracle 2 轮：REJECT → APPROVE）
+⇒ ⇒ ⚠️ **状态 = 已推荐 · 待用户裁决** ⇒ ⇒ **采纳前 MUST NOT 写成「结论」** ⇒ ⇒ 落地路径 = 同文件 §2.5
 ⇒ ⇒ ⚠️ **但 Q1 本身仍属 architect 裁决面**（候选 ① 需要确认「哪些间接效应足够判别」⇒ ⇒ 那是判据设计，
 不是 builder 的自由裁量）⇒ ⇒ **T0.1 未闭不得进 p2**。
 
