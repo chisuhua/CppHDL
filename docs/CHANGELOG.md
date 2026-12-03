@@ -41,7 +41,9 @@ change `rv32i-tcm-slave-cache-port-cleanup-2026-12` 的 **c2 批**（AC3 / AC4 �
 - **登记面**：`public-api-surface.md` +2 行 · `public-api-removals.tsv` +4 探针
   ⇒ ⇒ 锚点 `EXPECTED_REMOVAL_ROWS` **35 → 37** · `EXPECTED_PROBES` **52 → 56**。
 - **端口命名棘轮**：四个端口不必再豁免 ⇒ ⇒ `EXPECTED_EXEMPT_PORTS` **1358 → 1354**
-  （⚠️ 该护栏的 R1 **仍红**：78 条 full 线流水线头的未登记端口是**别的 change 的债**）。
+  （⚠️ 该护栏的 R1 **仍红**：**78 条**未登记端口是本批之外的债 —— ⚠️ 早期记录写「全部来自 full 线
+  流水线头」有误，实测分布 = `rv32i_full_pipeline.h` **34** · `axi4/peripherals/axi_dma_lite_regs.h`
+  **29** · `stages/full_if_stage.h` **13** · `stages/if_stage.h` **2**）。
 - **零回归**：核端口面 **117 逐字不变**（两族都在核内部 / 从口侧，不是核端口）；
   `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` **全部不变**。
 

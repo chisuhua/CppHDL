@@ -67,8 +67,10 @@ spec delta 的 Requirement 正文）写的是「后续写数据 MUST 被丢弃 �
 **顺带登记面**：`include/axi4/tcm_axi_slave.h` 的 `rst_n` 补进
 `.rddf/checks/port-naming-exempt.tsv`（该头被本批触及 ⇒ ⇒ 登记面 MUST 与树同源）
 ⇒ ⇒ 锚点 `EXPECTED_EXEMPT_PORTS` **1357 → 1358**（未登记债 79 → 78）。
-⚠️ `verify_port_naming.sh` **仍红**（**78 条未登记端口** ⇒ 全部来自 full 线流水线头
-`rv32i_full_pipeline.h` / `full_if_stage.h` / `if_stage.h` ⇒ ⇒ **别的 change 的债**
+⚠️ `verify_port_naming.sh` **仍红**（**78 条未登记端口** ⇒ ⇒ ⚠️ 2026-12-03 **订正**：
+不是「全部来自 full 线流水线头」—— 实测分布 = `rv32i_full_pipeline.h` **34** +
+`axi4/peripherals/axi_dma_lite_regs.h` **29** + `stages/full_if_stage.h` **13** +
+`stages/if_stage.h` **2** ⇒ ⇒ 全部是**别的 change 的债**
 ⇒ ⇒ 本批**不顺手清理**（范围外）⇒ ⇒ 如实登记为预存红。
 
 
@@ -159,7 +161,9 @@ spec delta 的 Requirement 正文）写的是「后续写数据 MUST 被丢弃 �
 **预存红的剩余量（**未变** · 如实登记）**：
 
 - `verify_port_naming.sh` **R2 已绿**（1354 == 锚点）· **R1 仍红**：**78 条**未登记端口
-  ⇒ ⇒ 全部来自 full 线流水线头（`rv32i_full_pipeline.h` / `full_if_stage.h` / `if_stage.h`）
+  ⇒ ⇒ 实测分布（**修正 c1/c2 早期的「全部来自 full 线流水线头」**）：
+  `rv32i_full_pipeline.h` **34** · `axi4/peripherals/axi_dma_lite_regs.h` **29** ·
+  `stages/full_if_stage.h` **13** · `stages/if_stage.h` **2**
   ⇒ ⇒ **别的 change 的债** ⇒ 本批**不顺手清理**（与 c1 的登记一致：79 → 78 后维持）；
 - `.rddf/checks/public-api-surface.md` 的历史行（`DCacheSync` 的 AXI 简化口 → **19 根**）
   ⇒ ⇒ **历史记述，不回溯改写**（本批新增的两行才是「B 通道移除」的登记）；
@@ -191,8 +195,9 @@ spec delta 的 Requirement 正文）写的是「后续写数据 MUST 被丢弃 �
 
 | # | 护栏 | 现象 |
 |---|---|---|
-| ① | `verify_port_naming.sh` | ⚠️ **实测 78 条未登记端口**（立项时写「5 条」⇒ **陈旧** ⇒ 如实订正）⇒ ⇒ 全部来自
-      **full 线流水线头**（`rv32i_full_pipeline.h` / `full_if_stage.h` / `if_stage.h`）⇒ ⇒
+| ① | `verify_port_naming.sh` | ⚠️ **实测 78 条未登记端口**（立项时写「5 条」⇒ **陈旧** ⇒ 如实订正）⇒ ⇒ 分布 =
+      `rv32i_full_pipeline.h` **34** · `axi4/peripherals/axi_dma_lite_regs.h` **29** ·
+      `stages/full_if_stage.h` **13** · `stages/if_stage.h` **2** ⇒ ⇒
       **别的 change 的债** ⇒ ⇒ 本批**不顺手清理**（范围外）⇒ ⇒ 本批只做**自己触及的那个头**
       （`include/axi4/tcm_axi_slave.h` 的 `rst_n` ⇒ 补登记 ⇒ 79 → 78）⇒ ⇒ 护栏**仍红** |
 | ② | `verify_example_assertion_quality.sh` | `test_rv32i_soc_dual_parity` 逐用例 14 ≠ 15 |

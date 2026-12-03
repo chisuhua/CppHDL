@@ -104,7 +104,10 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
 
 ## 3. g3 —— ① 命名债
 
-- [ ] T3.1 按 Q2 结论处理 5 条未登记端口（改名 ⇒ ⇒ 同批更新期望源 / 契约表 / C6 快照）
+- [ ] T3.1 按 Q2 结论处理 **未登记端口**（⚠️ **实测 = 78 条**，不是立项写的 5 条 ⇒ ⇒ **scope 变了**：
+      `rv32i_full_pipeline.h` **34** · `axi4/peripherals/axi_dma_lite_regs.h` **29** ·
+      `stages/full_if_stage.h` **13** · `stages/if_stage.h` **2**）⇒ ⇒ 需先确认「登记 / 具名」的取舍
+      （Q2 推荐「登记」是在 **5 条**前提下写的 ⇒ ⇒ 78 条时须重新确认）
 - [ ] T3.2 `verify_port_naming.sh` MUST 绿
 - [ ] T3.3 ⚠️ **测试文件注释里不得提及带 `rst_n` 的组件类名**（`verify_rst_n_wiring` 按**文本提及**判定）
 
