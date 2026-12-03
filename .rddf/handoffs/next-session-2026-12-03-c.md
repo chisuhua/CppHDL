@@ -96,8 +96,8 @@
   （① 超时/失败分开计数 + 实测耗时 + 超时仍判红 · ② wiring 护栏同口径 · ③ 脚本可读的登记载体
   + 复核期 fail-closed · ④ ctest TIMEOUT 按配置定值 · ⑤ spec delta 同步「报告类目单列 ·
   门内仍判红」· ⑥ V3/V4）。
-- **重测配方**（本会话起过一次，但**机器 load ≈ 24** ⇒ 数字被抬高 ⇒ **不可直接当预算依据**
-  ⇒ 下轮 MUST 在低负载下重测）：
+- **重测配方**（本会话起过一次，但**机器 load ≈ 13–25** ⇒ 数字被抬高 ⇒ **不可直接当预算依据**
+  ⇒ 下轮 MUST 在低负载下重测；⚠️ 该次实测**已中止**（避免污染下一会话的机器负载））：
   ```bash
   # Debug 树（已建好 · 被 .gitignore 的 build*/ 覆盖）
   cmake -B build-debug -DCMAKE_BUILD_TYPE=Debug -DBUILD_VERILATOR=OFF
@@ -105,6 +105,9 @@
   # 逐条计时（每条记 config / test / 秒 / 退出码 / 当时的 load）
   ```
   ⇒ ⇒ **每行都要记机器条件**（核数 4 / load）⇒ ⇒ 否则「实测」不可复算（ADR-085 D4 明文）。
+  ⚠️ **中止前只拿到 3 行（Release · load 13–25 · 判定为不可用，仅留作「机器很忙」的佐证）**：
+  `test_rv32i_core_mmio` 382 s（load 24.57）· `test_rv32i_csr_instructions` 65 s（22.58）·
+  `test_rv32i_trap_entry` 105 s（13.01）⇒ ⇒ **下轮 MUST 重测**，MUST NOT 引用这三行定预算。
 
 ### 3.5 ADR 事实漂移（**只登记 · 交 architect** · 本会话未改 ADR）
 
