@@ -24,10 +24,17 @@ change `guard-ci-red-debt-2026-12` 的 **g5 批**（AC5 / AC6 / AC7 · T5.2–T5
 `DUAL_BACKEND_PARITY_PAIRS` = 338 vs 根 `AGENTS.md` = 339）⇒ ⇒ 用
 `python3 scripts/gen_product_lines.py` 重生成（**只有那 1 行**差）⇒ ⇒ 护栏绿 + `--self-test` 绿。
 
-**③（`verify_address_map_single_truth` · 23 项违规）只作登记 · 不在本批修**：full / full-soc 两条
-**新**产品线的地址表**从未登记**进 `.rddf/checks/address-map-sites.tsv`（该表明令**手写** ⇒ ⇒ 登记 =
-逐条手推期望值）⇒ ⇒ 那两条线的地址表**仍在演进**（C-B6 的 L2 / DRAM = 0/20 task）⇒ ⇒ 现在登记
-⇒ ⇒ 立刻又陈旧 ⇒ ⇒ 反而制造新的红 ⇒ ⇒ **归属 = full / full-soc 线**，不在本 change。
+**③（`verify_address_map_single_truth` · 23 项违规）本批一并修**（**用户裁决 = B** ⇒ 目标是 CI 真绿）：
+full / full-soc 两条**新**产品线的地址表**从未登记**进 `.rddf/checks/address-map-sites.tsv`
+⇒ ⇒ 补登记 **32 行**（6 个文件 · 逐处 occurrence 一行）⇒ ⇒ 期望值**手推**自库层表
+`include/cpu/riscv/rv32i_mem_map.h`（`kMmioBase = 0x80100000` + 段偏移 × `kMmioSegmentBytes = 0x1000`）
+⇒ ⇒ **与 mini 线既有登记行逐字一致**（同一张库层表）⇒ ⇒ 站点枚举用
+`scripts/lib/address_map_single_truth.py --list-sites`（**只列站点 · 不产期望值** ⇒ ⇒ 登记表仍手写）
+⇒ ⇒ **只动登记面 · 零产品代码改动** ⇒ ⇒ 护栏绿 + `--self-test` 绿。
+
+⚠️ **裁决背景**：上一轮 CI run（`47093895655`）的 Release job 在 `Verify product lines registry`
+（第 250 行）就中止 ⇒ ⇒ `Verify address map single truth`（第 727 行）**从未跑到** ⇒ ⇒ 修好 ⑥ 之后
+③ 才会露出来 ⇒ ⇒ 只登记不修的话 **push 后 CI 仍红**（红点从 3 个减到 1 个，但仍是红的）。
 
 **CI 全红的 ①② 两条已处置**（g4 批按构建配置登记抬预算 · 复核期 2026-12-24）⇒ ⇒ **仍需一次 CI run
 验证转绿** ⇒ ⇒ 需要 push ⇒ ⇒ 等用户确认。

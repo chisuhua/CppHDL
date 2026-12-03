@@ -253,9 +253,8 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
       （`.rddf/checks/runtime-budget-registry.tsv` 的 9 条 `Debug` 行 · 复核期 2026-12-24）
       · **②**（Examples Runtime Guard · `tb_riscv_soc` >30 s）⇒ ⇒ **已处置** = g4 批登记 300 s
       （`guard-example` 行 · 同一复核期）
-      · **③**（Release job · `verify_address_map_single_truth`）⇒ ⇒ **只作登记**（AC5 明文：
-      「③ 不属 ADR-085 决策面 ⇒ ⇒ 只作登记」）⇒ ⇒ 登记内容见 §5.1「③ 的登记」⇒ ⇒
-      **归属 = 地址映射登记面那条线**（full / full-soc 产品线的地址表登记），**不属本 change**
+      · **③**（Release job · `verify_address_map_single_truth`）⇒ ⇒ **已处置**（**用户裁决 = B**）
+      ⇒ ⇒ 补登记 full / full-soc 两条新线的 **32 行**（6 个文件）⇒ ⇒ 详见 §5.1「③ 的处置」
 - [x] T5.3 本批改动的每个护栏 MUST 跑 `--self-test` ⇒ ⇒ 绿
       ⇒ ⇒ **g5 批补齐**（此前 g4 改过的两个运行时护栏**没有** `--self-test` ⇒ ⇒ 护栏约定
       「每个都支持 `--self-test`」被破）⇒ ⇒ 两个护栏**新增** `--self-test`（判别力自证见 §5.1）
@@ -307,14 +306,23 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
 `python3 scripts/gen_product_lines.py` **重生成**（`--print | diff` 确认**只有那 1 行**差）
 ⇒ ⇒ `verify_product_lines.sh` 绿 + `--self-test` 绿。
 
-**④ ③ 的登记（`verify_address_map_single_truth` · 23 项违规 · 不属本批）**
+**④ ③ 的处置（`verify_address_map_single_truth` · 23 项违规 · **用户裁决 = B：本批一并修**）**
+
+⚠️ **裁决背景**：AC5 原文允许 ③「只作登记」（不属 ADR-085 决策面）⇒ ⇒ 但**上一轮 CI run 实测**
+（`47093895655`）的 Release job 在 `Verify product lines registry`（第 250 行）就**中止**了 ⇒ ⇒
+`Verify address map single truth`（第 727 行）**从未跑到** ⇒ ⇒ 修好 ⑥ 之后 ③ 才会**露出来**
+⇒ ⇒ 若只登记不修 ⇒ **push 后 CI 仍红**（红点从 3 个减到 1 个，但仍是红的）⇒ ⇒
+**用户 2026-12-03 裁决 = B（本批一并修）⇒ ⇒ 目标是 CI 真绿**。
 
 | 项 | 内容 |
 |---|---|
-| 现象 | `[R-a] 命中但**未登记**` ×23：`examples/riscv-full-soc/src/full_soc_interconnect_map.h` 的 `kMmioBase` / `kMmioBytes` · `examples/riscv-full-soc/src/rv32i_full_soc_top.h` 的 `kClint` / `kDma` / `kGpio` / `kI2c` / `kPwm` / `kSpi` / `kTimer` / `kUart` 的 `.base` / `.size` · `examples/riscv-full/src/rv32i_full_core_top.h` 的 `kMmioBase` / `kMmioBytes` · `examples/riscv-full-soc/tests/test_dma_boot.cpp` · `examples/riscv-full-soc/tests/test_full_interconnect.cpp` · `examples/riscv-full/tests/test_full_mmio.cpp` |
-| 根因 | full / full-soc 两条**新**产品线的地址表**从未登记**进 `.rddf/checks/address-map-sites.tsv`（该表**明令手写** ⇒ ⇒ 登记 = 逐条**手推**期望值）|
-| 处置 | **只作登记**（AC5 明文「③ 不属 ADR-085 决策面 ⇒ ⇒ 只作登记」）⇒ ⇒ **不属本 change** ⇒ ⇒ **归属 = full / full-soc 线**（C-B4 / C-B5 / C-B6 / C-B7 的地址表登记面）⇒ ⇒ **不在本批修**（理由：那两条线的地址表**仍在演进**（C-B6 的 L2 / DRAM = 0/20 task）⇒ ⇒ 现在手写登记 ⇒ ⇒ 立刻又陈旧 ⇒ ⇒ 反而制造新的红）|
-| 证据 | `bash scripts/verify_address_map_single_truth.sh` ⇒ exit 1 · 23 项（CI run `46867171163` 时是 20 项 ⇒ ⇒ **已增长** ⇒ ⇒ 更说明它属**别的线的在途工作**）|
+| 现象 | `[R-a] 命中但**未登记**` ×23（6 个文件 · 32 处 occurrence）⇒ ⇒ 根因 = full / full-soc 两条**新**产品线的地址表**从未登记**进 `.rddf/checks/address-map-sites.tsv` |
+| 登记内容 | **32 行**（逐处 occurrence 一行）——`full_soc_interconnect_map.h`（kMmioBase ×2 · kMmioBytes ×1）· `rv32i_full_soc_top.h`（8 段 × `.base`/`.size` + kDma.base ×2 + kDma.size ×3）· `test_dma_boot.cpp`（kDma.base）· `test_full_interconnect.cpp`（kMmioBase）· `rv32i_full_core_top.h`（kMmioBase ×2 · kMmioBytes ×1）· `test_full_mmio.cpp`（kMmioBase ×5）|
+| **期望值怎么来的** | **手推**自库层表 `include/cpu/riscv/rv32i_mem_map.h`：`kMmioBase = 0x80100000` + 段偏移 × `kMmioSegmentBytes = 0x1000`（kClint +0 · kUart +1 · kGpio +2 · kSpi +3 · kI2c +4 · kPwm +5 · kDma +6 · kTimer +7）⇒ ⇒ **与 mini 线既有登记行逐字一致**（同一张库层表）⇒ ⇒ 交叉核对成立 |
+| 站点怎么枚举的 | `scripts/lib/address_map_single_truth.py --list-sites`（**只列站点 · 不产期望值** ⇒ ⇒ 登记表仍 MUST 手写）⇒ ⇒ 行数 MUST == occurrence 数（护栏 R-a①/R-a② 双向 1:1 判它）|
+| 护栏 kind 的选择 | `.base` 引用 ⇒ `derived`（第 4 列 = 手推期望值 · 第 5 列 = `riscv::<段>.base`）· `.size` / `kMmioBytes` 引用 ⇒ `size_exempt`（第 4 列留空 · 第 5 列 = 尺寸用途理由）⇒ ⇒ 与 mini / riscv-soc 既有行的 kind 形态**同型** |
+| 结果 | `verify_address_map_single_truth.sh` ⇒ **绿**（登记 227 行 · P2′ 命中 132 个 (文件, 表达式) 对）· `--self-test` ⇒ **绿**（5 项投毒全红 + 基线/还原全绿）|
+| ⚠️ 边界 | **只动登记面**（`.rddf/checks/address-map-sites.tsv`）⇒ ⇒ **零产品代码改动** ⇒ ⇒ 不触 ADR-077 / ADR-078 的决策面；期望值与库层表**同源** ⇒ ⇒ 不会与 mini 线分叉 |
 
 **⑤ 正常路径未被破坏**：`verify_example_test_wiring.sh`（非自证模式）实测 C0 ✓（`enable_testing()`
 第 313 行 < `add_subdirectory(examples)` 第 325 行）· C1 ✓（无违规）· C2 ✓（锚点 32 == 实测 32）

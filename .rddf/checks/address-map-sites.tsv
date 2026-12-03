@@ -10,6 +10,15 @@
 #    ⇒ ⇒ **MUST NOT** 用脚本参数排除（与 ADR-083 D5 纪律 4 冲突）。
 # ⚠️ **字面量站点的完整性不由本表保证**（P2″ 仅 advisory）⇒ 裸字面量依赖仍是**已知盲区**
 #    （ADR-083 事实 ⑫ / ⑬：固件指令字与寄存器内偏移在原理上不可分）。
+# 📌 **2026-12-03（change `guard-ci-red-debt-2026-12` · 用户裁决 = 登记）**：补登记
+#    **full / full-soc 两条新产品线**的 32 行（6 个文件）—— 它们此前**从未登记**
+#    ⇒ ⇒ 护栏 C1「命中但未登记」红 23 项 ⇒ ⇒ CI 全红的第三条原因。
+#    期望值**手推**自库层表 `include/cpu/riscv/rv32i_mem_map.h`：
+#    `kMmioBase = 0x80100000` + 段偏移 × `kMmioSegmentBytes = 0x1000`
+#    （kClint +0 · kUart +1 · kGpio +2 · kSpi +3 · kI2c +4 · kPwm +5 · kDma +6 · kTimer +7）
+#    ⇒ ⇒ 与 mini 线既有登记行（同一张库层表）**逐字一致**。
+#    ⚠️ 站点枚举用 `scripts/lib/address_map_single_truth.py --list-sites`（**只列站点**、
+#    **不产期望值** ⇒ ⇒ 本表仍 MUST 手写）；行数 MUST == 该文件内的 occurrence 数。
 kind	文件	站点锚	期望值	对应库层表表达式
 definition	include/cpu/riscv/rv32i_mem_map.h			
 guard	scripts/fixtures/address_map_single_truth/table_values.cpp			
@@ -150,6 +159,38 @@ derived	examples/riscv-soc/tb_riscv_soc.cpp	kTimer.base	0x80107000	riscv::kTimer
 derived	examples/riscv-soc/tb_riscv_soc.cpp	kTimer.base	0x80107000	riscv::kTimer.base
 derived	examples/riscv-soc/tb_riscv_soc.cpp	kUart.base	0x80101000	riscv::kUart.base
 derived	examples/riscv-soc/tb_riscv_soc.cpp	kUart.base	0x80101000	riscv::kUart.base
+derived	examples/riscv-full-soc/src/full_soc_interconnect_map.h	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/riscv-full-soc/src/full_soc_interconnect_map.h	kMmioBase	0x80100000	riscv::kMmioBase
+size_exempt	examples/riscv-full-soc/src/full_soc_interconnect_map.h	kMmioBytes		尺寸用途（MMIO 窗口总长）
+derived	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kClint.base	0x80100000	riscv::kClint.base
+size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kClint.size		尺寸用途（段长）
+derived	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kUart.base	0x80101000	riscv::kUart.base
+size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kUart.size		尺寸用途（段长）
+derived	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kGpio.base	0x80102000	riscv::kGpio.base
+size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kGpio.size		尺寸用途（段长）
+derived	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kSpi.base	0x80103000	riscv::kSpi.base
+size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kSpi.size		尺寸用途（段长）
+derived	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kI2c.base	0x80104000	riscv::kI2c.base
+size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kI2c.size		尺寸用途（段长）
+derived	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kPwm.base	0x80105000	riscv::kPwm.base
+size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kPwm.size		尺寸用途（段长）
+derived	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kDma.base	0x80106000	riscv::kDma.base
+size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kDma.size		尺寸用途（段长）
+derived	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kTimer.base	0x80107000	riscv::kTimer.base
+size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kTimer.size		尺寸用途（段长）
+derived	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kDma.base	0x80106000	riscv::kDma.base
+size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kDma.size		尺寸用途（段长）
+size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kDma.size		尺寸用途（段长）
+derived	examples/riscv-full-soc/tests/test_dma_boot.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/riscv-full-soc/tests/test_full_interconnect.cpp	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/riscv-full/src/rv32i_full_core_top.h	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/riscv-full/src/rv32i_full_core_top.h	kMmioBase	0x80100000	riscv::kMmioBase
+size_exempt	examples/riscv-full/src/rv32i_full_core_top.h	kMmioBytes		尺寸用途（MMIO 窗口总长）
+derived	examples/riscv-full/tests/test_full_mmio.cpp	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/riscv-full/tests/test_full_mmio.cpp	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/riscv-full/tests/test_full_mmio.cpp	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/riscv-full/tests/test_full_mmio.cpp	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/riscv-full/tests/test_full_mmio.cpp	kMmioBase	0x80100000	riscv::kMmioBase
 derived	include/cpu/riscv/address_decoder.h	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
 derived	include/cpu/riscv/address_decoder.h	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
 derived	include/cpu/riscv/address_decoder.h	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
