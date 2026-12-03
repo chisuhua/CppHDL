@@ -862,7 +862,6 @@ include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> aw_valid	既有债·基线豁免
 include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> bready	既有债·基线豁免
 include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> r_ready	既有债·基线豁免
 include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> rst_n	既有债·基线豁免
-include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> tcm_ready	既有债·基线豁免
 include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> w_last	既有债·基线豁免
 include/axi4/tcm_axi_slave.h	0	ch_in<ch_bool> w_valid	既有债·基线豁免
 include/axi4/tcm_axi_slave.h	0	ch_in<ch_uint<2>> ar_burst	既有债·基线豁免
@@ -955,13 +954,11 @@ include/cpu/cache/d_cache_async.h	0	ch_out<ch_uint<32>> axi_wdata	既有债·基
 include/cpu/cache/d_cache_async.h	0	ch_out<ch_uint<32>> rdata	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_in<ch_bool> ar_ready	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_in<ch_bool> aw_ready	既有债·基线豁免
-include/cpu/cache/d_cache_sync.h	0	ch_in<ch_bool> b_valid	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_in<ch_bool> r_last	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_in<ch_bool> r_valid	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_in<ch_bool> req	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_in<ch_bool> w_ready	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_in<ch_bool> we	既有债·基线豁免
-include/cpu/cache/d_cache_sync.h	0	ch_in<ch_uint<2>> b_resp	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_in<ch_uint<2>> r_resp	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_in<ch_uint<32>> addr	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_in<ch_uint<32>> r_data	既有债·基线豁免
@@ -969,7 +966,6 @@ include/cpu/cache/d_cache_sync.h	0	ch_in<ch_uint<32>> wdata	既有债·基线豁
 include/cpu/cache/d_cache_sync.h	0	ch_in<ch_uint<4>> strbe	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_out<ch_bool> ar_valid	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_out<ch_bool> aw_valid	既有债·基线豁免
-include/cpu/cache/d_cache_sync.h	0	ch_out<ch_bool> b_ready	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_out<ch_bool> miss	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_out<ch_bool> r_ready	既有债·基线豁免
 include/cpu/cache/d_cache_sync.h	0	ch_out<ch_bool> ready	既有债·基线豁免

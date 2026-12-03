@@ -1,3 +1,25 @@
+## 2026-12-03 — **C-B8 c2**：移除两族死端口（`TcmAxiSlave::tcm_ready` · `DCacheSync` 的 B 通道）
+
+change `rv32i-tcm-slave-cache-port-cleanup-2026-12` 的 **c2 批**（AC3 / AC4 · R2 / R3）。
+
+- **移除的公开符号**（**零行为变化** —— 两者都是「契约面上存在、语义上不存在」）：
+  - `axi4::TcmAxiSlave::tcm_ready`（`include/axi4/tcm_axi_slave.h`）—— **死输入**：
+    声明后**零读取点** ⇒ ⇒ 「装载期把 AXI 写背压」这个机制**本不存在**
+    ⇒ ⇒ 真实语义 = 装载的地址/数据选通**赢**（SoC 侧写口 mux 表达）。
+  - `chlib::DCacheSync` 的 `b_resp` / `b_valid` / `b_ready`（`include/cpu/cache/d_cache_sync.h`）
+    —— **死端口**：D-L1 是 **write-through** ⇒ ⇒ 写响应**永不兑现**（`b_ready` 恒真且零读取点）。
+- **迁移指引**（完整版见 `.rddf/checks/public-api-surface.md` 的「已移除 / 已改名的公开符号」）：
+  ① 下游若驱动 `io().tcm_ready` ⇒ ⇒ **删掉那根线**（它从未影响行为）；
+  ② 下游若等 D-L1 的写响应 ⇒ ⇒ **等不到** ⇒ ⇒ 改为「写必达下一级」；
+  ⚠️ 上游从口的 `bready` MUST 由调用方 **tie 1**（消费它自己的 `bvalid`
+  ⇒ ⇒ 否则该从口的写方向永久死锁 —— 本仓 mini 核的 `dslave` 即为此形态）。
+- **登记面**：`public-api-surface.md` +2 行 · `public-api-removals.tsv` +4 探针
+  ⇒ ⇒ 锚点 `EXPECTED_REMOVAL_ROWS` **35 → 37** · `EXPECTED_PROBES` **52 → 56**。
+- **端口命名棘轮**：四个端口不必再豁免 ⇒ ⇒ `EXPECTED_EXEMPT_PORTS` **1358 → 1354**
+  （⚠️ 该护栏的 R1 **仍红**：78 条 full 线流水线头的未登记端口是**别的 change 的债**）。
+- **零回归**：核端口面 **117 逐字不变**（两族都在核内部 / 从口侧，不是核端口）；
+  `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` **全部不变**。
+
 ## 2026-12-03 — **C-D2 g1**：锚点更新工具改 fail-closed（分组形态真比较 · 解析不到即判红）
 
 change `guard-ci-red-debt-2026-12` 的 **g1 批**（AC1 · 预存红 ④）。

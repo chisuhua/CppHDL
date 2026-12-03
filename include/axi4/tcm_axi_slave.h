@@ -9,7 +9,9 @@
  * 注释明确 `NUM_REGS` 不被兑现 ⇒ ⇒ **没有现成的「内存型 AXI4 full slave」**。
  *
  * 本组件把 TCM 的「简化单口」（`addr` 字地址 / `write` / `wdata` / `strbe` / `valid`
- * → `ready` / `rdata`）包成 AXI4 full：
+ * → `rdata`）包成 AXI4 full：
+ * ⚠️ **TCM 侧无 `ready`（无背压）**：2026-12-03（C-B8 **c2**）移除了**从不被读取**的
+ *    `tcm_ready` 死输入（ZERO-DEBT）⇒ ⇒ 读写由 `valid` 发起、`rdata` 在下一拍返回（`sread`）。
  * - **读**：`ARLEN` 递增 burst ⇒ 逐 beat 发 TCM 读（`sread` **1 拍**）⇒ 逐 beat 回 `R`
  * - **写**：`AWLEN` 递增 burst + `W` 的 `wstrb` ⇒ 逐 beat 写 TCM
  *
@@ -93,7 +95,6 @@ public:
         ch_out<ch_uint<DATA_WIDTH>> tcm_wdata;
         ch_out<ch_uint<4>>         tcm_strbe;
         ch_out<ch_bool>            tcm_valid;
-        ch_in<ch_bool>             tcm_ready;
         ch_in<ch_uint<DATA_WIDTH>> tcm_rdata;
     )
 

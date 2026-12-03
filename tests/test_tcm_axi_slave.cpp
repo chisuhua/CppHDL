@@ -113,7 +113,6 @@ public:
         tcm.io().wdata <<= slave.io().tcm_wdata;
         tcm.io().strbe <<= slave.io().tcm_strbe;
         tcm.io().valid <<= slave.io().tcm_valid;
-        slave.io().tcm_ready <<= tcm.io().ready;
         slave.io().tcm_rdata <<= tcm.io().rdata;
 
         // slave → AX

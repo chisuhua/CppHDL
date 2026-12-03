@@ -452,13 +452,9 @@ public:
         dcache.io().w_ready <<= io().d_wready;
 
         // ⚠️ **B 通道在核边界上被丢弃**（`d_*` 里没有 b_*）：D-L1 是 **write-through**
-        //    ⇒ 它**从不读** `b_resp` / `b_valid`（`d_cache_sync.h` 内零读取点）
-        //    ⇒ ⇒ 但从口侧必须有确值（否则是**未驱动输入** ⇒ 分层发射器直接拒收
-        //    ⇒ ADR-072 D1-f）⇒ ⇒ 显式 tie 0 / false。
-        //    ⚠️ SoC 侧对应地把互连的 `m0_bready` tie 1（否则从口的写响应永不被消费）。
-        dcache.io().b_resp  <<= ch_uint<2>(0_d);
-        dcache.io().b_valid <<= ch_bool(false);
-
+        //    ⇒ ⇒ 它**从不读**写响应 ⇒ ⇒ 2026-12-03（C-B8 c2）起 `DCacheSync` 的
+        //    `b_resp` / `b_valid` / `b_ready` 三根**死端口已移除**（本处不再需要 tie）
+        //    ⇒ ⇒ SoC 侧仍 MUST 把互连的 `m0_bready` tie 1（否则从口的写响应永不被消费）。
 
         // =====================================================================
         // 复位 / 观测 / 诊断

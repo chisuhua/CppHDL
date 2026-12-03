@@ -80,7 +80,7 @@ include/cpu/                             # 32 headers, 9526 lines（2026-12-01 �
 | Branch 预测 / 控制冒险 | `pipeline/rv32i_branch_predict.h` —— ⚠️ **非流水线路径**（见下表）|
 | I-Cache (1-cycle, RV32I L1 默认) | `cache/i_cache_sync.h` (`i_cache_complete.h` 是兼容 shim 别名) —— **AXI4-full 读通道 11 根**（只读 ⇒ 无 AW/W/B · 无 ID）+ 4-beat burst fill + `addr[3:2]` 选 lane（**「假 line」已修** · S4c-1a）；`ready` = **「本拍请求已被接受」**（`data` 在**下一拍** ⇒ `data` = `ready` + 1 · ADR-080 D3）· 判定读口 = `aread`（与当拍 `addr` 同快照）· `line` = `sread` · 对齐靠 `fetch_pc_reg`（ADR-048）|
 | I-Cache (0-cycle, TCM-style) | `cache/i_cache_async.h` |
-| D-Cache（hit 1 拍 · **已接入核** · S3） | `cache/d_cache_sync.h` (`d_cache_complete.h` 是兼容 shim 别名) —— AXI4 full 主口 + 4-beat burst fill + 真 line；`ready`/`miss` **组合**（对当拍 `addr`）· `rdata` **保持寄存器**（S2 的 MEM/WB 冻结语义强制）· 前端含 `strbe` |
+| D-Cache（hit 1 拍 · **已接入核** · S3） | `cache/d_cache_sync.h` (`d_cache_complete.h` 是兼容 shim 别名) —— AXI4 full 主口（**AR/R/AW/W 四通道 · 无 B 通道**：write-through ⇒ 永不兑现 ⇒ `b_resp` / `b_valid` / `b_ready` 已于 2026-12-03 · C-B8 c2 移除）+ 4-beat burst fill + 真 line；`ready`/`miss` **组合**（对当拍 `addr`）· `rdata` **保持寄存器**（S2 的 MEM/WB 冻结语义强制）· 前端含 `strbe` |
 | D-Cache (0-cycle, TCM-style) | `cache/d_cache_async.h` |
 | I-Cache wrapper | `cache/i_cache_prefetch.h` (instance ICacheSync) |
 | D-Cache 写直通 shim | `cache/d_cache_write_buffer.h`（**无**内层 cache / **无**读通路） |

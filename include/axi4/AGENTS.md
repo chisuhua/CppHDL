@@ -33,7 +33,7 @@ include/axi4/
 |------|------|
 | AXI4-Lite slave（4 寄存器状态机） | `axi4_lite_slave.h` |
 | 5-channel AXI4 slave | `axi4_full.h` |
-| TCM 的 AXI4 Full 从口包装（B 响应**保持到 `bready`** · 写方向单 outstanding **跨 B** · **低有效 `rst_n`**（ADR-084 §2.2 同窗口复位）· **读写互斥**（W 在途 ⇒ `ar_ready` 恒 0 ⇒ ⇒ 不吞 W beat ⇒ 2026-12-03 · change `rv32i-tcm-slave-cache-port-cleanup-2026-12` c1 批修复）） | `tcm_axi_slave.h` |
+| TCM 的 AXI4 Full 从口包装（B 响应**保持到 `bready`** · 写方向单 outstanding **跨 B** · **低有效 `rst_n`**（ADR-084 §2.2 同窗口复位）· **读写互斥**（W 在途 ⇒ `ar_ready` 恒 0 ⇒ ⇒ 不吞 W beat ⇒ 2026-12-03 · change `rv32i-tcm-slave-cache-port-cleanup-2026-12` c1 批修复）· **TCM 侧无 `ready`**（死输入 `tcm_ready` 已于同 change 的 c2 批移除）） | `tcm_axi_slave.h` |
 | 共享 AXI4 从口的 **2:1 单事务串行 mux**（I-TCM 被 fetch 与 DMA 共用 · grant 从**首个有效握手持到完成握手**（读 = `r_last` 拍 · 写 = **B 握手**，**禁**用 `w_last`）· 未授予侧**双向 mask** · **每 burst 轮转** · **低有效 `rst_n`**（ADR-084 D1 = B / D2）） | `tcm_axi_port_mux.h` |
 | 2x2 crossbar（AXI4-Lite） | `axi4_lite_matrix.h` |
 | 4x4 crossbar (full) | `axi_interconnect_4x4.h` |

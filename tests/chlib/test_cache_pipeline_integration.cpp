@@ -109,6 +109,8 @@ TEST_CASE("Cache-Pipeline - D-Cache Integration", "[integration][dcache]") {
     // ⚠️ **2026-11-23（S3）重写**：`DCacheSync` 的 AXI 侧已是 **AXI4 full 5 通道**
     //    ⇒ ⇒ 读 miss 需 **4 个 R beat**；`ready`/`miss` 是**组合**（对当前 addr），
     //    `rdata` 是**寄存**（完成那拍捕获、保持到下一次读完成）。
+    //    ⚠️ **2026-12-03（C-B8 c2）**：B 通道已移除（write-through ⇒ 永不兑现）
+    //    ⇒ ⇒ 剩下 AR/R/AW/W **4 通道**（本用例只驱动这 4 个）。
     ch::core::context ctx("dcache_pipe");
     ch::core::ctx_swap swap(&ctx);
 
@@ -117,6 +119,8 @@ TEST_CASE("Cache-Pipeline - D-Cache Integration", "[integration][dcache]") {
     auto& dcache = dev.instance();
 
     // 默认态（未驱动端口读到未定义值 ⇒ ⇒ 全部显式驱动）
+    // ⚠️ **2026-12-03（C-B8 c2）**：B 通道（`b_resp` / `b_valid` / `b_ready`）已随
+    //    write-through 语义**移除**（死端口）⇒ ⇒ 本用例不再驱动它们。
     sim.set_input_value(dcache.io().wdata, 0u);
     sim.set_input_value(dcache.io().strbe, 0xFu);
     sim.set_input_value(dcache.io().ar_ready, 0u);
@@ -126,8 +130,6 @@ TEST_CASE("Cache-Pipeline - D-Cache Integration", "[integration][dcache]") {
     sim.set_input_value(dcache.io().r_resp,   0u);
     sim.set_input_value(dcache.io().aw_ready, 0u);
     sim.set_input_value(dcache.io().w_ready,  0u);
-    sim.set_input_value(dcache.io().b_valid,  0u);
-    sim.set_input_value(dcache.io().b_resp,   0u);
 
     // cycle 1: 冷读 ⇒ miss + AR（4-beat burst · line 基址对齐）
     // ⚠️ 本拍**不拉** `ar_ready` ⇒ 观察 `ar_valid` 保持（AXI：VALID 不等 READY）

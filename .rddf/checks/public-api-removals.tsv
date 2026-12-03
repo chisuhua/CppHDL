@@ -74,3 +74,11 @@ AxiLiteTestMaster	removed	include	-	example-file-boundary-2026-11
 include/axi4/axi4_lite_example_top.h	nofile	include/axi4/axi4_lite_example_top.h	-	example-file-boundary-2026-11
 include/axi4/axi_soc_example_top.h	nofile	include/axi4/axi_soc_example_top.h	-	example-file-boundary-2026-11
 Rv32iFullCoreTop::prog_*	re	examples/riscv-full/src/rv32i_full_core_top.h	\bprog_(we|addr|data)\b	rv32i-full-interconnect-2026-12
+
+# ── 2026-12-03 · C-B8 c2（`rv32i-tcm-slave-cache-port-cleanup-2026-12`）──
+# ⚠️ 两族都是**死端口**（R2 死输入 / R3 write-through 下永不兑现的 B 通道）
+# ⇒ ⇒ 删除 = 零行为变化（但属**公开 API 面** ⇒ ⇒ 仍走移除登记 + 探针）
+tcm_ready	removed	include/axi4/tcm_axi_slave.h	-	rv32i-tcm-slave-cache-port-cleanup-2026-12
+b_resp	removed	include/cpu/cache/d_cache_sync.h	-	rv32i-tcm-slave-cache-port-cleanup-2026-12
+b_valid	removed	include/cpu/cache/d_cache_sync.h	-	rv32i-tcm-slave-cache-port-cleanup-2026-12
+b_ready	removed	include/cpu/cache/d_cache_sync.h	-	rv32i-tcm-slave-cache-port-cleanup-2026-12

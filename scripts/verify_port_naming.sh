@@ -53,7 +53,7 @@ REGISTRY="$REPO_ROOT/.rddf/checks/port-naming-exempt.tsv"
 # ⚠️ **1357 → 1358**（2026-12-03 · C-B8 c1 批）：`include/axi4/tcm_axi_slave.h` 的
 #    `rst_n` 补登记（该头被本批触及 ⇒ ⇒ 登记面 MUST 与树同源 ⇒ ⇒ 否则「树有 · 表无」
 #    判红）⇒ ⇒ **豁免条目 +1** ⇒ ⇒ 锚点 MUST 同步 +1（否则 R2 转红）。
-EXPECTED_EXEMPT_PORTS=1358
+EXPECTED_EXEMPT_PORTS=1354
 
 GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[0;33m'; RESET='\033[0m'
 FAILS=0

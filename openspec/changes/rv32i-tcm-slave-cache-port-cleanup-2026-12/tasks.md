@@ -10,7 +10,10 @@
       `!w_active`）⇒ ⇒ **不停下**（候选① = `design.md` §3 的推荐 + = spec delta
       `axi-slave-conformance`「从设备 MUST NOT 在写数据在途时接受读地址」的**同一契约**
       ⇒ ⇒ 无新决策面 ⇒ ⇒ 候选② 违反单端口语义 ⇒ 未取）
-- [ ] T0.2 **R2 / R3 处置定案**（甲 移除 / 乙 扶正 ⇒ ⇒ 选乙 ⇒ ⇒ **停下**（本批定位改变 ⇒ 需决策））
+- [x] T0.2 **R2 / R3 处置定案** = **选甲（移除）**（`design.md` §4 的推荐 · 2026-12-03 定案）
+      ⇒ ⇒ 理由：R2 的「死输入」在**当前语义下无害**（无效果 ⇒ 删除 = **零行为变化**）；
+      「乙 扶正」会给两个组件引入**新语义**（新行为 + 新契约 + 新判据）⇒ 与本批「清理」定位不符
+      ⇒ ⇒ ⚠️ **选乙才需要停下**（本批定位改变 ⇒ architect / planner 决策）⇒ 本次未走该分支
 - [x] T0.3 影响面核对（`design.md` §5 的表）⇒ ⇒ 确认**核端口面 117 不变**
       ⇒ ⇒ 证据：`scripts/verify_riscv_soc_core_ports.sh --line riscv-full` PASS（117 逐字）
 
@@ -71,15 +74,96 @@ spec delta 的 Requirement 正文）写的是「后续写数据 MUST 被丢弃 �
 
 ## 2. c2 —— R2 / R3（死输入 / 死端口 ⇒ 移除）
 
-- [ ] T2.1 移除 `TcmAxiSlave::tcm_ready` + 同步所有实例化点与测试
-- [ ] T2.2 移除 `DCacheSync` 的 `b_resp` / `b_valid` / `b_ready` + 同步实例化点与测试
-- [ ] T2.3 `.rddf/checks/public-api-surface.md` 的「已移除 / 已改名的公开符号」MUST 加两行
-- [ ] T2.4 `.rddf/checks/public-api-removals.tsv` MUST 加对应**机械探针**
-- [ ] T2.5 `scripts/verify_public_api_visibility.sh` 的锚点（`EXPECTED_PROBES` /
-      `EXPECTED_REMOVAL_ROWS`）MUST 同批重算 ⇒ ⇒ 护栏 MUST 自行转红过一次（棘轮）
-- [ ] T2.6 `docs/CHANGELOG.md` MUST 加「用户可见变更」条目（下游迁移指引）
-- [ ] T2.7 零消费者核对（仓内 grep + **判据**：`verify_public_api_visibility` 的 `removed` 探针）
-- [ ] T2.8 ⚠️ **核端口面 MUST 逐字不变（117）** ⇒ ⇒ `verify_riscv_soc_core_ports --line riscv-full` 绿
+- [x] T2.1 移除 `TcmAxiSlave::tcm_ready` + 同步所有实例化点与测试
+      ⇒ ⇒ 实例化点 5 处：`tests/test_tcm_axi_slave.cpp` · `examples/riscv-full/tests/full_core_harness.h`（×2）
+      · `examples/riscv-full-soc/src/rv32i_full_soc_top.h`（×3）· `examples/riscv-mini/src/rv32i_core_top.h`
+- [x] T2.2 移除 `DCacheSync` 的 `b_resp` / `b_valid` / `b_ready` + 同步实例化点与测试
+      ⇒ ⇒ 3 处：`examples/riscv-mini/src/rv32i_core_top.h` · `examples/riscv-full/src/rv32i_full_core_top.h`
+      · `tests/chlib/test_cache_pipeline_integration.cpp`
+- [x] T2.3 `.rddf/checks/public-api-surface.md` 的「已移除 / 已改名的公开符号」MUST 加两行
+- [x] T2.4 `.rddf/checks/public-api-removals.tsv` MUST 加对应**机械探针**
+      ⇒ ⇒ 4 条 `removed` 探针（`tcm_ready` + `b_resp` / `b_valid` / `b_ready` · 后者逐名立探针）
+- [x] T2.5 `scripts/verify_public_api_visibility.sh` 的锚点（`EXPECTED_PROBES` /
+      `EXPECTED_REMOVAL_ROWS`）MUST 同批重算 ⇒ ⇒ **52 → 56 / 35 → 37**
+      ⇒ ⇒ 护栏 MUST 自行转红过一次（棘轮）⇒ ⇒ 证据见 §2.1
+- [x] T2.6 `docs/CHANGELOG.md` MUST 加「用户可见变更」条目（下游迁移指引）
+- [x] T2.7 零消费者核对（仓内 grep + **判据**：`verify_public_api_visibility` 的 `removed` 探针）
+- [x] T2.8 ⚠️ **核端口面 MUST 逐字不变（117）** ⇒ ⇒ `verify_riscv_soc_core_ports --line riscv-full` 绿
+      ⇒ ⇒ 证据见 §2.1
+
+### 2.1 c2 批进度记录（2026-12-03 · builder）
+
+**处置 = 甲（移除）**（`design.md` §4 的推荐 · T0.2 定案 ⇒ 未触发「停下」分支）。
+
+**改了什么**
+
+| 文件 | 改动 |
+|---|---|
+| `include/axi4/tcm_axi_slave.h` | 删 `ch_in<ch_bool> tcm_ready`；头注释改为「TCM 侧无 `ready`（无背压）」 |
+| `include/cpu/cache/d_cache_sync.h` | 删 B 通道三根端口 + 唯一的 `io().b_ready <<= ch_bool(true)`；头注释加「AXI4 主口不含 B 通道」 |
+| `examples/riscv-mini/src/rv32i_core_top.h` | B 三线 ⇒ **`dslave.io().bready <<= ch_bool(true)`**（**不是**删光了事 —— 见下）；删 `dslave.io().tcm_ready` |
+| `examples/riscv-full/src/rv32i_full_core_top.h` | 删 `b_resp` / `b_valid` 的 tie（端口已不存在）+ 注释改述 |
+| `examples/riscv-full/tests/full_core_harness.h` | 删 `islave` / `dslave` 的 `tcm_ready` 驱动 |
+| `examples/riscv-full-soc/src/rv32i_full_soc_top.h` | 删 3 处 `tcm_ready` 驱动；ITCM 处注释改述（装载优先由**写口 mux** 表达，不是背压） |
+| `tests/test_tcm_axi_slave.cpp` | 删 `slave.io().tcm_ready <<= tcm.io().ready` |
+| `tests/chlib/test_cache_pipeline_integration.cpp` | 删 2 条 `set_input_value(b_*)` + 注释改述 |
+
+⚠️ **`bready` 不能跟着一起删**（本批最容易踩的坑）：mini 核里 `dslave` 是 `TcmAxiSlave`
+⇒ ⇒ 它的 B 通道是**真实现**（`bvalid` 保持到 `bready`）⇒ ⇒ 若 `bready` 变成未驱动（读 0）
+⇒ ⇒ `b_valid` 永不清 ⇒ ⇒ `aw_ready` 被 `!b_valid` 永久挡住 ⇒ ⇒ **从口写方向死锁**
+（= 制造一个真回归）。⇒ ⇒ 处置 = **tie 1**：语义与修复前的 `b_ready` 恒真**逐拍等价**。
+
+**零行为变化论证（逐项）**
+
+1. `tcm_ready`：`tcm_axi_slave.h` 内**零读取点**（`grep -n 'io().tcm_ready'` ⇒ 0）
+   ⇒ ⇒ 驱动它本来就不改变任何节点 ⇒ ⇒ 删除不影响产物；
+2. `b_resp` / `b_valid`：`d_cache_sync.h` 内**零读取点** ⇒ ⇒ 同上；
+3. `b_ready`：恒 `ch_bool(true)` ⇒ ⇒ tie 1 后**逐拍等价**（mini 核仍消费 `dslave` 的 `bvalid`）；
+4. full 核：`b_resp` / `b_valid` 原本 tie 常量（**因为从口侧必须有确值** —— ADR-072 D1-f 的
+   悬空输入 fail-closed）⇒ ⇒ 端口移除后**不再需要** tie ⇒ ⇒ 核 `d_*` 端口面**一字未变**。
+
+**登记面 / 锚点（同批重算）**
+
+| 载体 | 变化 |
+|---|---|
+| `.rddf/checks/public-api-surface.md` | +2 行（两族各一行 · 含迁移指引） |
+| `.rddf/checks/public-api-removals.tsv` | +4 条 `removed` 探针 |
+| `scripts/verify_public_api_visibility.sh` | `EXPECTED_REMOVAL_ROWS` 35 → **37** · `EXPECTED_PROBES` 52 → **56** |
+| `.rddf/checks/port-naming-exempt.tsv` | 删 4 行（这 4 根端口不再存在）⇒ ⇒ 1358 → **1354** |
+| `scripts/verify_port_naming.sh` | `EXPECTED_EXEMPT_PORTS` 1358 → **1354** |
+| `docs/CHANGELOG.md` | 置顶条目（含两条迁移指引） |
+| `include/cpu/AGENTS.md` · `include/axi4/AGENTS.md` · `examples/riscv-full/AGENTS.md` | 同步端口面描述（R2/R3 的事实） |
+
+**棘轮自证（T2.5 · 可重复）**：把 `HEAD` 版本的同名头取到临时目录，用**同一套判定**
+（剥注释/字符串后 `pid in blob`）跑 4 条探针 ⇒ ⇒ **旧树 4/4 全红 · 现树 4/4 全绿**
+⇒ ⇒ 探针有判别力（不是恒绿）。
+
+**验证证据（2026-12-03 · 本批）**
+
+| 判据 | 命令 | 结果 |
+|---|---|---|
+| 编译（**全量重建**后再跑测试） | `cmake --build build -j4` | 0 error（`grep -c 'error:'` = 0） |
+| **全量零回归** | `ctest --test-dir build -LE perf --output-on-failure` | **286 / 286 通过 · 0 失败**（3286.8 s） |
+| 直接相关 17 条（含 6 条 `verilator_e2e`） | `ctest -R '^(test_tcm_axi_slave\|test_cache_*\|test_phase4_chlib\|test_rv32i_full_soc\|test_dma_boot\|test_full_*\|test_rv32i_full_core)$'` | 17 / 17 通过 |
+| **核端口面 117 逐字**（T2.8） | `scripts/verify_riscv_soc_core_ports.sh --line riscv-full` | PASS（V1/V2/V3 · 115 核自有逐字） |
+| 单源化 + C5 计数 + C6 逐线快照 | `scripts/verify_no_duplicate_rv32i_headers.sh` | PASS（C5 自述计数 32 / 9526 与磁盘一致） |
+| 公开面登记 + 探针 + 缩面锚点 | `scripts/verify_public_api_visibility.sh` | PASS（R1–R6） |
+| 锚点守恒 | `scripts/verify_test_counts.sh` · `scripts/verify_dual_backend_parity.sh` | PASS（297 / 87 / 339 逐字不变） |
+| 端口命名棘轮 | `scripts/verify_port_naming.sh` | R2 ✓（1354）· **R1 红 = 78 条预存债**（见下） |
+| rst_n 接线 · docs 链接 · AGENTS 体积 | `verify_rst_n_wiring` · `verify_docs_links` · `verify_agents_size` | 全绿 |
+| openspec delta | `scripts/verify_openspec_delta.sh` | PASS（4 条全绿 · 含本 change） |
+| 断言质量 | `scripts/verify_example_assertion_quality.sh` | **预存红**：`test_rv32i_soc_dual_parity` 14 ≠ 15 ⇒ 归 **C-D2 g2**（本批未改该文件） |
+| examples 的 **RTL 产物面**（扁平 + 层次化） | `scripts/verify_examples_rtl_sim.sh` | **PASS**（20 项 · `tb_riscv_full_soc` 两形态 `checks=8 fails=0` · hier module 17 · ⑧ 四件套 == 产物端口表） |
+| examples 运行护栏 | `./run_all_ported_tests.sh` | 29 PASS / 1 FAIL：`tb_riscv_soc` **>30 s** ⇒ 单跑 **121.9 s**、`checks=16 fails=0` ⇒ ⇒ **预存红 ③**（预算 vs 机器速度 ⇒ 归 **C-D2 g4**，与本批无关） |
+
+**预存红的剩余量（**未变** · 如实登记）**：
+
+- `verify_port_naming.sh` **R2 已绿**（1354 == 锚点）· **R1 仍红**：**78 条**未登记端口
+  ⇒ ⇒ 全部来自 full 线流水线头（`rv32i_full_pipeline.h` / `full_if_stage.h` / `if_stage.h`）
+  ⇒ ⇒ **别的 change 的债** ⇒ 本批**不顺手清理**（与 c1 的登记一致：79 → 78 后维持）；
+- `.rddf/checks/public-api-surface.md` 的历史行（`DCacheSync` 的 AXI 简化口 → **19 根**）
+  ⇒ ⇒ **历史记述，不回溯改写**（本批新增的两行才是「B 通道移除」的登记）。
+
 
 ## 3. c3 —— 收口
 

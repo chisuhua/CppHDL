@@ -341,9 +341,10 @@ public:
         dslave.io().w_valid <<= dcache.io().w_valid;
         dcache.io().w_ready <<= dslave.io().w_ready;
 
-        dcache.io().b_resp  <<= dslave.io().bresp;
-        dcache.io().b_valid <<= dslave.io().bvalid;
-        dslave.io().bready  <<= dcache.io().b_ready;
+        // ⚠️ **D-L1 无 B 通道**（write-through ⇒ 不等写响应 · C-B8 c2 起端口面也已移除）
+        //    ⇒ ⇒ 上游从口的 `bready` MUST 由本层 **tie 1**（消费它自己的 `bvalid`
+        //    ⇒ 否则该从口的写方向永久死锁）。
+        dslave.io().bready  <<= ch_bool(true);
 
         // TcmAxiSlave → D-TCM（单口：`valid` 由 slave 驱动，不再恒 1）
         dtcm.io().addr  <<= dslave.io().tcm_addr;
@@ -351,7 +352,6 @@ public:
         dtcm.io().wdata <<= dslave.io().tcm_wdata;
         dtcm.io().strbe <<= dslave.io().tcm_strbe;
         dtcm.io().valid <<= dslave.io().tcm_valid;
-        dslave.io().tcm_ready <<= dtcm.io().ready;
         dslave.io().tcm_rdata <<= dtcm.io().rdata;
 
         // ---- 时钟 / 复位 ----

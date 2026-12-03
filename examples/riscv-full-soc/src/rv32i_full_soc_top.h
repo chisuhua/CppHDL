@@ -333,7 +333,6 @@ public:
         auto src_rd = src_mem.sread(src_word_addr,
                                    ch_bool(srcslave.io().tcm_valid.impl()));
         srcslave.io().tcm_rdata <<= src_rd;
-        srcslave.io().tcm_ready <<= ch_bool(true);   // 记忆体恒就绪
 
         // ── 核自有输入（⚠️ `prog_*` **不再**进核：TCM 归本层）──
         core.io().ext_rst <<= io().ext_rst;
@@ -358,8 +357,10 @@ public:
         itcm_mem.write(itcm_waddr, itcm_merge, itcm_wvalid & itcm_wwrite);
         auto itcm_rd = itcm_mem.sread(itcm_waddr, ch_bool(itcm_wvalid.impl()));
         itcm_slave.io().tcm_rdata <<= itcm_rd;
-        // ⚠️ 装载期把从口的 TCM 侧**背压**（`tcm_ready` = 0）⇒ ⇒ 从口不推进
-        itcm_slave.io().tcm_ready <<= !prog_active;
+        // ⚠️ 装载优先**由上面的写口 mux 表达**（`prog_active` 选装载的地址/数据/使能）
+        //    ⇒ ⇒ 从口的 TCM 侧**没有** backpressure 输入（2026-12-03 · C-B8 c2 移除了
+        //    从不被读取的 `tcm_ready` 死输入）⇒ ⇒ 装载期到达的 AXI 写会被 mux **屏蔽**
+        //    （不是被背压）⇒ ⇒ 固件 MUST 在 `ext_rst` 释放前装载完。
 
         // ── **SoC 级 D-TCM 的 TCM 侧**（无装载口 ⇒ 纯 AXI）──
         ch_uint<32> dtcm_old;
@@ -372,7 +373,6 @@ public:
         auto dtcm_rd =
             dtcm_mem.sread(dtcm_slave.io().tcm_addr, ch_bool(dtcm_slave.io().tcm_valid.impl()));
         dtcm_slave.io().tcm_rdata <<= dtcm_rd;
-        dtcm_slave.io().tcm_ready <<= ch_bool(true);
 
         // ── **SoC 级 full 互连 + SoC 级 I/D-TCM**（C-B5a a1 批 · change `rv32i-full-interconnect-2026-12`）──
         //   · 复核：核**零 TCM** ⇒ ⇒ 它的 D 侧 / I 侧主口由本层的互连路由到 SoC 级 TCM 从口

@@ -179,7 +179,6 @@ public:
         itcm.write(itcm_waddr, itcm_merge, itcm_wvalid & itcm_wwrite);
         auto itcm_rd = itcm.sread(itcm_waddr, ch_bool(itcm_wvalid.impl()));
         islave.io().tcm_rdata <<= itcm_rd;
-        islave.io().tcm_ready <<= !prog_active;
 
         // ---- SoC 级 D-TCM 的 TCM 侧（无装载口）----
         ch_uint<32> dtcm_old;
@@ -191,7 +190,6 @@ public:
                    dslave.io().tcm_valid & dslave.io().tcm_write);
         auto dtcm_rd = dtcm.sread(dslave.io().tcm_addr, ch_bool(dslave.io().tcm_valid.impl()));
         dslave.io().tcm_rdata <<= dtcm_rd;
-        dslave.io().tcm_ready <<= ch_bool(true);
 
         // ---- 核的其余输入 / 透出 ----
         core.io().ext_rst <<= io().ext_rst;

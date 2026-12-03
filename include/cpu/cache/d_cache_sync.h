@@ -10,6 +10,13 @@
  *
  * 地址格式 (32-bit)：`[31:11]` Tag(21) · `[10:4]` Index(7) · `[3:2]` Lane(2) · `[1:0]` Byte(2)
  *
+ * ## AXI4 主口**不含 B 通道**（write-through · 2026-12-03）
+ *
+ * 写路径是 **write-through**（AW/W 单 beat · **不等写响应**）⇒ ⇒ B 通道**永不兑现**
+ * ⇒ ⇒ 2026-12-03（C-B8 **c2**）移除了 `b_resp` / `b_valid` / `b_ready` 三根**死端口**
+ * （`b_ready` 恒真且全仓零读取点 ⇒ ZERO-DEBT）⇒ ⇒ 下游若等 D-L1 的写响应
+ * ⇒ ⇒ **等不到** ⇒ ⇒ 上游从口的 `bready` MUST 由调用方 **tie 1**（消费它自己的 `bvalid`）。
+ *
  * ## 前端契约（**2026-11-23 · S3 定稿**）
  *
  * | 端口 | 语义 |
@@ -124,11 +131,6 @@ public:
         ch_out<ch_bool>     w_last;
         ch_out<ch_bool>     w_valid;
         ch_in<ch_bool>      w_ready;
-
-        // ---- AXI4 full 主口 · B ----
-        ch_in<ch_uint<2>>   b_resp;
-        ch_in<ch_bool>      b_valid;
-        ch_out<ch_bool>     b_ready;
     )
 
     DCacheSync(ch::Component* parent = nullptr,
@@ -310,8 +312,6 @@ public:
         ch_bool do_write = aw_fire & hit;
         data_mem_way0.write(index, merge_lane(line_way0), do_write & hit_way0);
         data_mem_way1.write(index, merge_lane(line_way1), do_write & hit_way1);
-
-        io().b_ready <<= ch_bool(true);
 
         // =====================================================================
         // 输出：ready / rdata
