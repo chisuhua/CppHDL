@@ -34,6 +34,19 @@
 ⇒ ⇒ **推荐 ①**（最小改动 + 保语义）⇒ ⇒ 代价是吞吐 ⇒ ⇒ **吞吐影响 MUST 在验收报告里量化**
 （写/读交替场景的**拍数**变化 ⇒ ⇒ 手推 + 实测双记）。
 
+## 3.5 登记形态先例（**直接复用**）
+
+C-B5a 的 a3 批已走过一遍「移除 / 改名登记」的完整形态 ⇒ ⇒ 本批 MUST 沿用：
+
+| 环节 | 载体 | 先例（C-B5a a3）|
+|---|---|---|
+| 迁移指引 | `.rddf/checks/public-api-surface.md` 的「已移除 / 已改名的公开符号」节 | 移除 1 行（`Rv32iFullCoreTop::prog_*`）|
+| 机械探针 | `.rddf/checks/public-api-removals.tsv` | 1 个 `re` 型探针 |
+| 棘轮锚点 | `scripts/verify_public_api_visibility.sh` 的 `EXPECTED_PROBES` / `EXPECTED_REMOVAL_ROWS` | 51 → 52 · 34 → 35 |
+| 用户可见变更 | `docs/CHANGELOG.md` | 置顶本批条目 |
+
+⇒ ⇒ ⚠️ **新增登记 MUST 自行把护栏推红一次**（棘轮的有效性证据 · 先例同）。
+
 ## 4. R2 / R3 的两个候选
 
 | 候选 | R2（`tcm_ready`）| R3（`b_resp`/`b_valid`/`b_ready`）|

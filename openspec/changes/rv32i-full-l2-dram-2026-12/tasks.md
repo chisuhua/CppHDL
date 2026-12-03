@@ -7,8 +7,10 @@
 
 ## 0. 开工前（**未完成 ⇒ 不得进 b1**）
 
-- [ ] T0.1 **Q1（DRAM 初值装载通道）定案** ⇒ ⇒ 若结论触碰**根端口面（ADR-077 D3）**或
-      **DMA 目标（ADR-084 Q0）** ⇒ ⇒ **停下交 architect**（builder 不单方面改 ADR）
+- [ ] T0.1 **Q1（DRAM 初值装载通道）= architect 裁决项** ⇒ ⇒ ⚠️ **候选③（DMA 写 DRAM）已被 A1 排除**
+      （`docs/adr/ADR-078-...md` §7.5 · 「DMA 目标 = I-TCM」锁死）⇒ ⇒ 候选只剩 **①②**
+      ⇒ ⇒ 两条都触碰 **ADR-077 D3**（根端口面 9）⇒ ⇒ **MUST NOT 由 builder 自选**
+      ⇒ ⇒ **未闭不得进 b1**
 - [ ] T0.2 **Q2 / Q3（L2 形态与参数）定案** ⇒ ⇒ 结论 MUST 写进 `design.md` §3（**留痕**）
 - [ ] T0.3 确认 `AxiInterconnect4x4` 的 **s2 / s3** 预留口径与窗口表段序一致
       （`AxiAddrWindow` **无 `target`** ⇒ ⇒ 段序 == 从口下标 ⇒ ⇒ 段序不可乱）

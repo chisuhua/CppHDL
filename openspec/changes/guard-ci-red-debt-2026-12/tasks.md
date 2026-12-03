@@ -6,7 +6,8 @@
 
 ## 0. 开工前
 
-- [ ] T0.1 **Q3 交用户裁决**（运行时预算：抬预算 / 优化 / 登记 known-failing）⇒ ⇒ 未裁决不得改默认值
+- [x] T0.1 **Q3 = 用户裁决（2026-12-03）= ② 优化用例** ⇒ ⇒ 口径载体 = **ADR-085**（Accepted ·
+      **D1–D5**）⇒ ⇒ **不再阻塞** ⇒ ⇒ 本批 MUST 与 ADR-085 逐条对齐
 - [ ] T0.2 Q1 / Q2 定案（认得的锚点形态范围 · 命名债走改名还是登记）
 
 ## 1. g1 —— ④ 锚点护栏 fail-closed
@@ -29,16 +30,34 @@
 - [ ] T3.2 `verify_port_naming.sh` MUST 绿
 - [ ] T3.3 ⚠️ **测试文件注释里不得提及带 `rst_n` 的组件类名**（`verify_rst_n_wiring` 按**文本提及**判定）
 
-## 4. g4 —— ③ 运行时预算口径
+## 4. g4 —— ③ 运行时预算口径（= **ADR-085 D1–D4**）
 
-- [ ] T4.1 按 Q3 裁决实施（抬预算 / 优化 / 登记）⇒ ⇒ **判据 MUST NOT 被放松**
-- [ ] T4.2 超时 MUST 与失败**可区分**（护栏输出形态）
-- [ ] T4.3 超时 MUST 报出**实测耗时**
+- [ ] T4.1 按 **ADR-085 D2** 的顺序实施：**优化用例（首选）** → 登记抬预算（例外）→ known-failing
+      ⇒ ⇒ **判据 MUST NOT 被放松**（= D3 的允许/禁止清单）
+- [ ] T4.2 超时 MUST 与失败**可区分**（护栏输出形态）⇒ ⇒ ⚠️ **但门内仍判红**（退出码非零 = **D1**）
+      ⇒ ⇒ **MUST NOT** 做成「不计入失败数 ⇒ exit 0」⇒ ⇒ 反向判据（构造必超时 ⇒ 必红）MUST 有
+      （= **V2**）
+- [ ] T4.3 超时 MUST 报出**实测耗时**（= D1 / **V2**）
 - [ ] T4.4 `tb_riscv_soc` / `tb_riscv_full_soc` 的 30 s 超时 MUST 有明确结论
+- [ ] T4.5 **登记载体路径 MUST 在本批点名**（= ADR-085 **V1**：目标 / 实测 / **构建配置** / 预算 /
+      处置 / 复核期）⇒ ⇒ 载体 MUST 落在**脚本可读**的位置（= **D4** 的 fail-closed 前置）
+- [ ] T4.6 预算 MUST 按**构建配置**分别定值（= **D4**）⇒ ⇒ 登记 MUST 同时记**机器条件**
+      （核数 / 负载）⇒ ⇒ 「实测」可复算
+- [ ] T4.7 **ctest 的 `TIMEOUT` 属性**（第 ① 层预算）MUST 走**同一流程**（登记 + CHANGELOG +
+      复核期 fail-closed = **D4** / **V11**）⇒ ⇒ 现象 ⑥ 的 9 条 MUST 有结论（**V10 ①**）
+- [ ] T4.8 capability `example-runtime-coverage` 的主 spec 措辞
+      MUST 由本 change 的 **spec delta** 同步（= ADR-085 **V12**）⇒ ⇒ 「超时**记为失败**」改为
+      「**报告类目单列** · **门内仍判红**」⇒ ⇒ ⚠️ MODIFIED MUST **逐字完整重述**该 Requirement
+      （指南规则 3）
 
 ## 5. g5 —— ⑤ CI 定位 + 收口
 
-- [ ] T5.1 `main` 最近失败 run 的**逐 job / step 定位**（`gh run view --log-failed`）
+- [x] T5.1 `main` 最近失败 run 的**逐 job / step 定位**（`gh run view --log-failed`）⇒ ⇒ **已定位
+      三条独立原因**（run `46867171163`）：① Debug job 的 ctest **9 条 `TIMEOUT 300`**（第 ① 层预算 ·
+      本地同 TIMEOUT 全绿 ⇒ 差异 = Debug -O0 + CI runner）② Examples Runtime Guard 的 `tb_riscv_soc`
+      >30 s（第 ② 层预算）③ Release job 的 `verify_address_map_single_truth` **20 项违规**（真实漂移
+      `.verif` 半迁态 + 台账 2≠3 / 3≠2 · **护栏自检输出混入** `ADR-NOPE.md` / `状态非法：'已收囗'`）
+      ⇒ ⇒ ⚠️ **③ 不属 ADR-085 决策面**（= **V10 ③**）⇒ ⇒ 只作**登记** ⇒ ⇒ 处置归 **AC5**
 - [ ] T5.2 每条失败 MUST 被处置或登记（含「早于本 change」的证据）⇒ ⇒ **MUST NOT**「一直红所以不管」
 - [ ] T5.3 本批改动的每个护栏 MUST 跑 `--self-test` ⇒ ⇒ 绿
 - [ ] T5.4 登记面 / 锚点 / 期望源同批重算且全绿
