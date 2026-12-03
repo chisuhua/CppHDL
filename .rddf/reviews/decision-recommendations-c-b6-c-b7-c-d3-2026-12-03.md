@@ -293,3 +293,26 @@ ADR-077 **D4** 的 kind 表钉死：「`kind` 编码**产品类型**，不编码
 > `rv32i-tcm-slave-cache-port-cleanup-2026-12` 的 **c1 批** ⇒ 与本裁决**无关**）：
 > R1（`TcmAxiSlave` 的 AR/W 并发窗口）修复 + 库层级判据 + 变异必红 ⇒ ⇒ 详见该 change 的
 > `tasks.md §1.1`。
+>
+> > ### dated（2026-12-03 · builder · **§5 的动作项已订正**）
+> >
+> > §5 的 dated 段要求「**要改的是实现的注释**（`full_soc_interconnect_map.h` 的 w2 / w3 两行）
+> > ⇒ ⇒ 改为 s2 = L2 · s3 = DRAM」⇒ ⇒ **实测：该动作项已不成立** ⇒ ⇒
+> > `git log -p` 显示 `examples/riscv-full-soc/src/full_soc_interconnect_map.h` 的那两行在
+> > **commit `47a98131`** 就已是：
+> > · `w2 → s2 = 预留（b 批的 **L2** · write-through · tie 0）`
+> > · `w3 → s3 = 预留（b 批的 **DRAM** · 可编程数组 · tie 0）`
+> > ⇒ ⇒ 即 **实现 / roadmap 的 C-B6 行 / `design.md §2` 拓扑图三处本来就一致**
+> > （**s2 = L2 · s3 = DRAM**）⇒ ⇒ ⇒ 第 2 版把实现注释读成「s2 = DRAM · s3 = L2」
+> > ⇒ ⇒ 属**误读** ⇒ ⇒ **三处均无需订正**（不是「已改」，是「本来就对」）。
+> > ⇒ ⇒ 本 dated 段的**结论**（s2 = L2 · s3 = DRAM）**成立且已被三处佐证** ⇒ ⇒
+> > ⇒ C-B6 的 b1 批的「设备与窗口的绑定」= **w2 (0xF000_0000) ↔ s2 = L2** ·
+> > **w3 (0xF001_0000) ↔ s3 = DRAM**（结构性事实 = 窗口下标 == 从口下标）⇒ ⇒
+> > ⇒ a2 的 **U6** 判据（只钉「`0xF000_0000` ⇒ s2」不指设备）**逐字不受影响** ✓。
+> > ⇒ ⇒ ⚠️ 同批另一项核实（C-B6 `tasks.md` T1.1 的必答项）：
+> > `openspec/specs/verilator-rv32i-e2e/spec.md` 的 `prog_*` 条款（:184-186）上下文 =
+> > 「**`Rv32iPipelineTop`** 装配 `InstrTCM` / `DataTCM`」⇒ ⇒ **mini 线专属**
+> > ⇒ ⇒ **非两线通用** ⇒ ⇒ ①′ 的 spec delta 面**不加**该条 ⇒ ⇒ 与 full 线的
+> > `prog_*` 语义变更**无碰撞** ✓（⚠️ 该 spec 的 :157/:184/:200 仍写旧路径
+> > `examples/riscv-mini/src/rv32i_pipeline_top.h` ⇒ ⇒ **该文件已改名**为 `rv32i_core_top.h`
+> > ⇒ ⇒ **陈旧引用**，属**范围外**的既有漂移 ⇒ ⇒ 只登记，不在本批顺手改）。
