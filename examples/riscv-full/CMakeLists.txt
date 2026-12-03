@@ -59,3 +59,6 @@ target_include_directories(test_full_mmio PRIVATE
 set_target_properties(test_full_mmio PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 add_test(NAME test_full_mmio COMMAND test_full_mmio)
 set_tests_properties(test_full_mmio PROPERTIES LABELS "base" TIMEOUT 300)
+
+# ADR-085 D4：预算按构建配置定值（登记表 = .rddf/checks/runtime-budget-registry.tsv）。
+ch_apply_test_budget(test_full_line_fetch_divergence)

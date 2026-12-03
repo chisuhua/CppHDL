@@ -52,7 +52,11 @@
 # ============================================================
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# `SCRIPT_DIR` = 脚本自身所在目录（helper 脚本从这里找，**不随数据根漂移**）；
+# `REPO_ROOT` = 数据根（examples/ + .rddf/）。⚠️ `RB_REPO_ROOT` 只用于**自证
+# fixture**（V2：构造必超时用例 ⇒ 护栏必红），正常运行 MUST 不设它。
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="${RB_REPO_ROOT:-$SCRIPT_DIR}"
 cd "$REPO_ROOT"
 
 BUILD_DIR="${1:-${BUILD_DIR:-build}}"
@@ -96,6 +100,31 @@ fi
 
 LOG_DIR="$BUILD_DIR_ABS/logs/examples"
 mkdir -p "$LOG_DIR"
+
+# ---------------------------------------------------------------------------
+# ADR-085 D4：预算登记表 MUST 存在、schema 合法、且没有过期未复核的例外
+# （fail-closed）。本护栏是它的消费者之一 ⇒ 表坏了 ⇒ 本护栏判红
+# （MUST NOT「表读不到 ⇒ 跳过 ⇒ 绿」，那正是 ADR-085 D5 禁止的形态）。
+# ⚠️ 没有「跳过校验」的开关：自证 fixture 通过 `RB_REGISTRY=<fixture 表>`
+#    提供一张**合法**表（它同样被校验），而不是绕过校验。
+# ---------------------------------------------------------------------------
+if ! bash "$SCRIPT_DIR/scripts/verify_runtime_budget_registry.sh" --check >/dev/null; then
+    printf "${RED}ERROR: runtime budget registry is missing/invalid/stale${NC}\n" >&2
+    echo "       ⇒ 先修 .rddf/checks/runtime-budget-registry.tsv（ADR-085 D4 fail-closed）" >&2
+    exit 1
+fi
+
+# 单条 example 的预算：登记表 `guard-example` 行优先，否则用脚本默认值。
+# 登记表不存在 / 无该行 ⇒ 默认值（真实运行已由上面的 fail-closed 检查保证表存在）。
+example_budget() {
+    local name="$1" b
+    b="$(bash "$SCRIPT_DIR/scripts/verify_runtime_budget_registry.sh" --lookup "$name" any 2>/dev/null || true)"
+    if [ -n "$b" ]; then
+        printf '%s' "$b"
+    else
+        printf '%s' "$TIMEOUT_SECONDS"
+    fi
+}
 
 # ⚠️ The examples write their generated Verilog / waveform dumps into the
 # **current working directory** (counter.v, 各 example 的 RTL 发射产物, …).
@@ -264,11 +293,13 @@ is_exempted() {
 
 PASS=0
 FAIL=0
+TIMEOUT=0
 TOTAL=0
 EXECUTED=0
 MISSING=0
 STALE=0
 declare -a FAIL_NAMES=()
+declare -a TIMEOUT_NAMES=()
 declare -a STALE_NAMES=()
 declare -a MISSING_NAMES=()
 
@@ -422,13 +453,17 @@ while IFS='|' read -r kind value; do
     fi
 
     EXECUTED=$((EXECUTED + 1))
+    budget="$(example_budget "$name")"
+    # ADR-085 D1：超时 MUST 报**实测耗时**（秒粒度即可 ⇒ `SECONDS` 跨 GNU/BSD bash 一致）。
+    started_at=$SECONDS
     set +e
     # The brace group (not a subshell) keeps bash's own "Segmentation fault"
     # job message out of the report: the message is printed by THIS shell to
     # its stderr, so it has to be redirected around the same command.
-    { "$TIMEOUT_BIN" "$TIMEOUT_SECONDS" "$exe" > "$LOG_DIR/$name.log" 2>&1; } 2>/dev/null
+    { "$TIMEOUT_BIN" "$budget" "$exe" > "$LOG_DIR/$name.log" 2>&1; } 2>/dev/null
     rc=$?
     set -e
+    elapsed=$((SECONDS - started_at))
 
     if [ "$rc" -eq 0 ]; then
         if is_exempted "$name"; then
@@ -443,21 +478,31 @@ while IFS='|' read -r kind value; do
             PASS=$((PASS + 1))
         fi
     else
+        is_timeout=0
         if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
-            reason="TIMEOUT (>${TIMEOUT_SECONDS}s)"
+            # ADR-085 D1：超时是**独立报告类目**（不是「断言失败」），且 MUST 报实测耗时。
+            is_timeout=1
+            reason="TIMEOUT (>${budget}s, elapsed ${elapsed}s)"
         elif [ "$rc" -eq 139 ]; then
-            reason="SEGFAULT (exit 139)"
+            reason="SEGFAULT (exit 139, elapsed ${elapsed}s)"
         else
-            reason="FAILED (exit code: $rc)"
+            reason="FAILED (exit code: $rc, elapsed ${elapsed}s)"
         fi
         if is_exempted "$name"; then
             printf "${YELLOW}EXEMPTED (${reason})${NC}\n"
             echo "      已豁免：失败不计入失败数；但豁免项**仍被执行**（stale 探针）"
+        elif [ "$is_timeout" -eq 1 ]; then
+            # ⚠️ 门内仍判红（ADR-085 D1）：单独计数 ≠ 放过。
+            printf "${RED}%s${NC}\n" "$reason"
+            echo "      日志： $LOG_DIR/$name.log"
+            echo "      => 超时 ≠ 失败（报告类目单列），但护栏**整体仍判红**（ADR-085 D1）"
+            TIMEOUT=$((TIMEOUT + 1))
+            TIMEOUT_NAMES+=("$name (timeout >${budget}s, elapsed ${elapsed}s)")
         else
             printf "${RED}%s${NC}\n" "$reason"
             echo "      日志： $LOG_DIR/$name.log"
             FAIL=$((FAIL + 1))
-            FAIL_NAMES+=("$name (exit $rc)")
+            FAIL_NAMES+=("$name (exit $rc, elapsed ${elapsed}s)")
         fi
     fi
 done <<< "$TRACKED_RAW"
@@ -479,16 +524,25 @@ fi
 echo ""
 
 echo "=========================================="
-printf "  ${GREEN}PASS: %-4d${NC} ${RED}FAIL: %-4d${NC} ${YELLOW}STALE: %-4d${NC} ${YELLOW}MISSING: %-4d${NC} ${YELLOW}STALE-ARTIFACT: %-4d${NC}\n" \
-    "$PASS" "$FAIL" "$STALE" "$MISSING" "${STALE_ARTIFACTS:-0}"
+# ADR-085 D1：`TIMEOUT` 是独立类目（与 `FAIL` 分开计数），但**两者都使护栏判红**。
+printf "  ${GREEN}PASS: %-4d${NC} ${RED}FAIL: %-4d${NC} ${RED}TIMEOUT: %-4d${NC} ${YELLOW}STALE: %-4d${NC} ${YELLOW}MISSING: %-4d${NC} ${YELLOW}STALE-ARTIFACT: %-4d${NC}\n" \
+    "$PASS" "$FAIL" "$TIMEOUT" "$STALE" "$MISSING" "${STALE_ARTIFACTS:-0}"
 echo "=========================================="
 
-if [ ${#FAIL_NAMES[@]} -gt 0 ]; then
+if [ ${#FAIL_NAMES[@]} -gt 0 ] || [ "$TIMEOUT" -gt 0 ]; then
     echo ""
-    echo "Failed examples:"
-    for name in "${FAIL_NAMES[@]}"; do
-        echo "  - $name"
-    done
+    if [ ${#FAIL_NAMES[@]} -gt 0 ]; then
+        echo "Failed examples:"
+        for name in "${FAIL_NAMES[@]}"; do
+            echo "  - $name"
+        done
+    fi
+    if [ "$TIMEOUT" -gt 0 ]; then
+        echo "Timed out examples (超时 ≠ 失败，但门内仍判红 · ADR-085 D1):"
+        for name in "${TIMEOUT_NAMES[@]}"; do
+            echo "  - $name"
+        done
+    fi
     exit 1
 fi
 

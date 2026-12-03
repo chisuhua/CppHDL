@@ -173,23 +173,69 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
 > ⑥ V3 / V4：若走「优化用例」路径 ⇒ MUST 保留**变异自证**且**逐条核「判据强度未降」**。
 
 
-- [ ] T4.1 按 **ADR-085 D2** 的顺序实施：**优化用例（首选）** → 登记抬预算（例外）→ known-failing
+- [x] T4.1 按 **ADR-085 D2** 的顺序实施：**优化用例（首选）** → 登记抬预算（例外）→ known-failing
       ⇒ ⇒ **判据 MUST NOT 被放松**（= D3 的允许/禁止清单）
-- [ ] T4.2 超时 MUST 与失败**可区分**（护栏输出形态）⇒ ⇒ ⚠️ **但门内仍判红**（退出码非零 = **D1**）
+- [x] T4.2 超时 MUST 与失败**可区分**（护栏输出形态）⇒ ⇒ ⚠️ **但门内仍判红**（退出码非零 = **D1**）
       ⇒ ⇒ **MUST NOT** 做成「不计入失败数 ⇒ exit 0」⇒ ⇒ 反向判据（构造必超时 ⇒ 必红）MUST 有
       （= **V2**）
-- [ ] T4.3 超时 MUST 报出**实测耗时**（= D1 / **V2**）
-- [ ] T4.4 `tb_riscv_soc` / `tb_riscv_full_soc` 的 30 s 超时 MUST 有明确结论
-- [ ] T4.5 **登记载体路径 MUST 在本批点名**（= ADR-085 **V1**：目标 / 实测 / **构建配置** / 预算 /
+- [x] T4.3 超时 MUST 报出**实测耗时**（= D1 / **V2**）
+- [x] T4.4 `tb_riscv_soc` / `tb_riscv_full_soc` 的 30 s 超时 MUST 有明确结论
+- [x] T4.5 **登记载体路径 MUST 在本批点名**（= ADR-085 **V1**：目标 / 实测 / **构建配置** / 预算 /
       处置 / 复核期）⇒ ⇒ 载体 MUST 落在**脚本可读**的位置（= **D4** 的 fail-closed 前置）
-- [ ] T4.6 预算 MUST 按**构建配置**分别定值（= **D4**）⇒ ⇒ 登记 MUST 同时记**机器条件**
+- [x] T4.6 预算 MUST 按**构建配置**分别定值（= **D4**）⇒ ⇒ 登记 MUST 同时记**机器条件**
       （核数 / 负载）⇒ ⇒ 「实测」可复算
-- [ ] T4.7 **ctest 的 `TIMEOUT` 属性**（第 ① 层预算）MUST 走**同一流程**（登记 + CHANGELOG +
+- [x] T4.7 **ctest 的 `TIMEOUT` 属性**（第 ① 层预算）MUST 走**同一流程**（登记 + CHANGELOG +
       复核期 fail-closed = **D4** / **V11**）⇒ ⇒ 现象 ⑥ 的 9 条 MUST 有结论（**V10 ①**）
-- [ ] T4.8 capability `example-runtime-coverage` 的主 spec 措辞
+- [x] T4.8 capability `example-runtime-coverage` 的主 spec 措辞
       MUST 由本 change 的 **spec delta** 同步（= ADR-085 **V12**）⇒ ⇒ 「超时**记为失败**」改为
       「**报告类目单列** · **门内仍判红**」⇒ ⇒ ⚠️ MODIFIED MUST **逐字完整重述**该 Requirement
       （指南规则 3）
+
+### 4.1 g4 批进度记录（2026-12-03 · builder）
+
+**落地清单（与 §4 dated 段的 ①–⑥ 逐条对应）**
+
+| # | 载体 | 变化 |
+|---|---|---|
+| ① | `run_all_ported_tests.sh` | 超时 vs 失败**分开计数**（`TIMEOUT` 独立于 `FAIL`）· 超时行报 **实测耗时** · **退出码仍非零**（D1）· 每个 example 的预算从登记表 `guard-example` 行取 |
+| ② | `scripts/verify_example_test_wiring.sh` | C3 同口径：预算从登记表 `ctest` 行（按构建配置）取 · 超时单列 + 实测耗时 · 仍判红 |
+| ③ | `.rddf/checks/runtime-budget-registry.tsv` + `scripts/verify_runtime_budget_registry.sh` | **脚本可读**的登记载体（schema R1–R4 · 复核期 fail-closed · 可选 `--build-dir` 交叉核对）· 人读说明 = `.rddf/checks/runtime-budget-registry.md` |
+| ④ | 根 `CMakeLists.txt` 的 `ch_apply_test_budget()` + 3 个 examples CMakeLists | ctest `TIMEOUT` **按构建配置**从登记表覆盖（Release / Debug 分别定值）· 现象⑥ 的 **9 条全部有结论** |
+| ⑤ | `specs/example-runtime-coverage/spec.md` | **ADDED** 补「超时仍使护栏判红」+ **MODIFIED** 完整重述「被跟踪的 example MUST 纳入自动化运行护栏」（`记为失败` → `独立类目 + 实测耗时 + 门内仍判红`）⇒ `verify_openspec_delta.sh` R1–R4 全绿 |
+| ⑥ | V3 / V4 | 本批**没有优化任何用例** ⇒ V3/V4 为**空集**；理由见下（不是遗漏） |
+
+**D2 的处置选择（必须留痕）**：11 个超预算条目（9 条 ctest + `tb_riscv_soc` / `tb_riscv_full_soc`）
+走 **D2 第 2 步（登记抬预算 · 例外）**，不是第 1 步（优化）。理由：
+
+1. 9 条 ctest 的耗时由 **Debug `-O0` + 解释器**决定；把 3300 s 级压回 300 s 需要**删 ISA 用例**
+   或**换后端** ⇒ 分别触犯 D3「删覆盖」与「改判据」；
+2. 两个 TB 的耗时由**解释器逐拍成本**决定；减拍（`kFillWords` / `kCycles`）是**产品 TB 行为变更**
+   ⇒ 本 change 的 Out of Scope（只动护栏 / 登记面 / CI 配置）；
+3. ADR-085 §6 明文：「**构建配置差异 MUST NOT 被当作判据缺陷**」⇒ 先按「预算 + 配置」解释。
+
+**复核期**：全部例外行 `review_by=2026-12-24`，到期未复核 ⇒ `--check` 判红 ⇒ 两个护栏启动即退出 1
+（D4 fail-closed）。复核动作与退出条件见 `runtime-budget-registry.md` §4。
+
+**实测来源（不是本机负载下的数字）**：CI run `46867171163` 的 ctest 逐条耗时
+（`Passed N sec`）+ 5 条「两配置都跑完」的用例实测 Debug/Release 倍率 ⇒ **6.4**
+（`stall_integrity` 6.42 · `pipeline_wrapper` 7.68 · `full_core` 6.27 · `full_soc` 5.10
+· `pipeline_debug` 6.31）。本机 load ≈ 20 ⇒ **不计时**（计时类证据不可跨机器比较）。
+
+**V2 反向判据（实跑 · fixture）**
+
+| 场景 | 结果 |
+|---|---|
+| fixture 里放一个 `sleep 5` 的被跟踪 example，预算 1 s | **exit 1** · `TIMEOUT (>1s, elapsed 1s)` · 汇总 `TIMEOUT: 1`（`FAIL: 0`）|
+| 同 fixture 换成 `exit 0` | **exit 0** · `PASS: 1` |
+| 变异：把「超时」从最终判红条件里去掉（模拟「不计入失败数 ⇒ exit 0」）| **exit 0**（⇒ 证明真实现的红色**确实**依赖 TIMEOUT；V2 的禁止形态会被这条 fixture 抓出）|
+| `verify_example_test_wiring.sh` 的 C3 fixture（`slow_test` 预算 1 s）| `**超时**（>1s, elapsed 1s）` 判违规；`ok_test` 仍 PASS |
+
+**机械交叉核对（V11）**：`verify_runtime_budget_registry.sh --check --build-dir build`
+与 `--build-dir build-debug` **均 PASS**（登记表的 `ctest` 行 == `ctest --show-only=json-v1`
+的实际 TIMEOUT，Release / Debug 两套配置逐条一致）。
+
+**登记表的自证**：`--self-test` = 1 条基线 + 5 条投毒（预算不大于实测 / 复核期已过 / action 非法 /
+字段数错 / 重复键）+ 1 条 lookup 优先级 ⇒ 全 PASS。
 
 ## 5. g5 —— ⑤ CI 定位 + 收口
 
@@ -205,12 +251,13 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
 - [ ] T5.5 验收报告（逐条 AC + 工具证据 + 遗留清扫 + 已用轮次）
 - [ ] T5.6 归档 + 回填母 improvement + roadmap 行
 
-## 6. 预存红（本批要收的项：①–④）
+## 6. 预存红（本批要收的项：①–⑥）
 
 | # | 护栏 | 现象 | 收口批次 |
 |---|---|---|---|
 | ① | `verify_port_naming.sh` | ~~5 条未登记端口~~ ⇒ ⇒ **实测 78 条** ⇒ ⇒ ~~**g3**~~ ⇒ ⇒ **g3 批已收口**（用户裁决 = 登记；债的根因 / 失效条件 / 退出条件 = `.rddf/checks/port-naming-debt.md`；`--self-test` M1–M4 仍各自必红）| g3 ✅ |
 | ② | `verify_example_assertion_quality.sh` | 逐用例 14 ≠ 15 ⇒ ~~**g2**~~ ⇒ ⇒ **g2 批已修**（真因 = C++14 **数字分隔符**被误当字符字面量 ⇒ brace 失衡；raw string 同批加固）⇒ ⇒ 现 **15 == 15** · 全绿 | g2 ✅ |
-| ③ | `verify_example_test_wiring.sh` / `run_all_ported_tests.sh` | 退出码 124 | g4 |
+| ③ | `verify_example_test_wiring.sh` / `run_all_ported_tests.sh` | 退出码 124（超时与失败混同）| **g4 批已收口**：超时独立计数 + 实测耗时 + **门内仍判红**（D1/V2）· 预算按配置登记（`.rddf/checks/runtime-budget-registry.tsv` + `ch_apply_test_budget()`）⇒ 9 条 ctest + 2 个 guard example 有结论；⚠️ **CI 是否转绿**归 **g5/V6** | g4 ✅ |
 | ④ | `update_test_count_anchors.sh --check` | ~~**空转**（假绿）~~ ⇒ ⇒ **g1 批已修**（分组形态真比较 + 三条 fail-closed + `--self-test` 三份投毒）⇒ ⇒ ⚠️ **它不在 CI**（是**工具**不是**门**）⇒ ⇒ CI 侧的锚点守门仍由 `verify_test_counts.sh` 承担（已在 CI）⇒ ⇒ 「加进 CI」归 **g5 批** | g1 ✅ |
 | ⑤ | CI `main` | 最近 5 次 run 全 failure | g5 |
+| ⑥ | `verify_product_lines.sh` | **C1 发现集 != 登记集**：`.rddf/checks/product-lines.md` 的 `DUAL_BACKEND_PARITY_PAIRS` = **338**，而根 `AGENTS.md` 已是 **339**（`009014b6` · C-B8 **c1** 重算锚点时**未重生成** product-lines.md）⇒ ⇒ `gen_product_lines.py --check` 报陈旧 | **范围外**（C-B8 c1 的登记面同步债）⇒ **只登记不修**；g5 或独立小批用 `scripts/gen_product_lines.py` 重生成（机械一行）|

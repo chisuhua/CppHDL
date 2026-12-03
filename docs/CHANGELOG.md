@@ -1,3 +1,36 @@
+## 2026-12-03 — **C-D2 g4**：运行时预算口径（超时 ≠ 失败但**门内仍判红** · 预算按构建配置登记）
+
+change `guard-ci-red-debt-2026-12` 的 **g4 批**（AC4 · ADR-085 D1–D4 · V1–V7 / V11 / V12 · 预存红 ③）。
+
+**用户可见变更（护栏口径 · 非产品行为）**
+
+- `run_all_ported_tests.sh`：**超时**（退出码 124/137）从「失败」里**独立出来**（`TIMEOUT` 独立计数），
+  超时行 MUST 报**实测耗时**（`TIMEOUT (>Ns, elapsed Ms)`）⇒ ⇒ **但退出码仍非零**：
+  「超时 ≠ 失败」**只改报告口径，不改门的通过性**（ADR-085 D1）⇒ ⇒
+  **MUST NOT** 实现成「超时不计数 ⇒ exit 0」。
+- `scripts/verify_example_test_wiring.sh`：C3 同口径（超时单列 + 实测耗时 + 仍判红）。
+- **预算按构建配置分别定值**：新增脚本可读登记表
+  `.rddf/checks/runtime-budget-registry.tsv`（`#COLUMNS` 表头 · schema R1–R4 · **复核期 fail-closed**）
+  ⇒ ⇒ 根 `CMakeLists.txt` 的 `ch_apply_test_budget()` 在 configure 期读取它，按
+  `Release` / `Debug` 覆盖 ctest `TIMEOUT`（`ctest --show-only=json-v1` 交叉核对两套配置均一致）。
+- 两个护栏在启动时校验登记表；**表缺失 / schema 坏 / 例外过复核期 ⇒ 直接判红**（ADR-085 D4/D5）。
+- capability `example-runtime-coverage` 的主 spec 措辞同步：「超时**记为失败**」→
+  「**独立类目 + 实测耗时 + 门内仍判红**」（delta 用 **MODIFIED 完整重述**该 Requirement）。
+
+**超预算条目的处置（D2 第 2 步：登记抬预算 · 例外）**
+
+- 现象⑥ 的 **9 条 ctest**（Debug 全部在旧 300 s / 600 s 处被杀）与 2 个 guard example
+  （`tb_riscv_soc` / `tb_riscv_full_soc`）**全部登记**，复核期 **2026-12-24**。
+- 依据 = **CI 实测**（run `46867171163` 的 ctest 逐条耗时 + 5 条用例的 Debug/Release 倍率 **6.4**），
+  不是本机负载（load ≈ 20）下的数字 ⇒ 登记同时记**机器条件**（ADR-085 D4）。
+- **没有优化任何用例**（V3/V4 空集）：9 条的耗时由 Debug `-O0` + 解释器决定，压回旧预算需
+  **删 ISA 用例 / 换后端**（D3 禁止）；两个 TB 减拍属**产品行为变更**（本 change Out of Scope）。
+- 到期未复核 ⇒ fail-closed 判红 ⇒ 例外不会悄悄变成常规路径。
+
+**自证**：登记表 `--self-test`（1 基线 + 5 投毒 + lookup 优先级）；`run_all_ported_tests.sh` 的
+fixture（必超时 ⇒ 红 + 报 elapsed；变异「超时不计入判红」⇒ 绿 ⇒ 证明红色依赖 TIMEOUT）；
+`verify_example_test_wiring.sh` 的 C3 fixture（超时单列、仍违规）。`verify_openspec_delta.sh` R1–R4 全绿。
+
 ## 2026-12-03 — **C-D2 g3**：78 条未具名端口一次性登记（预存红 ① 收口 · 棘轮仍逐端口可判）
 
 change `guard-ci-red-debt-2026-12` 的 **g3 批**（AC3 · 预存红 ① · **用户裁决 = 登记**）。

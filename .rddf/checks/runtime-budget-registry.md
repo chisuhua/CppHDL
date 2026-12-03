@@ -1,0 +1,85 @@
+# 运行时预算登记（口径 / 复核 / 失效条件）
+
+> **登记载体**：`.rddf/checks/runtime-budget-registry.tsv`（**脚本可读** · 单一真相）。
+> **口径来源**：`docs/adr/ADR-085-runtime-guard-budget-and-timeout-semantics.md`
+> （**Accepted** · D1–D5）。**本文件不改判定**：判定只看 tsv + 两个消费者
+> （CMake 的 `ch_apply_test_budget()` 与 `scripts/verify_runtime_budget_registry.sh`）。
+
+## 1. 为什么需要这张表
+
+ADR-085 **D2** 把「预算不足」的处置顺序钉死为：**优化用例 → 登记抬预算 → known-failing**。
+其中「登记抬预算」是**例外** ⇒ **D4** 要求它带**复核期**，且到期未复核 MUST
+**fail-closed**（视同未登记 ⇒ 护栏判红）。只有把登记放在**脚本可读**的位置，这条
+fail-closed 才能机械化；写在报告里的数字**不可审计**。
+
+同时 **D4** 要求预算按**构建配置**分别定值：同一用例在 Debug（`-O0`）与 Release
+的耗时不同（CI 实测倍率见 §3），因此登记行带 `build_config` 列。
+
+## 2. 字段与判据
+
+`#COLUMNS` 行是列序的唯一真相：
+
+| 列 | 含义 | 合法值 / 约束 |
+|---|---|---|
+| `key` | test 名或 example 名 | 非空 |
+| `layer` | 预算所在层 | `ctest` · `guard-example` · `guard-default` |
+| `build_config` | 构建配置 | `Release` · `Debug` · `any` |
+| `measured_s` | 实测耗时（秒） | 数值；`budget_s` MUST **严格大于**它 |
+| `basis` | 实测值的来源 | `measured` · `derived` · `lower-bound` |
+| `budget_s` | 预算（秒） | 正整数 |
+| `action` | 处置 | `baseline` · `optimize` · `raise-with-registration` · `known-failing` |
+| `review_by` | 复核期 | 例外行 MUST 有 `YYYY-MM-DD` 且 **不得早于今天**；其余行 MUST 为 `-` |
+| `machine` | 机器条件（D4 明文） | 非空（核数 / 负载 / CI runner） |
+| `note` | 依据 / 理由 | 非空；`basis=derived` MUST 写公式与倍率来源 |
+
+判据（`scripts/verify_runtime_budget_registry.sh`）：
+R1 schema + 枚举、R2 `budget_s > measured_s`、R3 复核期 fail-closed、
+R4 `(key, layer, build_config)` 唯一；可选 `--build-dir <dir>` 用
+`ctest --show-only=json-v1` 的**实际 TIMEOUT** 交叉核对（V11）。
+
+## 3. 本批（2026-12-03）的实测来源
+
+⚠️ **计时不可跨机器比较**（D4）。本批的实测值取自 **CI 日志**（run `46867171163`），
+不是本机负载下的数字：
+
+| 量 | 值 | 来源 |
+|---|---|---|
+| Release ctest 逐条耗时 | 见 tsv | `ubuntu-22.04 - Release` job 的 `ctest` 输出（`Passed N sec`）|
+| Debug/Release 倍率 | **6.4** | 5 条两配置都跑完的用例实测：`stall_integrity` 6.42 · `pipeline_wrapper` 7.68 · `full_core` 6.27 · `full_soc` 5.10 · `pipeline_debug` 6.31 |
+| Debug 的 9 条 | 由 Release × 6.4 **推算** | Debug job 里它们都在旧预算（300 / 600）**被杀** ⇒ 真实耗时未知 ⇒ 只能推算 |
+| `tb_riscv_full_soc` | 18.3 s | guard 日志时间戳差（Release runner）|
+| `tb_riscv_soc` | **≥30 s（下界）** | guard 在 30 s 处被杀 ⇒ 真实值未知 |
+
+「推算」不违反 D4：D4 允许「按**实测倍率**推算并记录依据」。倍率本身是**实测**的。
+
+## 4. 复核期与退出条件
+
+本批所有 `raise-with-registration` 行的 `review_by` = **2026-12-24**。到期前 MUST：
+
+1. 在**低负载**机器上对同配置重测受影响条目（至少 Release 的 9 条 + 两个 guard example）；
+2. 用实测值替换 `derived` / `lower-bound` 行，或改成具体数字；
+3. 若实测显示「同配置下也变慢」⇒ 按 D2 回到**优化用例**（D3 的允许清单），
+   不得继续抬预算；
+4. 复核完成后更新 `review_by`（或把 `action` 降为 `baseline` 且 `review_by` 改 `-`）。
+
+**fail-closed**：到期未做上述动作 ⇒ `verify_runtime_budget_registry.sh --check`
+判红 ⇒ `run_all_ported_tests.sh` / `verify_example_test_wiring.sh` 在启动时即退出 1
+（ADR-085 D4/D5）。
+
+## 5. 范围说明（存量非 300 的 ctest TIMEOUT 不回溯登记）
+
+ADR-085 V11 的「任何 TIMEOUT 调整 MUST 登记」是**本 ADR 生效后的流程约束**。
+本 change 只登记**本批调整/触及**的条目（现象⑥ 的 9 条 + 2 个 guard example）。
+存量里还有约 50 条显式非 300 的 `TIMEOUT`（verilator/perf/spanish-ported 等），
+它们在 ADR 之前就存在、且在调用点带理由（例如 `test_rv32i_soc_dual_parity` 的
+600→900→1500 注释、`add_dual_backend_test` 的 180 默认值）⇒ ⇒ **本批不回溯登记**
+（属范围外的历史存量；回溯会给本表灌入一批**没有 CI 实测**的数字，反而降低表的
+可审计性）。若后续调整这些值 ⇒ **MUST** 按本表 schema 登记。
+
+## 6. 已知的优化候选（**本批不做** · 记录以便复核时处置）
+
+- `examples/riscv-soc/tb_riscv_soc.cpp` 的 `kFillWords=64` / `kCycles=100` 是**解释器**
+  的骨架耗时来源。缩减它们可能抬高速度，但属于**产品 TB 行为变更** ⇒ 超出本
+  change 的 Out of Scope（本批只动护栏 / 登记面 / CI 配置）⇒ 不在本批顺手改。
+- `test_rv32i_official_suite_g1..g4` 的 Debug 耗时是**解释器**决定的；把判据改成
+  JIT 会改变被测后端 ⇒ 属判据变更（D3 禁止）⇒ 不在预算决策内处理。

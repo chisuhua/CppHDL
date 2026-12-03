@@ -108,6 +108,54 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "Release")
 endif()
 
+# ---------------------------------------------------------------------------
+# ADR-085 D4：ctest 的 `TIMEOUT` 属性 MUST 按**构建配置**分别定值，且每个
+# 调整 MUST 登记在**脚本可读**的载体里（`runtime-budget-registry.tsv`）。
+#
+# ⇒ 本段让**登记表成为唯一真相**：CMake 在 configure 期读取该 TSV，`ctest`
+#   层的行按 `build_config` 匹配当前 `CMAKE_BUILD_TYPE`（或 `any`）后覆盖
+#   对应 test 的 `TIMEOUT`。子目录只需在测试注册之后调用
+#   `ch_apply_test_budget(<test>)`。
+#
+# ⚠️ 缺表 / 表不可读 ⇒ **不覆盖**（保持调用点的基线值），并由
+#    `scripts/verify_runtime_budget_registry.sh` 的 fail-closed 检查判红——
+#    本段**不是**判定点，只是数据通道（判红 MUST 在脚本层，见 ADR-085 D4/D5）。
+# ---------------------------------------------------------------------------
+set(CPPHDL_RUNTIME_BUDGET_REGISTRY
+    "${CMAKE_CURRENT_SOURCE_DIR}/.rddf/checks/runtime-budget-registry.tsv")
+if(EXISTS "${CPPHDL_RUNTIME_BUDGET_REGISTRY}")
+    # 只取数据行（首列以字母数字开头）；表头/注释以 `#` 开头 ⇒ 被排除。
+    file(STRINGS "${CPPHDL_RUNTIME_BUDGET_REGISTRY}" _cpphdl_rb_rows
+         REGEX "^[A-Za-z0-9]")
+else()
+    set(_cpphdl_rb_rows "")
+    message(WARNING
+        "runtime-budget-registry.tsv missing ⇒ ctest TIMEOUT overrides disabled "
+        "(ADR-085 D4; scripts/verify_runtime_budget_registry.sh enforces fail-closed)")
+endif()
+set_property(GLOBAL PROPERTY CPPHDL_RB_ROWS "${_cpphdl_rb_rows}")
+
+function(ch_apply_test_budget TEST_NAME)
+    get_property(_rows GLOBAL PROPERTY CPPHDL_RB_ROWS)
+    foreach(_row IN LISTS _rows)
+        string(REPLACE "\t" ";" _cols "${_row}")
+        list(LENGTH _cols _n)
+        if(_n LESS 6)
+            continue()
+        endif()
+        list(GET _cols 0 _key)
+        list(GET _cols 1 _layer)
+        list(GET _cols 2 _cfg)
+        list(GET _cols 5 _budget)
+        if(_layer STREQUAL "ctest" AND _key STREQUAL "${TEST_NAME}"
+           AND (_cfg STREQUAL "${CMAKE_BUILD_TYPE}" OR _cfg STREQUAL "any"))
+            set_tests_properties(${TEST_NAME} PROPERTIES TIMEOUT "${_budget}")
+            message(STATUS
+                "ch_apply_test_budget: ${TEST_NAME} TIMEOUT=${_budget} (config=${_cfg})")
+        endif()
+    endforeach()
+endfunction()
+
 # 根据构建类型设置优化选项
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g -O0")
 set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O2 -DNDEBUG")

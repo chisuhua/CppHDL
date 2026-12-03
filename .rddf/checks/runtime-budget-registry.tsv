@@ -1,0 +1,39 @@
+# runtime-budget-registry.tsv — 运行时预算登记（ADR-085 D2/D4 · 脚本可读 · 单一真相）
+#
+# 消费者（两者读同一张表，禁止各自硬编码）：
+#   ① CMake `ch_apply_test_budget()`（根 CMakeLists）：layer=ctest 的行
+#      按 build_config 匹配 CMAKE_BUILD_TYPE（或 any）⇒ 覆盖该 test 的 ctest TIMEOUT。
+#   ② scripts/verify_runtime_budget_registry.sh：schema 校验 + 复核期 fail-closed
+#      + 可选地与该构建目录的实际 ctest TIMEOUT 交叉核对。
+#
+# 行格式严格为 10 列（tab 分隔）。字段语义 / 复核纪律见
+# `.rddf/checks/runtime-budget-registry.md`。
+#
+# basis:  measured     = 直接实测（注明机器条件）
+#         derived      = 由实测倍率推算（note 必须写明公式与倍率来源）
+#         lower-bound  = 只知道下界（例如 ctest 在预算处被杀 ⇒ 实际耗时未知）
+# action: baseline | optimize | raise-with-registration | known-failing
+#         —— `raise-with-registration` / `known-failing` 必须有复核期（review_by）
+#           且到期未复核 ⇒ fail-closed 判红（ADR-085 D4）。
+#         —— `baseline` / `optimize` 的 review_by 用 `-`。
+#COLUMNS: key layer build_config measured_s basis budget_s action review_by machine note
+test_rv32i_core_mmio	ctest	Release	134.9	measured	300	baseline	-	CI ubuntu-22.04 Release run 46867171163 (ctest -j4, 197 tests)	2.2x margin under the 300 s base; no change
+test_rv32i_csr_instructions	ctest	Release	81.5	measured	300	baseline	-	CI ubuntu-22.04 Release run 46867171163 (ctest -j4)	3.7x margin; no change
+test_rv32i_trap_entry	ctest	Release	131.8	measured	300	baseline	-	CI ubuntu-22.04 Release run 46867171163 (ctest -j4)	2.3x margin; no change
+test_rv32i_official_suite_g1	ctest	Release	280.2	measured	600	raise-with-registration	2026-12-24	CI ubuntu-22.04 Release run 46867171163 (ctest -j4)	300->600: measured 280.2 left only 7% under the old 300 s budget
+test_rv32i_official_suite_g2	ctest	Release	292.1	measured	600	raise-with-registration	2026-12-24	CI ubuntu-22.04 Release run 46867171163 (ctest -j4)	300->600: measured 292.1 left only 3% under the old 300 s budget
+test_rv32i_official_suite_g3	ctest	Release	351.3	measured	600	baseline	-	CI ubuntu-22.04 Release run 46867171163 (ctest -j4)	1.7x margin; already 600
+test_rv32i_official_suite_g4	ctest	Release	291.9	measured	600	raise-with-registration	2026-12-24	CI ubuntu-22.04 Release run 46867171163 (ctest -j4)	300->600: measured 291.9 left only 3% under the old 300 s budget
+test_dma_boot	ctest	Release	76.1	measured	300	baseline	-	CI ubuntu-22.04 Release run 46867171163 (ctest -j4)	3.9x margin; no change
+test_full_line_fetch_divergence	ctest	Release	81.7	measured	300	baseline	-	CI ubuntu-22.04 Release run 46867171163 (ctest -j4)	3.7x margin; no change
+test_rv32i_core_mmio	ctest	Debug	863.6	derived	1500	raise-with-registration	2026-12-24	CI ubuntu-22.04 Debug run 46867171163 (ctest -j4)	134.9 s Release x 6.4 (Debug/Release ratio measured on 5 tests: 6.42/7.68/6.27/5.10/6.31); budget=Release x ~10 (covers measured 5.1-7.7 ratio with headroom)
+test_rv32i_csr_instructions	ctest	Debug	521.7	derived	1000	raise-with-registration	2026-12-24	CI ubuntu-22.04 Debug run 46867171163 (ctest -j4)	81.5 s Release x 6.4 (ratio measured on 5 tests); budget=Release x ~10 (covers measured 5.1-7.7 ratio with headroom)
+test_rv32i_trap_entry	ctest	Debug	843.3	derived	1500	raise-with-registration	2026-12-24	CI ubuntu-22.04 Debug run 46867171163 (ctest -j4)	131.8 s Release x 6.4 (ratio measured on 5 tests); budget=Release x ~10 (covers measured 5.1-7.7 ratio with headroom)
+test_rv32i_official_suite_g1	ctest	Debug	1793.0	derived	3000	raise-with-registration	2026-12-24	CI ubuntu-22.04 Debug run 46867171163 (ctest -j4)	280.2 s Release x 6.4; old 300 s timed out on CI; budget=Release x ~10 (covers measured 5.1-7.7 ratio with headroom)
+test_rv32i_official_suite_g2	ctest	Debug	1869.2	derived	3000	raise-with-registration	2026-12-24	CI ubuntu-22.04 Debug run 46867171163 (ctest -j4)	292.1 s Release x 6.4; old 300 s timed out on CI; budget=Release x ~10 (covers measured 5.1-7.7 ratio with headroom)
+test_rv32i_official_suite_g3	ctest	Debug	2248.6	derived	3600	raise-with-registration	2026-12-24	CI ubuntu-22.04 Debug run 46867171163 (ctest -j4)	351.3 s Release x 6.4; old 600 s timed out on CI; budget=Release x ~10 (covers measured 5.1-7.7 ratio with headroom)
+test_rv32i_official_suite_g4	ctest	Debug	1868.0	derived	3000	raise-with-registration	2026-12-24	CI ubuntu-22.04 Debug run 46867171163 (ctest -j4)	291.9 s Release x 6.4; old 300 s timed out on CI; budget=Release x ~10 (covers measured 5.1-7.7 ratio with headroom)
+test_dma_boot	ctest	Debug	486.7	derived	900	raise-with-registration	2026-12-24	CI ubuntu-22.04 Debug run 46867171163 (ctest -j4)	76.1 s Release x 6.4; old 300 s timed out on CI; budget=Release x ~10 (covers measured 5.1-7.7 ratio with headroom)
+test_full_line_fetch_divergence	ctest	Debug	522.8	derived	1000	raise-with-registration	2026-12-24	CI ubuntu-22.04 Debug run 46867171163 (ctest -j4)	81.7 s Release x 6.4; old 300 s timed out on CI; budget=Release x ~10 (covers measured 5.1-7.7 ratio with headroom)
+tb_riscv_soc	guard-example	any	30	lower-bound	300	raise-with-registration	2026-12-24	CI ubuntu-22.04 Release run 46867171163 (guard timeout at 30 s)	old 30 s timed out on CI (actual unknown); 300 = 10x lower bound; reducing ticks would change the product TB (out of this guard-only change)
+tb_riscv_full_soc	guard-example	any	18.3	measured	180	raise-with-registration	2026-12-24	CI ubuntu-22.04 Release run 46867171163 (log timestamp delta)	30->180; local load-21 run measured 133 s (machine condition: 4 cores, load ~21)

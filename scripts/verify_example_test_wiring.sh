@@ -84,6 +84,32 @@ violations=0
 note()  { printf "  %s\n" "$1"; }
 violation() { printf "${RED}VIOLATION${NC} %s\n" "$1" >&2; violations=$((violations+1)); }
 
+# ---------------------------------------------------------------------------
+# ADR-085 D4：预算登记表 MUST 存在/schema 合法/无过期例外（fail-closed）。
+# 本护栏也是消费者 ⇒ 表坏了 ⇒ 判红（MUST NOT 跳过而绿）。
+# ⚠️ 没有「跳过校验」的开关：自证 fixture 通过 `RB_REGISTRY=<fixture 表>`
+#    提供一张**合法**表（它同样被校验），而不是绕过校验。
+# ---------------------------------------------------------------------------
+if ! bash "$REPO_ROOT/scripts/verify_runtime_budget_registry.sh" --check >/dev/null; then
+    printf "${RED}❌ runtime budget registry missing/invalid/stale（ADR-085 D4 fail-closed）${NC}\n" >&2
+    exit 1
+fi
+
+# 当前构建配置（用于查 ctest 层预算；CTest 的 TIMEOUT 本身也按配置定值）。
+BUILD_CFG="$(sed -n 's/^CMAKE_BUILD_TYPE:STRING=//p' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null | head -1)"
+[ -n "$BUILD_CFG" ] || BUILD_CFG="Release"
+
+# 某 CTest 条目的预算：登记表 `ctest` 行优先，否则沿用本护栏的历史默认 300 s。
+test_budget() {
+    local target="$1" b
+    b="$(bash "$REPO_ROOT/scripts/verify_runtime_budget_registry.sh" --lookup "$1" "$BUILD_CFG" 2>/dev/null || true)"
+    if [ -n "$b" ]; then
+        printf '%s' "$b"
+    else
+        printf '300'
+    fi
+}
+
 DISABLED_FILE="examples/disabled_examples.txt"
 # ⚠️ `examples/removed_examples.txt`（删除留痕）**刻意不被本护栏读取** ——
 #    它只是审计记录。把它当豁免用会退化成「按名字的永久自动豁免」（第二轮 B3）。
@@ -339,16 +365,19 @@ while IFS= read -r mtarget; do
         fi
         continue
     fi
-    # ⚠️ 加 timeout：`ctest` 对这些条目设了 TIMEOUT 300，护栏直接跑二进制时
-    #    MUST 有等价的保护，否则一个挂死的 target 会把护栏本身也挂死。
+    # ⚠️ 加 timeout：预算 = 登记表 `ctest` 行（按构建配置）或历史默认 300 s。
+    #    护栏直接跑二进制时 MUST 有等价的保护，否则挂死的 target 会挂死护栏本身。
     #    （`timeout` 来自 coreutils；macOS 上是 `gtimeout`（homebrew）。）
+    budget="$(test_budget "$mtarget")"
+    started_at="$(date +%s)"
     if command -v timeout >/dev/null 2>&1; then
-        out="$(timeout 300 "$bin" 2>&1)"; rc=$?
+        out="$(timeout "$budget" "$bin" 2>&1)"; rc=$?
     elif command -v gtimeout >/dev/null 2>&1; then
-        out="$(gtimeout 300 "$bin" 2>&1)"; rc=$?
+        out="$(gtimeout "$budget" "$bin" 2>&1)"; rc=$?
     else
         out="$("$bin" 2>&1)"; rc=$?
     fi
+    elapsed=$(( $(date +%s) - started_at ))
     # ⚠️ `|| true`：`grep -c` 在**零匹配**时返回 1 ⇒ 配合 `pipefail` + `set -e`
     #    会让脚本在 `bash -e` 下提前中止（实测 exit 1 而非判违规）。
     errs="$(printf '%s' "$out" | grep -cE '^\[(ERROR|FATAL)\]' || true)"
@@ -356,8 +385,11 @@ while IFS= read -r mtarget; do
     # target 里注入任意多条**无关**错误仍会被判 OK（实测踩过）。
     expected="$(printf '%s\n' "$CHERROR_ALLOWLIST" | awk -F'|' -v t="$mtarget" '$1==t {print $3; exit}')"
 
-    if [ "$rc" -ne 0 ]; then
-        violation "CTest 条目 $mtarget 退出码 $rc（≠ 0）⇒ CTest 会判红。输出末尾：$(printf '%s' "$out" | grep -vE '^\[INFO\]' | tail -2 | tr '\n' ' ')"
+    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+        # ADR-085 D1：超时独立报告（带实测耗时），但门内仍判红（退出码非零）。
+        violation "CTest 条目 $mtarget **超时**（>${budget}s, elapsed ${elapsed}s）⇒ 超时 ≠ 失败（报告类目单列），但护栏整体仍判红（ADR-085 D1）。输出末尾：$(printf '%s' "$out" | grep -vE '^\[INFO\]' | tail -2 | tr '\n' ' ')"
+    elif [ "$rc" -ne 0 ]; then
+        violation "CTest 条目 $mtarget 退出码 $rc（≠ 0, elapsed ${elapsed}s）⇒ CTest 会判红。输出末尾：$(printf '%s' "$out" | grep -vE '^\[INFO\]' | tail -2 | tr '\n' ' ')"
     elif [ "$errs" -eq 0 ]; then
         # 日志干净 ⇒ 若 allowlist 里仍有它 ⇒ STALE 豁免
         if [ -n "$expected" ]; then

@@ -271,3 +271,20 @@ install(TARGETS rv32i_phase1_test rv32i_phase2_test rv32i_phase3_test
               test_pipeline_exec test_soc_hello_world test_riscv_tests
               test_address_decoder test_riscv_tests_pipeline
         RUNTIME DESTINATION bin/riscv-mini)
+
+# ---------------------------------------------------------------------------
+# ADR-085 D4：本目录的**慢用例**其 ctest `TIMEOUT` 按构建配置分别定值。
+# 数据 = `.rddf/checks/runtime-budget-registry.tsv`（脚本可读 · 唯一真相）。
+# 覆盖对象 = CI 实测**超预算**的 7 条（现象⑥：Debug job 的 9 条里 7 条在此）。
+# ⚠️ 未登记的 test 保持上面的基线值（300 s）；本段只覆盖登记过的行。
+# ---------------------------------------------------------------------------
+foreach(_rb_test
+        test_rv32i_core_mmio
+        test_rv32i_csr_instructions
+        test_rv32i_trap_entry
+        test_rv32i_official_suite_g1
+        test_rv32i_official_suite_g2
+        test_rv32i_official_suite_g3
+        test_rv32i_official_suite_g4)
+    ch_apply_test_budget(${_rb_test})
+endforeach()

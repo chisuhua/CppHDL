@@ -61,6 +61,9 @@ C-B5a 收口时把**五条预存红**与**一条空转护栏**如实登记了（
   ⇒ ⇒ **判据 MUST NOT 被放松**（ADR-085 **D3** 的允许/禁止清单）⇒ ⇒ 预算 MUST 按**构建配置**
   分别定值（ADR-085 **D4**）⇒ ⇒ `tb_riscv_soc` / `tb_riscv_full_soc` 的 30 s 超时 MUST 有明确结论
   ⇒ ⇒ ⚠️ **登记载体路径 MUST 在本 change 内点名**（ADR-085 **V1**）⇒ ⇒ 否则 AC4 不可勾选
+  ⇒ ⇒ **本 change 点名：`.rddf/checks/runtime-budget-registry.tsv`**（脚本可读 · 唯一真相；
+  人读说明 = `.rddf/checks/runtime-budget-registry.md`；校验器 = `scripts/verify_runtime_budget_registry.sh`；
+  CMake 消费者 = 根 `CMakeLists.txt` 的 `ch_apply_test_budget()`）
   ⇒ ⇒ ⚠️ 处置 MUST 走**优化用例**（用户裁决）⇒ ⇒ 抬预算只作**例外**（须理由 + 失效条件 + 复核期
   ⇒ ⇒ 且复核期到期 MUST fail-closed（ADR-085 **D4**）
 - [ ] **AC5（⑤ CI 定位）** MUST 有 `main` 失败的**逐 job / step 定位结论** ⇒ ⇒ 每条 MUST 被
