@@ -6,8 +6,11 @@
 > **工作树状态**：本文件写入时**干净**（HEAD = `c995fcbc`）⇒ ⇒ 本会话 **3** 个提交已落地
 > （**本交接件自身的提交在其后** ⇒ ⇒ 落库后共 **4** 个）。
 >
+> ⚠️ **本文件已在本会话内更新过一次**（HEAD 推进到 `3254f622` = g5 批）⇒ ⇒ §0 / §2 / §4 / §5
+> 已反映 g5 的进展 ⇒ ⇒ **以本文件的当前内容为准**。
+>
 > ⚠️ **上一份交接** = `next-session-2026-12-03-c.md`（其 §1 裁决 / §3 事实**仍然有效**）
-> ⇒ ⇒ 本文件是它的**续篇**（g4 已完成，故不重复 g4 的实现细节）。
+> ⇒ ⇒ 本文件是它的**续篇**（g4 + g5 的实现细节已在 change 的 `tasks.md` §4.1 / §5.1 里，不在此重复）。
 
 ## 0. 一页速览（本会话做了什么）
 
@@ -16,9 +19,11 @@
 | 1 | `6c41efdf` | **C-D2 g4**：运行时预算口径（超时 ≠ 失败但**门内仍判红** · 预算按构建配置登记 · 9 条 ctest + 2 个 guard example 全部有结论）| C-D2 |
 | 2 | `22aa1b7c` | g4 的补遗：`verify_example_test_wiring.sh` 启动检查接上 **ctest TIMEOUT 交叉核对**（V11）| C-D2 |
 | 3 | `c995fcbc` | g4 的**遗留清扫**：删掉已移除开关的残留 env（`RB_SKIP_REGISTRY_CHECK`）+ 修登记说明里的一处路径笔误 | C-D2 |
+| 4 | `3254f622` | **C-D2 g5**（T5.2–T5.4）：两个运行时护栏**补齐 `--self-test`** + **新护栏进 CI** + **预存红 ⑥ 收口**（`product-lines.md` 重生成）⇒ ⇒ ③（地址映射漂移）**只作登记** | C-D2 |
 
-⇒ ⇒ **本会话净结果**：C-D2 **g4 完成** ⇒ ⇒ 预存红 ①②③④ 四条已闭（① g3 / ② g2 / ③ g4 / ④ g1）
-⇒ ⇒ **只剩 g5（CI 定位与收口 + 验收 + 归档）**。
+⇒ ⇒ **本会话净结果**：C-D2 **g4 + g5 的可做部分完成** ⇒ ⇒ 预存红 ①②③④⑥ 已闭（⑤ = CI `main` 全红
+本身）⇒ ⇒ **只剩 g5 的 T5.5（验收报告 · 须 verifier 出）+ T5.6（归档）**，二者都卡在
+「**一次 CI run 验证 ①② 转绿**」上（⇒ ⇒ 需要 push ⇒ ⇒ 等用户确认）。
 
 ## 1. g4 的三个决定（都有据 · 可复核）
 
@@ -35,7 +40,7 @@
 
 | change | roadmap | task | 状态 | 下一步 |
 |---|---|---|---|---|
-| `guard-ci-red-debt-2026-12` | **C-D2** | **g1 + g2 + g3 + g4 已完成** | ✅ `6c41efdf` | **g5**：CI 定位 + 处置 + 验收报告（verifier 出）+ 归档（**见 §4**）|
+| `guard-ci-red-debt-2026-12` | **C-D2** | **g1 + g2 + g3 + g4 已完成 · g5 的 T5.1–T5.4 已完成** | ✅ `6c41efdf` / `3254f622` | **g5 收尾**：T5.5 验收报告（**verifier 出**）+ T5.6 归档（**需一次 CI run ⇒ push ⇒ 等用户确认**）⇒ ⇒ 详见 **§4** |
 | `rv32i-tcm-slave-cache-port-cleanup-2026-12` | C-B8 | **c1 + c2 已完成**（16/20 task）| ✅ `c5f87ac5` | **c3 收口**：零回归复核 + **验收报告（verifier 出）** + 归档 + 回填母 improvement / roadmap 行 |
 | `rv32i-full-interconnect-parity-2026-12` | C-B7 | **p1 已完成**（6/15 task）| ✅ `988c52ce`（上一会话）| **p2 批**（T2.1–T2.5）：产物面判据（非零哨兵 write → `lw` readback 闭环 + DECERR **活性侧** liveness + 两种形态 + `verilator_e2e` 标签）⇒ ⇒ **MUST NOT 新建同型库层用例** |
 | `rv32i-full-l2-dram-2026-12` | C-B6 | **0/20** | ⏸ Q1 已闭（用户采纳 ①′）| **b1 批**（库层地址表 + 窗口表扩段 · **零行为变化**）⇒ ⇒ 前置 **T0.2 / T0.3 须先定**（Q2/Q3 = L2 形态与参数）⇒ ⇒ ⚠️ 中间态必须登记（s2/s3 在表里但仍 tie 0 ⇒ **路由但无响应**，不是 DECERR）|
@@ -76,43 +81,50 @@
 **ADDED**（补「超时仍使护栏判红」）+ **MODIFIED**（完整重述「被跟踪的 example MUST 纳入自动化运行护栏」，
 把 `记为失败` 改成 `独立类目 + 实测耗时 + 门内仍判红`）⇒ ⇒ `verify_openspec_delta.sh` R1–R4 全绿。
 
-## 4. g5 —— CI 定位与收口（**下一轮的活**）
+## 4. g5 —— CI 定位与收口（**本会话已做完可做的部分**）
 
-`tasks.md §5` 的 6 条：**T5.1 已完成**（三条独立原因已定位，见下）⇒ ⇒ T5.2–T5.6 待做。
+`tasks.md §5` 的 6 条：**T5.1–T5.4 已完成**（`3254f622`）⇒ ⇒ **T5.5 / T5.6 仍受阻**。
 
-### 4.1 已定位的三条 CI 失败原因（run `46867171163`）
+### 4.1 三条 CI 失败原因的逐条结论（run `46867171163`）
 
 | # | 原因 | 归属 | 状态 |
 |---|---|---|---|
 | ① | Debug job 的 ctest **9 条 `TIMEOUT 300`**（第 ① 层预算）⇒ 本地同 TIMEOUT 全绿 ⇒ 差异 = **Debug `-O0` + CI runner** | ADR-085 决策面（V10 ①）| **g4 已处置**（按配置抬预算）⇒ ⇒ **待一次 CI run 验证转绿** |
 | ② | Examples Runtime Guard 的 `tb_riscv_soc` **>30 s**（第 ② 层预算）| 同上 | **g4 已处置**（登记 300 s）⇒ ⇒ 同上 |
-| ③ | Release job 的 `verify_address_map_single_truth` **20 项违规**（真实漂移 `.verif` 半迁态 + 台账 2≠3 / 3≠2 · **护栏自检输出混入** `ADR-NOPE.md` / `状态非法：'已收囗'`）| ⚠️ **不属 ADR-085 决策面**（= **V10 ③**）⇒ ⇒ 只作**登记** ⇒ ⇒ 处置归 **AC5** | **未处置**（g5 内做）|
+| ③ | Release job 的 `verify_address_map_single_truth` —— **实测已从 20 项涨到 23 项**（`[R-a] 命中但未登记` ×23 · full / full-soc 两条新线的地址表**从未登记**进 `address-map-sites.tsv`）| ⚠️ **不属 ADR-085 决策面**（= **V10 ③**）⇒ ⇒ 只作**登记**（AC5 明文）⇒ ⇒ **归属 = full / full-soc 线**（地址表仍在演进 ⇒ 现在手写登记会立刻陈旧）| **已登记**（`tasks.md §5.1` ④）⇒ ⇒ **不在本 change 修** |
 
 ### 4.2 g5 的两个硬阻塞（**必须先解**）
 
 1. **需要一次 CI run** ⇒ ⇒ 需要 **push** ⇒ ⇒ **push MUST 等用户确认**（不得自行推）。
-   ⇒ 在 CI 转绿前，T5.2「每条失败 MUST 被处置或登记」**无法结案**（① ② 只是「已登记 + 已抬预算」，
-   **不是「已验证转绿」**）。
+   ⇒ 在 CI 转绿前，① ② 只能算「已登记 + 已抬预算」，**不是「已验证转绿」**。
 2. **验收报告 MUST 由 verifier 角色出**（`.rddf/reviews/<change>-verify.md`）⇒ ⇒
    builder **不得**自签 ⇒ ⇒ 走角色切换或派发 verifier 后端。
 
-### 4.3 g5 的推荐执行顺序
+### 4.3 g5 的剩余执行顺序
 
-1. T5.2 逐条处置/登记（③ 的 20 项违规归 AC5 ⇒ 单独列处置结论）
-2. T5.3 本批每个护栏跑 `--self-test` ⇒ 绿
-3. T5.4 登记面 / 锚点 / 期望源同批重算 ⇒ 全绿
-4. **push（用户确认）⇒ 等 CI run ⇒ 核 ① ② 转绿**
-5. T5.5 验收报告（verifier 出）
-6. T5.6 归档 + 回填母 improvement + roadmap 行
+1. **push（用户确认）⇒ 等 CI run ⇒ 核 ① ② 转绿**（若仍红 ⇒ ⇒ 回到「预算/用例」重新定位）
+2. T5.5 验收报告（verifier 出 · 逐条 AC + 工具证据 + 遗留清扫 + 已用轮次）
+3. T5.6 归档 + 回填母 improvement + roadmap 行
+
+### 4.4 g5 已落地的部分（细节见 `tasks.md §5.1`）
+
+- **两个运行时护栏补齐 `--self-test`**（此前**没有** ⇒ 护栏约定「每个都支持 `--self-test`」在它们身上是破的）
+  ⇒ ⇒ `run_all_ported_tests.sh` 5 条断言 · `verify_example_test_wiring.sh` 3 条断言（fixture = 最小仓根）
+  ⇒ ⇒ **负向对照已实跑**：D1 的红线（超时仍判红 / 超时是独立类目）**变异即转红**。
+- **新护栏 `verify_runtime_budget_registry.sh` 第一次有直接门**（此前只被两个运行时护栏**间接**覆盖）。
+- CI 新增 4 个 step（`build-and-test` ×3 · `pr-verilator-fast` ×1 · `examples-runtime` ×1）。
+- `.rddf/checks/guard-reachability.md` 定点更新 3 行；根 `AGENTS.md` 护栏索引 +1 条。
 
 ## 5. 遗留 / 已知漂移（**记录 · 本批不修**）
 
 | # | 项 | 说明 | 归属 |
 |---|---|---|---|
-| ① | **`verify_product_lines.sh` 红**（预存红 ⑥）| `.rddf/checks/product-lines.md` 的 `DUAL_BACKEND_PARITY_PAIRS` = **338**，而根 `AGENTS.md` 已是 **339** ⇒ `gen_product_lines.py --check` 报陈旧 ⇒ 根因 = `009014b6`（C-B8 **c1**）改了 AGENTS 锚点但**未重生成** product-lines.md | **范围外**（C-B8 c1 的登记面同步债）⇒ ⇒ **只登记不修**；g5 或独立小批跑 `python3 scripts/gen_product_lines.py` 重生成（机械一行）|
+| ① | ~~`verify_product_lines.sh` 红~~ | **g5 已收口**：`python3 scripts/gen_product_lines.py` 重生成（`--print | diff` 确认**只差那 1 行**）⇒ ⇒ 护栏绿 + `--self-test` 绿 | ✅ 已闭（`3254f622`）|
 | ② | **C-B7 的 roadmap 行陈旧** | 行 34 / 354 仍写「**未开工**」，而 **p1 批已完成**（`988c52ce` · T0.x + T1.x 共 6 条 task 已勾）⇒ ⇒ 该 commit **未同步 roadmap** | C-B7 自己的 **T3.4**（「回填母 improvement + roadmap 行」）会一并修 ⇒ ⇒ **本批不碰**（范围外历史遗留）|
 | ③ | 存量非 300 的 ctest `TIMEOUT` **55 条**（Release 配置实测 · `ctest --show-only=json-v1`）| `spinalhdl_*`（30 s）· `perf_build_us`（30 s）· verilator 双后端（180/210/…）等 ⇒ ⇒ 在 ADR-085 之前就存在、且**调用点带理由** ⇒ ⇒ **不回溯登记**（会给表灌入没有 CI 实测的数字）⇒ ⇒ 后续若调整这些值 ⇒ MUST 按 schema 登记 | 已写进 `.rddf/checks/runtime-budget-registry.md` §5 |
 | ④ | 本机计时不可用 | 4 核 · load 常在 8–24（另一项目在编译）⇒ ⇒ **任何计时类证据 MUST 取 CI 数据** | 见 §1 第 2 行 |
+| ⑤ | **AGENTS.md 护栏索引的标题数字「57 个」已陈旧** | 表内实测 **53** 条（本会话 +1 = **54**）⇒ ⇒ **无护栏校验该数字**（仓内既有记载：「『护栏索引 56 个』**不是锚点**」）⇒ ⇒ 本批**只加行、不改标题**（改它 = 追一个历史漂移）| 记录项 |
+| ⑥ | **护栏的 SIGTERM 不终止**（既有小缺陷） | `verify_example_test_wiring.sh` 的 `trap 'rm -rf "$TMP"' EXIT INT TERM` 在收到 SIGTERM 时**只清理临时目录、不退出** ⇒ ⇒ 被 `timeout` 打断后脚本仍继续跑（本次会话的冒烟验证即遇到）⇒ ⇒ 孤儿子进程会继续占 CPU | 记录项 · **不属本 change**（本次会话已手动 kill）|
 
 ## 6. 纪律提醒（下轮直接照做）
 
@@ -129,7 +141,7 @@
 
 | 序 | 批次 | 依赖 | 备注 |
 |---|---|---|---|
-| 1 | **C-D2 g5** | push（用户确认）+ CI run + verifier | §4 的完整配方在上 |
+| 1 | **C-D2 g5 收尾**（T5.5 + T5.6）| push（用户确认）+ CI run + verifier | §4 的剩余顺序在上（只差「跑一次 CI + verifier 出报告 + 归档」）|
 | 2 | **C-B8 c3** | verifier（验收报告）| c1 + c2 已就位 ⇒ ⇒ 只差零回归复核 + 验收 + 归档 |
 | 3 | **C-B7 p2** | 无 | 判据设计已定（Q2/Q3 = 两者都要 / 加标签）⇒ ⇒ 可直接开工 |
 | 4 | **C-B6 b1** | **T0.2 / T0.3 定案**（L2 形态与参数）| 需用户或 architect 给 Q2/Q3 |
