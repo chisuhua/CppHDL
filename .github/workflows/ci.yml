@@ -112,11 +112,19 @@ jobs:
     # Keyed on (runner.os, build_type, sha). Currently always
     # Linux, but the runner.os prefix is kept so re-enabling
     # other OS targets later doesn't invalidate warm caches.
+    #
+    # ⚠️ path 必须是 **ccache 实际用的目录**（2026-12-04 修）：
+    #   此前的 `~/.ccache` 是 ccache **3.x** 的路径；runner 上是
+    #   ccache **4.x**，默认 `~/.cache/ccache` ⇒ ⇒ 声明的路径**不存在**
+    #   ⇒ actions/cache 记 `Path Validation Error: … does not exist,
+    #   hence no cache is being saved` ⇒ ⇒ **缓存从未保存**
+    #   ⇒ 每轮 CI 都是冷编译（Release `Build` 实测 47.8 min）。
+    #   「Show ccache stats」step 会打印 cache_dir + 命中率 ⇒ 再漂移可见。
     - name: Cache ccache
       if: runner.os != 'Windows'
       uses: actions/cache@v4
       with:
-        path: ~/.ccache
+        path: ~/.cache/ccache
         key: ccache-${{ runner.os }}-${{ matrix.build_type }}-${{ github.sha }}
         restore-keys: |
           ccache-${{ runner.os }}-${{ matrix.build_type }}-
@@ -203,6 +211,19 @@ jobs:
     - name: Build
       shell: bash
       run: cmake --build build --config ${{ matrix.build_type }} -j$(nproc 2>/dev/null || echo 4)
+
+    # ccache 命中率**可见化**（2026-12-04 加）：
+    #   · 打印 **cache_dir** ⇒ 「缓存目录与实际不一致」这个根因再发生时会立刻显现
+    #     （上一轮就是这么静默失效了整整一期：声明 `~/.ccache`、实际 `~/.cache/ccache`）。
+    #   · 打印 **命中率** ⇒ 「跨 run 缓存有没有真的接上」不再靠推断。
+    #   ⚠️ 不吞错：ccache 缺失 / 配置坏了都应当让本 step 明显失败（那正是要看见的）。
+    - name: Show ccache stats
+      if: runner.os != 'Windows'
+      shell: bash
+      run: |
+        ccache --version | head -1
+        ccache -p | grep -iE 'cache_dir|max_size' || true
+        ccache --show-stats
 
     - name: Run tests
       shell: bash
@@ -1969,10 +1990,12 @@ jobs:
 
     # ccache cache (separate key from `build-and-test` to avoid
     # clobbering the fast-path cache).
+    # ⚠️ path 也必须是 ccache 4.x 的实际默认目录 `~/.cache/ccache`
+    #   （旧值 `~/.ccache` 不存在 ⇒ 缓存从未保存）⇒ 同 `build-and-test`。
     - name: Cache ccache
       uses: actions/cache@v4
       with:
-        path: ~/.ccache
+        path: ~/.cache/ccache
         key: ccache-pr-verilator-fast-${{ github.sha }}
         restore-keys: |
           ccache-pr-verilator-fast-
@@ -2089,6 +2112,13 @@ jobs:
     - name: Build CppHDL
       shell: bash
       run: cmake --build build -j$(nproc)
+
+    - name: Show ccache stats
+      shell: bash
+      run: |
+        ccache --version | head -1
+        ccache -p | grep -iE 'cache_dir|max_size' || true
+        ccache --show-stats
 
     # ---- 层次化路径的语料级回归 · 覆盖栅栏（残留 1b）--------------------
     # ⚠️ 为什么是**纯静态**：它只核对「登记表 ⇔ 用例 ⇔ 语料里的复合 DUT」三者的

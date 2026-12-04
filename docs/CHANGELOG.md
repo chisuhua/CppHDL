@@ -1,3 +1,25 @@
+## 2026-12-04 — **CI**：ccache 缓存路径修正（此前缓存**从未保存** ⇒ 每轮冷编译）
+
+**用户可见变更（CI 配置 · 不改任何判据）**
+
+- `.github/workflows/ci.yml` 两处 `Cache ccache` 的 `path`：`~/.ccache` → **`~/.cache/ccache`**。
+  - **根因**：`~/.ccache` 是 ccache **3.x** 的路径；runner 上是 ccache **4.x**，默认
+    `~/.cache/ccache`。声明的路径不存在 ⇒ actions/cache 在 post-job 记
+    `Path Validation Error: Path(s) specified in the action for caching do(es) not exist,
+    hence no cache is being saved` ⇒ ⇒ **缓存从未保存** ⇒ 每轮都是冷编译。
+  - **实测代价**：Release `Build` **47.8 min**（run `47278165659`）。单条
+    `catch_amalgamated.cpp` 编译在本机实测 **41 s**（ccache 冷）/ **0 s**（命中），
+    而它被 **247 个 test target** 各编一遍 ⇒ 冷编译 ≈ 41 s × 247 ÷ 4 核 ≈ **42 min**
+    ⇒ 与实测吻合。
+  - **根因是「声明与实际不一致」而非 ccache 不可用**：`CMakeLists.txt:55-58` 的
+    launcher 已生效（本机 `build/` 的 388/437 个 `build.make` 带 `ccache`）。
+- 新增 step **`Show ccache stats`**（`build-and-test` 与 `pr-verilator-fast`，Build 之后）：
+  打印 `ccache --version` · `cache_dir` / `max_size` 配置 · 命中率
+  ⇒ ⇒ 再发生「目录漂移」会在日志里**立刻可见**（这次静默失效了一整期就是因为它不可见）。
+
+**预期效果**：第二次 run 起 `Build` 从 ~47.8 min 降到 ~10 min 量级（首次 run 仍冷 —— 缓存要
+先存一次）。**不做定量承诺**：以日志里 `Show ccache stats` 的 hit rate 为准。
+
 ## 2026-12-04 — **C-D2 g5 ⑨**：C3 从 Debug leg 移出（CI 每轮省 ~3 h · 保留 Debug 的 assert 覆盖）
 
 change `guard-ci-red-debt-2026-12` 的 **g5 批 ⑨**（**用户裁决 = A**）。

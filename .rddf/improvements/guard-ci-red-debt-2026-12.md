@@ -13,9 +13,10 @@ type: feature
 状态: implemented
 残余: >-
   范围外、已记录未做（均不属本 change 的判据面）：① ci.yml 的 ccache 缓存路径失效
-  （`~/.ccache` vs ccache 4.x 的 `~/.cache/ccache` ⇒ 缓存从未保存 ⇒ 每轮冷编译）⇒ 用户 2026-12-04
-  裁决「归档后以独立 commit 落地」② 247 个 test target 各自编译 `catch_amalgamated.cpp`
-  ③ Debug 的 official suite 4 条 1793–2248 s/条 ④ C3 串行跑（可并行化）⇒ ②③④ 为候选项，未立项
+  （`~/.ccache` vs ccache 4.x 的 `~/.cache/ccache` ⇒ 缓存从未保存 ⇒ 每轮冷编译）⇒ **已于
+  2026-12-04 归档后独立落地**（两处 `path` 修正 + `Show ccache stats` step）② 247 个 test target
+  各自编译 `catch_amalgamated.cpp` ③ Debug 的 official suite 4 条 1793–2248 s/条 ④ C3 串行跑
+  （可并行化）⇒ ②③④ 为候选项，未立项
 created_at: 2026-12-03
 evidence: probe:scripts/verify_examples_rtl_sim.sh
 ---
