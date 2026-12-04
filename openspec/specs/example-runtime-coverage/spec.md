@@ -49,7 +49,8 @@ example 内的 Catch2 测试 target MUST **注册进 CTest**（并实际生效�
 #### Scenario: 脚本 MUST 有超时保护
 
 - **WHEN** 某个 example 挂死（不退出）
-- **THEN** 脚本 MUST 在**有限时间**内终止它并将其记为失败
+- **THEN** 脚本 MUST 在**有限时间**内终止它，并以**独立类目**报告为**超时**（附**实测耗时**）
+- **AND** 超时 MUST **仍使护栏整体判红**（退出码非零）—— 报告类目单列 **不等于** 通过
 - **AND** MUST NOT 让整个 CI job 无限期挂起
 - **AND** 超时（退出码 124）与崩溃（退出码 139）MUST 在汇总中**可区分**
 
@@ -216,3 +217,25 @@ error/fatal 级条目（「跑但报错」≠ 通过）；既有例外 MUST 走*
 - **WHEN** `examples/**/tests/` 下存在 `test_*.cpp` 源文件
 - **THEN** 它 MUST 被注册进 CTest，或登记在 `examples/disabled_examples.txt`（带理由 + 归位条件）
 - **AND** MUST NOT 处于「两者皆非」的静默状态
+
+### Requirement: 运行时护栏 MUST 区分「**失败**」与「**超时**」，且 MUST 报出实测耗时
+
+运行时护栏 MUST 把「进程非零退出」与「**超时被杀掉**」区分开 ⇒ ⇒ 超时 MUST 以**超时**形态报告
+（并给出**实测耗时**）⇒ ⇒ **MUST NOT** 把「慢」当成「失败」⇒ ⇒ 同时 MUST NOT 因此**放松判据**
+（放宽只放宽**时间**⇒ ⇒ 判据本身 MUST 不变）。
+
+超时 MUST **仍使护栏整体判红**（退出码非零）——「超时 ≠ 失败」**只改报告口径**，
+MUST NOT 被实现成「超时不计入失败数 ⇒ 退出码 0」。
+
+#### Scenario: 超时 MUST 与失败可区分
+
+- **WHEN** 一个 examples 测试条目**超时**（被时间上限杀掉）
+- **THEN** 护栏 MUST 以**超时**形态报告该条目，且 MUST 给出实测耗时
+- **AND** MUST **MUST NOT** 把它记为「断言失败」
+- **AND** 护栏的**判定阈值** MUST NOT 因该条目而放宽（判据本身 MUST 不变）
+
+#### Scenario: 超时 MUST 仍使护栏判红
+
+- **WHEN** 某个条目超时
+- **THEN** 护栏的退出码 MUST 非零（门内仍判红）
+- **AND** MUST NOT 因为「超时已单独计数」而以退出码 0 结束

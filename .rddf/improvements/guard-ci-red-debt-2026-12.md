@@ -5,8 +5,17 @@ source: C-B5a 收口时登记的预存红 ①–④ + CI main 全红 + 一条空
 phase: phase-6
 category: tooling
 type: feature
-状态依据: 立项于 2026-12-03（用户指令「对剩余任务进行立项」）⇒ ⇒ **未开工**；change = `openspec/changes/guard-ci-red-debt-2026-12/`
-状态: proposed
+状态依据: >-
+  2026-12-04 归档 + verifier **轮 2** 判定 **AC1–AC7 全 PASS** ⇒ change 已归档
+  `openspec/changes/archive/2026-12-04-guard-ci-red-debt-2026-12/`（tasks 全勾 · 3 个 spec 已合并）；
+  前置 CI run `47278165659`（`82d6fceb`）= **整轮 success**；验收报告
+  `.rddf/reviews/guard-ci-red-debt-2026-12-verify.md`（轮次 2/3 · **无返工**）
+状态: implemented
+残余: >-
+  范围外、已记录未做（均不属本 change 的判据面）：① ci.yml 的 ccache 缓存路径失效
+  （`~/.ccache` vs ccache 4.x 的 `~/.cache/ccache` ⇒ 缓存从未保存 ⇒ 每轮冷编译）⇒ 用户 2026-12-04
+  裁决「归档后以独立 commit 落地」② 247 个 test target 各自编译 `catch_amalgamated.cpp`
+  ③ Debug 的 official suite 4 条 1793–2248 s/条 ④ C3 串行跑（可并行化）⇒ ②③④ 为候选项，未立项
 created_at: 2026-12-03
 evidence: probe:scripts/verify_examples_rtl_sim.sh
 ---
@@ -15,7 +24,8 @@ evidence: probe:scripts/verify_examples_rtl_sim.sh
 
 - **Date drafted**: 2026-12-03
 - **Drafted by**: planner（build agent 代执行）
-- **Status**: 🟡 **已立项 · 未开工**（roadmap **C-D2**）
+- **Status**: 🟢 **已完成并归档**（roadmap **C-D2** · 归档
+  `openspec/changes/archive/2026-12-04-guard-ci-red-debt-2026-12/` · verifier **AC1–AC7 全 PASS**）
 - **来源**: C-B5a 收口时的实测登记（`tasks.md §6` ①–④）+ CI 观察（最近 5 次 run 全 failure）
 
 ## 1. Why (背景与动机)

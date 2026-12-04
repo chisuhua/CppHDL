@@ -8,7 +8,13 @@
 
 - [x] T0.1 **Q3 = 用户裁决（2026-12-03）= ② 优化用例** ⇒ ⇒ 口径载体 = **ADR-085**（Accepted ·
       **D1–D5**）⇒ ⇒ **不再阻塞** ⇒ ⇒ 本批 MUST 与 ADR-085 逐条对齐
-- [ ] T0.2 Q1 / Q2 定案（认得的锚点形态范围 · 命名债走改名还是登记）
+- [x] T0.2 Q1 / Q2 定案（认得的锚点形态范围 · 命名债走改名还是登记）
+      ⇒ ⇒ **Q1 = 分组形态**（可比较量 = 各组之和，与 `verify_test_counts.sh` 的锚点「和」判据 +
+      `verify_example_test_wiring.sh` 的 C2 **同一口径**；标量 `- <KEY>: <N>` 作为退化的兼容形态）
+      ⇒ 落地见 **T1.1**
+      ⇒ ⇒ **Q2 = 用户裁决「登记」**（不做改名）⇒ 债的根因 / 失效条件 / 退出条件 =
+      `.rddf/checks/port-naming-debt.md` ⇒ 落地见 **§6 ①**（g3 批）
+      ⇒ ⇒ ⚠️ 两问在各自批次内**已实际定案**，本行此前未勾 = **账面遗漏** ⇒ 归档时补记（不是新做的决策）
 
 ## 1. g1 —— ④ 锚点护栏 fail-closed
 
@@ -266,11 +272,17 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
       锚点 `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` / `EXAMPLES_TEST_SOURCES`
       **本批不变**（无新增 / 移除测试 target ⇒ ⇒ `verify_test_counts.sh` 绿）
       ⇒ ⇒ ⚠️ **不属本批的**：`address-map-sites.tsv`（③ 的登记面）⇒ ⇒ 见 T5.2 的归属说明
-- [ ] T5.5 验收报告（逐条 AC + 工具证据 + 遗留清扫 + 已用轮次）
-      ⇒ ⇒ ⛔ **受阻**：验收报告 MUST 由 **verifier** 角色出（builder 不得自签）
-- [ ] T5.6 归档 + 回填母 improvement + roadmap 行
-      ⇒ ⇒ ⛔ **受阻**：① 依赖 T5.5；② **需要一次 CI run 验证 ① ② 转绿** ⇒ ⇒ 需要 **push**
-      ⇒ ⇒ **push 等用户确认**
+- [x] T5.5 验收报告（逐条 AC + 工具证据 + 遗留清扫 + 已用轮次）
+      ⇒ ⇒ **已出**：`.rddf/reviews/guard-ci-red-debt-2026-12-verify.md`（**verifier** · **轮次 2 / 3**）
+      ⇒ ⇒ **AC1–AC7 全 PASS**（轮 1 判 AC1–AC4 / AC6–AC7；轮 2 补 AC5 的 CI 证据）
+      ⇒ ⇒ 含遗留清扫 7 项复核 · **无返工、重试额度未消耗**
+- [x] T5.6 归档 + 回填母 improvement + roadmap 行
+      ⇒ ⇒ **已归档**：`openspec/changes/archive/2026-12-04-guard-ci-red-debt-2026-12/`
+      （`openspec archive -y` · **未**用 `--skip-specs` / `--no-validate` ⇒ 3 个 spec 已合并：
+      `example-assertion-quality` +1 · `example-runtime-coverage` +1 ~1 · `roadmap-bookkeeping-consistency` +1）
+      ⇒ ⇒ 前置 CI run = **`47278165659`（`82d6fceb`）整轮 `success`**（Release 81.6 min / Debug 88.3 min）
+      ⇒ ⇒ 母 improvement + roadmap 的 C-D2 两行**同批回填**
+      ⇒ ⇒ ⚠️ 库存余项（`openspec validate --specs` 的 24 项 WARNING 背景噪声）**不属本 change** ⇒ 只记录
 
 ### 5.1 g5 批进度记录（2026-12-03 · builder）
 

@@ -40,7 +40,7 @@
 
 | change | roadmap | task | 状态 | 下一步 |
 |---|---|---|---|---|
-| `guard-ci-red-debt-2026-12` | **C-D2** | **g1 + g2 + g3 + g4 已完成 · g5 的 T5.1–T5.4 已完成** | ✅ `6c41efdf` / `3254f622` | **g5 收尾**：T5.5 验收报告（**verifier 出**）+ T5.6 归档（**需一次 CI run ⇒ push ⇒ 等用户确认**）⇒ ⇒ 详见 **§4** |
+| `guard-ci-red-debt-2026-12` | **C-D2** | **g1–g5 全部完成（27/27）** | ✅ 已归档 `2026-12-04-guard-ci-red-debt-2026-12` | —（**已收口**：verifier 轮 2 · AC1–AC7 全 PASS · CI run `47278165659` 整轮 success）|
 | `rv32i-tcm-slave-cache-port-cleanup-2026-12` | C-B8 | **c1 + c2 已完成**（16/20 task）| ✅ `c5f87ac5` | **c3 收口**：零回归复核 + **验收报告（verifier 出）** + 归档 + 回填母 improvement / roadmap 行 |
 | `rv32i-full-interconnect-parity-2026-12` | C-B7 | **p1 已完成**（6/15 task）| ✅ `988c52ce`（上一会话）| **p2 批**（T2.1–T2.5）：产物面判据（非零哨兵 write → `lw` readback 闭环 + DECERR **活性侧** liveness + 两种形态 + `verilator_e2e` 标签）⇒ ⇒ **MUST NOT 新建同型库层用例** |
 | `rv32i-full-l2-dram-2026-12` | C-B6 | **0/20** | ⏸ Q1 已闭（用户采纳 ①′）| **b1 批**（库层地址表 + 窗口表扩段 · **零行为变化**）⇒ ⇒ 前置 **T0.2 / T0.3 须先定**（Q2/Q3 = L2 形态与参数）⇒ ⇒ ⚠️ 中间态必须登记（s2/s3 在表里但仍 tie 0 ⇒ **路由但无响应**，不是 DECERR）|
@@ -190,12 +190,14 @@
      ③ 别用 `pkill -f <脚本名>`（会匹配到自己的命令行 ⇒ 把自己的 shell 一起杀）⇒ 用显式 PID。
 2. `git add` **逐路径** → `git commit -F <msgfile>`（**单独成段 · `shell` 不传 `workdir`**）→
    **`git push`（等用户确认）**。
-3. CI 全绿后：切 **verifier** 补 `.rddf/reviews/guard-ci-red-debt-2026-12-verify.md` 的 AC5 小节
-   （「部分通过」→ PASS）并提交。
-4. 切回 **builder** 归档：`verify_openspec_delta.sh` 绿 → `openspec archive -y guard-ci-red-debt-2026-12`
-   （**不**用 `--skip-specs`；capability 已存在 ⇒ 无 Purpose 手工补写）→ `rddf archive-sync` →
-   勾 T5.5 / T5.6 + 回填母 improvement `.rddf/improvements/guard-ci-red-debt-2026-12.md`
-   （`状态: implemented` + `进度:`）+ roadmap C-D2 行 → 提交。
+3. ~~CI 全绿后：切 **verifier** 补 AC5~~ ⇒ ⇒ **✅ 已完成**（2026-12-04）：最终 run `47278165659`
+   （`82d6fceb`）**整轮 success** ⇒ 切 verifier 出 **轮 2** 报告：AC5「部分通过」→ **PASS**
+   （+ 处置表补 ⑤⑥⑦ 三行 + 诚实更正「57 个 step 本地全绿」那句 + 登记表 20→23 行）⇒ 提交 `e31e1758`。
+4. ~~切回 **builder** 归档~~ ⇒ ⇒ **✅ 已完成**（2026-12-04）：`verify_openspec_delta.sh` 绿 →
+   `openspec archive -y guard-ci-red-debt-2026-12`（**未**用 `--skip-specs` ⇒ 3 个 spec 已合并）→
+   `rddf archive-sync` → 勾 **T0.2 / T5.5 / T5.6**（T0.2 是账面遗漏：Q1/Q2 在 g1/g3 内已定案）+
+   回填 `.rddf/improvements/guard-ci-red-debt-2026-12.md`（`状态: implemented` + `残余:`）+
+   母 improvement 的 `进度:` + roadmap C-D2 两行。
 
 **✅ 已处置（g5 ⑨ · 用户裁决 = A）**：Debug leg 的 `Verify example test wiring` 实测 **~3 h**
 （C3 **串行**重跑整套 = 与同 job 的 `Run tests` **纯重复**）⇒ ⇒ **只给主 step 加
