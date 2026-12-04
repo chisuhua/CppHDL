@@ -120,15 +120,45 @@ jobs:
     #   hence no cache is being saved` ⇒ ⇒ **缓存从未保存**
     #   ⇒ 每轮 CI 都是冷编译（Release `Build` 实测 47.8 min）。
     #   「Show ccache stats」step 会打印 cache_dir + 命中率 ⇒ 再漂移可见。
+    #
+    # ⚠️ key 里带 **ccache 版本**（`v4.14.4`）：2026-12-04 起 runner 的 apt 版
+    #   4.5.1 被替换成钉死版本的官方静态二进制（见下个 step），而 ccache 的
+    #   缓存格式随版本而变 ⇒ 混用只会白恢复一堆用不上的条目 ⇒
+    #   restore-keys **只回落同版本前缀**（不再回落到无版本的 `ccache-<os>-`）。
     - name: Cache ccache
       if: runner.os != 'Windows'
       uses: actions/cache@v4
       with:
         path: ~/.cache/ccache
-        key: ccache-${{ runner.os }}-${{ matrix.build_type }}-${{ github.sha }}
+        key: ccache-${{ runner.os }}-${{ matrix.build_type }}-v4.14.4-${{ github.sha }}
         restore-keys: |
-          ccache-${{ runner.os }}-${{ matrix.build_type }}-
-          ccache-${{ runner.os }}-
+          ccache-${{ runner.os }}-${{ matrix.build_type }}-v4.14.4-
+
+    # ---- pinned ccache (>= 4.9 required) -------------------------
+    # WHY（2026-12-04 实测）：Ubuntu 22.04 的 ccache 是 **4.5.1**，它把
+    #   `-MT`（Makefile 生成器为**每个 target** 生成的依赖目标名）算进哈希
+    #   ⇒ 233 个 test target 各编一遍 `catch_amalgamated.cpp` 时**互不命中**
+    #   （CI 实测 `Hits: 0 / 658`）⇒ 冷构建把同一 TU 编 233 次。
+    #   4.9+ 已正确忽略 `-MT` / `-MF` / `-o`（本地对照实测：同一命令仅改
+    #   `-MT` ⇒ 4.5.1 miss、4.14.4 hit）⇒ 冷构建也能去重。
+    # 版本 + SHA256 **双钉死**：官方 release 的 **musl 静态**二进制
+    #   （无 glibc / libhiredis 依赖）⇒ 不引第三方 action；hash 不符即失败。
+    # PATH：/usr/local/bin 早于 /usr/bin（见下方 Install g++ 的注释）⇒
+    #   覆盖 apt 版本；apt 的 `ccache` 已从安装列表移除（避免两版并存）。
+    - name: Install pinned ccache (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        CCACHE_VER: '4.14.4'
+        CCACHE_SHA256: 'fd8e69ccb112308b60e4d2af96dab4f862f92118d115a10510bd6bfd8f52285b'
+      run: |
+        set -euo pipefail
+        url="https://github.com/ccache/ccache/releases/download/v${CCACHE_VER}/ccache-${CCACHE_VER}-linux-x86_64-musl-static.tar.xz"
+        curl -fsSL -o /tmp/ccache.tar.xz "$url"
+        echo "${CCACHE_SHA256}  /tmp/ccache.tar.xz" | sha256sum -c -
+        tar -xJf /tmp/ccache.tar.xz -C /tmp
+        sudo install -m 0755 "/tmp/ccache-${CCACHE_VER}-linux-x86_64-musl-static/ccache" /usr/local/bin/ccache
+        ccache --version | head -1
 
     # ---- Linux: g++ + LLVM --------------------------------------
     - name: Install g++ (Linux)
@@ -139,7 +169,9 @@ jobs:
         sudo apt-get update
         # add-apt-repository lives in software-properties-common;
         # not pre-installed on minimal runner images.
-        sudo apt-get install -y software-properties-common ccache
+        # ⚠️ 不再 apt 装 ccache：版本 4.5.1 会破坏同 run 内去重
+        #   （见上方 `Install pinned ccache`），改由钉死版本的 step 提供。
+        sudo apt-get install -y software-properties-common
         if sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test \
            && sudo apt-get update \
            && sudo apt-get install -y g++-13; then
@@ -1992,13 +2024,33 @@ jobs:
     # clobbering the fast-path cache).
     # ⚠️ path 也必须是 ccache 4.x 的实际默认目录 `~/.cache/ccache`
     #   （旧值 `~/.ccache` 不存在 ⇒ 缓存从未保存）⇒ 同 `build-and-test`。
+    # ⚠️ key 里带 ccache 版本（`v4.14.4`）⇒ 缓存格式随版本而变，混用只会白恢复
+    #   （同 `build-and-test`）。
     - name: Cache ccache
       uses: actions/cache@v4
       with:
         path: ~/.cache/ccache
-        key: ccache-pr-verilator-fast-${{ github.sha }}
+        key: ccache-pr-verilator-fast-v4.14.4-${{ github.sha }}
         restore-keys: |
-          ccache-pr-verilator-fast-
+          ccache-pr-verilator-fast-v4.14.4-
+
+    # 钉死版本的 ccache（>= 4.9 才能忽略 `-MT` ⇒ 同 run 内可去重）
+    # ⇒ 正文与理由见 `build-and-test` 里的同名 step（此处重复是必须的：
+    #   两个 job 各自独立，不能用 workflow 级 step）。
+    - name: Install pinned ccache (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        CCACHE_VER: '4.14.4'
+        CCACHE_SHA256: 'fd8e69ccb112308b60e4d2af96dab4f862f92118d115a10510bd6bfd8f52285b'
+      run: |
+        set -euo pipefail
+        url="https://github.com/ccache/ccache/releases/download/v${CCACHE_VER}/ccache-${CCACHE_VER}-linux-x86_64-musl-static.tar.xz"
+        curl -fsSL -o /tmp/ccache.tar.xz "$url"
+        echo "${CCACHE_SHA256}  /tmp/ccache.tar.xz" | sha256sum -c -
+        tar -xJf /tmp/ccache.tar.xz -C /tmp
+        sudo install -m 0755 "/tmp/ccache-${CCACHE_VER}-linux-x86_64-musl-static/ccache" /usr/local/bin/ccache
+        ccache --version | head -1
 
     # ---- P2 (2026-11-02): wall-clock lever ① -------------------------
     # Verilator **fixture** cache. 每个 `DUAL_BACKEND_TEST_PAIR` 都会
@@ -2033,7 +2085,8 @@ jobs:
       run: |
         set -e
         sudo apt-get update
-        sudo apt-get install -y software-properties-common ccache
+        # 不 apt 装 ccache（4.5.1 会破坏同 run 内去重）⇒ 由上方钉死版本的 step 提供
+        sudo apt-get install -y software-properties-common
         if sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test \
            && sudo apt-get update \
            && sudo apt-get install -y g++-13; then
@@ -2672,9 +2725,11 @@ jobs:
         set -e
         sudo apt-get update
         sudo apt-get install -y software-properties-common
+        # 不 apt 装 ccache（4.5.1 会把 `-MT` 算进哈希 ⇒ 同 run 内不去重）⇒
+        # 由下方 `Install pinned ccache` 提供钉死版本（同 build-and-test）。
         if sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test \
            && sudo apt-get update \
-           && sudo apt-get install -y g++-13 ccache \
+           && sudo apt-get install -y g++-13 \
                 flex bison perl python3 make \
                 libfl2 libfl-dev zlibc liblzma-dev libsystemd-dev \
                 libgmp-dev autoconf help2man; then
@@ -2683,7 +2738,7 @@ jobs:
           GXX_BIN=g++-13
         else
           echo "::warning::g++-13 PPA install failed, falling back to g++-12"
-          sudo apt-get install -y g++-12 ccache \
+          sudo apt-get install -y g++-12 \
                 flex bison perl python3 make \
                 libfl2 libfl-dev zlibc liblzma-dev libsystemd-dev \
                 libgmp-dev autoconf help2man
@@ -2693,6 +2748,23 @@ jobs:
         sudo ln -sf "/usr/bin/$GCC_BIN" /usr/local/bin/gcc
         sudo ln -sf "/usr/bin/$GXX_BIN" /usr/local/bin/g++
         g++ --version
+
+    # 钉死版本的 ccache（>= 4.9 才忽略 `-MT`）⇒ 理由见 `build-and-test` 的同名 step。
+    # ⚠️ 本 job **没有** ccache 缓存 step（跨 run 不复用）⇒ 这条只影响同 run 内去重。
+    - name: Install pinned ccache (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        CCACHE_VER: '4.14.4'
+        CCACHE_SHA256: 'fd8e69ccb112308b60e4d2af96dab4f862f92118d115a10510bd6bfd8f52285b'
+      run: |
+        set -euo pipefail
+        url="https://github.com/ccache/ccache/releases/download/v${CCACHE_VER}/ccache-${CCACHE_VER}-linux-x86_64-musl-static.tar.xz"
+        curl -fsSL -o /tmp/ccache.tar.xz "$url"
+        echo "${CCACHE_SHA256}  /tmp/ccache.tar.xz" | sha256sum -c -
+        tar -xJf /tmp/ccache.tar.xz -C /tmp
+        sudo install -m 0755 "/tmp/ccache-${CCACHE_VER}-linux-x86_64-musl-static/ccache" /usr/local/bin/ccache
+        ccache --version | head -1
 
     - name: Install LLVM
       shell: bash

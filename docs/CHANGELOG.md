@@ -1,3 +1,21 @@
+## 2026-12-04 — **CI**：ccache 升级到 4.14.4（钉死版本 + SHA256）⇒ 冷构建也能去重
+
+**用户可见变更（CI 配置 · 不改任何判据 / 编译产物）**
+
+- `.github/workflows/ci.yml` 三个装 ccache 的 job（`build-and-test` · `pr-verilator-fast` ·
+  `nightly-verilator`）：不再 `apt install ccache`，改用**钉死版本**的官方静态二进制
+  （`4.14.4` · `linux-x86_64-musl-static` · **SHA256 校验**）。
+  - **为什么**：Ubuntu 22.04 的 ccache 是 **4.5.1**，它把 `-MT`（Makefile 生成器为**每个
+    target** 生成的依赖目标名）算进哈希 ⇒ **233 个 test target 各编一遍
+    `catch_amalgamated.cpp` 时互不命中**（CI 实测 `Hits: 0 / 658`）⇒ 冷构建把同一 TU 编 233 次。
+  - **对照实测**（同一命令仅改 `-MT`）：`4.5.1` ⇒ **miss**；`4.14.4` ⇒ **hit**。
+    （`-MF` 与 `-o` 在 4.5.1 已正确忽略，只有 `-MT` 是元凶。）
+  - **为什么不用第三方 action**：官方 release 的 musl 静态包无 glibc / libhiredis 依赖
+    ⇒ 一条 `curl` + `sha256sum -c` + `tar` 即可；版本与哈希都钉死，供应链面最小。
+- 两处 `Cache ccache` 的 key 追加版本段（`v4.14.4`），`restore-keys` **不再回落到无版本前缀**
+  —— ccache 缓存格式随版本而变，混用只会白恢复用不上的条目。
+- 首次 run 仍是冷缓存（版本变了 ⇒ 旧条目失效）；升级后的第二轮起看命中率。
+
 ## 2026-12-04 — **CI**：ccache 缓存路径修正（此前缓存**从未保存** ⇒ 每轮冷编译）
 
 **用户可见变更（CI 配置 · 不改任何判据）**
