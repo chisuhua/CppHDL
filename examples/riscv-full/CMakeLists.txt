@@ -59,6 +59,9 @@ target_include_directories(test_full_mmio PRIVATE
 set_target_properties(test_full_mmio PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 add_test(NAME test_full_mmio COMMAND test_full_mmio)
 set_tests_properties(test_full_mmio PROPERTIES LABELS "base" TIMEOUT 300)
+# Debug 实测 172.7 s（CI run 47293835928 attempt 2）⇒ 300 s 预算只剩 42% 余量 ⇒ 慢机翻车
+# （run 47311840577 实测 2.15x 慢 ⇒ Timeout）。登记行见 runtime-budget-registry.tsv。
+ch_apply_test_budget(test_full_mmio)
 
 # ADR-085 D4：预算按构建配置定值（登记表 = .rddf/checks/runtime-budget-registry.tsv）。
 ch_apply_test_budget(test_full_line_fetch_divergence)

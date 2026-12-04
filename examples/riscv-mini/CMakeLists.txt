@@ -286,6 +286,7 @@ foreach(_rb_test
         test_rv32i_core_mmio
         test_rv32i_csr_instructions
         test_rv32i_trap_entry
+        test_rv32i_stall_integrity
         test_rv32i_official_suite_g1
         test_rv32i_official_suite_g2
         test_rv32i_official_suite_g3

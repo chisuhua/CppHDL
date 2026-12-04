@@ -728,6 +728,9 @@ target_include_directories(test_rv32i_stage_dual PRIVATE
 #      （观察 `dbg_*` / `perf_*` 的保持与计数）⇒ 双后端等价由既有
 #      `test_rv32i_soc_dual_parity`（核级整装配逐拍）承担。
 add_catch_test(test_rv32i_mem_backpressure test_rv32i_mem_backpressure.cpp)
+# Debug 实测 125 s（CI run 47293835928 attempt 2）；2.15x 慢机已到 240 s（300 的 80%）
+# ⇒ 落登记行（runtime-budget-registry.tsv）抬到 600 s。
+ch_apply_test_budget(test_rv32i_mem_backpressure)
 
 # ── S3 · `axi4::TcmAxiSlave`（AXI4 full slave 包装 TCM · burst 读写的对端）──────
 #   判据来源 = change `rv32i-dcache-burst-2026-11` 的 AC6（`ARLEN=3` 读 4 字 /

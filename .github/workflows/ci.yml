@@ -1,6 +1,7 @@
 # CppHDL CI/CD Pipeline
 # ⚠️ **平台范围 = 仅 Ubuntu**（2026-11-03 用户裁决：「CI只做ubuntu系统,
-# macos/windows不做」）⇒ ⇒ 本工作流的**所有** job 都跑在 ubuntu-22.04 上。
+# macos/windows不做」）⇒ ⇒ 本工作流的**所有** job 都跑在 **ubuntu-24.04** 上。
+#   （2026-12-05 从 22.04 迁移：见 change `ci-runtime-u2404-2026-12` 的 design）
 #   · macOS-14 的 leg **已从矩阵中移除**（它此前提供 clang/arm64 的编译覆盖）；
 #   · Windows-2022 **不排期**；
 #   · 「Verilator 后端 = Linux-only」这条契约（`BUILD_VERILATOR=ON` 在
@@ -11,9 +12,11 @@
 # builds the full Verilator stack on Linux too.
 #
 # Design notes (2026-06 fix v2 + v3 scope-down, post-review):
-# 1. Ubuntu 22.04 ships g++-11/12 in main repos; g++-13 needs the
-#    ubuntu-toolchain-r PPA. We try PPA first, then fall back to
-#    g++-12 (which also supports C++20 used by this project).
+# 1. Ubuntu 24.04 (noble) ships g++-13/14 in main repos (13 = default).
+#    We still try the ubuntu-toolchain-r PPA first **to pin g++-13**, and
+#    fall back to g++-14 (also in noble main) if the PPA is unavailable.
+#    ⚠️ 22.04 时代 fallback 是 g++-12 —— noble 上 g++-12 已不在 main，
+#    fallback 若写 g++-12 ⇒ PPA 失败时会直接装不上（2026-12-05 迁移时改掉）。
 #    We use /usr/local/bin symlinks (not `update-alternatives --set`)
 #    because the latter requires `--install` first to register the
 #    alternative entry; PPA-installed g++-13 doesn't always auto-
@@ -21,8 +24,8 @@
 # 2. The JIT path (`find_package(LLVM REQUIRED)` in CMakeLists.txt,
 #    enabled by default) needs LLVM dev headers. We pin
 #    LLVM 22 on Linux (modern, matches local dev machines); install via
-#    LLVM official APT repo (apt.llvm.org) since Ubuntu 22.04 jammy only
-#    ships llvm-14 in main. (The macOS `brew install llvm@22` variant was
+#    LLVM official APT repo (apt.llvm.org) since noble main only ships
+#    llvm-18. (The macOS `brew install llvm@22` variant was
 #    removed together with the macOS matrix leg on 2026-11-03.)
 # 3. BUILD_VERILATOR defaults to ON in CMakeLists.txt; the full
 #    Verilator build is 10-30 min cold and only runs in the
@@ -69,10 +72,9 @@ permissions:
   contents: read
 
 env:
-  # Pinned LLVM version across all platforms; matches Ubuntu
-  # 22.04 apt.llvm.org jammy repo (llvm-22-dev), Homebrew
-  # (llvm@22), and KyleMayes/install-llvm-action v2 (which
-  # downloads official 22.x binaries on Windows).
+  # Pinned LLVM version; matches Ubuntu 24.04 apt.llvm.org **noble** repo
+  # (llvm-22-dev) and KyleMayes/install-llvm-action v2 (which
+  # downloads official 22.x binaries).
   LLVM_VERSION: '22'
   # BUILD_VERILATOR=OFF for the fast default path; overridden to
   # ON in the `nightly-verilator` job below.
@@ -90,14 +92,14 @@ jobs:
         #    ⇒ macOS-14 / Windows-2022 **都不在矩阵里**。
         #    ⇒ 意味着**没有** clang / arm64 / MSVC 的编译覆盖 ⇒ 想要多平台覆盖
         #    MUST 走**独立立项**（含各自的已知问题清单）。
-        os: [ubuntu-22.04]
+        os: [ubuntu-24.04]
         build_type: [Release, Debug]
         include:
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             build_type: Release
             compiler: g++
             cxx_flags: "-Wall -Wextra -Wpedantic -Wshift-overflow=2"
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             build_type: Debug
             compiler: g++
             cxx_flags: "-Wall -Wextra -Wpedantic -Wshift-overflow=2"
@@ -125,14 +127,17 @@ jobs:
     #   4.5.1 被替换成钉死版本的官方静态二进制（见下个 step），而 ccache 的
     #   缓存格式随版本而变 ⇒ 混用只会白恢复一堆用不上的条目 ⇒
     #   restore-keys **只回落同版本前缀**（不再回落到无版本的 `ccache-<os>-`）。
+    # ⚠️ key 里还带 **镜像版本 `u2404`**（2026-12-05）：`runner.os` 对 22.04 / 24.04
+    #   都是 `Linux` ⇒ 不带镜像版本的话，迁移后会把旧镜像编出来的条目恢复进来。
+    #   ccache 按编译器哈希区分 ⇒ **不会错命中**，但白恢复 + 占配额 ⇒ 显式分桶。
     - name: Cache ccache
       if: runner.os != 'Windows'
       uses: actions/cache@v4
       with:
         path: ~/.cache/ccache
-        key: ccache-${{ runner.os }}-${{ matrix.build_type }}-v4.14.4-${{ github.sha }}
+        key: ccache-${{ runner.os }}-u2404-${{ matrix.build_type }}-v4.14.4-${{ github.sha }}
         restore-keys: |
-          ccache-${{ runner.os }}-${{ matrix.build_type }}-v4.14.4-
+          ccache-${{ runner.os }}-u2404-${{ matrix.build_type }}-v4.14.4-
 
     # ---- pinned ccache (>= 4.9 required) -------------------------
     # WHY（2026-12-04 实测）：Ubuntu 22.04 的 ccache 是 **4.5.1**，它把
@@ -179,10 +184,10 @@ jobs:
           GCC_BIN=gcc-13
           GXX_BIN=g++-13
         else
-          echo "::warning::g++-13 PPA install failed, falling back to g++-12"
-          sudo apt-get install -y g++-12
+          echo "::warning::g++-13 PPA install failed, falling back to g++-14"
+          sudo apt-get install -y g++-14
           GCC_BIN=gcc-12
-          GXX_BIN=g++-12
+          GXX_BIN=g++-14
         fi
         # /usr/local/bin is earlier in PATH than /usr/bin, so a
         # symlink there transparently re-points `g++`/`gcc` for
@@ -200,17 +205,17 @@ jobs:
       shell: bash
       run: |
         set -e
-        # Add LLVM official APT repo (Ubuntu 22.04 jammy only
-        # ships llvm-14 in main; llvm-22 needs apt.llvm.org).
+        # Add LLVM official APT repo (Ubuntu 24.04 noble main only
+        # ships llvm-18; llvm-22 needs apt.llvm.org).
         wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm.gpg
-        echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/jammy/ llvm-toolchain-jammy-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+        echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
         sudo apt-get update
         sudo apt-get install -y llvm-${{ env.LLVM_VERSION }}-dev \
                                 clang-${{ env.LLVM_VERSION }}
         # Discover LLVMConfig.cmake deterministically via dpkg
         # file list (the path is /usr/lib/llvm-22/lib/cmake/llvm/
-        # LLVMConfig.cmake on Ubuntu 22.04 with the apt.llvm.org
-        # jammy repo, but the dpkg lookup is robust to path changes
+        # LLVMConfig.cmake on Ubuntu 24.04 with the apt.llvm.org
+        # noble repo, but the dpkg lookup is robust to path changes
         # across Ubuntu releases).
         LLVM_CONFIG_CMAKE=$(dpkg -L llvm-${{ env.LLVM_VERSION }}-dev \
           | grep 'LLVMConfig\.cmake$' | head -1)
@@ -284,9 +289,24 @@ jobs:
       #   ⇒ ⇒ ctest 判 **Failed**（假红）。
       #   ⇒ ⇒ 修法 = **本 job 按名排除**（不新增标签、不改口径、不改判据强度）
       #   ⇒ ⇒ ⇒ 它在 `nightly-verilator`（`BUILD_VERILATOR=ON` · plain ctest）里**真跑**。
+      #
+      # ⚠️ **Debug leg 额外排除 RV32I official suite**（2026-12-04 · change
+      #   `ci-runtime-u2404-2026-12`）：
+      #   4 组 official suite 各 ~30 min、即使 `-j4` 并行也占满 Debug 的 `Run tests`
+      #   （实测 32.5 min ⇒ Debug leg 的唯一关键路径）。
+      #   ⇒ ⇒ **实测依据**（`-O0 --coverage` · **无 NDEBUG** ⇒ assert 真实 armed）：
+      #     这 4 组对库内 55 条 `assert()` 的覆盖是 **0 / 55** —— `include/cpu/**` 与
+      #     `src/**` 内没有任何 `assert()`，55 条全在 `include/bv/**`，而官方套件
+      #     用到的 `bitvector.h` / `bv_copy.h` 非零行里**不含任何断言行**。
+      #   ⇒ ⇒ **只改「Debug 跑什么」**，判据强度一字未改；Release leg **不变**（仍跑全部 4 组）。
+      #   ⇒ ⇒ 代价（已登记）：RV32I 一致性测试不再以 `-O0` 跑；Release `-O2` 仍**全量**执行同一套。
+      #   ⚠️ Release 分支 MUST 逐字保留原值 `test_mem_port_arg_cross_layer_values`
+      #     （否则 Release leg 的选择集会被静默改变）。
+      env:
+        CTEST_EXCLUDE: ${{ matrix.build_type == 'Debug' && 'test_mem_port_arg_cross_layer_values|test_rv32i_official_suite_' || 'test_mem_port_arg_cross_layer_values' }}
       run: >
         ctest --test-dir build --output-on-failure -j$(nproc 2>/dev/null || echo 4)
-        -LE 'perf|verilator_e2e' -E 'test_mem_port_arg_cross_layer_values'
+        -LE 'perf|verilator_e2e' -E "$CTEST_EXCLUDE"
 
     - name: Verify AGENTS.md test counts
       # Single source of truth check: the documented CTest total in root
@@ -1670,7 +1690,7 @@ jobs:
   # ---------------------------------------------------------------
   code-quality:
     name: Code Quality Checks
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
 
     steps:
     - name: Checkout repository
@@ -1691,10 +1711,10 @@ jobs:
           GCC_BIN=gcc-13
           GXX_BIN=g++-13
         else
-          echo "::warning::g++-13 PPA install failed, falling back to g++-12"
-          sudo apt-get install -y g++-12
+          echo "::warning::g++-13 PPA install failed, falling back to g++-14"
+          sudo apt-get install -y g++-14
           GCC_BIN=gcc-12
-          GXX_BIN=g++-12
+          GXX_BIN=g++-14
         fi
         sudo ln -sf "/usr/bin/$GCC_BIN" /usr/local/bin/gcc
         sudo ln -sf "/usr/bin/$GXX_BIN" /usr/local/bin/g++
@@ -1704,10 +1724,10 @@ jobs:
       shell: bash
       run: |
         set -e
-        # Add LLVM official APT repo (Ubuntu 22.04 jammy only
-        # ships llvm-14 in main; llvm-22 needs apt.llvm.org).
+        # Add LLVM official APT repo (Ubuntu 24.04 noble main only
+        # ships llvm-18; llvm-22 needs apt.llvm.org).
         wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm.gpg
-        echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/jammy/ llvm-toolchain-jammy-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+        echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
         sudo apt-get update
         # Pin clang-tidy to the same LLVM major version as the
         # build jobs, so diagnostics are consistent. Default apt
@@ -1770,7 +1790,7 @@ jobs:
   # ---------------------------------------------------------------
   samples-regression:
     name: Samples Regression Guard
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     env:
@@ -1795,10 +1815,10 @@ jobs:
           GCC_BIN=gcc-13
           GXX_BIN=g++-13
         else
-          echo "::warning::g++-13 PPA install failed, falling back to g++-12"
-          sudo apt-get install -y g++-12
+          echo "::warning::g++-13 PPA install failed, falling back to g++-14"
+          sudo apt-get install -y g++-14
           GCC_BIN=gcc-12
-          GXX_BIN=g++-12
+          GXX_BIN=g++-14
         fi
         sudo ln -sf "/usr/bin/$GCC_BIN" /usr/local/bin/gcc
         sudo ln -sf "/usr/bin/$GXX_BIN" /usr/local/bin/g++
@@ -1809,7 +1829,7 @@ jobs:
       run: |
         set -e
         wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm.gpg
-        echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/jammy/ llvm-toolchain-jammy-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+        echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
         sudo apt-get update
         sudo apt-get install -y llvm-${{ env.LLVM_VERSION }}-dev \
                                 clang-${{ env.LLVM_VERSION }}
@@ -1860,7 +1880,7 @@ jobs:
   # ---------------------------------------------------------------
   examples-runtime:
     name: Examples Runtime Guard
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     env:
@@ -1885,10 +1905,10 @@ jobs:
           GCC_BIN=gcc-13
           GXX_BIN=g++-13
         else
-          echo "::warning::g++-13 PPA install failed, falling back to g++-12"
-          sudo apt-get install -y g++-12
+          echo "::warning::g++-13 PPA install failed, falling back to g++-14"
+          sudo apt-get install -y g++-14
           GCC_BIN=gcc-12
-          GXX_BIN=g++-12
+          GXX_BIN=g++-14
         fi
         sudo ln -sf "/usr/bin/$GCC_BIN" /usr/local/bin/gcc
         sudo ln -sf "/usr/bin/$GXX_BIN" /usr/local/bin/g++
@@ -1899,7 +1919,7 @@ jobs:
       run: |
         set -e
         wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm.gpg
-        echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/jammy/ llvm-toolchain-jammy-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+        echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
         sudo apt-get update
         sudo apt-get install -y llvm-${{ env.LLVM_VERSION }}-dev \
                                 clang-${{ env.LLVM_VERSION }}
@@ -1966,7 +1986,7 @@ jobs:
   # ---------------------------------------------------------------
   pr-verilator-fast:
     name: PR Verilator Dual-Backend Fast
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     if: github.event_name == 'pull_request'
     timeout-minutes: 45
     # ---- P2 (2026-11-02): wall-clock levers ---------------------------
@@ -2030,9 +2050,9 @@ jobs:
       uses: actions/cache@v4
       with:
         path: ~/.cache/ccache
-        key: ccache-pr-verilator-fast-v4.14.4-${{ github.sha }}
+        key: ccache-pr-verilator-fast-u2404-v4.14.4-${{ github.sha }}
         restore-keys: |
-          ccache-pr-verilator-fast-v4.14.4-
+          ccache-pr-verilator-fast-u2404-v4.14.4-
 
     # 钉死版本的 ccache（>= 4.9 才能忽略 `-MT` ⇒ 同 run 内可去重）
     # ⇒ 正文与理由见 `build-and-test` 里的同名 step（此处重复是必须的：
@@ -2094,10 +2114,10 @@ jobs:
           GCC_BIN=gcc-13
           GXX_BIN=g++-13
         else
-          echo "::warning::g++-13 PPA install failed, falling back to g++-12"
-          sudo apt-get install -y g++-12
+          echo "::warning::g++-13 PPA install failed, falling back to g++-14"
+          sudo apt-get install -y g++-14
           GCC_BIN=gcc-12
-          GXX_BIN=g++-12
+          GXX_BIN=g++-14
         fi
         sudo ln -sf "/usr/bin/$GCC_BIN" /usr/local/bin/gcc
         sudo ln -sf "/usr/bin/$GXX_BIN" /usr/local/bin/g++
@@ -2108,7 +2128,7 @@ jobs:
       run: |
         set -e
         wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm.gpg
-        echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/jammy/ llvm-toolchain-jammy-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+        echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
         sudo apt-get update
         sudo apt-get install -y llvm-${{ env.LLVM_VERSION }}-dev \
                                 clang-${{ env.LLVM_VERSION }}
@@ -2129,7 +2149,7 @@ jobs:
       run: |
         set -e
         sudo apt-get install -y flex bison perl python3 make \
-           libfl2 libfl-dev zlibc liblzma-dev libsystemd-dev \
+           libfl2 libfl-dev liblzma-dev libsystemd-dev \
            libgmp-dev autoconf help2man
 
     - name: Configure CMake (with Verilator)
@@ -2702,7 +2722,7 @@ jobs:
   # ---------------------------------------------------------------
   nightly-verilator:
     name: Nightly Verilator Build
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     # Only run on main for cron (develop nightly would waste 30
     # min on a non-default branch); workflow_dispatch is always
     # allowed for ad-hoc verification.
@@ -2731,19 +2751,19 @@ jobs:
            && sudo apt-get update \
            && sudo apt-get install -y g++-13 \
                 flex bison perl python3 make \
-                libfl2 libfl-dev zlibc liblzma-dev libsystemd-dev \
+                libfl2 libfl-dev liblzma-dev libsystemd-dev \
                 libgmp-dev autoconf help2man; then
           echo "Installed g++-13 via PPA"
           GCC_BIN=gcc-13
           GXX_BIN=g++-13
         else
-          echo "::warning::g++-13 PPA install failed, falling back to g++-12"
-          sudo apt-get install -y g++-12 \
+          echo "::warning::g++-13 PPA install failed, falling back to g++-14"
+          sudo apt-get install -y g++-14 \
                 flex bison perl python3 make \
-                libfl2 libfl-dev zlibc liblzma-dev libsystemd-dev \
+                libfl2 libfl-dev liblzma-dev libsystemd-dev \
                 libgmp-dev autoconf help2man
           GCC_BIN=gcc-12
-          GXX_BIN=g++-12
+          GXX_BIN=g++-14
         fi
         sudo ln -sf "/usr/bin/$GCC_BIN" /usr/local/bin/gcc
         sudo ln -sf "/usr/bin/$GXX_BIN" /usr/local/bin/g++
@@ -2770,10 +2790,10 @@ jobs:
       shell: bash
       run: |
         set -e
-        # Add LLVM official APT repo (Ubuntu 22.04 jammy only
-        # ships llvm-14 in main; llvm-22 needs apt.llvm.org).
+        # Add LLVM official APT repo (Ubuntu 24.04 noble main only
+        # ships llvm-18; llvm-22 needs apt.llvm.org).
         wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm.gpg
-        echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/jammy/ llvm-toolchain-jammy-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+        echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm.list
         sudo apt-get update
         sudo apt-get install -y llvm-${{ env.LLVM_VERSION }}-dev \
                                 clang-${{ env.LLVM_VERSION }}

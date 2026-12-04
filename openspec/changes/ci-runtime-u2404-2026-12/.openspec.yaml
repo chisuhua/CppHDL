@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-04
+# 纯 CI 配置改动：不改任何 capability 的 Requirement（判据强度一字未改，只改 Debug leg 跑什么）
+# ⇒ 依 docs/developer_guide/openspec-specs-guide.md §硬性规则 3 声明「no spec changes」
+skip_specs: true

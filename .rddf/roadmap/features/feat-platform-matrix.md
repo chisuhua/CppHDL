@@ -19,7 +19,7 @@ Windows-2022 **不再排期**（MSVC C++20 module 边界 + JIT 路径 platform �
 
 | 平台 | 状态 |
 |---|---|
-| Linux（ubuntu-22.04） | ✅ 已启用（**唯一**受支持平台） |
+| Linux（**ubuntu-24.04**） | ✅ 已启用（**唯一**受支持平台；2026-12-05 从 22.04 迁移 · change `ci-runtime-u2404-2026-12`） |
 | macOS-14（clang/arm64） | ❌ 不做（2026-11-03 裁决：CI 只跑 Ubuntu） |
 | Windows-2022（MSVC） | ❌ 不做（同上） |
 
