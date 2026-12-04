@@ -193,3 +193,12 @@
    （**不**用 `--skip-specs`；capability 已存在 ⇒ 无 Purpose 手工补写）→ `rddf archive-sync` →
    勾 T5.5 / T5.6 + 回填母 improvement `.rddf/improvements/guard-ci-red-debt-2026-12.md`
    （`状态: implemented` + `进度:`）+ roadmap C-D2 行 → 提交。
+
+**⚠️ 既有成本（记录 · 非本批红）**：Debug leg 的 `Verify example test wiring` 在 CI 上约 **3 h**
+（C3 **串行**重跑整套 + Debug 的 official suite 每条实测 1793–2248 s）⇒ ⇒ 不是红
+（`build-and-test` **无** `timeout-minutes` ⇒ GitHub 默认 6 h 够），但**拖长 CI**。
+候选优化 = C3 在 Debug leg 只跑「配置无关」子集 / 改走 `ctest -j` ⇒ **独立 work item**（本批不做）。
+⚠️ **AC5 的最终判据仍是「整轮 run 全绿」（含 Debug leg）** —— Release leg 的
+`Verify example test wiring = success`（run `47255890406`）只证明 **Release 配置**；Debug leg 未跑完
+⇒ AC5 **不得**先判 PASS。若 Debug leg 最终撞 6 h 上限 ⇒ 那是**新的红**（记录 + 处置），
+**不得**用 Release 的证据替代。
