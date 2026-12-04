@@ -1394,6 +1394,17 @@ jobs:
       # C1 = per-target/source attribution, C2 = count conservation
       # (guards against the protected set silently shrinking).
       # Portable bash + grep + awk + find (runs on every OS in the matrix).
+      # ⚠️ **只在 Release leg 跑**（2026-12-04 · change `guard-ci-red-debt-2026-12` g5 ⑨）：
+      #    C3 会**串行**重跑 CTest 里的每个 examples 条目，而同一个 job 的 `Run tests`
+      #    刚刚**并行**（`-j`）跑过它们 ⇒ ⇒ 在 Debug（每条慢 ~6.4×）下那是**纯重复**：
+      #    实测 **~3 h**（official suite 四条 1793–2248 s × 4 + core_mmio/csr/trap_entry …）。
+      #    ⚠️ Debug leg 的 `Run tests` **MUST 保留** —— 55 个 `assert()` 只在**无 `-DNDEBUG`**
+      #    的构建里执行（Release = `-O2 -DNDEBUG`）⇒ ⇒ 那是 Debug leg 的**真实**价值
+      #    （仓内已记录过「被 NDEBUG 掩盖」的缺陷 ⇒ `include/axi4/axi4_lite_matrix.h`）。
+      #    self-test 仍两端都跑（便宜 · 配置无关）。
+      #    ⚠️ 代价（已登记）：Debug 下「日志含 error/fatal」不再由 C3 检
+      #    （exit 码仍由 `Run tests` 覆盖）⇒ 见 change 的 tasks.md §5.1 ⑨。
+      if: matrix.build_type == 'Release'
       shell: bash
       run: scripts/verify_example_test_wiring.sh
 

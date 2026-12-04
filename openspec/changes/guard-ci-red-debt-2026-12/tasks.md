@@ -383,6 +383,19 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
 | 判据未放松 | 预算**只**从「护栏的 300 s 默认」对齐到「**ctest 的既有 TIMEOUT**」⇒ ctest 的判定**一字未动**；`verify_runtime_budget_registry.sh --check`（V11）在 `build` / `build-debug` 两配置下全绿 · `--self-test` 绿 · `--lookup` 返回 900 / 1500 / 600 |
 | **已知遗留（记录 · 本批不做**）| ① **系统性**修法 = 「无登记行时回落 **ctest 的实际 TIMEOUT**」⇒ 本批**不**采用（那会把护栏对挂死条目的保护从 300 s 放宽到 1500 s ⇒ 改的是**保护的强度**，不只是口径）⇒ 独立 work item ② C3 **直接跑二进制**，绕过 ctest 的 per-test `ENVIRONMENT` / `RESOURCE_LOCK` ⇒ 本批只补了 wrapper 目录注入；「C3 改走 `ctest -R`」= 独立 work item |
 
+**⑨ CI 成本收口（2026-12-04 · **用户裁决 = A**）：C3 从 Debug leg 移出（**保留** Debug 的 `Run tests`）**
+
+| 项 | 内容 |
+|---|---|
+| 现象（**成本**，不是红）| 一轮 CI 里 `ubuntu-22.04 - Debug` 的 `Verify example test wiring` 实测 **~3 h**（同 job 的 `Run tests` 只 51 min）⇒ ⇒ 拖长每轮 CI（也拖长本轮的 AC5 证据）|
+| 根因 | C3 **串行**重跑 CTest 里每个 examples 条目，而同一 job 的 `Run tests` 刚刚**并行**（`-j`）跑过它们 ⇒ ⇒ Debug 下（每条慢 ~6.4×：official suite 四条实测 1793–2248 s）那是**纯重复** |
+| 为什么**不**整 leg 移除 | Release 定义 `-O2 -DNDEBUG`（`CMakeLists.txt:160`）⇒ **55 个 `assert()` 被编译掉**；Debug（`-g -O0`）才执行它们 ⇒ ⇒ 仓内已记录过「被 NDEBUG 掩盖」的真实缺陷（`include/axi4/axi4_lite_matrix.h:250-254` ⇒ 修复 `63831536`）⇒ ⇒ Debug leg 的 `Run tests` = **真实覆盖**，MUST 保留 |
+| 处置 | `.github/workflows/ci.yml`：只给 `build-and-test` 的**主 step** 加 `if: matrix.build_type == 'Release'` ⇒ ⇒ `Run tests`（两端）+ `Verify example test wiring (self-test)`（两端）**保持不变** |
+| 判据未放松 | C3 的判定逻辑**一字未改**；Release leg 仍逐条跑（含 error/fatal 日志检查）；Debug 的 exit 码仍由 `Run tests` 覆盖 |
+| 代价（已登记）| Debug 下「日志含 error/fatal」不再由 C3 检 ⇒ ⇒ 该类信号只剩 Release leg（`Run tests` 不看日志）|
+| 可达性 | `verify_guard_reachability.sh` ⇒ **PASS**（`gate_type = none`：`self-test` 调用点无 gate ⇒ 脚本总体可达 ⇒ 登记表**无需**改）|
+| 效果 | 每轮 CI 省 **~3 h**（Debug leg 从 ~4.5 h → ~1.5 h）|
+
 ## 6. 预存红（本批要收的项：①–⑥）
 
 | # | 护栏 | 现象 | 收口批次 |

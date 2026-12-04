@@ -1,3 +1,23 @@
+## 2026-12-04 — **C-D2 g5 ⑨**：C3 从 Debug leg 移出（CI 每轮省 ~3 h · 保留 Debug 的 assert 覆盖）
+
+change `guard-ci-red-debt-2026-12` 的 **g5 批 ⑨**（**用户裁决 = A**）。
+
+**用户可见变更（CI 配置 · 判据未放松）**
+
+- `.github/workflows/ci.yml`：`build-and-test` 的 **`Verify example test wiring` 主 step** 加
+  `if: matrix.build_type == 'Release'`。
+  - **为什么**：C3 **串行**重跑 CTest 里每个 examples 条目，而同一 job 的 `Run tests` 刚刚
+    **并行**（`-j`）跑过它们 ⇒ Debug 下（每条慢 ~6.4×）是**纯重复**：实测该 step **~3 h**
+    （official suite 四条 1793–2248 s × 4 + `core_mmio` / `csr` / `trap_entry` …）。
+  - **为什么不整 leg 移除**：Release 定义 `-O2 -DNDEBUG`（`CMakeLists.txt:160`）⇒ **55 个
+    `assert()` 被编译掉**；Debug（`-g -O0`）才执行 ⇒ 仓内已记录过「被 NDEBUG 掩盖」的真实缺陷
+    （`include/axi4/axi4_lite_matrix.h:250-254` ⇒ 修复 `63831536`）⇒ Debug leg 的 `Run tests`
+    = **真实覆盖**，保留。
+  - `Verify example test wiring (self-test)` 仍**两端都跑**（便宜 · 配置无关）；`Run tests` 两端不变。
+  - **代价（已登记）**：Debug 下「日志含 error/fatal」不再由 C3 检（exit 码仍由 `Run tests` 覆盖）。
+- 可达性：`verify_guard_reachability.sh` ⇒ PASS（`gate_type = none`：`self-test` 调用点无 gate
+  ⇒ 脚本总体可达 ⇒ `.rddf/checks/guard-reachability.md` **无需**改）。
+
 ## 2026-12-04 — **C-D2 g5 ⑧**：第七个红 = C3 的「预算上限」比 ctest 更严 ⇒ 慢条目假超时
 
 change `guard-ci-red-debt-2026-12` 的 **g5 批 ⑧**（AC5 · T5.2）。

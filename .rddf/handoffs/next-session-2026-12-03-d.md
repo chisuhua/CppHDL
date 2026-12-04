@@ -170,6 +170,9 @@
   verilator v5.048 暖缓存 · 4 核 / load 12.3）：`dual_parity` **478 s** · `hier_rtl` **5 s** ·
   `cache_smoke` **3 s**。处置 = 3 条按 schema 补登记（预算 = **ctest 的既有 TIMEOUT** · **值一字未改**）
   + 接进 `examples/riscv-mini/CMakeLists.txt` 的 `ch_apply_test_budget()` foreach（零行为变化）。
+- **⑨ CI 成本**（**不是红**）= Debug leg 的 C3 实测 **~3 h**（与同 job 的 `Run tests` **纯重复**）
+  ⇒ 只给主 step 加 `if: matrix.build_type == 'Release'`；**保留** Debug 的 `Run tests`
+  （55 个 `assert()` 只在无 `-DNDEBUG` 的构建里执行 ⇒ 仓内已有「被 NDEBUG 掩盖」的缺陷先例）。
 - ⚠️ **上一轮「ci.yml 第 813 行之后 57 个 step 本地全绿 ⇒ ④ 是最后一个红」的结论已被证伪**：本地跑的是
   `BUILD_VERILATOR=ON` 构建 ⇒ **环境依赖型红在本地结构性不可见** ⇒ ⇒ 下轮 MUST 记得
   **本地全绿 ≠ CI 全绿**（OFF / ON 两种构建配置都要看）。
@@ -194,11 +197,11 @@
    勾 T5.5 / T5.6 + 回填母 improvement `.rddf/improvements/guard-ci-red-debt-2026-12.md`
    （`状态: implemented` + `进度:`）+ roadmap C-D2 行 → 提交。
 
-**⚠️ 既有成本（记录 · 非本批红）**：Debug leg 的 `Verify example test wiring` 在 CI 上约 **3 h**
-（C3 **串行**重跑整套 + Debug 的 official suite 每条实测 1793–2248 s）⇒ ⇒ 不是红
-（`build-and-test` **无** `timeout-minutes` ⇒ GitHub 默认 6 h 够），但**拖长 CI**。
-候选优化 = C3 在 Debug leg 只跑「配置无关」子集 / 改走 `ctest -j` ⇒ **独立 work item**（本批不做）。
-⚠️ **AC5 的最终判据仍是「整轮 run 全绿」（含 Debug leg）** —— Release leg 的
-`Verify example test wiring = success`（run `47255890406`）只证明 **Release 配置**；Debug leg 未跑完
-⇒ AC5 **不得**先判 PASS。若 Debug leg 最终撞 6 h 上限 ⇒ 那是**新的红**（记录 + 处置），
-**不得**用 Release 的证据替代。
+**✅ 已处置（g5 ⑨ · 用户裁决 = A）**：Debug leg 的 `Verify example test wiring` 实测 **~3 h**
+（C3 **串行**重跑整套 = 与同 job 的 `Run tests` **纯重复**）⇒ ⇒ **只给主 step 加
+`if: matrix.build_type == 'Release'`** ⇒ ⇒ 每轮 CI 省 **~3 h**（Debug leg 4.5 h → 1.5 h）。
+⚠️ **不整 leg 移除**的原因：Release 定义 `-O2 -DNDEBUG`（`CMakeLists.txt:160`）⇒
+**55 个 `assert()` 被编译掉**；Debug（`-g -O0`）才执行 ⇒ 仓内已有「被 NDEBUG 掩盖」的缺陷先例
+（`include/axi4/axi4_lite_matrix.h:250-254` · 修复 `63831536`）⇒ Debug 的 `Run tests` **MUST 保留**。
+⚠️ 代价（已登记）：Debug 下「日志含 error/fatal」不再由 C3 检（exit 码仍由 `Run tests` 覆盖）。
+⚠️ **AC5 的判据 = 整轮 run 全绿**（Release leg 的 C3 + Debug leg 的 `Run tests` 都要绿）。
