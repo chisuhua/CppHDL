@@ -1,3 +1,63 @@
+## 2026-12-04 — **C-D2 g5 ⑧**：第七个红 = C3 的「预算上限」比 ctest 更严 ⇒ 慢条目假超时
+
+change `guard-ci-red-debt-2026-12` 的 **g5 批 ⑧**（AC5 · T5.2）。
+
+**用户可见变更（登记面 · 非产品行为 · ctest 的判定一字未动）**
+
+- `.rddf/checks/runtime-budget-registry.tsv` **新增 3 行**（`build_config=any`）：
+  `test_rv32i_hier_rtl`（ctest 900）· `test_rv32i_soc_dual_parity`（ctest 1500）·
+  `riscv_mini_cache_smoke`（ctest 600）⇒ ⇒ **预算 = ctest 的既有 TIMEOUT**
+  （V11 要求逐字相等）⇒ **值一字未改** ⇒ ctest 的判定不变。
+- `examples/riscv-mini/CMakeLists.txt` 的 `ch_apply_test_budget()` foreach **接入这 3 条**
+  ⇒ 登记表的「唯一真相」对它们同样成立（重配实测：`config=any` · 值与现状逐字相同 ⇒ 零行为变化）。
+- `.rddf/checks/runtime-budget-registry.md` §3 补本批实测来源（+ 机器条件）· §5.1 新增**范围例外**
+  （说明这不是「回溯登记存量 TIMEOUT」）。
+
+**根因**（与 ⑦ 同类的第二处）：C3 **直接跑二进制** ⇒ 预算 = 登记表行，**无行则回落历史默认 300 s**
+⇒ 而这 3 条的 ctest `TIMEOUT` 是 900 / 1500 / 600 ⇒ ⇒ **C3 的上限比 ctest 更严** ⇒
+ctest 能过（rc=0）的条目在 C3 里**超时判红**。实测：`test_rv32i_soc_dual_parity` **478 s**
+（本机 ctest 单条 · build=ON/Release · verilator v5.048 暖缓存 · 4 核 / load 12.3）≫ 300 s。
+⇒ 受影响集合**恰好 3 条** = 「C3 域 ∩ ctest TIMEOUT > 300 ∩ 无登记行」= 「C3 域 ∩ CI ctest 排除集」
+⇒ ⇒ 与 ⑦ 的「运行前置」缺口落在**同一组条目**上。
+⇒ ⚠️ 本地 ON 配置暴露；CI 的 OFF job 尚未暴露（该 job 上这些条目 34 s 内 exit 0），
+但 `pr-verilator-fast`（ON · PR-only）会暴露 ⇒ **该 job 本批实际有两处红**。
+
+**已知遗留（记录 · 本批不做）**：系统性修法（无登记行时回落 **ctest 的实际 TIMEOUT**）会把护栏对
+挂死条目的保护从 300 s 放宽到 1500 s ⇒ 改的是**保护的强度**，不只是口径 ⇒ 独立 work item。
+
+## 2026-12-04 — **C-D2 g5 ⑦**：第五个 CI 红 = 护栏 C3 在「无 verilator 的构建」里判 verilator-only 条目
+
+change `guard-ci-red-debt-2026-12` 的 **g5 批 ⑦**（AC5 · T5.2 · **用户裁决 = A**）。
+
+**用户可见变更（护栏口径 · 非产品行为 · 判据未放松）**
+
+- `scripts/verify_example_test_wiring.sh` 的 C3 新增一条**显式例外**：带 `verilator_e2e` 标签的条目，
+  在本构建**未提供 verilator**（`BUILD_VERILATOR:BOOL=OFF` ∧ `CPPHDL_VERILATOR_WRAPPER` 为空）时，
+  若其结果**本会判违规** ⇒ **不判**，但 MUST **显式列出 + 计数 + 打印实际结果**（退出码 / 超时 / error 条数）。
+  - 依据 = 主 spec `example-runtime-coverage`「既有例外 MUST 走**显式 allowlist**（带根因 + 归位条件 +
+    stale 检查）」；例外集 = CTest 的 `verilator_e2e` 标签（**唯一真相** · CI 的 ctest 选择也用它
+    ⇒ 不新增第二份名单）⇒ ⇒ **无 spec delta**（不改判据本身，只落既有例外条款）。
+  - **判据未放松**：条目**照跑**（能 exit 0 的仍判 OK）· C0 / C1 / C2 不受影响 · 标签查询失败 / 键缺失 /
+    `ON` / wrapper 非空 ⇒ 例外**不生效**（fail-closed）· `BUILD_VERILATOR=ON` 的构建 **MUST 零例外**。
+- 同一批修好**第六个**红：`pr-verilator-fast`（`BUILD_VERILATOR=ON`）也跑本护栏（ci.yml:2449），
+  但该 job **不把 verilator 放进 `GITHUB_PATH`** ⇒ 护栏直接跑二进制同样找不到 verilator
+  （该 job 只在 PR 事件跑 ⇒ 本次 push 未暴露）⇒ 处置 = 护栏在 ON 构建里**自己注入 wrapper 目录**
+  （尊重 ctest 的 per-test `ENVIRONMENT`）。
+- `--self-test` 从 3 条扩到 **7 条**（15 项检查）：新增 ④ OFF⇒不判+列出+计数 · ⑤ ON⇒照判+零例外 ·
+  ⑥ 无标签条目失败⇒仍判红 · ⑦ ON 但 wrapper 为空⇒照判（fail-closed）。
+  变异对照（实跑）：**M1** 删例外 ⇒ ④+⑥ 红 · **M2** 例外改无条件 ⇒ ⑦ 红 ·
+  **M3** 例外泄漏到无标签条目 ⇒ ②+⑥ 红。⚠️ **M2 起初恒绿**（ON + wrapper 非空时第一个 `if` 分支先命中）
+  ⇒ 补 ⑥/⑦ 后才被抓住 ⇒ 如实登记。
+
+**根因**（逐字复现）：`test_rv32i_hier_rtl` **硬依赖 `verilator` 可执行文件**（`:340` lint 块 `std::system`
++ `:451` / `:619` / `:734` 三个 `ch::hier_eq::compare`）；CI `build-and-test` 是 `BUILD_VERILATOR=OFF`
+⇒ 根 CMakeLists 跳过 submodule 构建 ⇒ verilator 缺席 ⇒ `exit 4`
+（`test cases: 4 / 0 passed / 4 failed` · `assertions: 96 / 92 passed / 4 failed`）。
+CI 自己的 ctest 用 `-LE 'perf|verilator_e2e'` 排除了它 ⇒ 只有护栏 C3 判红。
+
+**已知遗留（记录 · 本批不修）**：C3 直接跑二进制，绕过 ctest 的 per-test `ENVIRONMENT` / `RESOURCE_LOCK`
+⇒ 本批只补 PATH 注入；「C3 改走 `ctest -R`」= 独立 work item。
+
 ## 2026-12-03 — **C-D2 g5**：两个运行时护栏补齐 `--self-test` + 新护栏进 CI + 预存红 ⑥ 收口
 
 change `guard-ci-red-debt-2026-12` 的 **g5 批**（AC5 / AC6 / AC7 · T5.2–T5.4）。

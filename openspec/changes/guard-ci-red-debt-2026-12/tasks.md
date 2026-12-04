@@ -345,7 +345,43 @@ brace 深度 **+1/行** ⇒ 最后一个用例（`CsrInstrsCrossBackend`，写�
 | 证据 2（哈希口径独立复核）| git blob 哈希 = `sha1("blob <len>\\0" + content)` ⇒ ⇒ 用 python `hashlib` 重算，与 `git hash-object` **逐字相同** |
 | 证据 3 | 改后 `verify_full_fetch_isolation.sh` ⇒ PASS · `--self-test` ⇒ PASS（三份投毒各自转红 · 基线绿）|
 | 同类隐患排查 | 其余 `git show` 用法：`verify_input_port_additions.sh:87`（`rev-parse --verify` 失败 ⇒ **硬失败**）· `measure_new_input_ports.sh:45`（取不到 commit ⇒ **fail-closed exit 2**）· `verify_perf_baseline_anchors.sh:360`（CI step **显式 fetch base branch**）⇒ ⇒ **只有本护栏**把「取不到」当「有差异」|
-| 补充证据（后面还有没有红）| 把 ci.yml 里第 813 行**之后**的全部 57 个 step/脚本在本地逐个跑 ⇒ ⇒ **0 个失败** ⇒ ⇒ 本护栏是**最后一个**红 |
+| 补充证据（后面还有没有红）| 把 ci.yml 里第 813 行**之后**的全部 57 个 step/脚本在本地逐个跑 ⇒ ⇒ **0 个失败** ⇒ ⇒ ⚠️ **这条结论已被 ⑦ 证伪**：本地跑的是 `BUILD_VERILATOR=ON` 的构建 ⇒ ⇒ **环境依赖型红**在本地**结构性不可见**（见 ⑦ 的「本地却绿」）|
+
+**⑦ 第五个 CI 红（修 ④ 之后**露出来**的）：`verify_example_test_wiring.sh` 的 C3 在「无 verilator 的构建」里判 verilator-only 条目**
+
+⚠️ **同一「被前面 step 挡住」模式**：`Verify example test wiring`（ci.yml 第 1386 行）排在
+`Verify full-line fetch fork isolation`（第 813 行）之后 ⇒ ⇒ ④ 修好前它从未跑到。
+
+| 项 | 内容 |
+|---|---|
+| 现象 | CI run `47147195892`（Release leg）红在 C3：`VIOLATION CTest 条目 test_rv32i_hier_rtl 退出码 4（≠ 0, elapsed 0s）` ⇒ 输出末尾 `test cases: 4 / 0 passed / 4 failed` · `assertions: 96 / 92 passed / 4 failed` |
+| **本地却绿** | 本机 `build` 是 `BUILD_VERILATOR=ON` ⇒ 直接跑 `test_rv32i_hier_rtl` ⇒ **188 断言全绿** ⇒ ⇒ 上一轮「57 个 step 本地全绿」**漏了它**（环境依赖型红在 ON 构建里**结构性不可见**）|
+| 真因 | 该条目**硬依赖 `verilator` 可执行文件**：`:340` lint 块 `std::system("verilator --lint-only …")` + `:451` / `:619` / `:734` 三个 `ch::hier_eq::compare`（VerilatorBackend 用 `popen("verilator --version")` 从 PATH 找）。CI `build-and-test` job 是 `BUILD_VERILATOR=OFF` ⇒ 根 CMakeLists **跳过 submodule 构建**（`CPPHDL_VERILATOR_WRAPPER` 为空 ⇒ 也没有 ctest 的 per-test `ENVIRONMENT` PATH 注入）⇒ verilator 缺席 ⇒ exit 4。**CI 自己的 ctest 用 `-LE 'perf\|verilator_e2e'` 排除了它** ⇒ ⇒ 只有护栏 C3（**直接跑二进制**、绕过 ctest 的 `ENVIRONMENT`）判红 |
+| 逐字复现 | 本机 `build-debug`（OFF）+ 纯净 PATH + 冷 `HOME`（= CI 条件）⇒ `rc=4` · `test cases: 4 / 0 passed / 4 failed` · `assertions: 96 / 92 passed / 4 failed` ⇒ ⇒ **与 CI 日志逐字相同**；失败点 = 每个 TEST_CASE 一处（`:340` / `:451` / `:619` / `:734`）|
+| 同域另两条 | `riscv_mini_cache_smoke` ⇒ exit 0；`test_rv32i_soc_dual_parity` ⇒ CI 里 exit 0（34 s，靠 `dual_backend_fixture.h` 的 R4「verilator 不在 PATH ⇒ WARN + 提前返回」）⇒ ⇒ **只有 `test_rv32i_hier_rtl` 硬失败** |
+| 处置（**用户裁决 = A**）| 护栏 C3 加**显式例外**：条目带 `verilator_e2e` 标签 ∧ 本构建 `BUILD_VERILATOR:BOOL=OFF` ∧ `CPPHDL_VERILATOR_WRAPPER` 为空 ⇒ 该条目**本会判违规**时**不判**，但 MUST 显式列出 + 计数 + 打印实际结果；`BUILD_VERILATOR=ON` 的构建 **MUST 零例外**（且护栏自己把 wrapper 目录注入 PATH ⇒ ON 构建里**真跑**）|
+| 依据 | ① 主 spec `example-runtime-coverage`：「既有例外 MUST 走**显式 allowlist**（带根因 + 归位条件 + stale 检查）」⇒ 例外集 = CTest 的 `verilator_e2e` 标签（**唯一真相** · CI 的 ctest 选择也用它 ⇒ 不新增第二份名单）· 根因 = 运行前置不成立 · 归位条件 = ON 构建里 MUST 照判 exit 0 · stale 检查 = ON 构建 MUST 零例外 ⇒ ⇒ **无需 spec delta**（不改判据本身，只落既有例外条款）② ci.yml 同处原文：「**不**用「让全跳过算绿」来修 … 正解是**不跑它**，由 verilator 专用 job 跑」⇒ ⇒ 路线 B（改测试优雅降级）与该明文相邻，**未采用** |
+| 判据强度 | **未放松**：条目**照跑**（能 exit 0 的仍判 OK）· 只有「本会判违规」的结果走例外 · C0 / C1 / C2 不受影响 · 标签查询失败 / 键缺失 / `ON` / wrapper 非空 ⇒ 例外**不生效**（fail-closed）|
+| 自证 | `--self-test` 从 3 条扩到 **7 条**（15 项检查）：④ OFF⇒不判+列出+计数 · ⑤ ON⇒照判+零例外 · ⑥ 无标签条目失败⇒仍判红 · ⑦ ON 但 wrapper 为空⇒照判（fail-closed）|
+| 变异对照（实跑）| **M1** 删例外 ⇒ ④+⑥ 转红（4 项）· **M2** 例外改无条件 ⇒ ⑦ 转红（2 项）· **M3** 例外泄漏到无标签条目 ⇒ ②+⑥ 转红（5 项）；真身复绿。⚠️ **M2 起初恒绿**（ON + wrapper 非空时第一个 `if` 分支先命中 ⇒ `elif` 不执行）⇒ ⇒ 补 ⑥/⑦ 后才被抓住 ⇒ ⇒ **如实登记**（起初的 5 条自证对该变异**无判别力**）|
+| 顺带修好的**第六个**红 | `pr-verilator-fast`（`BUILD_VERILATOR=ON`）也跑本护栏（ci.yml:2449），但该 job **不把 verilator 放进 `GITHUB_PATH`**（`verilator-install` 只出现在 cache path 第 1956 行）⇒ ⇒ 护栏直接跑二进制同样找不到 verilator ⇒ ⇒ **该 job 在 PR 事件上今天也是红的**（本次 push 全程 skipped ⇒ 未暴露）⇒ ⇒ 处置 = 护栏在 ON 构建里自己注入 wrapper 目录（尊重 ctest 的 `ENVIRONMENT`）|
+| 已知遗留（**记录 · 本批不修**）| C3 **直接跑二进制**，绕过 ctest 的 per-test `ENVIRONMENT` / `RESOURCE_LOCK` ⇒ 本批只补了 PATH 注入；「C3 改走 `ctest -R`」= 独立 work item |
+
+**⑧ 第七个红（本地 ON 配置暴露 · **CI 尚未暴露**）：C3 的「预算上限」比 ctest 更严 ⇒ 慢条目假超时**
+
+⚠️ **与 ⑦ 同型**（C3 **直接跑二进制** ⇒ 绕过 ctest 的 per-test 配置 ⇒ C3 比 ctest 更严）
+—— 只是这次暴露的不是「运行前置」而是「**时间上限**」。
+
+| 项 | 内容 |
+|---|---|
+| 现象 | ⑦ 修完后跑**完整构建**（`build` = ON/Release）的护栏 ⇒ **1 处违规**：`VIOLATION CTest 条目 test_rv32i_soc_dual_parity **超时**（>300s, elapsed 300s）` ⇒ ⚠️ 本地 ON 配置 ⇒ **CI 的 OFF job 上尚未暴露**（该 job 不跑这条的 verilator 路径 ⇒ 34 s 就 exit 0）⇒ ⇒ 但 `pr-verilator-fast`（ON · PR-only）会暴露 ⇒ **该 job 本批实际有两处红**（⑥ verilator 前置 + 本条预算上限）|
+| 根因 | C3 的预算 = 登记表 `ctest` 行，**无行则回落历史默认 300 s** ⇒ 而 `test_rv32i_soc_dual_parity` 的 ctest `TIMEOUT` 是 **1500**（调用点带理由：冷缓存需 verilator 编译 + CI runner 慢）⇒ ⇒ **C3 的上限比 ctest 低** ⇒ ctest 能过（rc=0）的条目在 C3 里**超时判红** ⇒ ⇒ **同一类根因的第二处**（⑦ 是「前置」，本条是「上限」）|
+| 逐条实测（本机 ctest 单条 · build=ON/Release · verilator v5.048 **暖**缓存 · 4 核 / load 12.3）| `test_rv32i_hier_rtl` **5 s**（rc=0）· `test_rv32i_soc_dual_parity` **478 s**（rc=0）· `riscv_mini_cache_smoke` **3 s**（rc=0）⇒ ⇒ 478 s ≫ 300 s ⇒ 假红确认；另 CMake 注释载 2026-12-02 本机实测 **718 s**（暖缓存 · ctest 路径）|
+| 受影响集合 | **恰好 3 条** = 「C3 域内（`build/examples/**` 有二进制）∩ ctest TIMEOUT > 300 ∩ 无登记行」⇒ ⇒ **恰好 = C3 域 ∩ CI ctest 排除集**（那 3 条 `verilator_e2e`）⇒ ⇒ 两处缺口（**运行前置** + **时间上限**）落在**同一组条目**上 |
+| 同类隐患排查 | ① C3 域内**无** `perf` 标签条目（CI 的 `-LE 'perf\|verilator_e2e'` 因此不影响 C3 域）② 「需真 verilator 但**刻意不带**标签」的 `test_mem_port_arg_cross_layer_values` 的二进制在 `build/tests/` ⇒ **不在 C3 域内**（CI 按名排除）⇒ ⇒ 除这 3 条外**无同类** |
+| 处置（登记面）| 3 条按 schema 登记（`build_config=any` · `measured_s` = 本机实测 + 机器条件 · `budget_s` = **ctest 的既有 TIMEOUT**，V11 要求逐字相等）⇒ 并接进 `examples/riscv-mini/CMakeLists.txt` 的 `ch_apply_test_budget()` foreach（**值逐字相同 ⇒ 零行为变化**，只是把「真相」收到一处）⇒ 登记表 `.md` §5.1 记**范围例外**（说明这不是「回溯登记存量」：这 3 条有实测、且其中一条**本批实际造成假红**）|
+| 判据未放松 | 预算**只**从「护栏的 300 s 默认」对齐到「**ctest 的既有 TIMEOUT**」⇒ ctest 的判定**一字未动**；`verify_runtime_budget_registry.sh --check`（V11）在 `build` / `build-debug` 两配置下全绿 · `--self-test` 绿 · `--lookup` 返回 900 / 1500 / 600 |
+| **已知遗留（记录 · 本批不做**）| ① **系统性**修法 = 「无登记行时回落 **ctest 的实际 TIMEOUT**」⇒ 本批**不**采用（那会把护栏对挂死条目的保护从 300 s 放宽到 1500 s ⇒ 改的是**保护的强度**，不只是口径）⇒ 独立 work item ② C3 **直接跑二进制**，绕过 ctest 的 per-test `ENVIRONMENT` / `RESOURCE_LOCK` ⇒ 本批只补了 wrapper 目录注入；「C3 改走 `ctest -R`」= 独立 work item |
 
 ## 6. 预存红（本批要收的项：①–⑥）
 

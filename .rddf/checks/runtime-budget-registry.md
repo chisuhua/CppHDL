@@ -49,6 +49,14 @@ R4 `(key, layer, build_config)` 唯一；可选 `--build-dir <dir>` 用
 | Debug 的 9 条 | 由 Release × 6.4 **推算** | Debug job 里它们都在旧预算（300 / 600）**被杀** ⇒ 真实耗时未知 ⇒ 只能推算 |
 | `tb_riscv_full_soc` | 18.3 s | guard 日志时间戳差（Release runner）|
 | `tb_riscv_soc` | **≥30 s（下界）** | guard 在 30 s 处被杀 ⇒ 真实值未知 |
+| `test_rv32i_hier_rtl` | **5 s** | 2026-12-04 · 本机 ctest 单条路径（`ctest -R '^test_rv32i_hier_rtl$'`，build=ON/Release · verilator v5.048 **暖**缓存）· rc=0 |
+| `test_rv32i_soc_dual_parity` | **478 s** | 2026-12-04 · 同上（暖缓存）· rc=0；另 CMake 注释载 2026-12-02 本机实测 **718 s**（暖缓存 · ctest 路径）|
+| `riscv_mini_cache_smoke` | **3 s** | 2026-12-04 · 同上（暖缓存）· rc=0 |
+
+> ⚠️ 上述 3 条的**机器条件**：4 核 · load average **12.3**（另一项目在编译）· build=ON/Release ·
+> verilator **暖**缓存（`~/.cache/cpphdl/verilator` 命中 703 项）⇒ **CI 冷缓存 + 空载会更慢**
+> ⇒ 它们的预算取 **ctest 的既有 TIMEOUT**（900 / 1500 / 600），不按本次实测值推导。
+
 
 「推算」不违反 D4：D4 允许「按**实测倍率**推算并记录依据」。倍率本身是**实测**的。
 
@@ -76,6 +84,27 @@ verilator/perf/spinalhdl-ported 等），
 600→900→1500 注释、`add_dual_backend_test` 的 180 默认值）⇒ ⇒ **本批不回溯登记**
 （属范围外的历史存量；回溯会给本表灌入一批**没有 CI 实测**的数字，反而降低表的
 可审计性）。若后续调整这些值 ⇒ **MUST** 按本表 schema 登记。
+
+### 5.1 范围例外（2026-12-04 · change `guard-ci-red-debt-2026-12` g5 ⑧）
+
+**登记** C3（`scripts/verify_example_test_wiring.sh`）**直接跑二进制**时暴露的
+「**C3 比 ctest 更严**」缺口：
+
+- C3 的预算 = 登记表 `ctest` 行；**无行则回落历史默认 300 s** ⇒ ⇒
+  「ctest TIMEOUT > 300 且无登记行」的条目 ⇒ **C3 的上限比 ctest 更低** ⇒
+  ctest 能过的条目在 C3 里**超时判红**（假红）。
+- 本批实测命中 3 条（**恰好 = C3 域 ∩ CI ctest 排除集**）：
+  `test_rv32i_soc_dual_parity`（ctest 1500）· `test_rv32i_hier_rtl`（ctest 900）·
+  `riscv_mini_cache_smoke`（ctest 600）⇒ 已按 schema 登记（`build_config=any`，
+  `measured_s` = 本机 ctest 实测 + 机器条件见 §3），并接进
+  `examples/riscv-mini/CMakeLists.txt` 的 `ch_apply_test_budget()` foreach
+  （**值与既有 ctest TIMEOUT 逐字相同 ⇒ 零行为变化**，只是把「真相」收到一处）。
+- ⚠️ 这**不是**「回溯登记存量 TIMEOUT」（§5 的理由是「没有 CI 实测的数字」）：
+  这 3 条有**本机 ctest 实测**，且 `test_rv32i_soc_dual_parity` 已在本批**实际造成
+  护栏假红**（实测 478 s ≫ 300 s 默认预算 ⇒ C3 报「超时」而 ctest rc=0）。
+- ⚠️ **已知遗留（本批不做）**：**系统性**修法 = 「无登记行时回落 **ctest 的实际
+  TIMEOUT**」⇒ 本批**不**采用，理由 = 那会把护栏对挂死条目的保护从 300 s 放宽到
+  1500 s（改的是**保护的强度**，不只是口径）⇒ ⇒ 属独立 work item。
 
 ## 6. 已知的优化候选（**本批不做** · 记录以便复核时处置）
 

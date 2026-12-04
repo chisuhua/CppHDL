@@ -36,6 +36,12 @@
 #    —— 见 `examples/removed_examples.txt` 的头部注释（按名字的永久自动豁免是个坑）。
 # ⑦ 「跑起来」还不够：MUST 同时要求**退出码 0** 与**日志无 error/fatal**
 #    —— 否则「跑但报错」会被判成 OK。
+# ⑧ C3 有一条**显式例外**（2026-12-04 · change `guard-ci-red-debt-2026-12` g5 ⑦）：
+#    带 `verilator_e2e` 标签的条目，在**本构建未提供 verilator** 时 **不判**
+#    （依据 = 主 spec `example-runtime-coverage`「既有例外 MUST 走**显式 allowlist**
+#    （带根因 + 归位条件 + stale 检查）」）。详见 C3 段上方的注释块。
+#    ⚠️ **不判 ≠ 通过**：MUST 显式列出 + 计数 + 打印它**实际**的结果（退出码 /
+#    超时 / error 条数）；`BUILD_VERILATOR=ON` 的构建里 **MUST 零例外**。
 #
 # ⚠️ **「测试 MUST 真的断言」不在本护栏** ⇒ 已拆到
 #    `scripts/verify_example_assertion_quality.sh`
@@ -85,17 +91,26 @@ if [ "${1:-}" = "--self-test" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# --self-test：判别力自证（ADR-085 D1 / D4 · V2）
+# --self-test：判别力自证（ADR-085 D1 / D4 · V2 + C3 verilator 例外的双向判据）
 #
-# 三条断言（每条由一个**最小仓根 fixture** 触发）：
+# 七条断言（每条由一个**最小仓根 fixture** 触发）：
 #   ① 全部快 ⇒ 绿（退出码 0）；
 #   ② 某个 CTest 条目**必超时** ⇒ 判红 + 报告形态是「**超时**（>Ns, elapsed Ns）」
 #      （**不是**「退出码 ≠ 0」的泛化措辞）⇒ ⇒ 超时与失败**可区分**；
-#   ③ 登记表缺失 ⇒ **启动即红**（D4 fail-closed）。
+#   ③ 登记表缺失 ⇒ **启动即红**（D4 fail-closed）；
+#   ④ verilator-only 条目（`verilator_e2e` 标签）+ `BUILD_VERILATOR=OFF` ⇒ **不判**
+#      （exit 0）+ 显式列出 + 计数；
+#   ⑤ 同一 fixture 切成 `BUILD_VERILATOR=ON`（+ 提供 wrapper）⇒ **照判**（exit 1）
+#      + 零例外 ⇒ ⇒ 例外**不是**无条件豁免；
+#   ⑥ OFF 构建里**无标签**条目失败 ⇒ 仍判红（例外 MUST NOT 泄漏到无标签条目）；
+#   ⑦ `BUILD_VERILATOR=ON` 但 wrapper 为空 ⇒ **照判**（fail-closed：声明了却没提供
+#      ⇒ 不得静默不判）。
 #
 # ⚠️ ② 是 ADR-085 D1 的**禁止形态**的反向判据：若有人把超时退化成普通失败
 #    （或反过来，把「超时」从判红条件里去掉）⇒ ② 的退出码 / 报告形态期望
 #    立刻对不上 ⇒ ⇒ **本自证转红**。
+# ⚠️ ④–⑦ 是 C3 例外的**双向 + fail-closed** 判据（实测变异对照）：
+#    删掉例外 ⇒ ④ 转红；把例外改成无条件 ⇒ ⑦ 转红；让例外泄漏到无标签条目 ⇒ ⑥ 转红。
 # ⚠️ fixture MUST 提供一张**合法**的登记表 ⇒ ⇒ 它同样被校验（没有跳过开关）。
 # ---------------------------------------------------------------------------
 self_test() {
@@ -109,9 +124,14 @@ self_test() {
     mkdir -p "$fix/examples/riscv-mini/tests" "$fix/.rddf/checks" "$fix/scripts"
 
     # ① 最小仓根：`enable_testing()` MUST 在 `add_subdirectory(examples)` 之前（C0）
+    #    ⚠️ `BUILD_VERILATOR` + `CPPHDL_VERILATOR_WRAPPER` 是 C3 verilator 例外的输入：
+    #    fixture 默认 OFF ⇒ 例外生效；④/⑤ 会切到 ON 验证「ON 构建 MUST 零例外」。
     cat > "$fix/CMakeLists.txt" <<'EOF'
 cmake_minimum_required(VERSION 3.14)
 project(wiring_self_test CXX)
+# C3 verilator 例外的两个输入：由 --self-test **显式** `-D` 驱动（不靠默认值推断）
+option(BUILD_VERILATOR "fixture: 本构建是否提供 verilator" OFF)
+set(CPPHDL_VERILATOR_WRAPPER "" CACHE PATH "fixture wrapper（--self-test 显式 -D 覆盖）")
 enable_testing()
 add_subdirectory(examples)
 EOF
@@ -127,7 +147,8 @@ EOF
 
     # ③ 子目录：`ok_test` 由真实 C++ 源编译并进 CTest（C1 的归属面）；
     #    `slow_test` 只注册名字 ⇒ 二进制由 fixture 直接放进去 ⇒ 便于切换
-    #    「快 / 必超时」两种形态而无需重新构建。
+    #    「快 / 必超时」两种形态而无需重新构建；
+    #    `vl_test` = **verilator-only 条目**（带 `verilator_e2e` 标签 ⇒ C3 例外的载体）。
     cat > "$fix/examples/riscv-mini/CMakeLists.txt" <<'EOF'
 add_executable(ok_test tests/test_ok.cpp)
 set_target_properties(ok_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/examples)
@@ -135,6 +156,9 @@ add_test(NAME ok_test COMMAND ok_test)
 
 add_test(NAME slow_test COMMAND slow_test)
 set_tests_properties(slow_test PROPERTIES TIMEOUT 1)
+
+add_test(NAME vl_test COMMAND vl_test)
+set_tests_properties(vl_test PROPERTIES LABELS "base;verilator_e2e" TIMEOUT 5)
 EOF
 
     # ④ 测试源（含 `TEST_CASE(` ⇒ 计入 C2 的源文件基数）
@@ -158,11 +182,25 @@ EOF
     ln -s "$SCRIPT_DIR/verify_runtime_budget_registry.sh" \
           "$fix/scripts/verify_runtime_budget_registry.sh"
 
-    if ! cmake -S "$fix" -B "$fix/build" -DCMAKE_BUILD_TYPE=Release > "$log" 2>&1 \
+    if ! cmake -S "$fix" -B "$fix/build" -DCMAKE_BUILD_TYPE=Release \
+         -DBUILD_VERILATOR=OFF -DCPPHDL_VERILATOR_WRAPPER= > "$log" 2>&1 \
        || ! cmake --build "$fix/build" -j2 >> "$log" 2>&1; then
         printf "${RED}FAIL${NC}  fixture 构建失败（cmake 日志：%s）\n" "$log" >&2
         return 1
     fi
+
+    # fixture 的假 wrapper（ON 形态用）+ verilator-only 条目的二进制（默认 exit 0）
+    mkdir -p "$fix/fake_vl"
+    printf '#!/bin/sh\necho "Verilator 0.0 (fixture)"\n' > "$fix/fake_vl/verilator"
+    chmod +x "$fix/fake_vl/verilator"
+    printf '#!/bin/sh\nexit 0\n' > "$fix/build/examples/vl_test"
+    chmod +x "$fix/build/examples/vl_test"
+
+    # 切换 fixture 的构建配置（**显式** `-D`，不靠默认值推断）
+    reconfig() {   # $1 = ON|OFF   $2 = wrapper 路径（空串 = 未提供）
+        cmake -S "$fix" -B "$fix/build" -DCMAKE_BUILD_TYPE=Release \
+              -DBUILD_VERILATOR="$1" -DCPPHDL_VERILATOR_WRAPPER="$2" >> "$log" 2>&1
+    }
 
     # 跑一次护栏 ⇒ 输出落 $1，返回退出码
     run_guard() {
@@ -213,9 +251,60 @@ EOF
     expect "登记表缺失 ⇒ 启动即红" 1 "runtime budget registry missing/invalid/stale" "$out3" "$rc3"
     mv "$SELF_TEST_TMP/registry.bak" "$fix/.rddf/checks/runtime-budget-registry.tsv"
 
+    # ④ verilator-only 条目 + 本构建**未提供** verilator ⇒ **不判**（exit 0）+ 显式列出 + 计数
+    #    （C3 例外的正向判据；`slow_test` 先还原成「快」以免与超时类目混淆）
+    printf '#!/bin/sh\nexit 0\n' > "$fix/build/examples/slow_test"
+    chmod +x "$fix/build/examples/slow_test"
+    printf '#!/bin/sh\nexit 1\n' > "$fix/build/examples/vl_test"
+    chmod +x "$fix/build/examples/vl_test"
+    local out4="$SELF_TEST_TMP/out4"
+    local rc4; rc4="$(run_guard "$out4")"
+    expect "verilator-only + BUILD_VERILATOR=OFF ⇒ 不判（exit 0）" 0 "" "$out4" "$rc4"
+    expect "不判 MUST 显式列出条目名" 0 "NOT-JUDGED.*vl_test" "$out4" "$rc4"
+    expect "不判 MUST 计数" 0 "不判 1 条" "$out4" "$rc4"
+
+    # ⑤ 同一 fixture 切成 `BUILD_VERILATOR=ON`（+ 提供 wrapper）⇒ **照判**
+    #    （例外**不是**无条件豁免）
+    if ! reconfig ON "$fix/fake_vl/verilator"; then
+        printf "${RED}FAIL${NC}  fixture 重新 configure（ON）失败（cmake 日志：%s）\n" "$log" >&2
+        fails=$((fails + 1))
+    fi
+    local out5="$SELF_TEST_TMP/out5"
+    local rc5; rc5="$(run_guard "$out5")"
+    expect "verilator-only + BUILD_VERILATOR=ON ⇒ 照判（exit 1）" 1 "" "$out5" "$rc5"
+    expect "ON 构建 MUST 零例外" 1 "不判 0 条" "$out5" "$rc5"
+    expect "ON 构建里违规 MUST 仍点名条目" 1 "VIOLATION.*vl_test" "$out5" "$rc5"
+
+    # ⑥ 例外 **MUST NOT 泄漏到无标签条目**：OFF 构建里无标签的 `slow_test` 失败
+    #    ⇒ 仍判红（同时 verilator-only 的 `vl_test` 仍不判 ⇒ 「不判 1 条」）
+    if ! reconfig OFF ""; then
+        printf "${RED}FAIL${NC}  fixture 重新 configure（OFF）失败（cmake 日志：%s）\n" "$log" >&2
+        fails=$((fails + 1))
+    fi
+    printf '#!/bin/sh\nexit 1\n' > "$fix/build/examples/slow_test"
+    chmod +x "$fix/build/examples/slow_test"
+    local out6="$SELF_TEST_TMP/out6"
+    local rc6; rc6="$(run_guard "$out6")"
+    expect "无标签条目失败 ⇒ 例外不生效（仍判红）" 1 "" "$out6" "$rc6"
+    expect "无标签条目 MUST 被点名" 1 "VIOLATION.*slow_test" "$out6" "$rc6"
+    expect "例外只覆盖带标签的那一条" 1 "不判 1 条" "$out6" "$rc6"
+
+    # ⑦ **fail-closed 边界**：`BUILD_VERILATOR=ON` 但 wrapper 为空（声明了却没提供）
+    #    ⇒ 例外 MUST **不生效**（否则「坏掉的 ON 构建」会被静默不判）
+    printf '#!/bin/sh\nexit 0\n' > "$fix/build/examples/slow_test"
+    chmod +x "$fix/build/examples/slow_test"
+    if ! reconfig ON ""; then
+        printf "${RED}FAIL${NC}  fixture 重新 configure（ON + 空 wrapper）失败（cmake 日志：%s）\n" "$log" >&2
+        fails=$((fails + 1))
+    fi
+    local out7="$SELF_TEST_TMP/out7"
+    local rc7; rc7="$(run_guard "$out7")"
+    expect "ON 但 wrapper 为空 ⇒ 照判（fail-closed）" 1 "" "$out7" "$rc7"
+    expect "ON 但 wrapper 为空 ⇒ 零例外" 1 "不判 0 条" "$out7" "$rc7"
+
     echo ""
     if [ "$fails" -eq 0 ]; then
-        printf "${GREEN}✅ verify_example_test_wiring --self-test: PASS（3 条断言全绿）${NC}\n"
+        printf "${GREEN}✅ verify_example_test_wiring --self-test: PASS（7 条断言全绿）${NC}\n"
         return 0
     fi
     printf "${RED}❌ verify_example_test_wiring --self-test: %s 条断言未通过${NC}\n" "$fails" >&2
@@ -500,6 +589,79 @@ is_declared_example_target() {
 }
 
 # ---------------------------------------------------------------------------
+# C3 的**显式例外**：verilator-only 条目在本构建**未提供 verilator** 时不判
+#
+# 依据 = 主 spec `example-runtime-coverage`（Requirement「example 内的 Catch2
+# 测试 target MUST 注册进 CTest 体系」）：「既有例外 MUST 走**显式 allowlist**
+# （带根因 + 归位条件 + stale 检查）」。
+#
+# · **例外集** = CTest 的 `verilator_e2e` 标签（**唯一真相** · CI 的 ctest 选择
+#   `-LE 'perf|verilator_e2e'` 用的就是它）⇒ 不新增第二份名单 ⇒ 不会漂移。
+# · **根因** = 该条目的运行前置（`verilator` 可执行文件）在本构建配置下**不成立**：
+#   `BUILD_VERILATOR=OFF` ⇒ 根 CMakeLists 跳过 submodule 构建
+#   （"Verilator (BUILD_VERILATOR=OFF): skipping submodule build"）⇒
+#   `CPPHDL_VERILATOR_WRAPPER` 为空 ⇒ 也没有 ctest 的
+#   `ENVIRONMENT "PATH=$ENV{PATH}:<wrapper dir>"` 注入。
+#   （实测 2026-12-04：`test_rv32i_hier_rtl` 在这种构建里 exit 4 ⇒
+#    `test cases: 4 | 0 passed | 4 failed` · `assertions: 96 | 92 passed | 4 failed`）
+# · **归位条件** = 在 `BUILD_VERILATOR=ON` 的构建里该条目 **MUST 照判 exit 0**
+#   （本护栏在 ON 构建里 **MUST 零例外** ⇒ `--self-test` ⑤ 覆盖）。
+# · **stale 检查 / fail-closed** = 例外**只**在「标签名单查询成功 ∧
+#   `BUILD_VERILATOR:BOOL=OFF` 显式声明 ∧ wrapper 为空」时生效；标签查询失败、
+#   键缺失、`ON`、wrapper 非空 ⇒ 例外**不生效**（全部照判）。
+# · **仍会跑**：条目照跑（`test_rv32i_soc_dual_parity` 等在 OFF 构建里靠
+#   `dual_backend_fixture.h` 的 R4 WARN-skip **真能 exit 0**）⇒ **只有「本会判
+#   违规」的结果**才走例外 ⇒ 判据不因例外而变宽。
+#   ⚠️ 例外覆盖**全部**「本会判违规」的形态（退出码 ≠ 0 / **超时** / 日志含
+#   error-fatal / allowlist STALE）—— 因为该条目在本构建**根本跑不起来**，
+#   它跑成什么样都不构成对代码的判断。**ADR-085 D1（超时仍判红）对所有被判定
+#   的条目不变**（`--self-test` ② 用**无标签**条目覆盖该判据）。
+# · ⚠️ 已知边界（**记录 · 本批不修**）：C3 **直接跑二进制**，绕过 ctest 的
+#   per-test `ENVIRONMENT` / `RESOURCE_LOCK` ⇒ ON 构建里必须由本护栏自己注入
+#   wrapper 目录（下面就是这么做的），否则 ON 构建也会假红。
+# ---------------------------------------------------------------------------
+VL_LIST="$TMP/verilator_e2e_list"
+VL_LABEL_OK=0
+if ctest --test-dir "$BUILD_DIR" -N -L verilator_e2e > "$TMP/ve_raw" 2>/dev/null; then
+    sed -n 's/^[[:space:]]*Test[[:space:]]*#[0-9][0-9]*:[[:space:]]*//p' "$TMP/ve_raw" \
+        | sort -u > "$VL_LIST"
+    VL_LABEL_OK=1
+fi
+
+VL_OPT=""
+VL_WRAPPER=""
+if [ -f "$BUILD_DIR/CMakeCache.txt" ]; then
+    VL_OPT="$(sed -n 's/^BUILD_VERILATOR:BOOL=//p' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null | head -1)"
+    VL_WRAPPER="$(sed -n 's/^CPPHDL_VERILATOR_WRAPPER:PATH=//p' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null | head -1)"
+fi
+
+VL_EXCEPTION=0
+if [ "$VL_OPT" = "ON" ] && [ -n "$VL_WRAPPER" ]; then
+    # 本构建**提供** verilator ⇒ 尊重 ctest 的 per-test
+    # `ENVIRONMENT "PATH=$ENV{PATH}:<wrapper dir>"`：护栏直接跑二进制 ⇒ 自己注入，
+    # 否则 ON 构建里也找不到 verilator（⇒ 假红 · 见上方「已知边界」）。
+    PATH="$PATH:$(dirname "$VL_WRAPPER")"
+    export PATH
+elif [ "$VL_OPT" = "OFF" ] && [ -z "$VL_WRAPPER" ] && [ "$VL_LABEL_OK" -eq 1 ]; then
+    VL_EXCEPTION=1
+fi
+
+not_judged=0
+NOT_JUDGED_NAMES=""
+
+# **仅** C3 的运行期结果走这里（C0 / C1 / C2 不受影响 ⇒ 它们的违规一律照判）。
+violation_or_not_judged() {
+    if [ "$VL_EXCEPTION" -eq 1 ] && grep -qx -- "$mtarget" "$VL_LIST"; then
+        not_judged=$((not_judged + 1))
+        NOT_JUDGED_NAMES="$NOT_JUDGED_NAMES $mtarget"
+        printf "  ${YELLOW}NOT-JUDGED${NC} %s（verilator_e2e 标签 · 本构建 BUILD_VERILATOR=OFF）\n" "$mtarget"
+        printf "      不判 · 实际结果：%s\n" "$1"
+        return 0
+    fi
+    violation "$1"
+}
+
+# ---------------------------------------------------------------------------
 # C3 运行期：每个 examples 的 CTest 条目 MUST exit 0 且日志无 error/fatal
 # ---------------------------------------------------------------------------
 echo ""
@@ -545,24 +707,40 @@ while IFS= read -r mtarget; do
 
     if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
         # ADR-085 D1：超时独立报告（带实测耗时），但门内仍判红（退出码非零）。
-        violation "CTest 条目 $mtarget **超时**（>${budget}s, elapsed ${elapsed}s）⇒ 超时 ≠ 失败（报告类目单列），但护栏整体仍判红（ADR-085 D1）。输出末尾：$(printf '%s' "$out" | grep -vE '^\[INFO\]' | tail -2 | tr '\n' ' ')"
+        violation_or_not_judged "CTest 条目 $mtarget **超时**（>${budget}s, elapsed ${elapsed}s）⇒ 超时 ≠ 失败（报告类目单列），但护栏整体仍判红（ADR-085 D1）。输出末尾：$(printf '%s' "$out" | grep -vE '^\[INFO\]' | tail -2 | tr '\n' ' ')"
     elif [ "$rc" -ne 0 ]; then
-        violation "CTest 条目 $mtarget 退出码 $rc（≠ 0, elapsed ${elapsed}s）⇒ CTest 会判红。输出末尾：$(printf '%s' "$out" | grep -vE '^\[INFO\]' | tail -2 | tr '\n' ' ')"
+        violation_or_not_judged "CTest 条目 $mtarget 退出码 $rc（≠ 0, elapsed ${elapsed}s）⇒ CTest 会判红。输出末尾：$(printf '%s' "$out" | grep -vE '^\[INFO\]' | tail -2 | tr '\n' ' ')"
     elif [ "$errs" -eq 0 ]; then
         # 日志干净 ⇒ 若 allowlist 里仍有它 ⇒ STALE 豁免
         if [ -n "$expected" ]; then
-            violation "allowlist 里的 $mtarget 已不再打印 error/fatal ⇒ MUST 从 CHERROR_ALLOWLIST 移除该行（STALE 豁免）"
+            violation_or_not_judged "allowlist 里的 $mtarget 已不再打印 error/fatal ⇒ MUST 从 CHERROR_ALLOWLIST 移除该行（STALE 豁免）"
         else
             note "OK  $mtarget → exit 0，日志干净"
         fi
     elif [ -z "$expected" ]; then
-        violation "CTest 条目 $mtarget 退出码 0 但日志有 $errs 条 error/fatal（「跑但报错」≠ 通过）。首条：$(printf '%s' "$out" | grep -E '^\[(ERROR|FATAL)\]' | head -1)"
+        violation_or_not_judged "CTest 条目 $mtarget 退出码 0 但日志有 $errs 条 error/fatal（「跑但报错」≠ 通过）。首条：$(printf '%s' "$out" | grep -E '^\[(ERROR|FATAL)\]' | head -1)"
     elif [ "$errs" -eq "$expected" ]; then
         note "OK  $mtarget → exit 0（$errs 条 error/fatal = allowlist 期望值：framework-defect-1）"
     else
-        violation "CTest 条目 $mtarget 的 error/fatal 条数（$errs）≠ allowlist 期望值（$expected）—— **变多** = 新增报错 MUST 单独处置（不得躲在豁免里）；**变少** = 缺陷已被部分修复 ⇒ MUST 把期望值下调"
+        violation_or_not_judged "CTest 条目 $mtarget 的 error/fatal 条数（$errs）≠ allowlist 期望值（$expected）—— **变多** = 新增报错 MUST 单独处置（不得躲在豁免里）；**变少** = 缺陷已被部分修复 ⇒ MUST 把期望值下调"
     fi
 done < "$CTEST_LIST"
+
+# ---------------------------------------------------------------------------
+# C3 汇总：verilator 例外的**可见性**（不判 MUST 显式列出 + 计数）
+# ---------------------------------------------------------------------------
+echo ""
+echo "--- C3 汇总（verilator 例外）---"
+if [ "$VL_EXCEPTION" -eq 1 ]; then
+    note "例外已启用：带 verilator_e2e 标签的条目在本构建（BUILD_VERILATOR=OFF · 未提供 verilator）**不判**"
+    note "  根因 = 运行前置不成立（跳过 submodule 构建 ⇒ 无 wrapper ⇒ 无 ctest ENVIRONMENT 注入）"
+    note "  归位条件 = 在 BUILD_VERILATOR=ON 的构建里 MUST 照判 exit 0（ON 构建 MUST 零例外）"
+elif [ "$VL_OPT" = "ON" ] && [ -n "$VL_WRAPPER" ]; then
+    note "例外未启用：本构建提供 verilator（wrapper=$VL_WRAPPER）⇒ 已注入 PATH ⇒ verilator_e2e 条目**照判**"
+else
+    note "例外未启用（fail-closed）：BUILD_VERILATOR='$VL_OPT' / wrapper='$VL_WRAPPER' / 标签名单查询 ok=$VL_LABEL_OK ⇒ 全部照判"
+fi
+note "  不判 $not_judged 条：${NOT_JUDGED_NAMES:-（无）}"
 
 # allowlist 的 stale 检查：条目对应的 target 若已不再打印 error ⇒ MUST 移除该行
 echo ""

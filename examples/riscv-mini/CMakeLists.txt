@@ -275,7 +275,11 @@ install(TARGETS rv32i_phase1_test rv32i_phase2_test rv32i_phase3_test
 # ---------------------------------------------------------------------------
 # ADR-085 D4：本目录的**慢用例**其 ctest `TIMEOUT` 按构建配置分别定值。
 # 数据 = `.rddf/checks/runtime-budget-registry.tsv`（脚本可读 · 唯一真相）。
-# 覆盖对象 = CI 实测**超预算**的 7 条（现象⑥：Debug job 的 9 条里 7 条在此）。
+# 覆盖对象 = ① CI 实测**超预算**的 7 条（现象⑥：Debug job 的 9 条里 7 条在此）
+#          ② **C3 直接跑二进制**的 3 条 verilator-only 条目（2026-12-04 · change
+#             `guard-ci-red-debt-2026-12` g5 ⑧）：护栏的预算 = 登记表行，**无行则
+#             回落 300 s 默认** ⇒ 比 ctest 更严 ⇒ 假红；登记后两者一致（V11 要求
+#             逐字相等 ⇒ **值不变**，仅把「真相」收到一处）。
 # ⚠️ 未登记的 test 保持上面的基线值（300 s）；本段只覆盖登记过的行。
 # ---------------------------------------------------------------------------
 foreach(_rb_test
@@ -285,6 +289,9 @@ foreach(_rb_test
         test_rv32i_official_suite_g1
         test_rv32i_official_suite_g2
         test_rv32i_official_suite_g3
-        test_rv32i_official_suite_g4)
+        test_rv32i_official_suite_g4
+        test_rv32i_hier_rtl
+        test_rv32i_soc_dual_parity
+        riscv_mini_cache_smoke)
     ch_apply_test_budget(${_rb_test})
 endforeach()

@@ -146,3 +146,50 @@
 | 3 | **C-B7 p2** | 无 | 判据设计已定（Q2/Q3 = 两者都要 / 加标签）⇒ ⇒ 可直接开工 |
 | 4 | **C-B6 b1** | **T0.2 / T0.3 定案**（L2 形态与参数）| 需用户或 architect 给 Q2/Q3 |
 | 5 | **C-D3** | **ADR-077 D4′ dated 订正**（architect 回合）| 前置是架构面 ⇒ ⇒ builder 不该自己动 ADR 决策 |
+
+## 8. 本轮追加（2026-12-04 · builder · g5 ⑦）
+
+**第五个 CI 红已定位 + 处置（用户裁决 = A）**：`verify_example_test_wiring.sh` 的 C3 在「无 verilator 的构建」
+里判 verilator-only 条目 —— `test_rv32i_hier_rtl` **exit 4**（`test cases: 4 / 0 passed / 4 failed` ·
+`assertions: 96 / 92 passed / 4 failed`）。**逐字复现** = 本机 `build-debug`（`BUILD_VERILATOR=OFF`）
++ 纯净 PATH + 冷 `HOME`（= CI 条件）。
+
+- 处置 = C3 **显式例外**：`verilator_e2e` 标签 ∧ `BUILD_VERILATOR:BOOL=OFF` ∧ `CPPHDL_VERILATOR_WRAPPER` 为空
+  ⇒ 该条目**本会判违规**时**不判**，但 MUST **显式列出 + 计数 + 打印实际结果**；`ON` 构建 **MUST 零例外**
+  （且护栏自己把 wrapper 目录注入 PATH ⇒ ON 构建里**真跑**）。**无 spec delta**（落主 spec 既有
+  「既有例外 MUST 走**显式 allowlist**（带根因 + 归位条件 + stale 检查）」条款）。
+- `--self-test` 3 → **7 条**（15 项检查）；变异对照 **M1 / M2 / M3** 全部转红
+  （⚠️ **M2 起初恒绿** ⇒ 补 ⑥/⑦ 才抓住 ⇒ 如实登记）。
+- 顺带修好**第六个**红：`pr-verilator-fast`（`BUILD_VERILATOR=ON`）也跑本护栏（ci.yml:2449），
+  但该 job **不把 verilator 放进 `GITHUB_PATH`** ⇒ 护栏直接跑二进制同样找不到 ⇒ 本批由护栏注入 wrapper 目录。
+- **第七个**红（g5 ⑧）= **C3 的「预算上限」比 ctest 更严** ⇒ 慢条目假超时（本地 ON 配置暴露）：
+  C3 的预算 = 登记表 `ctest` 行，**无行则回落 300 s 默认** ⇒ 而这 3 条的 ctest `TIMEOUT` 是
+  900 / 1500 / 600 ⇒ ⇒ **C3 的上限比 ctest 低** ⇒ ctest 能过（rc=0）的条目在 C3 里超时判红。
+  受影响**恰好 3 条** = 「C3 域 ∩ ctest TIMEOUT > 300 ∩ 无登记行」= 「C3 域 ∩ CI-ctest-排除集」
+  ⇒ ⇒ 与 ⑦ 的「运行前置」缺口落在**同一组条目**上。实测（本机 ctest 单条 · build=ON/Release ·
+  verilator v5.048 暖缓存 · 4 核 / load 12.3）：`dual_parity` **478 s** · `hier_rtl` **5 s** ·
+  `cache_smoke` **3 s**。处置 = 3 条按 schema 补登记（预算 = **ctest 的既有 TIMEOUT** · **值一字未改**）
+  + 接进 `examples/riscv-mini/CMakeLists.txt` 的 `ch_apply_test_budget()` foreach（零行为变化）。
+- ⚠️ **上一轮「ci.yml 第 813 行之后 57 个 step 本地全绿 ⇒ ④ 是最后一个红」的结论已被证伪**：本地跑的是
+  `BUILD_VERILATOR=ON` 构建 ⇒ **环境依赖型红在本地结构性不可见** ⇒ ⇒ 下轮 MUST 记得
+  **本地全绿 ≠ CI 全绿**（OFF / ON 两种构建配置都要看）。
+
+**下一步（照做）**
+
+1. 真实仓验证（**两条后台任务 · 串行**）：
+   - **ON 配置**（`build` · 完整构建）⇒ 第一次跑 ⇒ **1 处违规**（`test_rv32i_soc_dual_parity`
+     超时 >300s）⇒ ⇒ 由此发现**第七个红**（C3 预算上限比 ctest 更严）⇒ 已补登记 3 条 + 接进 foreach
+     ⇒ ⇒ **重跑中**（期望 PASS + **零例外** + 「已注入 PATH」提示）。
+   - **OFF 配置**（`build-debug` · **部分构建**）⇒ **只取 `NOT-JUDGED` 证据**（其余违规 = 未构建条目的
+     噪声）⇒ ⚠️ **不能**当忠实复现（未全量构建）⇒ OFF 的**权威**验证 = 推送后的 CI OFF job。
+   - ⚠️ 两条教训：① **后台跑护栏期间 MUST NOT 编辑该脚本**（bash 惰性读 ⇒ 结果作废）；
+     ② `kill` 的 SIGTERM **杀不掉**它（`trap` 只清临时目录**不退出** ⇒ §5 ⑥ 记录的既有缺陷）⇒ 必须 `kill -9`；
+     ③ 别用 `pkill -f <脚本名>`（会匹配到自己的命令行 ⇒ 把自己的 shell 一起杀）⇒ 用显式 PID。
+2. `git add` **逐路径** → `git commit -F <msgfile>`（**单独成段 · `shell` 不传 `workdir`**）→
+   **`git push`（等用户确认）**。
+3. CI 全绿后：切 **verifier** 补 `.rddf/reviews/guard-ci-red-debt-2026-12-verify.md` 的 AC5 小节
+   （「部分通过」→ PASS）并提交。
+4. 切回 **builder** 归档：`verify_openspec_delta.sh` 绿 → `openspec archive -y guard-ci-red-debt-2026-12`
+   （**不**用 `--skip-specs`；capability 已存在 ⇒ 无 Purpose 手工补写）→ `rddf archive-sync` →
+   勾 T5.5 / T5.6 + 回填母 improvement `.rddf/improvements/guard-ci-red-debt-2026-12.md`
+   （`状态: implemented` + `进度:`）+ roadmap C-D2 行 → 提交。
