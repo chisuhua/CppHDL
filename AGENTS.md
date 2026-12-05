@@ -471,8 +471,11 @@ bash scripts/rv32i_rtl_sim_env.sh
 <!-- CI anchor: the next line is the single-source-of-truth CTest total.
      scripts/verify_test_counts.sh and the CI step in .github/workflows/ci.yml
      parse this line. Update this number (and the matching ctest -N output)
-     together when adding/removing tests. Do not reformat. -->
-- CTEST_TOTAL: lib=289, riscv-mini=2, riscv-full=6
+     together when adding/removing tests. Do not reformat.
+     ⚠️ 2026-12-05（change `rv32i-full-interconnect-parity-2026-12` p2 批）
+     riscv-full 6 → **7**：新增 ctest target `test_full_soc_dual_parity`
+     （full SoC 根端口面的 hand-crafted 双后端判据）。 -->
+- CTEST_TOTAL: lib=289, riscv-mini=2, riscv-full=7
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -480,8 +483,11 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⇒ 需要**独立**锚点。
      Update this number (and the matching `ctest -N -L verilator_e2e | tail -1`
      output) together when adding/removing a `verilator_e2e` label.
-     Do not reformat. -->
-- VERILATOR_E2E_TOTAL: lib=86, riscv-mini=1, riscv-full=0
+     Do not reformat.
+     ⚠️ 2026-12-05（change `rv32i-full-interconnect-parity-2026-12` p2 批）
+     riscv-full 0 → **1**：`test_full_soc_dual_parity` 首次给 full 线带上
+     `verilator_e2e` 标签（此前 full 线零 verilator 覆盖）。 -->
+- VERILATOR_E2E_TOTAL: lib=86, riscv-mini=1, riscv-full=1
 <!-- CI anchor: 「**双后端 parity 源文件数**」。
      scripts/verify_dual_backend_parity.sh 的第 2 条检查与之比对；
      口径定义见 .rddf/roadmap/objectives/objective-test-coverage-100pct.md §2。
@@ -489,10 +495,16 @@ bash scripts/rv32i_rtl_sim_env.sh
      「**标签** 静默缩面」，而 9 个契约锁定的**单后端** verilator 参考实现
      **也**带 verilator_e2e 标签 ⇒ ⇒ 标签数**看不见** parity 缩面。
      计数口径 = 「剥注释与字符串后含 `DUAL_BACKEND_TEST_PAIR(` **调用**的
-     测试源文件」+ 「hand-crafted 真 dual 白名单（1 个）」。
+     测试源文件」+ 「hand-crafted 真 dual 白名单（**2** 个）」。
      任何增减 MUST 显式更新本行。Do not reformat.
+     ⚠️ 2026-12-05（change `rv32i-full-interconnect-parity-2026-12` p2 批）
+     73 → **74**（riscv-full 0 → **1**）：新增 hand-crafted 真 dual
+     `examples/riscv-full-soc/tests/test_full_soc_dual_parity.cpp`
+     （同一 `TEST_CASE` 内 2×`Simulator` + `InterpreterBackend` +
+     `VerilatorBackend` ⇒ 逐拍比对根端口可变量）⇒ ⇒ `PAIRS` **不变**
+     （它不含 `DUAL_BACKEND_TEST_PAIR(` 调用）。
 -->
-- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=73, riscv-full=0
+- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=73, riscv-full=1
 <!-- CI anchor: 「**双后端 parity macro 调用数**」= 上一个锚点的**深度**维度。
      ⚠️ 为什么两个锚点都要：只钉「文件数」的话，**从有多个 dual pair 的文件里
      删掉 1 个 pair** ⇒ 该文件仍被计数 ⇒ 护栏**看不见**（实测：变异 M1 恒绿）
@@ -531,7 +543,10 @@ bash scripts/rv32i_rtl_sim_env.sh
      TEMPLATE_TEST_CASE / TEMPLATE_PRODUCT_TEST_CASE / SCENARIO）的
      .cpp/.cc/.cxx/.C ∪ (b) 含 `CATCH_` 的同类文件 ∪ (c) `examples/**/tests/`
      下的任意 .cpp/.cc/.cxx/.C，去重。Do not reformat. -->
-- EXAMPLES_TEST_SOURCES: riscv-mini=26, riscv-full=6
+- EXAMPLES_TEST_SOURCES: riscv-mini=26, riscv-full=7
+     ⚠️ 2026-12-05（change `rv32i-full-interconnect-parity-2026-12` p2 批）：
+     riscv-full 6 → **7**：新增 `examples/riscv-full-soc/tests/test_full_soc_dual_parity.cpp`
+     （hand-crafted 双后端 · 根端口面路由判据）。
      ⚠️ **`CPPHDL_BUILD_EXAMPLES=OFF` 下的显式接受项**（`example-file-boundary-2026-11` **C5** · AC20）：
      上述 examples 相关锚点（`EXAMPLES_TEST_SOURCES` · 「examples 的 main() 程序」计数 ·
      `CTEST_TOTAL` 里的 `spinalhdl_*` 条目）**只在默认配置（`BUILD_EXAMPLES=ON`）成立** ⇒ ⇒

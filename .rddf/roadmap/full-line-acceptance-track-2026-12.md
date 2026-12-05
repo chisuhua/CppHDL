@@ -92,7 +92,7 @@
 |---|---|---|---|
 | G0 | done | 三 change 修订 commit `39c1ba4e`；`verify_openspec_delta` 4 条绿；预存红已复测（C-B8 tasks §3.1）| 2026-12-05 |
 | G1 | done | 重建 0 error；`ctest -LE perf` **286/286**（2474 s）；`verify_examples_rtl_sim` PASS（20 项）；`run_all_ported_tests` 30/0；11 条护栏全绿（含 `port_naming` 1432 · `wiring` PASS@3600 s）· verifier **PASS（1/3）** · 归档 `openspec/changes/archive/2026-12-05-rv32i-tcm-slave-cache-port-cleanup-2026-12` | 2026-12-05 |
-| G2 | in-progress | 开始 C-B7 p2（判据载体 = hand-crafted dual；地址约束已入 tasks）| 2026-12-05 |
+| G2 | in-progress（p2/p3 自查 done · **待 verifier**）| C-B7 p2 落地：13 字固件（命中侧哨兵闭环 + 未映射 DECERR 活性）· 新 ctest `test_full_soc_dual_parity`（hand-crafted dual · 310 断言 · 33 s 暖缓存）· 产品 TB（C++/`.sv`）同固件 ⇒ 两形态 `checks=8 fails=0` · 变异 R1/R2 必红 + 还原复绿 · 锚点 riscv-full 7/1/74（PAIRS 339）| 2026-12-05 |
 | G3 | todo | — | — |
 | G4 | todo | — | — |
 | ~~G5~~ | 并入 G4 | — | — |
@@ -126,3 +126,13 @@
   `openspec archive --yes` 归档为 `2026-12-05-rv32i-tcm-slave-cache-port-cleanup-2026-12`（主 spec
   `axi-slave-conformance` +1 · `rv32i-dcache-timing` +1）；`rddf archive-sync` 已更新 iteration。
   ⇒ ⇒ **G1 done**；下一步 **G2 = C-B7 p2**。
+- **2026-12-05 · builder（G2 批 · C-B7 p2）**：判据落地 —— 固件 13 字（`tests/full_soc_program.h`）：
+  哨兵 `0xDEADB5A5` 写入 D-TCM → `lw` 读回 → `bne` 控制流判别（写回 9 / 读回错 8）+ 未映射
+  `0x9000_0000` 的 DECERR 活性（store 2 / 挂死 1）。载体：新 ctest `test_full_soc_dual_parity`
+  （hand-crafted dual · 两后端逐拍全等 · **310 断言** · 33 s 暖缓存）+ 产品 TB（C++ 与 `.sv` 各自手推
+  同一组字面量）⇒ 两形态 `checks=8 fails=0`。变异：R1 窗口表 base 错开（+0x4000）⇒ 写回 8（只 C5 红）·
+  R2 段序错位 ⇒ store/wb 0（C4+C5 红）⇒ 还原 + 重建复绿。锚点：CTEST riscv-full **7** ·
+  VERILATOR_E2E riscv-full **1** · PARITY_TOTAL **74**（PAIRS 339 不变）· EXAMPLES_TEST_SOURCES
+  riscv-full **7**。**全量零回归（T3.3）**：`ctest -LE perf` **287/287**（2556 s · exit 0 ·
+  `verilator_e2e` 88 条）+ `run_all_ported_tests` **30 PASS / 0 FAIL**。
+  **下一步** = T3.4（验收报告 + 归档）⇒ ⇒ **需 verifier 角色**。

@@ -23,6 +23,7 @@ target_link_libraries(tb_riscv_full_soc PRIVATE cpphdl)
 #       ⇒ 同样以**局部** include 注入（顶层头用相对路径，这里给测试/TB 兜底）。
 target_include_directories(tb_riscv_full_soc PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-full/src
     ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-soc/src
     ${PROJECT_SOURCE_DIR}/include
@@ -85,5 +86,38 @@ set_target_properties(test_full_interconnect PROPERTIES CXX_STANDARD 23 CXX_STAN
 add_test(NAME test_full_interconnect COMMAND test_full_interconnect)
 set_tests_properties(test_full_interconnect PROPERTIES LABELS "base" TIMEOUT 300)
 
+# ── Catch2 判据：**根端口面的产物级路由判据**（hand-crafted dual · change
+#    `rv32i-full-interconnect-parity-2026-12` · p2 批）──
+# ⚠️ 与上面同一条纪律：**target 名与测试源同行**（`verify_example_test_wiring.sh`
+#    的 MAP 解析逐行取「`fn(` 的首个实参 = target」+「**最后一个** `.cpp` 实参 = 源」）。
+add_executable(test_full_soc_dual_parity tests/test_full_soc_dual_parity.cpp)
+target_sources(test_full_soc_dual_parity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/catch_amalgamated.cpp)
+target_link_libraries(test_full_soc_dual_parity PRIVATE cpphdl)
+target_include_directories(test_full_soc_dual_parity PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-full/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-soc/src
+    ${PROJECT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../tests
+)
+set_target_properties(test_full_soc_dual_parity PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+add_test(NAME test_full_soc_dual_parity COMMAND test_full_soc_dual_parity)
+# 本测试跑 verilator 后端 ⇒ `verilator_e2e` 标签 + `verilator_backend` 资源锁 +
+# verilator 安装目录的 PATH 注入（与 `examples/riscv-mini` 的 dual parity 同款）。
+if(CPPHDL_VERILATOR_WRAPPER)
+    get_filename_component(_full_soc_vl_bin_dir "${CPPHDL_VERILATOR_WRAPPER}" DIRECTORY)
+    set(_full_soc_vl_path_env "PATH=$ENV{PATH}:${_full_soc_vl_bin_dir}")
+else()
+    set(_full_soc_vl_path_env "")
+endif()
+set_tests_properties(test_full_soc_dual_parity PROPERTIES
+    LABELS "base;verilator_e2e"
+    RESOURCE_LOCK "verilator_backend"
+    ENVIRONMENT "${_full_soc_vl_path_env}"
+    TIMEOUT 900
+)
+
 # ADR-085 D4：预算按构建配置定值（登记表 = .rddf/checks/runtime-budget-registry.tsv）。
 ch_apply_test_budget(test_dma_boot)
+ch_apply_test_budget(test_full_soc_dual_parity)

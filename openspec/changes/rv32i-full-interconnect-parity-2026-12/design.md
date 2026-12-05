@@ -84,10 +84,19 @@
 - **载体**：hand-crafted dual（2×`ch_device` + 2×`Simulator`）；`DUAL_BACKEND_TEST_PAIR` 宏不支持跨后端逐拍 diff。
 - 期望值 MUST 手推 ⇒ ⇒ **双后端一致 ≠ 正确**（同源 ⇒ 同构缺陷一致地错）。
 
+> **p2 落地（2026-12-05 · builder）**：上面四条已实现 —— 载体 =
+> `examples/riscv-full-soc/tests/test_full_soc_dual_parity.cpp`（比对 `store_count` /
+> `writeback_count` / `line_id`，其中 `line_id` 为常量）；手推期望 =
+> `tests/full_soc_program.h` 的 **13 字固件**（命中侧：哨兵 `0xDEADB5A5` 写 → `lw` 读回 →
+> `bne` 判别 ⇒ 写回 **9** / 读回错 **8**；未映射侧：`0x9000_0000` 的 DECERR ⇒ 程序继续 ⇒
+> 第二条 store ⇒ **2** / 挂死 **1**）；变异 = 窗口表 base 错开 / 段序错位（见
+> `.rddf/checks/examples-rtl-expectations.md#riscv-full-rv32i-soc` 的变异表）。
+
+
 ## 5. 批次草案
 
 | 批 | 内容 | 判据 |
 |---|---|---|
 | **p1** | 缺口盘点（§2）+ Q1/Q2/Q3 定案 + 观测方案落地 | 盘点表 + design 留痕 |
-| **p2** | 产物面判据（等价 + 手推期望 + 变异必红）| AC3 / AC4 / AC5 |
+| **p2** | 产物面判据（等价 + 手推期望 + 变异必红）| AC3 / AC4 / AC5 ⇒ ✅ **done**（2026-12-05）|
 | **p3** | 收口（锚点重算 + 期望源 + 验收报告 + 归档）| AC1 / AC6 / AC7 |

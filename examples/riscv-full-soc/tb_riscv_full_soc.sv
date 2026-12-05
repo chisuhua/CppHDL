@@ -40,15 +40,21 @@ module tb_riscv_full_soc;
     integer checks = 0;
     integer fails  = 0;
 
-    // 手推期望值（ISA 语义 · 与 C++ 侧同一组字面量）
+    // 手推期望值（ISA 语义 · 与 C++ 侧同一组字面量 · 两侧各自独立推导）
     // ⚠️ `writeback_count` **只计 rd != x0 的写回** ⇒ ⇒ `jal x0, 0` **不写寄存器**
-    localparam [31:0] EXP_STORE = 32'd1;   // 只有那条 `sw x1, 0(x2)`（x2 = D-TCM 基址）
-    localparam [31:0] EXP_WB    = 32'd2;   // x2（lui）+ x1（addi）· `jal x0` 的 rd = x0 ⇒ 不计
+    // 程序（13 字 · 见下方 `prog_word`）：
+    //   写回 = 字 0/1/2/4/5/7/8/9/10 各 1 次 ⇒ 9（命中 ⇒ `bne` 不跳 ⇒ 字 7 执行）
+    //   store = 字 3 + 字 11 ⇒ 2（字 11 只能由「跨过 DECERR 读后继续」产生 ⇒ 活性）
+    //   失败路径可区分：读回 ≠ 哨兵 ⇒ 写回 8（store 仍 2）；DECERR 挂死/trap ⇒ store 1
+    localparam [31:0] EXP_STORE = 32'd2;   // 字 3 + 字 11
+    localparam [31:0] EXP_WB    = 32'd9;   // rd != x0 的 9 条
     localparam [31:0] EXP_LINE  = 32'd2;   // full 产品线的序号（mini = 1）
 
     // 观测窗口（拍）—— 与 C++ 侧同窗口（两侧窗口一致 ⇒ 终值可直接对照）
-    localparam integer CYCLES    = 200;
-    localparam integer TAIL_IDX  = 160;
+    // 手推下界 ~60 拍（4 个 I-cache 行 + 2 个 D-cache 行 miss + 13 条指令）
+    // ⇒ 实测（C++ 侧逐拍与 verilator 对照）程序在第 **61** 拍达终值 ⇒ 300 拍余量 > 4x
+    localparam integer CYCLES    = 300;
+    localparam integer TAIL_IDX  = 240;
 
     // 程序字（**手推**编码 · 推导见期望源 §「小程序」）
     function automatic logic [31:0] prog_word(input integer idx);
@@ -56,10 +62,19 @@ module tb_riscv_full_soc;
             // ⚠️ **地址 MUST 是 D-TCM 的全局地址**（C-B5a a2 批）：改路径后 D 侧经
             //    SoC 级 full 互连路由 ⇒ ⇒ 相对地址不再命中 D-TCM（见 change 的
             //    tasks.md F-a1-2）⇒ ⇒ 与 C++ 侧**同一条**固件（编码逐字相同）。
-            0:  prog_word = 32'h80010137;  // lui  x2, 0x80010  ⇒ x2 = 0x8001_0000
-            1:  prog_word = 32'h02A00093;  // addi x1, x0, 42
-            2:  prog_word = 32'h00112023;  // sw   x1, 0(x2)
-            3:  prog_word = 32'h0000006F;  // jal  x0, 0（自环）
+            0:  prog_word = 32'h80010137;  // lui  x2, 0x80010   ⇒ x2 = 0x8001_0000
+            1:  prog_word = 32'hDEADB1B7;  // lui  x3, 0xDEADB   ⇒ x3 = 0xDEADB000
+            2:  prog_word = 32'h5A518193;  // addi x3, x3, 0x5A5 ⇒ x3 = 0xDEADB5A5（非零哨兵）
+            3:  prog_word = 32'h00312023;  // sw   x3, 0(x2)     ⇒ D-TCM[0] = 哨兵（store #1）
+            4:  prog_word = 32'h00000493;  // addi x9, x0, 0     ⇒ 间隔拍（写通路落定）
+            5:  prog_word = 32'h00012203;  // lw   x4, 0(x2)     ⇒ x4 = 读回值
+            6:  prog_word = 32'h00321463;  // bne  x4, x3, +8    ⇒ 读回 ≠ 哨兵 ⇒ 跳过字 7
+            7:  prog_word = 32'h00100293;  // addi x5, x0, 1     ⇒ 命中时多 1 次写回
+            8:  prog_word = 32'h90000337;  // lui  x6, 0x90000   ⇒ x6 = 0x9000_0000（未映射）
+            9:  prog_word = 32'h00032383;  // lw   x7, 0(x6)     ⇒ DECERR ⇒ 读回 0 · 继续
+            10: prog_word = 32'h00700413;  // addi x8, x0, 7     ⇒ 活性证明
+            11: prog_word = 32'h00812023;  // sw   x8, 0(x2)     ⇒ store #2（活性的根端口证据）
+            12: prog_word = 32'h0000006F;  // jal  x0, 0（自环）
             default: prog_word = 32'h00000013;  // nop（尾部填充 · G1 纪律）
         endcase
     endfunction
@@ -145,13 +160,9 @@ module tb_riscv_full_soc;
         expect_eq32(wb_count_w,    32'd0, "C2 reset writeback_count==0");
 
         // ── 装载：`ext_rst` 保持 1（核被复位 ⇒ 装载动作不产生写回/store）──
+        //    0..12 = 固件 · 13..63 = NOP（`ch_mem` 初值 0 = 未知 opcode ⇒ 流水线会冻结）
         load_clean = 1'b1;
-        for (i = 0; i < 3; i = i + 1) begin
-            load_word(i, prog_word(i), clean);
-            if (!clean) load_clean = 1'b0;
-        end
-        // 尾部填 NOP（`ch_mem` 初值 0 = 未知 opcode ⇒ 流水线会冻结）
-        for (i = 3; i < 64; i = i + 1) begin
+        for (i = 0; i < 64; i = i + 1) begin
             load_word(i, prog_word(i), clean);
             if (!clean) load_clean = 1'b0;
         end
@@ -183,9 +194,9 @@ module tb_riscv_full_soc;
             wb_prev    = wb_now;
         end
 
-        // ══ C4 / C5：手推终值（2 条）══
-        expect_eq32(store_count_w, EXP_STORE, "C4 store_count==1");
-        expect_eq32(wb_count_w,    EXP_WB,    "C5 writeback_count==1");
+        // ══ C4 / C5：手推终值（2 条 · 命中侧闭环 + 未映射活性）══
+        expect_eq32(store_count_w, EXP_STORE, "C4 store_count==2 (liveness past DECERR)");
+        expect_eq32(wb_count_w,    EXP_WB,    "C5 writeback_count==9 (hit loop: bne not taken)");
 
         // ══ C6：两计数单调不减（1 条）══
         expect_bit(monotonic_ok, 1'b1, "C6 counters monotonic");

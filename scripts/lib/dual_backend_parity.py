@@ -16,7 +16,7 @@
    （⚠️ 必须是**调用**，不是**提到** —— 9 个契约锁定的**单后端** verilator
    参考实现只在**注释**里提到该宏 ⇒ 子串匹配会把它们误判成真 dual
    ⇒ ⇒ 它们**永远**不计入本口径）；
-2. ∈ **hand-crafted 真 dual 白名单**（当前 1 个）—— 它在同一 `TEST_CASE` 内
+2. ∈ **hand-crafted 真 dual 白名单**（当前 2 个）—— 每项都在同一 `TEST_CASE` 内
    跑 2×`Simulator` + `InterpreterBackend` + `VerilatorBackend` ⇒ 语义上就是
    双后端 parity，只是没用 macro。
 
@@ -54,8 +54,14 @@ SOURCE_EXT = (".cpp",)
 KNOWN_CXX_EXT = (".cpp", ".cc", ".cxx", ".C")
 
 #: hand-crafted 真 dual 白名单（**显式**、可审计；每项由自检 fixture 钉住）
+#:
+#: ⚠️ 每项 MUST 在**同一个 `TEST_CASE`** 内跑 2×`Simulator` + `InterpreterBackend`
+#:   + `VerilatorBackend`（`HANDCRAFTED_REQUIRED_TOKENS` 校验）⇒ ⇒ 语义上就是
+#:   双后端 parity，只是没用 `DUAL_BACKEND_TEST_PAIR` 宏。
 HANDCRAFTED_DUAL = (
     "examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp",
+    # full SoC 根端口面的产物级路由判据（change `rv32i-full-interconnect-parity-2026-12` · p2 批）
+    "examples/riscv-full-soc/tests/test_full_soc_dual_parity.cpp",
 )
 
 #: `DUAL_BACKEND_TEST_PAIR(` 的**调用**（不是「提到」）
@@ -392,11 +398,14 @@ def _fixture_tree(tmp):
     _write(os.path.join(tmp, "tests/test_c.cpp"),
            'const char *s = "DUAL_BACKEND_TEST_PAIR(";\n')
     # ④ hand-crafted 白名单条目（真实路径）⇒ 计数
-    _write(os.path.join(tmp, HANDCRAFTED_DUAL[0]),
-           '#include "dual.h"\n'
-           'TEST_CASE("handcrafted") {\n'
-           '  InterpreterBackend ib; VerilatorBackend vb;\n'
-           '  (void)ib; (void)vb;\n}\n')
+    #    ⚠️ **每个**白名单条目都要在 fixture 树里存在 ⇒ ⇒ 否则 F6（证据齐全）
+    #    会因「条目不存在」而红 ⇒ ⇒ 逐项写。
+    for _rel in HANDCRAFTED_DUAL:
+        _write(os.path.join(tmp, _rel),
+               '#include "dual.h"\n'
+               'TEST_CASE("handcrafted") {\n'
+               '  InterpreterBackend ib; VerilatorBackend vb;\n'
+               '  (void)ib; (void)vb;\n}\n')
     # ⑤ 扫描面外的扩展名 ⇒ fail-closed 违规
     _write(os.path.join(tmp, "tests/test_d.cc"), "int d() { return 0; }\n")
     # ⑥ 一份**合成**的 capability spec（契约锁定清单的可解析来源）
