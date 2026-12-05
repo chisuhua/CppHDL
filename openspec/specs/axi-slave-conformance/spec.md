@@ -23,7 +23,9 @@ Requirement 为准**（该 Requirement 的适用范围已包含 `AxiLiteSlave`�
 `select(!io().rst_n, <init_val>, ...)` 落在 `ch_reg` 的 `next` 表达式上，由时钟沿采样
 （`include/core/node_builder.h:180-182` 的 `ch_reg` 原生复位接的是 context 的
 `default_reset`，组件级 `rst_n` 只能走 `next` 表达式），实为**沿上生效**。
+
 ## Requirements
+
 ### Requirement: 通用 AXI4-Lite slave MUST 提供低有效复位
 
 `AxiLiteSlave` MUST 暴露 `ch_in<ch_bool> rst_n` 端口（低有效，**在时钟沿生效**），
@@ -314,3 +316,25 @@ MUST 用 `static_assert` 在编译期报错，MUST NOT 静默接受。
 - **THEN** MUST 命中至少 1 行
 - **AND** 该断言 MUST 约束 `NUM_REGS`
 
+### Requirement: 从设备 MUST NOT 在**写数据在途**时接受读地址
+
+从设备 MUST NOT 接受一笔读地址（AR）当它**已接受写地址但尚未收到写数据** ⇒ ⇒ 否则读事务会
+占住内部存储端口 ⇒ ⇒ 后续写数据 MUST 被丢弃 ⇒ ⇒ 该笔写入**静默丢失**（且 B 仍回 OKAY ⇒ 比「卡死」更隐蔽；
+实测 `w_active` 照常清零 ⇒ ⇒ **不死锁**）。
+
+> ⚠️ **后果描述的事实订正（2026-12-05 · builder）**：立项文本曾写「从设备永久卡死」，c1 批实测**证伪**
+> （`w_fire` 照常完成 ⇒ `w_active` 照常清 ⇒ 后续事务可继续）⇒ ⇒ **真实后果 = 写入静默丢失、响应仍 OKAY**。
+> **主句不变**（「MUST NOT 在写数据在途时接受读地址」）。
+
+#### Scenario: 写数据在途时来的读地址 MUST 被挡住
+
+- **WHEN** 从设备已握手写地址、但**尚未**收到写数据
+- **THEN** 从设备 MUST **不接受**新的读地址
+- **AND** 随后到达的写数据 MUST **被写入**（MUST NOT 被丢弃）
+- **AND** 从设备 MUST NOT 因此**永久卡死**（后续事务 MUST 能继续）
+
+#### Scenario: 端口面 MUST NOT 存在**无效果**的输入
+
+- **WHEN** 一个从设备组件声明了输入端口
+- **THEN** 该端口 MUST **有真实语义**（被读取并影响行为）
+- **AND** 若它 MUST 被移除 ⇒ ⇒ MUST 走「移除 / 改名登记」（公开面登记 + CHANGELOG + 机械探针）

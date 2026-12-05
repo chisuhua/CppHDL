@@ -46,7 +46,7 @@
 
 | change | 修订点（摘要） | 状态 |
 |---|---|---|
-| `rv32i-tcm-slave-cache-port-cleanup-2026-12` | ① spec delta / design / proposal 的「永久卡死」→「写入静默丢失（B 仍 OKAY）」；② AC5 与 T3.1 的「锚点逐字不变」改为列期望值（297 / 87 / 339 / 73）；③ AC1 注明「不死锁」无判别力；④ tasks §4 预存红表按 C-D2 收口事实重写 | **done**（2026-12-05）|
+| `rv32i-tcm-slave-cache-port-cleanup-2026-12` | ① spec delta / design / proposal 的「永久卡死」→「写入静默丢失（B 仍 OKAY）」；② AC5 与 T3.1 的「锚点逐字不变」改为列期望值（297 / 87 / 339 / 73）；③ AC1 注明「不死锁」无判别力；④ tasks §4 预存红表按 C-D2 收口事实重写 | **archived**（2026-12-05）|
 | `rv32i-full-interconnect-parity-2026-12` | ① AC0/AC2 的「Q1 = architect 裁决项」→「已裁决」；② AC3/AC4 的「DECERR + ID 回显」分层（码值/ID 归互连层；产物面只判**活性**）；③ 「逐拍全等」的观测面 = SoC 根 2 个可变量 + 载体 = **hand-crafted dual**（白名单 + 锚点）；④ 命中侧哨兵改成**控制流判别**（`writeback_count` 差值手推）；⑤ 补地址选择约束与白名单任务 | **done**（2026-12-05）|
 | `rv32i-full-l2-dram-2026-12` | ① AC0 →「已裁决（①′ · 不触 ADR）」、T0.1 勾选；② 拓扑按 ADR-086 改写（AC2/AC3/AC5/design §2/spec delta）；③ AC6 改为「断言不变 + 装载序列改写属 Q1 授权」；④ 补 Q1 落地路径任务（capability scope 句 / 公开面两处 / CHANGELOG / **5 处消费方**）；⑤ Q2/Q3（含容量、窗大小、替换）前移到 b1 前；⑥ AC4 的「确定值」写明 = 0；⑦ **b2/b3 合并**（DRAM 私有于 L2 ⇒ 同批）| **done**（2026-12-05）|
 
@@ -91,8 +91,8 @@
 | 门 | 状态 | 证据（commit / 报告 / 命令）| 日期 |
 |---|---|---|---|
 | G0 | done | 三 change 修订 commit `39c1ba4e`；`verify_openspec_delta` 4 条绿；预存红已复测（C-B8 tasks §3.1）| 2026-12-05 |
-| G1 | in-progress（builder 自查 done · **待 verifier**）| 重建 0 error；`ctest -LE perf` **286/286**（2474 s）；`verify_examples_rtl_sim` PASS（20 项）；`run_all_ported_tests` 30/0；11 条护栏全绿（含 `port_naming` 1432 · `wiring` PASS@3600 s）| 2026-12-05 |
-| G2 | todo | — | — |
+| G1 | done | 重建 0 error；`ctest -LE perf` **286/286**（2474 s）；`verify_examples_rtl_sim` PASS（20 项）；`run_all_ported_tests` 30/0；11 条护栏全绿（含 `port_naming` 1432 · `wiring` PASS@3600 s）· verifier **PASS（1/3）** · 归档 `openspec/changes/archive/2026-12-05-rv32i-tcm-slave-cache-port-cleanup-2026-12` | 2026-12-05 |
+| G2 | in-progress | 开始 C-B7 p2（判据载体 = hand-crafted dual；地址约束已入 tasks）| 2026-12-05 |
 | G3 | todo | — | — |
 | G4 | todo | — | — |
 | ~~G5~~ | 并入 G4 | — | — |
@@ -122,3 +122,7 @@
   `verify_examples_rtl_sim` PASS（20 项 · hier 17 module）· `run_all_ported_tests` 30 PASS/0 FAIL ·
   `port_naming` PASS(1432) · `example_test_wiring` PASS（本机需 ≥3600 s 预算）· 其余护栏全绿。
   ⇒ ⇒ **C-B8 已可交 verifier**（T3.1/T3.2 已勾；T3.3/T3.4 待验收/归档）。
+- **2026-12-05 · verifier → builder（G1 收口）**：verifier **PASS（轮次 1/3）**（AC1–AC6 + 遗留清扫闭，无失败项）；
+  `openspec archive --yes` 归档为 `2026-12-05-rv32i-tcm-slave-cache-port-cleanup-2026-12`（主 spec
+  `axi-slave-conformance` +1 · `rv32i-dcache-timing` +1）；`rddf archive-sync` 已更新 iteration。
+  ⇒ ⇒ **G1 done**；下一步 **G2 = C-B7 p2**。
