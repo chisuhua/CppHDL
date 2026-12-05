@@ -114,7 +114,9 @@
 - [x] T3.3 mini 零回归 + 既有 full 判据逐字仍绿 ⇒ ⇒ **全量 `ctest -LE perf` 287/287 通过**（2556 s ·
       exit 0 · `verilator_e2e` 88 条全过 · 含 mini 的 `test_rv32i_soc_dual_parity`）+ `run_all_ported_tests`
       **PASS 30 / FAIL 0 / TIMEOUT 0**（2026-12-05）
-- [ ] T3.4 验收报告 + 归档 + 回填母 improvement + roadmap 行
+- [x] T3.4 验收报告 + 归档 + 回填母 improvement + roadmap 行
+      ⇒ ⇒ **PASS（轮次 2 / 3）** · 报告 = `.rddf/reviews/rv32i-full-interconnect-parity-2026-12-verify.md`
+      （轮次 1 = FAIL · 唯一未闭项 F1 = 缺 CHANGELOG 条目 ⇒ builder 补 ⇒ 轮次 2 PASS）
 
 ## 4. 预存红
 

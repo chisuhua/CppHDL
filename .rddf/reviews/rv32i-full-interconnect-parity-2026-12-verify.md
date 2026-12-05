@@ -1,19 +1,23 @@
 # 验收报告 —— `rv32i-full-interconnect-parity-2026-12`（C-B7）
 
-- **日期**：2026-12-06 · **角色**：verifier（build agent）· **轮次**：**1 / 3**
+- **日期**：2026-12-06 · **角色**：verifier（build agent）· **轮次**：**2 / 3**
+  （轮次 1 = **FAIL** · 唯一未闭项 F1 = 缺 `docs/CHANGELOG.md` 条目 ⇒ 已由 builder 在
+  commit `e348a8bd` 修复 ⇒ 本轮为**复验**）
 - **判据来源**（按优先级）：
   1. 用户 2026-12-05/06 指令：C-B7 收口后交验收，通过即归档；
   2. `proposal.md` 的 **AC0–AC7**（本 change 自己声明的验收标准）；
   3. **本 change 自己声明的行为**（`proposal.md` §「用户可见变更」= 变更级信息 MUST 落
-     `docs/CHANGELOG.md`）—— 属判据来源第 3 项 ⇒ ⇒ **不是** AC，而是**声明过的交付物**；
+     `docs/CHANGELOG.md`）—— 属判据来源第 3 项 ⇒ ⇒ **不是** AC，而是**声明过的交付物**
+     （轮次 1 的唯一失败项）；
   4. ADR 无直接 AC 映射（本 change 不改决策面；拓扑归 ADR-086）。
 - **分流记录**：`rddf rdd-verify --dry-run` ⇒ **`No eligible changes to verify`**（本 change 的
   T3.4「验收报告 + 归档」未勾 ⇒ 而它**本身就是**验收与归档这一步）⇒ ⇒ 走**本地验收**（1–5 步）
   ⇒ ⇒ 判定未使用 skill 的 verdict cache（`.rddf/state/verifier/` 本轮无 verdict 文件）。
-- **证据说明**：本轮的判据证据由 verifier **亲自运行**（定向 ctest 5/5 · 四条锚点护栏 ·
-  产物面护栏 · 编码器 × `.sv` 字面量交叉核对）；**变异自证（AC5）依赖改实现** ⇒ ⇒ verifier
-  不改实现 ⇒ ⇒ 证据 = ① builder 在 `tasks.md §2.1` 与期望源变异表记录的实测 ② verifier 对
-  「变异形态 ⇒ 失败值」的**结构复核**（见 AC5 行）—— **未**独立重跑变异（角色边界）。
+- **证据说明**：轮次 1 的判据证据由 verifier **亲自运行**；轮次 2 为**复验** ⇒ ⇒ 只验
+  「F1 是否闭合」+「CHANGELOG 改动是否引入新红」⇒ ⇒ AC0–AC7 的判定**继承轮次 1**（不重跑，
+  证据见 §1）。**变异自证（AC5）依赖改实现** ⇒ ⇒ verifier 不改实现 ⇒ ⇒ 证据 = ① builder 在
+  `tasks.md §2.1` 与期望源变异表记录的实测 ② verifier 对「变异形态 ⇒ 失败值」的**结构复核**
+  （见 AC5 行）—— **未**独立重跑变异（角色边界）。
 
 ## 1. 逐条判定
 
@@ -51,6 +55,14 @@
 ⇒ ⇒ **其余 AC0–AC7 全部 PASS** ⇒ ⇒ 本 change 的**判据面**已达标；**仅** F1 未闭 ⇒ ⇒
 按「失败分类」规则路由回 **builder**（补 CHANGELOG），**不需**回 planner。
 
+### 轮次 2（复验）：F1 闭合证据
+
+| 项 | 闭合证据（verifier 自跑） | 判定 |
+|---|---|---|
+| **F1** | ① `grep -n "rv32i-full-interconnect-parity" docs/CHANGELOG.md` ⇒ **1 命中**（`docs/CHANGELOG.md:3` · **2026-12-06** 条目）；② 条目内容**逐项覆盖** proposal 声明的两件事 —— 「产品面**零变更**（无新增公开符号 · 无行为变更）⇒ 迁移 = 无」（`:3-4`）与「登记面 / 锚点变化」（`:21-23`：`CTEST_TOTAL` riscv-full 6→7 · `VERILATOR_E2E_TOTAL` 0→1 · `DUAL_BACKEND_PARITY_TOTAL` 73→74 · `..._PAIRS` 339 不变 · `EXAMPLES_TEST_SOURCES` 6→7），并附判据形状 / 载体 / 变异自证 / 验证命令；③ CHANGELOG 改动**未引入新红**：`verify_public_api_visibility`（含 **R4 CHANGELOG 载体**）**PASS** · `verify_docs_links` **PASS** | **已闭合** |
+
+⇒ ⇒ **轮次 2 无失败项**（AC0–AC7 继承轮次 1 的 PASS；F1 已闭）。
+
 ## 4. 备注（不影响判定）
 
 - ⚠️ **本批改动了产品 TB 的固件与期望值**（`tb_riscv_full_soc.cpp` / `.sv`：4 字 → 13 字；
@@ -73,15 +85,15 @@
 
 ## 5. 结论
 
-**FAIL（轮次 1 / 3）** —— AC0–AC7 **全部 PASS**、遗留清扫闭；**唯一未闭项 = F1**
-（缺 `docs/CHANGELOG.md` 条目 · 本 change 自己声明过的交付物）⇒ ⇒ **路由 = builder**。
+**PASS（轮次 2 / 3）** —— AC0–AC7 **全部 PASS**、遗留清扫闭；轮次 1 的唯一未闭项 **F1 已闭合**
+（CHANGELOG 条目到位 + 两条相关护栏仍绿）⇒ ⇒ **本 change 可归档**。
 
-**建议的下一步指令草案（供 builder 直接 resume）**：
-1. 在 `docs/CHANGELOG.md` 顶部加 **2026-12-06** 条目（change `rv32i-full-interconnect-parity-2026-12`）：
-   新增 full SoC 根端口面的**产物级路由判据**（13 字固件：命中侧哨兵闭环 + 未映射 DECERR 活性）·
-   新增 ctest `test_full_soc_dual_parity`（hand-crafted 双后端）· 锚点变化
-   （`CTEST_TOTAL` riscv-full 7 · `VERILATOR_E2E_TOTAL` riscv-full 1 · `DUAL_BACKEND_PARITY_TOTAL` 74）·
-   **产品面零变更**（无新增公开符号 / 无行为变更）；
-2. 勾 `tasks.md` 的 **T3.4**；
-3. 回 verifier 复验（**轮次 2 / 3**）⇒ ⇒ PASS 后由 builder 执行 `openspec archive --yes` +
-   `rddf archive-sync` + 回填母 improvement 与 roadmap 行。
+**轮次 1 → 2 的轨迹**：轮次 1 = FAIL（1 项 · `implementation_gap` · 缺 CHANGELOG 条目）⇒ ⇒
+builder 于 commit `e348a8bd` 补条目 ⇒ ⇒ 轮次 2 = PASS（**已用轮次 2 / 3**，仍有余量）。
+
+**后续（由 builder 执行）**：
+1. 勾 `tasks.md` 的 **T3.4**；
+2. `openspec archive --yes` + `rddf archive-sync`（归档 `rv32i-full-interconnect-parity-2026-12`）；
+3. 回填母 improvement（`.rddf/improvements/rv32i-soc-platform-2026-11.md`）与 roadmap 行
+   （`.rddf/roadmap/soc-bus-changes-2026-11.md`）+ 执行跟踪文档
+   （`.rddf/roadmap/full-line-acceptance-track-2026-12.md` 的 G2 → done）。
