@@ -159,3 +159,18 @@
 - **55 条断言里从未执行的 50 条**（12 条无仓内调用点）⇒ 独立 change（Zero-Debt 清算）
 - **C3（`Verify example test wiring`）并行化**：Release 侧 ~15 min，另一项
 - 任何产品代码 / 测试源改动
+
+## 用户可见变更
+
+> 全部为 **CI / 构建配置面**：**零**产品代码、**零**测试源、**零**判据（断言 / SKIP / 期望值）改动。
+
+| 面 | 变更 | 影响 |
+|---|---|---|
+| CI 平台 | `ubuntu-22.04` → **`ubuntu-24.04`**（matrix + `runs-on` 共 8 处；LLVM 源 jammy→noble 6 处）| 与开发机同 OS；24.04 自带 ccache 4.9.1 ⇒ 「4.5.1 把 `-MT` 算进哈希」的根因消失 |
+| CI 编译器 | 统一 **`g++-14` / `gcc-14`**（删 `ppa:ubuntu-toolchain-r/test` 那套；符号链接 `gcc`/`g++`/**`cc`**）| CI 与开发机同编译器；顺带修好 22.04 时代 **C=gcc-11 / C++=g++-13** 的混编（现两者均 14.2.0）|
+| Debug leg 跑什么 | `ctest -E` 按 matrix 分支：**仅 Debug** 追加 `test_rv32i_official_suite_` | Debug `Run tests` **32.5 → 13.8 min**（同速机）；Release 仍全量跑 4 组（`-O2`）|
+| 运行时预算 | `test_rv32i_stall_integrity` / `test_full_mmio` Debug **300 → 600 s**（`raise-with-registration` · `review_by=2026-12-24`）；`test_rv32i_mem_backpressure` **新增 600 s 上限**（原无 TIMEOUT · `baseline`）| 慢机不再把「机器慢」伪装成失败（实测 312.5 / 287.0 s 在旧 300 s 下会 Timeout）；**判定未放松** |
+| 守卫可运行性（既有缺陷）| ① `ci.yml` 顶层 `TMPDIR: /tmp`（守卫脚本的 `${TMPDIR:-/tmp/opencode}` 在 runner 上会 `mktemp` 失败）② `CPPHDL_VERILATOR_*` 赋值前移（example 侧测试的 ctest PATH 注入此前恒为空）| `nightly-verilator` **首次跑通**（`Build verilator` + 297/297 测试 + official RTL full）；`pr-verilator-fast` 不再被 `test_rv32i_hier_rtl` 卡住 |
+
+**对下游/用户没有可见影响的**：任何库头、API、序列化格式、产物格式 —— 本次一字未改。
+
