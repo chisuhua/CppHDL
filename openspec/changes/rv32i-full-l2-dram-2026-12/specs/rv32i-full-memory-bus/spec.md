@@ -31,3 +31,28 @@ DRAM 段与预留段 MUST 由**库层地址表**给出 ⇒ ⇒ 窗口表 MUST **
 - **WHEN** 地址表新增 DRAM 段与预留段
 - **THEN** 既有段的基址与大小 MUST **逐字不变**
 - **AND** 由它派生的窗口表 MUST 仍然**两两不重叠**
+
+### Requirement: full 线 SoC 根的**运行期装载口** MUST 用**绝对字节地址**译码装载目标
+
+full 线 SoC 根的 `prog_addr` MUST 是**绝对字节地址**（**不是**区域内字索引）
+⇒ ⇒ 装载目标 MUST 由**同一张地址表**（`include/cpu/riscv/rv32i_mem_map.h`）译码
+（I-TCM 段 ⇒ I-TCM · 主存段 ⇒ **DRAM**）⇒ ⇒ 顶层端口面 MUST **不变**（仍是 9 根
+⇒ ⇒ **MUST NOT** 新增装载端口）⇒ ⇒ 装载值 MUST 能经**真实读通路**读回**同值**。
+
+⚠️ **与发射期装载并存**：capability `rv32i-firmware-loading` 规定的是**发射期**装载
+（`ch_mem::init_data`）⇒ ⇒ 本条**不弱化**其任何一句 ⇒ ⇒ 两者是**两条不同的链路**。
+
+#### Scenario: 装载目标由同一张表译码
+
+- **WHEN** 装载期 `prog_addr` 落在 I-TCM 段
+- **THEN** 该字 MUST 写进 I-TCM 的**对应字**（段内字节偏移 ⇒ 字索引）
+- **AND** 装载期 `prog_addr` 落在主存段
+- **THEN** 该字 MUST 写进 **DRAM**（**私有于 L2** · 装载期 L2 处于复位 ⇒ ⇒ **直写** DRAM 记忆体
+  ⇒ ⇒ 装载后 MUST NOT 存在**陈旧行**）
+- **AND** 装载值 MUST 能经**真实读通路**读回**同值**；未装载处 MUST 读回 **0**
+
+#### Scenario: 装载 MUST NOT 新增端口
+
+- **WHEN** 装载语义由「区域内字索引」改为「绝对字节地址」
+- **THEN** 顶层端口表 MUST **逐字不变**（9 根）
+- **AND** MUST NOT 出现任何装载专用端口

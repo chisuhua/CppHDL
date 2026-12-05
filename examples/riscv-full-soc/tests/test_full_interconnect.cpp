@@ -17,12 +17,14 @@
 // | **U5** | **MMIO 段**的写 ⇒ **四路都不被选中** + 主口收到 **DECERR**（`bresp = 2'b11`）+ **ID 回显** | 同上（写面） |
 // | **U6** | **b 批预留窗口**（`0xF000_0000`）⇒ **s2** 被选中且**无任何响应**（**不是** DECERR） | 预留窗口**在表里** ⇒ ⇒ 后果是「挂死」而非 DECERR ⇒ ⇒ MUST 钉死，免得后人误以为它会 DECERR |
 // | **U7** | D 侧「**store → load 同一地址**」⇒ 读到的值 == 刚写的值 | 探测 `design.md §9.1` 的 **R1**（TCM 从口的 AR/W 并发窗口）**可达性** |
+// | **U8** | **主存段**（`0xF001_0000` · `riscv::kDram`）⇒ **s3** 被选中且**无任何响应**（**不是** DECERR） | change `rv32i-full-l2-dram-2026-12` **b1 批的中间态**（w3 已在表里 · L2 在 b2/b3 批才接上 ⇒ s3 仍 tie 0）⇒ ⇒ 后果是「挂死」而非 DECERR ⇒ ⇒ MUST 钉死 |
 //
 // ## 期望值手推（**禁**从仿真输出转录）
 //
-// · **U1 / U2 / U6**：「哪一路被选中」= 窗口表的**下标**（`AxiAddrWindow` **没有
+// · **U1 / U2 / U6 / U8**：「哪一路被选中」= 窗口表的**下标**（`AxiAddrWindow` **没有
 //   `target` 字段** ⇒ ⇒ **窗口下标 == 从口下标**）⇒ ⇒ 手推 = 库层地址表
-//   `kItcm` / `kDtcm` / `0xF000_0000` 的**下标**（0 / 1 / 2）。
+//   `kItcm` / `kDtcm` / `kReserved`（`0xF000_0000`）/ `kDram`（`0xF001_0000`）的**下标**
+//   （0 / 1 / 2 / 3）。
 // · **U4 / U5**：未映射 ⇒ ⇒ 互连**自带 error responder** ⇒ ⇒ AXI 响应码
 //   **DECERR = `2'b11`**（`include/axi4/axi_resp.h` 是唯一权威）⇒ ⇒ 期望 `rresp` /
 //   `bresp` == `2'b11`；**ID 回显** = 请求里带的 `arid` / `awid`（本用例固定用
@@ -32,7 +34,7 @@
 //
 // ## 判据的层次（**诚实声明**）
 //
-// · U1–U6 落在**互连层**（test-only 探针 `full_interconnect_probe.h`）⇒ ⇒ 因为
+// · U1–U6 / U8 落在**互连层**（test-only 探针 `full_interconnect_probe.h`）⇒ ⇒ 因为
 //   SoC 的**根端口面只有 9**（ADR-072 D1 ⇒ 后代信号不得成为顶层端口）⇒ ⇒ SoC 级
 //   **看不到**互连内部 ⇒ ⇒ 判据 MUST 落在互连层（**窗口表与产品同源** ⇒ ⇒ 改表即改判据）。
 // · U7 落在**核级装配**（`examples/riscv-full/tests/full_core_harness.h`）⇒ ⇒ 因为
@@ -287,6 +289,36 @@ TEST_CASE("full-soc: b 批预留窗口（0xF000_0000）⇒ 路由到 s2 且无�
 }
 
 // ----------------------------------------------------------------------------
+// U8：**主存段（w3）⇒ 路由到 s3 且无响应**（**不是** DECERR）—— b1 批的**中间态**
+// ----------------------------------------------------------------------------
+// ⚠️ **中间态登记**（change `rv32i-full-l2-dram-2026-12` · T1.4）：
+//   **b1 批**把 w3 从「预留窗（4 KiB）」改成**主存段（16 KiB · Q3）**并**派生自库层表**
+//   `riscv::kDram` ⇒ ⇒ 但 **L2 在 b2/b3 批才接上** ⇒ ⇒ 本批 s3 **仍 tie 0**
+//   ⇒ ⇒ 访问主存段 = 「**路由到 s3 但无任何响应**」（**不是** DECERR）。
+//   ⇒ ⇒ 后果 = 「挂死」⇒ ⇒ MUST 钉死（承 U6 先例）⇒ ⇒ 免得后人误以为它会 DECERR，
+//   或误以为「主存段已在表里 ⇒ 已可用」。
+TEST_CASE("full-soc: 主存段（0xF001_0000）⇒ 路由到 s3 且无响应（不是 DECERR · b1 中间态）",
+          "[riscv-full-soc][interconnect][dram-segment]") {
+    auto dev = std::make_unique<ch::ch_device<InterconnectProbe>>();
+    Simulator sim(dev->context());
+    auto &p = dev->instance();
+    init_probe(p, sim);
+
+    // ⚠️ 地址 MUST 取**段基址**（派生自库层表 ⇒ ⇒ 与产品窗口表同源）
+    const ReadProbe r = probe_read(p, sim, riscv::kDram.base);
+    INFO("s0=" << r.saw_slave_valid[0] << " s1=" << r.saw_slave_valid[1]
+               << " s2=" << r.saw_slave_valid[2] << " s3=" << r.saw_slave_valid[3]
+               << " rvalid=" << r.saw_rvalid);
+    // ⚠️ **主存段在表里** ⇒ ⇒ 被路由到 s3（tie 0 ⇒ 无应答）
+    REQUIRE(r.saw_slave_valid[3]);
+    REQUIRE_FALSE(r.saw_slave_valid[0]);
+    REQUIRE_FALSE(r.saw_slave_valid[1]);
+    REQUIRE_FALSE(r.saw_slave_valid[2]);
+    // ⇒ ⇒ **不是** DECERR（那会掩盖「b2/b3 批还没把 L2 接上 s3」这个事实）
+    REQUIRE_FALSE(r.saw_rvalid);
+}
+
+// ----------------------------------------------------------------------------
 // U7：D 侧「store → load 同一地址」⇒ 读回刚写的值（探测 R1 的可达性）
 // ----------------------------------------------------------------------------
 TEST_CASE("full-soc: D 侧读后写序（store → load 同一地址 ⇒ 读到刚写的值）",
@@ -331,6 +363,10 @@ TEST_CASE("full-soc: D 侧读后写序（store → load 同一地址 ⇒ 读到�
     sim.set_input_value(io.ext_rst, 1u);
     sim.set_input_value(io.prog_we, 1u);
     for (std::size_t i = 0; i < kFillWords; ++i) {
+        // ⚠️ **本用例的 `prog_addr` = 核级 harness 的「I-TCM 内字索引」**（**不是** SoC 根的
+        //    绝对字节地址）⇒ ⇒ **不在** `rv32i-full-l2-dram-2026-12` b1 批的语义变更范围
+        //    （change `tasks.md` T1.5 ⑤ 的显式例外：「core 级 harness 的同名 `prog_addr`
+        //    **不在**本语义变更范围（harness 自有字索引）」）⇒ ⇒ 改的是 **SoC 根**的装载口。
         sim.set_input_value(io.prog_addr, static_cast<std::uint64_t>(i));
         sim.set_input_value(io.prog_data, i < fw.size() ? fw[i] : riscv::NOP);
         sim.tick(1);

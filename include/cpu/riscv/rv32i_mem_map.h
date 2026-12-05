@@ -106,6 +106,47 @@ inline constexpr MemRegion kTimer{kMmioBase + 7 * kMmioSegmentBytes, kMmioSegmen
 /// **MMIO 窗口的总字节数**（**派生** ⇒ ⇒ 禁手写 `0x8000`）
 inline constexpr uint64_t kMmioBytes = 8ull * kMmioSegmentBytes;
 
+// ===========================================================================
+// **主存段（DRAM）· 预留段**（2026-12-06 · change `rv32i-full-l2-dram-2026-12`
+// · **b1** 批 · 拓扑 = `docs/adr/ADR-086-full-line-l2-dram-address-semantics.md`）
+// ===========================================================================
+//
+// ⚠️ **这两个段的地址由 ADR-086 D1 钉死**（**禁**在本表里另立一份）：
+//   · **`0xF001_0000` = 主存段（DRAM）** ⇒ ⇒ 路由到 **s3 = L2**（L2 的下游 DRAM **私有**于
+//     L2 · 不经互连 m2/m3 · ADR-086 D2）⇒ ⇒ 段大小由 change 的 **Q3** 定（**16 KiB** · 与两片
+//     TCM 同量级 · 仿真尺度）⇒ ⇒ 段范围 `[0xF001_0000, 0xF001_4000)`；
+//   · **`0xF000_0000` = 预留段**（保留 · **不接任何设备**）⇒ ⇒ 路由到 **s2** 且从口 **tie 0**
+//     ⇒ ⇒ 访问它 = 「**路由但无响应**」（**不是** DECERR）⇒ ⇒ 既有 U6 判据逐字不变。
+//
+// ⚠️ **w3 的基址逐字不变**（`0xF001_0000`）⇒ ⇒ 既有判据（U6 只钉 w2）不受影响；
+//    **大小**由 4 KiB 扩为 **16 KiB**（Q3）⇒ ⇒ 扩段**不插入**（只改 w3 自己的大小）⇒ ⇒
+//    段序 == 从口下标 ⇒ ⇒ 既有段（w0 / w1 / MMIO）**逐字未动**。
+
+/// **主存段（DRAM）的字节容量**（16 KiB · **Q3 定案** · `design.md §3.1`）
+inline constexpr uint64_t kDramBytes = 0x4000ull;
+
+/// **主存段（DRAM）**（base = ADR-086 D1 钉死 · size = Q3）
+inline constexpr MemRegion kDram{0xF001'0000ull, kDramBytes};
+
+/// **预留段**（保留 · 不接设备 · base = ADR-086 D1 钉死 · size 逐字沿用既有预留窗 4 KiB）
+inline constexpr MemRegion kReserved{0xF000'0000ull, 0x1000ull};
+
+/// **主存段 / 预留段的编译期不变量**（**改表即编译失败** ⇒ ⇒ 零漂移 · ADR-081）
+static_assert(kDramBytes != 0 && (kDramBytes & (kDramBytes - 1)) == 0,
+              "主存段容量 MUST 非 0 且为 2 的幂");
+static_assert(kDram.base % kDram.size == 0, "主存段基址 MUST 按段大小对齐");
+static_assert(kReserved.size != 0 && (kReserved.size & (kReserved.size - 1)) == 0,
+              "预留段容量 MUST 非 0 且为 2 的幂");
+static_assert(kReserved.base % kReserved.size == 0, "预留段基址 MUST 按段大小对齐");
+static_assert(kDram.base >= kReserved.base + kReserved.size,
+              "主存段 MUST NOT 与预留段重叠");
+static_assert(kReserved.base >= kMmioBase + kMmioBytes,
+              "预留段 MUST NOT 与 MMIO 窗口重叠");
+static_assert(kDram.base >= kMmioBase + kMmioBytes,
+              "主存段 MUST NOT 与 MMIO 窗口重叠");
+static_assert(kDram.base >= kDtcm.base + kDtcm.size,
+              "主存段 MUST NOT 与 D-TCM 重叠");
+
 /// 字节地址是否落在 **MMIO 窗口**内（**闭区间** `[kMmioBase, kMmioBase+kMmioBytes)`）
 ///
 /// ⚠️ **这是「核内 pre-cache 分流」的**唯一**判据**（G-9.3）⇒ ⇒ 方向 MUST 是
@@ -133,6 +174,12 @@ static_assert(kMmioBytes % kMmioSegmentBytes == 0, "MMIO 总长 MUST 是段大�
 constexpr bool in_region(const MemRegion &r, uint64_t byte_addr) {
     return byte_addr >= r.base && byte_addr < r.base + r.size;
 }
+
+/// 字节地址是否落在 **主存段（DRAM）** 内（`[kDram.base, kDram.base + kDram.size)`）
+///
+/// ⚠️ 定义在 `in_region()` **之后**（本表头里的区域判定**只有** `in_region` 一个实现 ⇒
+///   ⇒ 禁写第二份区间比较）。
+constexpr bool in_dram(uint64_t byte_addr) { return in_region(kDram, byte_addr); }
 
 /// 字节地址能否**无截断**地映射到 `r` 的**字索引**
 ///

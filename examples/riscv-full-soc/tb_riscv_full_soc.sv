@@ -121,12 +121,17 @@ module tb_riscv_full_soc;
 
     // ── 装载一个字到 I-TCM（装载期 MUST 保持 `ext_rst = 1`）──
     //    返回值：该拍两计数是否仍为 0（聚合给 C3 用）
+    //
+    // ⚠️ **装载地址 = 绝对字节地址**（Q1 = ①′ · change `rv32i-full-l2-dram-2026-12`
+    //    · b1 批）⇒ ⇒ 不再是「I-TCM 内的字索引」⇒ ⇒ 目标由同一张地址表译码
+    //    ⇒ ⇒ `prog_addr` = `kItcm.base`（`0x8000_0000`）+ 字节偏移（**手推字面量**·
+    //    与 C++ 侧 `riscv::kItcm.base` 同一取值）
     task automatic load_word(input integer idx, input logic [31:0] w,
                              output logic clean);
         begin
             @(negedge clk);
             prog_we   = 1'b1;
-            prog_addr = idx[31:0];
+            prog_addr = 32'h8000_0000 + idx[31:0] * 4;
             prog_data = w;
             @(posedge clk);
             #1;

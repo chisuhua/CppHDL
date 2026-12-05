@@ -93,7 +93,7 @@
 | G0 | done | 三 change 修订 commit `39c1ba4e`；`verify_openspec_delta` 4 条绿；预存红已复测（C-B8 tasks §3.1）| 2026-12-05 |
 | G1 | done | 重建 0 error；`ctest -LE perf` **286/286**（2474 s）；`verify_examples_rtl_sim` PASS（20 项）；`run_all_ported_tests` 30/0；11 条护栏全绿（含 `port_naming` 1432 · `wiring` PASS@3600 s）· verifier **PASS（1/3）** · 归档 `openspec/changes/archive/2026-12-05-rv32i-tcm-slave-cache-port-cleanup-2026-12` | 2026-12-05 |
 | G2 | done | C-B7 p2 落地：13 字固件（命中侧哨兵闭环 + 未映射 DECERR 活性）· 新 ctest `test_full_soc_dual_parity`（hand-crafted dual · 310 断言 · 33 s 暖缓存）· 产品 TB（C++/`.sv`）同固件 ⇒ 两形态 `checks=8 fails=0` · 变异 R1/R2 必红 + 还原复绿 · 锚点 riscv-full 7/1/74（PAIRS 339）| 2026-12-05 |
-| G3 | in-progress | C-B6 的**开工闸门已闭**：T0.2 **Q2/Q3 定案**（L2 = ② 新写 SoC 级 L2 · 落 `examples/riscv-full-soc/src/full_soc_l2.h`（example-local ⇒ 公开面零增长）· 段 base `0xF001_0000` 不变 · 段/DRAM/L2 均 **16 KiB** · 直接映射 · 行 16 B · 无替换 ⇒ `design.md §3.1`）+ T0.3 窗口/从口口径已确认 | 2026-12-06 |
+| G3 | in-progress（**b1 批自查 done** · 待 b2/b3）| C-B6 **b1 批**落地：地址表扩段（`kDram` 16 KiB / `kReserved` 4 KiB · 7 条编译期断言）· 窗口表 w2/w3 **派生** · 装载口改**绝对字节地址**（Q1 = ①′ · 根端口面 9 不变）· **U8** 中间态判据（主存段 ⇒ s3 无响应）· 治理面（2 个 capability delta + 公开面 3 处 + CHANGELOG + CH4_ANCHOR 38→43）· 全量 `ctest -LE perf` **287/287** + `run_all_ported_tests` 30/0 + 7 条护栏绿 | 2026-12-06 | C-B6 的**开工闸门已闭**：T0.2 **Q2/Q3 定案**（L2 = ② 新写 SoC 级 L2 · 落 `examples/riscv-full-soc/src/full_soc_l2.h`（example-local ⇒ 公开面零增长）· 段 base `0xF001_0000` 不变 · 段/DRAM/L2 均 **16 KiB** · 直接映射 · 行 16 B · 无替换 ⇒ `design.md §3.1`）+ T0.3 窗口/从口口径已确认 | 2026-12-06 |
 | G4 | todo | — | — |
 | ~~G5~~ | 并入 G4 | — | — |
 | G6 | todo | — | — |

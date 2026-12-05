@@ -105,7 +105,10 @@ bool load_firmware(Sim &sim, Io &io) {
     sim.set_input_value(io.ext_rst, 1u);
     sim.set_input_value(io.prog_we, 1u);
     for (std::size_t i = 0; i < riscv_full_soc::e2e::kFillWords; ++i) {
-        sim.set_input_value(io.prog_addr, static_cast<std::uint64_t>(i));
+        // ⚠️ **装载地址 = 绝对字节地址**（Q1 = ①′ · change `rv32i-full-l2-dram-2026-12`
+        //    · b1 批）⇒ ⇒ 不再是「I-TCM 内的字索引」⇒ ⇒ 目标由同一张地址表译码
+        sim.set_input_value(io.prog_addr,
+                           riscv::kItcm.base + static_cast<std::uint64_t>(i) * 4ull);
         sim.set_input_value(io.prog_data, riscv_full_soc::e2e::word(i));
         sim.tick(1);
         if (u64(sim.get_port_value(io.store_count)) != 0u ||

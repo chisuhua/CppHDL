@@ -36,10 +36,10 @@ namespace riscv_full_soc {
 /// **full-soc 的 full 互连窗口表**（4 窗口 · **下标 == 从口下标** · 逐段派生自库层表）
 struct FullSocInterconnectMap {
     static constexpr axi4::AxiAddrWindow windows[4] = {
-        {riscv::kItcm.base, riscv::kItcm.size},   // w0 → s0 = SoC 级 I-TCM
-        {riscv::kDtcm.base, riscv::kDtcm.size},   // w1 → s1 = SoC 级 D-TCM
-        {0xF000'0000ull, 0x1000ull},              // w2 → s2 = 预留（b 批的 L2 · write-through · tie 0）
-        {0xF001'0000ull, 0x1000ull},              // w3 → s3 = 预留（b 批的 DRAM · 可编程数组 · tie 0）
+        {riscv::kItcm.base, riscv::kItcm.size},       // w0 → s0 = SoC 级 I-TCM
+        {riscv::kDtcm.base, riscv::kDtcm.size},       // w1 → s1 = SoC 级 D-TCM
+        {riscv::kReserved.base, riscv::kReserved.size},  // w2 → s2 = **预留**（ADR-086 D1 · 不接设备 ⇒ tie 0）
+        {riscv::kDram.base, riscv::kDram.size},          // w3 → s3 = **主存段**（ADR-086 D1 ⇒ s3 = L2 · b2/b3 批接上）
     };
 };
 
@@ -50,10 +50,16 @@ static_assert(FullSocInterconnectMap::windows[0].base == riscv::kItcm.base &&
 static_assert(FullSocInterconnectMap::windows[1].base == riscv::kDtcm.base &&
                   FullSocInterconnectMap::windows[1].size == riscv::kDtcm.size,
               "窗口 1 MUST 等于库层表 kDtcm（→ s1）");
+static_assert(FullSocInterconnectMap::windows[2].base == riscv::kReserved.base &&
+                  FullSocInterconnectMap::windows[2].size == riscv::kReserved.size,
+              "窗口 2 MUST 等于库层表 kReserved（→ s2 · 预留）");
+static_assert(FullSocInterconnectMap::windows[3].base == riscv::kDram.base &&
+                  FullSocInterconnectMap::windows[3].size == riscv::kDram.size,
+              "窗口 3 MUST 等于库层表 kDram（→ s3 = L2）");
 
 // ⚠️ **MMIO 段 MUST NOT 落进任何一个窗口**（否则 MMIO 会被 full 互连吞掉 ⇒ ⇒ 挂死）
 static_assert(riscv::kMmioBase >= riscv::kDtcm.base + riscv::kDtcm.size &&
-                  riscv::kMmioBase + riscv::kMmioBytes <= 0xF000'0000ull,
-              "MMIO 段 MUST NOT 与 kItcm/kDtcm 窗口重叠，也 MUST NOT 落进 w2/w3 预留窗口");
+                  riscv::kMmioBase + riscv::kMmioBytes <= riscv::kReserved.base,
+              "MMIO 段 MUST NOT 与 kItcm/kDtcm 窗口重叠，也 MUST NOT 落进 w2/w3 窗口");
 
 }  // namespace riscv_full_soc

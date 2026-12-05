@@ -339,12 +339,25 @@ public:
 
         // ── **SoC 级 I-TCM 的 TCM 侧**（装载 `prog_*` **优先** · 装载期背压 AXI 写）──
         //   语义与「TCM 在核内」时**逐字相同**（`prog_*` 仍是 **SoC 根**端口 · ADR-077 D3）
+        //
+        // ⚠️ **装载语义（Q1 = ①′ · 2026-12-06 · change `rv32i-full-l2-dram-2026-12` · b1 批）**：
+        //   `prog_addr` = **绝对字节地址**（**不再**是 I-TCM 内的**字索引**）⇒ ⇒ 装载目标
+        //   由**同一张地址表**（`riscv::rv32i_mem_map.h`）译码 ⇒ ⇒ 根端口面 **9 不变**
+        //   （不触 ADR-077 D3）⇒ ⇒ **本批只接 I-TCM 段**：主存段（`riscv::kDram`）的目标随
+        //   **DRAM 记忆体**在 **b2** 批接上（ADR-086 D4「装载期 L2 复位 ⇒ **直写 DRAM 记忆体**」）
+        //   ⇒ ⇒ **非 I-TCM 段的地址 ⇒ 不写**（fail-closed：装载静默丢弃 ⇒ 判据读回 != 装载值 ⇒ 红）。
         ch_bool prog_active(io().prog_we.impl());
-        auto itcm_waddr = select(prog_active,
-                                 bits<riscv_full::Rv32iFullCoreTop::kTcmAddrWidth - 1, 0>(
-                                     io().prog_addr),
-                                 itcm_slave.io().tcm_addr);
-        auto itcm_wwrite = select(prog_active, ch_bool(true), itcm_slave.io().tcm_write);
+        // ⚠️ **硬件值 MUST NOT 参与 C++ 控制流** ⇒ ⇒ 段命中判定是**硬件节点**（`&`），
+        //   不是 `if` ⇒ ⇒ 命中与否在**运行期**才成立（装载期的地址是 TB 驱动的）。
+        auto prog_in_itcm = (io().prog_addr >= ch_uint<32>(riscv::kItcm.base)) &
+                            (io().prog_addr <
+                             ch_uint<32>(riscv::kItcm.base + riscv::kItcm.size));
+        // 段内**字索引** = (字节地址 − 段基址) >> 2（`kTcmAddrWidth + 1 : 2` ⇒ 12 位
+        // ⇒ ⇒ 与 TCM 的容量（2^12 字）**逐字对齐** · 禁手写字面量）
+        auto prog_itcm_word = bits<riscv::kTcmAddrWidth + 1, 2>(
+            io().prog_addr - ch_uint<32>(riscv::kItcm.base));
+        auto itcm_waddr = select(prog_active, prog_itcm_word, itcm_slave.io().tcm_addr);
+        auto itcm_wwrite = select(prog_active, prog_in_itcm, itcm_slave.io().tcm_write);
         auto itcm_wdata = select(prog_active, io().prog_data, itcm_slave.io().tcm_wdata);
         auto itcm_wstrbe = select(prog_active, ch_uint<4>(0xF_h), itcm_slave.io().tcm_strbe);
         auto itcm_wvalid = select(prog_active, ch_bool(true), itcm_slave.io().tcm_valid);

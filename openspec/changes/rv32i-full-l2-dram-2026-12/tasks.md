@@ -31,18 +31,32 @@
 
 ## 1. b1 —— 地址表 + 窗口表扩段（**零行为变化**）
 
-- [ ] T1.1 `include/cpu/riscv/rv32i_mem_map.h` 加 **`kDram`**（`0xF001_0000` · 容量按 Q3）与 **预留段**
+- [x] T1.1 `include/cpu/riscv/rv32i_mem_map.h` 加 **`kDram`**（`0xF001_0000` · 容量按 Q3）与 **预留段**
       （`0xF000_0000` · 语义 = 保留、不接设备）（两两不重叠 + 编译期断言）
+      ⇒ ⇒ **✅ 已实施（2026-12-06）**：`riscv::kDram`（`0xF001_0000` · **16 KiB** · Q3）·
+      `riscv::kReserved`（`0xF000_0000` · 4 KiB）· `riscv::kDramBytes` · `riscv::in_dram(uint64_t)`
+      ⇒ ⇒ 编译期断言 **7 条**（2 的幂 / 按大小对齐 / 与预留段 · MMIO · D-TCM 不重叠）
+      ⇒ ⇒ **必答项复核**：`openspec/specs/verilator-rv32i-e2e/spec.md:183-185` 的 `prog_*` 条款
+      的 WHEN 明确限定 **`Rv32iPipelineTop` 装配 `InstrTCM` / `DataTCM`** ⇒ ⇒ **mini 线专属**
+      ⇒ ⇒ 与 full 线 SoC 根的 `prog_*` 语义变更**无碰撞**（该行**未被泛化**）
       ⇒ ⇒ ⚠️ **必答项（architect 建议书 §7）**：`openspec/specs/verilator-rv32i-e2e/spec.md:185` 的
       `prog_*` 条款归属 —— **已核实为 mini 线专属**（上下文 = `Rv32iPipelineTop` 装配 `InstrTCM`/`DataTCM`）
       ⇒ ⇒ 与 full 线的 `prog_*` 语义变更**无碰撞** ⇒ ⇒ 但**实施时 MUST 复核该行未被泛化**
       ⇒ ⇒ ⚠️ **设备与窗口的绑定**（ADR-086）：**w3 = 内存段 → s3 = L2** · **w2 = 预留 → s2 tie 0**
-- [ ] T1.2 `FullSocInterconnectMap` 的 **w3 派生自 `kDram`**、**w2 派生自预留段**（逐段 `static_assert` +
+- [x] T1.2 `FullSocInterconnectMap` 的 **w3 派生自 `kDram`**、**w2 派生自预留段**（逐段 `static_assert` +
       MMIO 非重叠断言仍在；既有段逐字不变）
-- [ ] T1.3 既有段的地址与大小**逐字未变** ⇒ ⇒ 既有判据逐字仍绿
-- [ ] T1.4 ⚠️ **中间态登记**：w3 在表里但 **s3 仍 tie 0** ⇒ ⇒ 访问该段 = **路由但无响应**（**不是** DECERR）
+      ⇒ ⇒ **✅ 已实施（2026-12-06）**：w0/w1 **逐字未动** · w2 ← `kReserved` · w3 ← `kDram`（**16 KiB**）·
+      逐段 `static_assert` **4 条**（各窗口 == 库层表）+ MMIO 非重叠断言改由 `kReserved.base` **派生**
+- [x] T1.3 既有段的地址与大小**逐字未变** ⇒ ⇒ 既有判据逐字仍绿
+      ⇒ ⇒ **✅ 已核实（2026-12-06）**：w0（kItcm）/ w1（kDtcm）/ MMIO 段**逐字未变**；
+      **w3 的基址逐字不变**（`0xF001_0000`）· 仅**大小**由 4 KiB → 16 KiB（Q3 授权）⇒ ⇒ **无任何既有判据
+      访问该段**（既有 U6 只钉 w2）⇒ ⇒ 既有判据逐字仍绿（`test_full_interconnect` U1–U7 全绿）
+- [x] T1.4 ⚠️ **中间态登记**：w3 在表里但 **s3 仍 tie 0** ⇒ ⇒ 访问该段 = **路由但无响应**（**不是** DECERR）
       ⇒ ⇒ 该形态 MUST 在判据里被钉住（承 C-B5a 的 U6 先例）
-- [ ] T1.5 **Q1 落地路径**（同批，否则归档口径分叉）：
+      ⇒ ⇒ **✅ 已钉住（2026-12-06）**：`examples/riscv-full-soc/tests/test_full_interconnect.cpp` 新增
+      **U8**（主存段 `riscv::kDram.base` ⇒ **s3 被选中** + **其余三路不被选中** + **无响应**
+      ⇒ ⇒ **不是** DECERR）⇒ ⇒ 用例注释与文件头的判据表同步登记
+- [x] T1.5 **Q1 落地路径**（同批，否则归档口径分叉）：
       ① capability `rv32i-full-memory-bus` ADDED（DRAM 初值 MUST 可装载且读回同值 · 装载目标由同一张表派生）
       ② `rv32i-firmware-loading` 的 scope 句**加交叉指引**（不弱化原句）
       ③ `public-api-surface.md:66`（full SoC 装载语义）+ `:115`（mini 预告）两处更新
@@ -50,6 +64,50 @@
       ⑤ **5 处消费方**装载序列改写：`tb_riscv_full_soc.cpp` / `tb_riscv_full_soc.sv` /
       `tests/test_rv32i_full_soc.cpp` / `tests/test_dma_boot.cpp` / `tests/test_full_interconnect.cpp`
       ⇒ ⇒ ⚠️ core 级 harness 的同名 `prog_addr`（`full_core_harness.h` 等 4 处）**不在**本语义变更范围（harness 自有字索引）
+      ⇒ ⇒ **✅ 已实施（2026-12-06）**：
+      ① capability delta `specs/rv32i-full-memory-bus/spec.md` **ADDED** 一条「运行期装载口 MUST 用
+      **绝对字节地址**译码装载目标」（含「顶层端口面 MUST 不变」+「装载值 MUST 读回同值」两个 Scenario）；
+      ② **新增** delta `specs/rv32i-firmware-loading/spec.md`（**ADDED** 交叉指引一条：发射期装载
+      vs 运行期装载的归属指路 · **明文「不弱化上述任何一句」**）⇒ ⇒ ⚠️ `## Purpose` 段**不可**经 delta
+      合并（仓内规则：`docs/developer_guide/openspec-specs-guide.md` §「`## Purpose` 的修改通道」
+      ⇒ **只能归档后手工写**）⇒ ⇒ 该动作归 **归档批**（T4.4 之后）；
+      ③ `public-api-surface.md`：**行为变更**表新增「`Rv32iFullSocTop` 的 `prog_addr` 语义变更」行
+      （含**迁移指引**：沿用字索引者会**静默**装丢）+ **新增公开符号**表新增「`riscv::kDram` /
+      `kReserved` / `kDramBytes` / `in_dram`」行 + **mini 预告**行追加 dated（「full 线已实施 ·
+      mini 线**仍未实施**」）；
+      ④ `docs/CHANGELOG.md` 新增 **2026-12-06** 条目（行为变更 + 迁移指引 + **中间态如实登记**）；
+      ⑤ **5 处消费方**改写为 `riscv::kItcm.base + 4 × 字索引`（`.sv` 侧 = `32'h8000_0000 + idx*4`）
+      ⇒ ⇒ ⚠️ **第 6 处**（本批新增的用例 `tests/test_full_soc_dual_parity.cpp`）**同批**改写；
+      ⇒ ⇒ ⚠️ `tests/test_full_interconnect.cpp` 的 U7 用例走**核级 harness** ⇒ ⇒ **保持字索引**
+      （T1.5 的显式例外）⇒ ⇒ 该处已加注「为何不改」的说明。
+
+
+### 1.1 b1 批进度记录（2026-12-06 · builder 自查）
+
+**改动面**（**零行为变化**除装载地址语义外）：
+
+| 文件 | 改了什么 |
+|---|---|
+| `include/cpu/riscv/rv32i_mem_map.h` | 加 `kDram` / `kReserved` / `kDramBytes` / `in_dram()` + 7 条编译期断言 |
+| `examples/riscv-full-soc/src/full_soc_interconnect_map.h` | w2 ← `kReserved` · w3 ← `kDram`（16 KiB）+ 逐段 `static_assert` ×4 |
+| `examples/riscv-full-soc/src/rv32i_full_soc_top.h` | 装载口：`prog_addr` = **绝对字节地址**（I-TCM 段命中才写 · **非 I-TCM 段不写**）|
+| `examples/riscv-full-soc/tests/test_full_interconnect.cpp` | 新增 **U8**（主存段 ⇒ 路由到 s3 + 无响应）|
+| 6 处 SoC 级消费方 | 装载序列 = `riscv::kItcm.base + 4 × 字索引`（`.sv` 侧 = `32'h8000_0000 + idx*4`）|
+| capability delta ×2 · `public-api-surface.md` ×3 · `docs/CHANGELOG.md` ×1 · `CH4_ANCHOR` 38 → 43 | 治理面 |
+
+**验证**：
+
+| 项 | 命令 | 结果 |
+|---|---|---|
+| 全量重建 | `cmake --build build -j4` | **exit 0 · 0 error** · **我改的文件 0 warning**（仓内既有 671 条来自未改的 `include/core/lnodeimpl.h`）|
+| 全量零回归 | `ctest -LE perf --output-on-failure` | **287 / 287 通过**（2441 s · exit 0 · `verilator_e2e` **88** 条）|
+| 定向复测（最终二进制） | `ctest -R 'test_full_interconnect\|test_rv32i_full_soc\|test_dma_boot\|test_full_soc_dual_parity'` | **4 / 4 通过**（131 s）|
+| **U8 单跑** | `test_full_interconnect '[dram-segment]'` | **All tests passed（5 assertions in 1 test case）** |
+| examples 运行护栏 | `run_all_ported_tests.sh` | **PASS 30 / FAIL 0 / TIMEOUT 0** |
+| 产物面（扁平 + 层次化） | `verify_examples_rtl_sim.sh` | **PASS（20 项）** |
+| 护栏 | `public_api_visibility` · `test_counts` · `product_lines` · `port_naming` · `docs_links` · `example_assertion_quality` · `openspec_delta` | 全绿 |
+
+⚠️ **本记录是 builder 的自查证据，不是验收判定**（T4.3 交 verifier）。
 
 ## 2. b2 —— 存储层次（DRAM 私有 + L2 前置）
 

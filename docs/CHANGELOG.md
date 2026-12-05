@@ -1,3 +1,28 @@
+## 2026-12-06 — **full 线 SoC 根的运行期装载口改用绝对字节地址** + 地址表扩段（C-B6 b1）
+
+change `rv32i-full-l2-dram-2026-12`（**b1** 批）。**行为变更**（运行期装载口的**地址语义**）
+⇒ ⇒ **顶层端口面 9 根逐字不变**（ADR-077 D3）⇒ ⇒ 无新增端口。
+
+- **改了什么**：`Rv32iFullSocTop` 的 `prog_addr` 由「**I-TCM 内的字索引**」改为
+  「**绝对字节地址**」⇒ ⇒ 装载目标由**同一张地址表**译码（I-TCM 段 ⇒ I-TCM · 主存段 ⇒ **DRAM**）
+  ⇒ ⇒ 裁决载体 = `.rddf/reviews/decision-recommendations-c-b6-c-b7-c-d3-2026-12-03.md` §1
+  （Q1 = ①′ · 用户 2026-12-03 采纳）⇒ ⇒ 根端口面 **9 不变**（**不触** ADR-077 D3）。
+- **地址表扩段**（**公开面新增**）：`riscv::kDram`（`0xF001_0000` · **16 KiB** · 路由到 **s3 = L2**）·
+  `riscv::kReserved`（`0xF000_0000` · 4 KiB · **预留** ⇒ s2 tie 0）· `riscv::kDramBytes` ·
+  `riscv::in_dram(uint64_t)` ⇒ ⇒ **地址由 ADR-086 D1 钉死**（禁别处手写）⇒ ⇒ 窗口表由它**派生**
+  （`full_soc_interconnect_map.h`）⇒ ⇒ 既有段（w0 / w1 / MMIO）**逐字未动**。
+- **迁移指引**：驱动 SoC 根 `prog_addr` 的调用方 MUST 改为 `riscv::kItcm.base + 4 × 字索引`
+  ⇒ ⇒ **沿用字索引者会静默把固件装丢**（装载被丢弃 ⇒ 程序跑 NOP ⇒ 表现为「计数为 0」）
+  ⇒ ⇒ ⚠️ **核级 harness 的同名 `prog_addr` 不在此范围**（harness 自有字索引 ⇒ 本次**不改**）。
+- **中间态（如实登记）**：b1 批只接 **I-TCM 段**；主存段**已在窗口表里**但 **s3 仍 tie 0**
+  ⇒ ⇒ 访问主存段 = 「**路由到 s3 但无任何响应**」（**不是** DECERR）⇒ ⇒ 由
+  `examples/riscv-full-soc/tests/test_full_interconnect.cpp` 的 **U8** 钉住
+  ⇒ ⇒ **L2 与 DRAM 在 b2/b3 批接上**（ADR-086 D1/D2）。
+- **验证**：全量重建 0 error（改动文件 0 warning）· 全量 `ctest -LE perf` **287/287**（2441 s ·
+  `verilator_e2e` 88 条）· 定向复测 4/4 · **U8 单跑 5 断言全过** · `run_all_ported_tests`
+  **30 PASS / 0 FAIL** · `verify_examples_rtl_sim` **PASS（20 项）** · 公开面 / 锚点 / 产品线 /
+  端口命名 / 文档链接 / 断言质量 / openspec delta 护栏全绿。
+
 ## 2026-12-06 — **full SoC 根端口面的产物级路由判据**（C-B7 p2/p3）
 
 change `rv32i-full-interconnect-parity-2026-12`。**只加判据** ⇒ ⇒ 产品面**零变更**
