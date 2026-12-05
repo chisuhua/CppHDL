@@ -9,8 +9,9 @@
 三件事都指向「CI 每轮耗时 + 稳定性」，且互相咬合：
 
 1. **Debug leg 是关键路径**（`guard-ci-red-debt` 收口后实测）：
-   Debug `Run tests` **32.5 min**（Release 同项 5.8 min），其中几乎全部是
-   **4 条 RV32I official suite**（各 ~30 min，`-j4` 并行才压到 32.5 min）。
+   Debug `Run tests` **32.5 min**（同轮 Release 同项 **5.9 min**），其中 4 条 RV32I official
+   suite 在 `-j4` 下各占 **19–24 min**（g1 18.9 / g2 20.0 / g3 23.8 / g4 20.1）⇒ 它们决定
+   并行槽的下界，其余 194 条填不满 ⇒ 32.5 min 基本由这 4 条撑起。
 2. **Debug 有边际超时**：2026-12-04 一轮 CI（run `47311840577`）Debug 翻红 ——
    `test_rv32i_stall_integrity` / `test_full_mmio` **Timeout 300 s**。同两条在上一轮
    （run `47293835928` attempt 2）是 **153.3 s / 172.7 s**（占预算 51% / 58%）。
@@ -24,7 +25,7 @@
 
 ## 判据依据（实测，不是推断）
 
-**断言覆盖**（`-O0 --coverage` · `g++-13`/`gcov-13` 同版本 · **无 `NDEBUG`** ⇒ `assert()` 真实 armed）：
+**断言覆盖**（`-O0 --coverage` · `g++-13`/`gcov-13` 同版本 —— **测量用**工具链，与 CI 编译器无关 · **无 `NDEBUG`** ⇒ `assert()` 真实 armed）：
 
 | 语料 | 执行到的库内断言 |
 |---|---|
@@ -38,9 +39,9 @@
 
 | 测试 | 快机 | 慢机(2.15×) | 旧预算 | 结论 |
 |---|---|---|---|---|
-| `test_rv32i_stall_integrity` | 153.3 s | **Timeout 300** | 300（无登记）| 抬到 600 |
-| `test_full_mmio` | 172.7 s | **Timeout 300** | 300（无登记）| 抬到 600 |
-| `test_rv32i_mem_backpressure` | 125.0 s | 240 s（80% 预算）| 300（无登记）| 抬到 600 |
+| `test_rv32i_stall_integrity` | 153.3 s | **Timeout 300** | 300（mini helper 显式）| 抬到 600 |
+| `test_full_mmio` | 172.7 s | **Timeout 300** | 300（riscv-full 显式）| 抬到 600 |
+| `test_rv32i_mem_backpressure` | 124.6 s | 240.2 s ✅ | **无 TIMEOUT**（`add_catch_test` 不设；实测 ctest 3.28 对无 TIMEOUT 测试不施加超时）| **新增** 600 上限 |
 | `test_rv32i_csr_instructions` | 335 s | 677 s ✅ | 1000（已登记）| 不动（对照组）|
 | `test_rv32i_trap_entry` | 559 s | 1072 s ✅ | 1500（已登记）| 不动（对照组）|
 
@@ -51,12 +52,20 @@
 `.github/workflows/ci.yml` · `build-and-test` · `Run tests`：`-E` 改为按 matrix 分支
 —— 仅 Debug 追加 `test_rv32i_official_suite_`；Release 逐字保留原值。判据逻辑一字未改。
 
-### B. 三条边际测试的 Debug 预算登记（300 → 600 s）
+### B. 三条边际测试的 Debug 预算登记
 
-`.rddf/checks/runtime-budget-registry.tsv` 增 3 行（`ctest` / `Debug` / `measured` /
-`raise-with-registration` / `review_by=2026-12-24`），并接进 `ch_apply_test_budget()`：
+`.rddf/checks/runtime-budget-registry.tsv` 增 3 行（`ctest` / `Debug` / `measured`），
+并接进 `ch_apply_test_budget()`：
 `examples/riscv-mini/CMakeLists.txt`（`stall_integrity`）· `tests/CMakeLists.txt`
 （`mem_backpressure`）· `examples/riscv-full/CMakeLists.txt`（`full_mmio`）。
+
+**三条的性质并不相同**（如实登记）：
+
+- `stall_integrity` / `full_mmio`：原 `TIMEOUT 300` 显式存在 ⇒ 300 → 600 = **抬预算**，
+  走 ADR-085 D2 的例外路径（`raise-with-registration` + `review_by=2026-12-24`）。
+- `mem_backpressure`：原**无 TIMEOUT 属性**（`add_catch_test` 只设 LABELS；仓内未设
+  `DART_TESTING_TIMEOUT` / `--timeout`；实测 ctest 3.28 对无 TIMEOUT 的测试**不施加超时**，
+  1600 s 跑满未被杀）⇒ 登记 600 s 是**新增上限（收紧）**，按 `baseline` 登记、无复核期。
 
 ### C. runner 22.04 → **24.04**
 
@@ -65,8 +74,25 @@
 | matrix + `runs-on` | `ubuntu-22.04` → `ubuntu-24.04`（8 处）|
 | LLVM 源 | `apt.llvm.org/jammy` → `noble`（6 处 · noble main 只有 llvm-18）|
 | `zlibc` | **删除**（noble **无此包** ⇒ 原 install 行会直接失败；且它不提供 zlib 头）|
-| g++ fallback | `g++-12` → **`g++-14`**（noble main 有 13/14；g++-12 已不在 main）|
+| g++ fallback | `g++-12` → **`g++-14`**，且 **`gcc` 侧同步 `gcc-14`**（6 处）。⚠️ `g++-12` 在 noble **仍可装**（universe）⇒ 换 14 的理由是「与 PPA 主路径 `g++-13` 同族 + 与 gcc 侧成对」，**不是**「12 装不上」；漏改 gcc 侧会留下 `gcc-12` + `g++-14` 错配 |
 | ccache cache key | 加 `u2404` 段（`runner.os` 两版都是 `Linux` ⇒ 不分桶会白恢复旧镜像的条目）|
+
+### D. CI 编译器统一 `g++-14`（删掉 22.04 时代的 PPA）
+
+**为什么**：change 的目标之一是「减少本地过 / CI 红漂移」，而本机是 **24.04 + g++-14**；
+只迁 OS 不迁编译器，漂移仍在（13 vs 14）。同时，`ppa:ubuntu-toolchain-r/test` +
+`software-properties-common` + `if g++-13 … else g++-14` 这套是 **22.04 的补丁**
+（22.04 档案没有 13）——**24.04 自带 13/14** ⇒ 它已无存在理由，还多一层网络依赖。
+
+| 项 | 改动 |
+|---|---|
+| `Install g++`（6 处）| 删 `software-properties-common` / `add-apt-repository` / `GCC_BIN`/`GXX_BIN` if-else ⇒ 单行 `apt-get install -y g++-14 gcc-14` |
+| 符号链接（6 处）| `gcc` → `/usr/bin/gcc-14` · `g++` → `/usr/bin/g++-14` · **新增 `cc` → `/usr/bin/gcc-14`** |
+| `cc` 为何必须补 | CMake 探 **C** 语言时找的是 `cc`（不是 `gcc`）⇒ 漏掉会变成 C=gcc-13 + C++=g++-14 的**混编** |
+
+**代价（如实登记）**：换掉 CI 实际编译器 = 换判定面（告警面 / codegen / clang-tidy 基线）。
+本机已证明「库 + 全部测试」在 g++-14 下可编，且仓内**无 `-Werror`**；唯一没有本地证据的是
+**vendored Verilator 用 g++-14 冷构建** ⇒ 由 AC9 的 `nightly-verilator` dispatch 覆盖。
 
 ## 验收标准
 
@@ -86,6 +112,10 @@
 - [ ] **AC9** 迁移后的 CI MUST 至少有一轮**整轮绿**；且 `nightly-verilator`
       **手动 dispatch 一次成功**（它是唯一覆盖 Verilator 冷构建的 job ⇒ noble 上的
       flex/bison/autoconf 组合只能在那里验证）
+- [ ] **AC10** 编译器统一：`install g++` 的 6 处 MUST 只用 `g++-14`/`gcc-14`，且
+      `add-apt-repository` / `software-properties-common` / `GCC_BIN` / `GXX_BIN` 在
+      `ci.yml` 中 MUST 为 **0** 次；6 处 MUST 都创建 `gcc` / `g++` / **`cc`** 三个符号链接；
+      CI 日志的 `g++ --version` MUST 显示 **14.x**
 
 ## Out of Scope
 

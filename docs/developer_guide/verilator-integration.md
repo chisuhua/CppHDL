@@ -79,9 +79,12 @@ Verilator build entirely (e.g. on a constrained CI runner), pass
 ```bash
 sudo apt install flex bison build-essential python3 perl git \
                 autoconf help2man ccache \
-                libfl2 libfl-dev zlibc liblzma-dev libsystemd-dev \
+                libfl2 libfl-dev liblzma-dev libsystemd-dev \
                 libgmp-dev
 ```
+
+> ⚠️ `zlibc` 已从本命令移除（2026-12-05）：Ubuntu 24.04 noble **无此包**，
+> 且它不提供 zlib 头 —— 原本就是 22.04 时代的历史遗留。
 
 ### macOS
 

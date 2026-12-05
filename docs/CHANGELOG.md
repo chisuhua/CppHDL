@@ -1,6 +1,6 @@
-## 2026-12-05 — **CI**：runner 迁到 Ubuntu 24.04 + Debug leg 不再跑 RV32I official suite + 3 条边际预算
+## 2026-12-05 — **CI**：runner 迁到 Ubuntu 24.04 + 编译器统一 g++-14 + Debug leg 不再跑 RV32I official suite + 3 条边际预算
 
-change `ci-runtime-u2404-2026-12`。三块改动都是 CI 配置面，**不改任何测试判定**。
+change `ci-runtime-u2404-2026-12`。四块改动都是 CI 配置面，**不改任何测试的通过条件**（断言 / SKIP / 期望值）。
 
 **A. runner `ubuntu-22.04` → `ubuntu-24.04`**
 
@@ -8,8 +8,8 @@ change `ci-runtime-u2404-2026-12`。三块改动都是 CI 配置面，**不改�
   （noble main 只有 llvm-18；`apt.llvm.org/noble/.../llvm-toolchain-noble-22` 实测 200）
 - **删除 `zlibc`**（3 处 install 行）：noble **无此包**（`packages.ubuntu.com/noble/zlibc`
   ⇒ "No such package"）⇒ 原样迁会**直接装不上**；且它不提供 zlib 头（历史遗留）
-- g++ fallback `g++-12` → **`g++-14`**：noble main 的默认是 g++-13、另有 g++-14；
-  g++-12 已不在 noble main ⇒ 原 fallback 在 PPA 失败时是**硬失败**
+- 编译器（g++ 版本 / PPA）见下方 **D** 块 —— 迁移时发现原 fallback 只改了 `GXX_BIN`、
+  漏了 `GCC_BIN`（`gcc-12` + `g++-14` 错配），最终整体改为统一 `g++-14`
 - ccache cache key 加 `u2404`：`runner.os` 两版都是 `Linux`，不分桶会把 22.04 的条目
   恢复进 24.04（不会错命中，但白恢复 + 占配额）
 - 顺带：24.04 自带 ccache **4.9.1** ⇒ 「4.5.1 把 `-MT` 算进哈希」这个缺陷**根因消失**
@@ -19,20 +19,38 @@ change `ci-runtime-u2404-2026-12`。三块改动都是 CI 配置面，**不改�
 
 - `Run tests` 的 `-E` 按 matrix 分支：**仅 Debug** 追加 `test_rv32i_official_suite_`；
   **Release 不变**（逐字保留原值，仍跑全部 4 组）
-- **判据依据（实测）**：`-O0 --coverage`（`g++-13`/`gcov-13` 同版本 · **无 `NDEBUG`**）
+- **判据依据（实测）**：`-O0 --coverage`（`g++-13`/`gcov-13` 同版本 —— 这是**测量用**工具链，
+  与 CI 编译器无关 · **无 `NDEBUG`**）
   测库内 **55 条 `assert()`** —— 官方套件 g1/g2/g4 覆盖 **0 / 55**
   （`include/cpu/**` 与 `src/**` 无 `assert()`，55 条全在 `include/bv/**`）
 - 代价（已登记）：RV32I 一致性测试不再以 `-O0` 跑；Release `-O2` 仍全量执行同一套
 
-**C. 三条边际测试的 Debug 预算 300 → 600 s**
+**C. 三条边际测试的 Debug 预算（2 条抬到 600 s；1 条新增 600 s 上限）**
 
-`test_rv32i_stall_integrity`（153.3 s）· `test_full_mmio`（172.7 s）·
-`test_rv32i_mem_backpressure`（125 s）—— 这三条在 run `47311840577` 上翻红
-（前两条 `Timeout 300`），查明是**整机慢 2.15×**（同批测试计时同比放大）。
-按 ADR-085 D2 走「登记抬预算」（`raise-with-registration` · `review_by=2026-12-24`），
-并接进 `ch_apply_test_budget()`（Release 侧不动）。
+- `test_rv32i_stall_integrity`（153.3 s）· `test_full_mmio`（172.7 s）：原本就**显式**
+  `TIMEOUT 300`，在 run `47311840577` 上 `Timeout 300.01` 翻红；同批测试耗时同比放大
+  **2.15×**（整机慢，非回归）⇒ 按 ADR-085 D2 登记抬到 600（`raise-with-registration` ·
+  `review_by=2026-12-24`）。
+- `test_rv32i_mem_backpressure`（124.6 s）：**原无 TIMEOUT 属性**（`add_catch_test` 只设
+  LABELS；仓内未设 `DART_TESTING_TIMEOUT`/`--timeout`；实测 ctest 3.28 对无 TIMEOUT 的
+  测试**不施加超时** —— 1600 s 跑满未被杀）⇒ 登记 600 s 是**新增上限（收紧）**，按
+  `baseline` 登记、无复核期。
+- 全部接进 `ch_apply_test_budget()`；Release 侧不动。
 
-**效应（预期）**：Debug leg 42.7 → ~12 min ⇒ 整轮 ~43 → **~27 min**；迁移后首轮缓存全冷。
+**D. CI 编译器统一 `g++-14`（删掉 22.04 时代的 PPA）**
+
+- 6 处 `Install g++`：删 `software-properties-common` + `add-apt-repository
+  ppa:ubuntu-toolchain-r/test` + `GCC_BIN`/`GXX_BIN` if-else ⇒ `apt-get install -y g++-14 gcc-14`
+- 符号链接固定 `gcc` → `/usr/bin/gcc-14` · `g++` → `/usr/bin/g++-14` ·
+  **新增 `cc` → `/usr/bin/gcc-14`**（CMake 探 C 语言时找的是 `cc` 而不是 `gcc`；
+  漏掉就是 C=gcc-13 + C++=g++-14 的混编）
+- 理由：本机就是 24.04 + g++-14 ⇒ 只迁 OS 不迁编译器，漂移仍在；而 PPA 那套是 22.04 的
+  补丁（22.04 档案没有 13），24.04 自带 13/14 ⇒ 已无存在理由，还多一层网络依赖
+- 代价（已登记）：换编译器 = 换判定面；仓内无 `-Werror`，库 + 测试已在本机 g++-14 下通过；
+  唯一无本地证据的是 vendored Verilator 用 14 冷构建 ⇒ 由 `nightly-verilator` dispatch 覆盖
+
+**效应（预期）**：Debug `Run tests` 32.5 → ~12 min ⇒ 整轮 ~43 → **~27 min**；
+迁移后首轮缓存全冷（cache key 加了 `u2404`）。
 
 ## 2026-12-04 — **CI**：ccache 升级到 4.14.4（钉死版本 + SHA256）⇒ 冷构建也能去重
 

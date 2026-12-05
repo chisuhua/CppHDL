@@ -12,15 +12,16 @@
 # builds the full Verilator stack on Linux too.
 #
 # Design notes (2026-06 fix v2 + v3 scope-down, post-review):
-# 1. Ubuntu 24.04 (noble) ships g++-13/14 in main repos (13 = default).
-#    We still try the ubuntu-toolchain-r PPA first **to pin g++-13**, and
-#    fall back to g++-14 (also in noble main) if the PPA is unavailable.
-#    ⚠️ 22.04 时代 fallback 是 g++-12 —— noble 上 g++-12 已不在 main，
-#    fallback 若写 g++-12 ⇒ PPA 失败时会直接装不上（2026-12-05 迁移时改掉）。
+# 1. Compiler = **g++-14 / gcc-14**, pinned to match the dev machines
+#    (本机 24.04 + g++-14). 24.04's own archive has g++-14 ⇒ **no PPA**.
+#    ⚠️ 2026-12-05：删掉了 22.04 时代的 `ppa:ubuntu-toolchain-r/test` +
+#    g++-13 pin（那套只为装上 22.04 档案里没有的 13；24.04 自带 13/14 ⇒
+#    它已无存在理由，还多一层网络依赖）。
+#    ⚠️ 三个符号链接缺一不可：`gcc`/`g++`/`cc`。CMake 探 **C** 语言时找的是
+#    `cc`（不是 `gcc`）⇒ 漏掉 `cc` 会变成 C=gcc-13 + C++=g++-14 的混编。
 #    We use /usr/local/bin symlinks (not `update-alternatives --set`)
 #    because the latter requires `--install` first to register the
-#    alternative entry; PPA-installed g++-13 doesn't always auto-
-#    register, and `--set` then fails with "no alternatives for gcc".
+#    alternative entry, and `--set` then fails with "no alternatives for gcc".
 # 2. The JIT path (`find_package(LLVM REQUIRED)` in CMakeLists.txt,
 #    enabled by default) needs LLVM dev headers. We pin
 #    LLVM 22 on Linux (modern, matches local dev machines); install via
@@ -172,32 +173,16 @@ jobs:
       run: |
         set -e
         sudo apt-get update
-        # add-apt-repository lives in software-properties-common;
-        # not pre-installed on minimal runner images.
         # ⚠️ 不再 apt 装 ccache：版本 4.5.1 会破坏同 run 内去重
         #   （见上方 `Install pinned ccache`），改由钉死版本的 step 提供。
-        sudo apt-get install -y software-properties-common
-        if sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test \
-           && sudo apt-get update \
-           && sudo apt-get install -y g++-13; then
-          echo "Installed g++-13 via PPA"
-          GCC_BIN=gcc-13
-          GXX_BIN=g++-13
-        else
-          echo "::warning::g++-13 PPA install failed, falling back to g++-14"
-          sudo apt-get install -y g++-14
-          GCC_BIN=gcc-12
-          GXX_BIN=g++-14
-        fi
-        # /usr/local/bin is earlier in PATH than /usr/bin, so a
-        # symlink there transparently re-points `g++`/`gcc` for
-        # subsequent steps. More robust than `update-alternatives
-        # --set` (which requires `--install` first to register the
-        # alternative entry; PPA-installed g++-13 does not always
-        # auto-register, and `--set` then fails with "no
-        # alternatives for gcc").
-        sudo ln -sf "/usr/bin/$GCC_BIN" /usr/local/bin/gcc
-        sudo ln -sf "/usr/bin/$GXX_BIN" /usr/local/bin/g++
+        # 24.04 自带 g++-14（universe）⇒ 不需要 PPA，直接 pin 与开发机同版本
+        sudo apt-get install -y g++-14 gcc-14
+        # /usr/local/bin 在 PATH 里早于 /usr/bin ⇒ 符号链接会透明地把
+        # `gcc`/`g++`/`cc` 指向 14。**`cc` 不能漏**：CMake 探 C 语言时找的
+        # 是 `cc`（不是 `gcc`）⇒ 漏了就是 C=gcc-13 + C++=g++-14 的混编。
+        sudo ln -sf /usr/bin/gcc-14 /usr/local/bin/gcc
+        sudo ln -sf /usr/bin/g++-14 /usr/local/bin/g++
+        sudo ln -sf /usr/bin/gcc-14 /usr/local/bin/cc
         g++ --version
 
     - name: Install LLVM (Linux)
@@ -1703,21 +1688,11 @@ jobs:
       run: |
         set -e
         sudo apt-get update
-        sudo apt-get install -y software-properties-common
-        if sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test \
-           && sudo apt-get update \
-           && sudo apt-get install -y g++-13; then
-          echo "Installed g++-13 via PPA"
-          GCC_BIN=gcc-13
-          GXX_BIN=g++-13
-        else
-          echo "::warning::g++-13 PPA install failed, falling back to g++-14"
-          sudo apt-get install -y g++-14
-          GCC_BIN=gcc-12
-          GXX_BIN=g++-14
-        fi
-        sudo ln -sf "/usr/bin/$GCC_BIN" /usr/local/bin/gcc
-        sudo ln -sf "/usr/bin/$GXX_BIN" /usr/local/bin/g++
+        # 24.04 自带 g++-14（universe）⇒ 不需要 PPA，直接 pin 与开发机同版本
+        sudo apt-get install -y g++-14 gcc-14
+        sudo ln -sf /usr/bin/gcc-14 /usr/local/bin/gcc
+        sudo ln -sf /usr/bin/g++-14 /usr/local/bin/g++
+        sudo ln -sf /usr/bin/gcc-14 /usr/local/bin/cc
         g++ --version
 
     - name: Install LLVM and clang-tidy
@@ -1807,21 +1782,11 @@ jobs:
       run: |
         set -e
         sudo apt-get update
-        sudo apt-get install -y software-properties-common
-        if sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test \
-           && sudo apt-get update \
-           && sudo apt-get install -y g++-13; then
-          echo "Installed g++-13 via PPA"
-          GCC_BIN=gcc-13
-          GXX_BIN=g++-13
-        else
-          echo "::warning::g++-13 PPA install failed, falling back to g++-14"
-          sudo apt-get install -y g++-14
-          GCC_BIN=gcc-12
-          GXX_BIN=g++-14
-        fi
-        sudo ln -sf "/usr/bin/$GCC_BIN" /usr/local/bin/gcc
-        sudo ln -sf "/usr/bin/$GXX_BIN" /usr/local/bin/g++
+        # 24.04 自带 g++-14（universe）⇒ 不需要 PPA，直接 pin 与开发机同版本
+        sudo apt-get install -y g++-14 gcc-14
+        sudo ln -sf /usr/bin/gcc-14 /usr/local/bin/gcc
+        sudo ln -sf /usr/bin/g++-14 /usr/local/bin/g++
+        sudo ln -sf /usr/bin/gcc-14 /usr/local/bin/cc
         g++ --version
 
     - name: Install LLVM
@@ -1870,7 +1835,7 @@ jobs:
   # never know. `samples/` got the same treatment in
   # `samples-regression-guard-2026-10`; this job is its `examples/` twin.
   #
-  # Toolchain note: the job installs LLVM + g++-13 explicitly because the
+  # Toolchain note: the job installs LLVM + g++-14 explicitly because the
   # root CMakeLists defaults `CH_JIT_ENABLE=ON` ⇒ `find_package(LLVM
   # REQUIRED)` ⇒ a bare runner would fail at **configure** time. This
   # mirrors the `samples-regression` job step-for-step.
@@ -1897,21 +1862,11 @@ jobs:
       run: |
         set -e
         sudo apt-get update
-        sudo apt-get install -y software-properties-common
-        if sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test \
-           && sudo apt-get update \
-           && sudo apt-get install -y g++-13; then
-          echo "Installed g++-13 via PPA"
-          GCC_BIN=gcc-13
-          GXX_BIN=g++-13
-        else
-          echo "::warning::g++-13 PPA install failed, falling back to g++-14"
-          sudo apt-get install -y g++-14
-          GCC_BIN=gcc-12
-          GXX_BIN=g++-14
-        fi
-        sudo ln -sf "/usr/bin/$GCC_BIN" /usr/local/bin/gcc
-        sudo ln -sf "/usr/bin/$GXX_BIN" /usr/local/bin/g++
+        # 24.04 自带 g++-14（universe）⇒ 不需要 PPA，直接 pin 与开发机同版本
+        sudo apt-get install -y g++-14 gcc-14
+        sudo ln -sf /usr/bin/gcc-14 /usr/local/bin/gcc
+        sudo ln -sf /usr/bin/g++-14 /usr/local/bin/g++
+        sudo ln -sf /usr/bin/gcc-14 /usr/local/bin/cc
         g++ --version
 
     - name: Install LLVM
@@ -2106,21 +2061,11 @@ jobs:
         set -e
         sudo apt-get update
         # 不 apt 装 ccache（4.5.1 会破坏同 run 内去重）⇒ 由上方钉死版本的 step 提供
-        sudo apt-get install -y software-properties-common
-        if sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test \
-           && sudo apt-get update \
-           && sudo apt-get install -y g++-13; then
-          echo "Installed g++-13 via PPA"
-          GCC_BIN=gcc-13
-          GXX_BIN=g++-13
-        else
-          echo "::warning::g++-13 PPA install failed, falling back to g++-14"
-          sudo apt-get install -y g++-14
-          GCC_BIN=gcc-12
-          GXX_BIN=g++-14
-        fi
-        sudo ln -sf "/usr/bin/$GCC_BIN" /usr/local/bin/gcc
-        sudo ln -sf "/usr/bin/$GXX_BIN" /usr/local/bin/g++
+        # 24.04 自带 g++-14（universe）⇒ 不需要 PPA，直接 pin 与开发机同版本
+        sudo apt-get install -y g++-14 gcc-14
+        sudo ln -sf /usr/bin/gcc-14 /usr/local/bin/gcc
+        sudo ln -sf /usr/bin/g++-14 /usr/local/bin/g++
+        sudo ln -sf /usr/bin/gcc-14 /usr/local/bin/cc
         g++ --version
 
     - name: Install LLVM
@@ -2744,29 +2689,16 @@ jobs:
       run: |
         set -e
         sudo apt-get update
-        sudo apt-get install -y software-properties-common
         # 不 apt 装 ccache（4.5.1 会把 `-MT` 算进哈希 ⇒ 同 run 内不去重）⇒
         # 由下方 `Install pinned ccache` 提供钉死版本（同 build-and-test）。
-        if sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test \
-           && sudo apt-get update \
-           && sudo apt-get install -y g++-13 \
-                flex bison perl python3 make \
-                libfl2 libfl-dev liblzma-dev libsystemd-dev \
-                libgmp-dev autoconf help2man; then
-          echo "Installed g++-13 via PPA"
-          GCC_BIN=gcc-13
-          GXX_BIN=g++-13
-        else
-          echo "::warning::g++-13 PPA install failed, falling back to g++-14"
-          sudo apt-get install -y g++-14 \
+        # 24.04 自带 g++-14（universe）⇒ 不需要 PPA，直接 pin 与开发机同版本
+        sudo apt-get install -y g++-14 gcc-14 \
                 flex bison perl python3 make \
                 libfl2 libfl-dev liblzma-dev libsystemd-dev \
                 libgmp-dev autoconf help2man
-          GCC_BIN=gcc-12
-          GXX_BIN=g++-14
-        fi
-        sudo ln -sf "/usr/bin/$GCC_BIN" /usr/local/bin/gcc
-        sudo ln -sf "/usr/bin/$GXX_BIN" /usr/local/bin/g++
+        sudo ln -sf /usr/bin/gcc-14 /usr/local/bin/gcc
+        sudo ln -sf /usr/bin/g++-14 /usr/local/bin/g++
+        sudo ln -sf /usr/bin/gcc-14 /usr/local/bin/cc
         g++ --version
 
     # 钉死版本的 ccache（>= 4.9 才忽略 `-MT`）⇒ 理由见 `build-and-test` 的同名 step。
