@@ -193,8 +193,9 @@ spec delta 的 Requirement 正文）写的是「后续写数据 MUST 被丢弃 �
       · 核级三条 · `test_dma_boot` · 锚点期望值 = `CTEST_TOTAL` 289/2/6 · `VERILATOR_E2E_TOTAL` 86/1/0 ·
       `DUAL_BACKEND_PARITY_TOTAL` 73 · `DUAL_BACKEND_PARITY_PAIRS` **339**（基线 338 + c1 的 1 对；其余分量逐字不变）
 - [x] T3.2 受影响锚点 / 期望源 / 护栏全绿
-- [ ] T3.3 验收报告（逐条 AC + 工具证据 + 遗留清扫 + 已用轮次）
-- [ ] T3.4 归档 + 回填母 improvement + roadmap 行
+- [x] T3.3 验收报告（逐条 AC + 工具证据 + 遗留清扫 + 已用轮次）
+      ⇒ ⇒ **PASS（轮次 1/3）** · 报告 = `.rddf/reviews/rv32i-tcm-slave-cache-port-cleanup-2026-12-verify.md`
+- [x] T3.4 归档 + 回填母 improvement + roadmap 行（lightweight 路径：`openspec archive --yes` + `rddf archive-sync`）
 
 ### 3.1 c3 批进度记录（2026-12-05 · builder 自查 · **verifier 待跑**）
 
