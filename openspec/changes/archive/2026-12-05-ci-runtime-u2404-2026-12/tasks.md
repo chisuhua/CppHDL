@@ -45,15 +45,25 @@
 
 ## 3. CI 证据
 
-- [ ] T3.1 push → 该轮 run **绿**
-- [ ] T3.2 Debug leg 的 `Run tests` 时长（基线 32.5 min）
-- [ ] T3.3 Release leg 日志里 MUST 看到 4 条 `test_rv32i_official_suite_g*` 被执行
-- [ ] T3.4 **手动 dispatch `nightly-verilator` 一次**（AC9：noble 上的 Verilator 冷构建）
-- [ ] T3.5 该轮日志的 `g++ --version` 显示 **14.x**（AC10，同时覆盖 nightly 那条路径）
-- [ ] T3.6 push 后**再 dispatch 一次** `nightly-verilator`：确认 `Verify flat RTL emit products`
-      与后续步骤全绿（TMPDIR 修复生效）
+- [x] T3.1 push → 该轮 run **绿**：run `47460461140`（push · `178fd430`）整轮 success
+- [x] T3.2 Debug leg 的 `Run tests` 时长（基线 32.5 min）：**13.8 min**（同速机 · run `47460461140`）
+      / **24.6 min**（慢机 ≈1.8× · run `47478822875`）
+- [x] T3.3 Release leg 日志里 4 条 `test_rv32i_official_suite_g*` 被执行：
+      g1 148.48 / g2 153.19 / g3 181.27 / g4 146.95 s，全 Passed（run `47460461140`）
+- [x] T3.4 **手动 dispatch 一次**（AC9）：run `47478822875`（`workflow_dispatch` · `c56145d9`）
+      整轮 success；`nightly-verilator` = `Build verilator` ✅ 4.0 min ·
+      `Run tests (including perf/verilator)` ✅ `100% tests passed, 0 tests failed out of 297`
+      （3321.41 s）· `Verify official riscv-tests on RTL products (full)` ✅ 7.6 min
+- [x] T3.5 该轮日志的 `g++ --version` 显示 **14.x**：`g++ (Ubuntu 14.2.0-4ubuntu2~24.04.1) 14.2.0`；
+      且 `-- The C compiler identification is GNU 14.2.0` / `-- The CXX compiler identification
+      is GNU 14.2.0`（AC10）
+- [x] T3.6 push 后再 dispatch：`TMPDIR: /tmp`（`84d2a773`）生效 ——
+      `Verify flat RTL emit products`（+ self-test）在 `47478822875` 上 ✅；
+      `CPPHDL_VERILATOR_*` 前移（`c56145d9`）使 `test_rv32i_hier_rtl` 由红转绿（204/297 ✅）
 
 ## 4. 收口
 
-- [ ] T4.1 verifier 出验收报告（AC1–AC10 逐条 + 工具证据）→ `.rddf/reviews/<change>-verify.md`
-- [ ] T4.2 归档（`openspec archive -y` · `skip_specs: true`）+ 回填登记面
+- [x] T4.1 verifier 出验收报告（AC1–AC10 逐条 + 工具证据）→
+      `.rddf/reviews/ci-runtime-u2404-2026-12-verify.md`（**AC1–AC10 全 PASS** · 第 1 轮）
+- [x] T4.2 归档（`openspec archive -y` · `skip_specs: true`）+
+      回填登记面（runtime-budget-registry 的慢机实测 note · roadmap C-D2 的后续指针）
