@@ -282,3 +282,14 @@ ADR-078 的 D3/D14 已把「**怎么改**」裁死（fork 独立取指变体 · 
   （Q2 = 不需要并发 ⇒ 无 ID）⇒ ⇒ **端口面仍 11 根**。
 - ⚠️ **新发现的硬前置**（归 ADR-084 D3，不属本条决策面）：`TcmAxiSlave.bvalid` 单拍脉冲 ⇒
   DMA 写会**死锁** ⇒ MUST 先修（含 `axi-slave-conformance` 的 full-slave Requirement）。
+
+### 7.3 2026-12-05 · 事实 ⑨ 的「D 侧读写 **5** 通道」已过期（dated 订正 · **不改决策**）
+
+- **前值**：事实 ⑨（§1.2 · 第 28 行）写「D 侧是 D-L1（组合 `ready` + 读写 **5 通道**）」。
+- **后值**：自 change `rv32i-tcm-slave-cache-port-cleanup-2026-12` 的 **c2 批**（commit `c5f87ac5`）起，
+  `DCacheSync` 的 B 通道三根（`b_resp` / `b_valid` / `b_ready`）已**物理移除**（write-through ⇒ B 在核边界被丢弃）。
+  ⇒ ⇒ D-L1 的 AXI 面 = **AR / R / AW / W 4 通道**（核 `d_*` 端口 **22 = 7 IN + 15 OUT**，无 B）。
+- **不变**：本 ADR 的**论点**——「协议层同型 ≠ `ready` 语义层同型」——仍然成立；`ready` 口径仍以
+  **ADR-080 形态 ε** 为唯一权威；D1–D5 **全部不变**。
+- **证据**：`include/cpu/cache/d_cache_sync.h` 头注释（2026-12-03 · c2 批）· `examples/riscv-full/AGENTS.md`
+  的 117 端口表（`d_*` 段）· commit `c5f87ac5`。

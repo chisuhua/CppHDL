@@ -1,0 +1,120 @@
+# full 线验收跟踪 —— `riscv-full` / `riscv-full-soc`（2026-12）
+
+> **状态**：active · **维护者**：builder（按用户 2026-12-05 指令；本文件创始于 planner 回合）
+> **本文件 = 执行跟踪的**唯一**状态面**。判据真相仍在各 change 的 `proposal/design/tasks`、ADR、
+> `.rddf/checks/**` 台账与 capability —— **本文件不复制判据正文**（避免第三份真相）。
+> **权威链**：`docs/adr/ADR-077`（两级顶层）· `ADR-078`（双产品线 · D5/D8）· `ADR-079`（full 取指）·
+> `ADR-084`（共口 mux）· **`ADR-086`（L2/DRAM 地址语义与拓扑 · Accepted 2026-12-05 · ⚠️ 审查降级）** ·
+> `.rddf/roadmap/soc-bus-changes-2026-11.md`（C-B6/B7/B8 行）。
+
+## 0. 维护规则
+
+1. 每批完成 ⇒ 更新 §6 状态表（批 / 状态 / 证据 / 日期）；**只改状态与指针，不改判据**。
+2. 推进中发现需要改 plan / AC / tasks ⇒ 按 `plan_drift` 处理（停该批、记录、回 planner）；
+   需要改已签批 ADR 的决策 ⇒ `design_drift`（回 architect）。**不得**在本文件里改判据。
+3. ADR-086 的**补审未完成**前，任何引用都必须带「审查降级（补审待办）」标注。
+4. 状态词：`todo` / `in-progress` / `blocked` / `done`。**blocked 必须写阻塞项与解除条件**。
+
+## 1. 终态（验收对象）
+
+| 层 | 终态 | 契约载体 |
+|---|---|---|
+| **核** `Rv32iFullCoreTop` | 零 TCM · 端口面 **117**（框架 2 + 自有 115 = 38 IN + 77 OUT）· I-L1（16 B 行 / 4-beat burst / 1 拍 hit）→ 共口 mux → `i_*` 29 根 · D-L1（write-through · 无 B）→ `d_*` 22 根 · `axil_*` 19 · `dma_*` 16 · obs/dbg 28 | `examples/riscv-full/AGENTS.md`（117 表）· `verify_riscv_soc_core_ports.sh --line riscv-full` |
+| **SoC 根** `Rv32iFullSocTop` | 端口面 **9**（框架 2 + `ext_rst` / `prog_*` / `store_count` / `writeback_count` / `line_id`） | `rv32i_full_soc_top.h` · `verify_*.sh` 的期望表 |
+| **存储层次** | SoC 级 I/D-TCM（各 16 KB）· **L2（16 B 行 · write-through · 无 dirty · 单 outstanding · DRAM 私有）** · DRAM（可编程数组） | **ADR-086** D1–D4 |
+| **互连** | full `AxiInterconnect4x4`：m0 = 核 D · m1 = 核 I · s0/s1 = I/D-TCM · **s3 = L2** · s2/`w2` 预留 · m2/m3 预留 | ADR-086 · `full_soc_interconnect_map.h` |
+| **外设 / boot** | Lite 2×7（s6 = DMA 寄存器面）· `AxiDma` boot 闭环（MMIO 配置 → 源内存 → I-TCM） | ADR-078 D10/D11 · `test_dma_boot` |
+| **地址空间** | `0x8000_0000` I-TCM · `0x8001_0000` D-TCM · `0x8010_0000–7FFF` MMIO（8×4 KB）· `0xF001_0000` DRAM（s3，容量 Q3）· `0xF000_0000` 预留（s2） | `include/cpu/riscv/rv32i_mem_map.h`（单一真相） |
+| **产物面** | 扁平 + 层次化（当前 17 module）· 独立手写 `.sv` TB · 手推期望源 | `.rddf/checks/examples-rtl-sim-targets.tsv` · `examples-rtl-expectations.md` |
+
+## 2. 决策与修订要点
+
+### 2.1 ADR-086（C-B6 的拓扑变更）
+
+- **决策**：**单视图透明 L2** —— DRAM 段（`0xF001_0000`）⇒ **s3 = L2**；DRAM **私有于 L2**（L2 私有下游、不经互连）；
+  `w2`/s2 **保持预留**；L2 write-through / 无 dirty / 行 16 B / 单 outstanding；根端口 9、核 117 不变。
+- **对 change 文本的影响**（builder 在 G0 批落实）：
+  1. C-B6 的 `proposal.md`「What Changes」/AC2/AC5：**L2 接 s2 · DRAM 接 s3** → **DRAM 段 ⇒ s3 = L2 · DRAM 私有**；
+  2. C-B6 的 `design.md §2` 拓扑图 + §3 Q2/Q3 的范围（容量/相联度/替换 + Q3 定窗前**必须**定 Q2/Q3）；
+  3. C-B6 的判据：AC3 的写穿**改为组件级**（L2 + 记录型 DRAM 从口）；AC4 的「装载 ⇒ 读回」仍端到端；
+  4. C-B7 的 p2 判据**不得**使用 `0xF000_0000` / `0xF001_0000`（前者预留、后者属 C-B6）；未映射地址**不得**用 `0x8010_0000`
+     （核把 MMIO 段改道 `axil`，见 `rv32i_full_core_top.h:366-370`）。
+- ⚠️ **审查降级**：ADR-086 的 oracle/critic 因 `Model unavailable` 未执行（用户 2026-12-05 裁决接受）
+  ⇒ ⇒ **补审待办**：审查通道恢复后补 oracle + critic；出现 BLOCKER ⇒ 回 ADR 修订流程。
+
+### 2.2 三个活跃 change 的修订清单（G0 批）
+
+| change | 修订点（摘要） | 状态 |
+|---|---|---|
+| `rv32i-tcm-slave-cache-port-cleanup-2026-12` | ① spec delta / design / proposal 的「永久卡死」→「写入静默丢失（B 仍 OKAY）」；② AC5 与 T3.1 的「锚点逐字不变」改为列期望值（297 / 87 / 339 / 73）；③ AC1 注明「不死锁」无判别力；④ tasks §4 预存红表按 C-D2 收口事实重写 | **done**（2026-12-05）|
+| `rv32i-full-interconnect-parity-2026-12` | ① AC0/AC2 的「Q1 = architect 裁决项」→「已裁决」；② AC3/AC4 的「DECERR + ID 回显」分层（码值/ID 归互连层；产物面只判**活性**）；③ 「逐拍全等」的观测面 = SoC 根 2 个可变量 + 载体 = **hand-crafted dual**（白名单 + 锚点）；④ 命中侧哨兵改成**控制流判别**（`writeback_count` 差值手推）；⑤ 补地址选择约束与白名单任务 | **done**（2026-12-05）|
+| `rv32i-full-l2-dram-2026-12` | ① AC0 →「已裁决（①′ · 不触 ADR）」、T0.1 勾选；② 拓扑按 ADR-086 改写（AC2/AC3/AC5/design §2/spec delta）；③ AC6 改为「断言不变 + 装载序列改写属 Q1 授权」；④ 补 Q1 落地路径任务（capability scope 句 / 公开面两处 / CHANGELOG / **5 处消费方**）；⑤ Q2/Q3（含容量、窗大小、替换）前移到 b1 前；⑥ AC4 的「确定值」写明 = 0；⑦ **b2/b3 合并**（DRAM 私有于 L2 ⇒ 同批）| **done**（2026-12-05）|
+
+## 3. 批次与门（**执行顺序**）
+
+| 门 | 批 | 入口条件 | 出口判据（摘要） |
+|---|---|---|---|
+| **G0** | 三 change 文本修订（builder）| ADR-086 Accepted（降级）| 三 change 自洽；C-B6 的 AC/design 与 ADR-086 一致；预存红表复测后更新；`verify_openspec_delta.sh` 4 条绿 |
+| **G1** | **C-B8 c3 收口**（验 → 归档）| G0 的 C-B8 修订完成 | 全量重建 + 全量 `ctest -LE perf` 绿；四个锚点 == 期望；`verify_public_api_visibility` / `verify_riscv_soc_core_ports --line riscv-full` / `verify_examples_rtl_sim` 绿；verifier PASS；`rddf archive` + 回填 |
+| **G2** | **C-B7 p2 → p3** | G1 归档（同文件面不并行）| 判据（活性 + 控制流判别）+ hand-crafted dual + 白名单/锚点 + 扁平/层次化产物面 + 变异 ≥2 必红 + 全量零回归 + 归档 |
+| **G3** | **C-B6 Q2/Q3 定案 + b1** | G2 归档；Q2/Q3 落 `design.md`（含容量/窗大小/替换）| 库层地址表加段（含 w2 的预留定义）+ 窗口表派生 + 逐段 `static_assert` + 既有段逐字不变 + U6 仍绿 |
+| **G4** | **C-B6 b2**（DRAM + L2 + 装载语义 · **同批**）| b1 绿 | DRAM 私有阵列 + L2（write-through · 私有下游）+ `prog_addr` 字节地址 + 5 处消费方 + capability/公开面/CHANGELOG + 装载 ⇒ 读回 + 组件级写穿 + 复位窗口 + 变异必红 |
+| ~~G5~~ | ~~C-B6 b3（L2）~~ | **并入 G4**（ADR-086 D1：DRAM 私有于 L2 ⇒ 无 L2 时 DRAM 不可达）| — |
+| **G6** | **C-B6 b4 收口** | b3 绿 | 锚点/护栏/期望源/登记面 + 全量零回归 + 验收报告 + 归档 + 回填母 improvement/roadmap |
+| **G7** | **产品验收**（核 + SoC）| G1–G6 全 done | §5 的判据全勾 + 三 change 均已归档 |
+| **G8** | （可选）**C-D3**（`kind` 归属）| ADR-077 D4′（architect 单独回合）| 需独立 change；**不阻塞** G7 |
+
+## 4. 关键约束（推进时**不得**违反）
+
+1. **一次只推一个 change**（roadmap 纪律；三个 change 的写面重叠：`examples/riscv-full-soc/**`、`tests/**`、锚点）。
+2. **根端口面 9 / 核端口面 117 全程不变**；任何「加端口」都是 architect 决策面。
+3. **既有判据的断言逐字不改**；C-B6 的「装载序列改写」属 Q1 的授权范围（只改激励地址算术，不改断言语义）。
+4. **手推期望值**：禁抄仿真输出；两后端一致 ≠ 正确。
+5. **锚点**：每批全量重建后重算；锚点编辑权 = 最后合入者。
+6. **包裹式修改禁令**：`git add` 按路径；不使用 `git add -A`。
+
+## 5. 产品验收判据（G7 用 · 可勾选）
+
+- [ ] **A1 核契约**：核端口 117 逐字（V1/V2/V3 三方闭环）；核零 TCM；`d_*` 22 根无 B。
+- [ ] **A2 SoC 契约**：根端口 9 逐字；`prog_*` 仍在；`line_id` 常量正确。
+- [ ] **A3 地址空间**：I/D-TCM / MMIO / DRAM 段均由库层表派生；两两不重叠（编译期）。
+- [ ] **A4 存储层次**：DRAM 装载 ⇒ CPU 读回同值；L2 写穿（组件级）+ 无 dirty；未装载 ⇒ 0。
+- [ ] **A5 互连**：s0/s1/s3 路由正确；未映射 ⇒ DECERR 且程序继续（活性）；s2 预留语义不变。
+- [ ] **A6 外设 / boot**：`test_dma_boot` 手推断言全绿；MMIO 经 Lite 2×7；非 DMA 段 DECERR。
+- [ ] **A7 产物面**：扁平 + 层次化均可发射、lint 干净、独立 `.sv` TB 判据全绿；module 集与端口表登记一致。
+- [ ] **A8 双后端**：受影响判据的 `DUAL_BACKEND_PARITY_*` / `VERILATOR_E2E_TOTAL` 覆盖不缩面且锚点重算。
+- [ ] **A9 零回归**：mini 线逐字不变（八条 mini 护栏 + `tb_rv32i_soc` / `tb_riscv_soc`）。
+- [ ] **A10 治理面**：三 change 归档完成；验收报告落 `.rddf/reviews/`；遗留清扫逐条闭合；母 improvement / roadmap 回填。
+
+## 6. 状态表（**builder 维护**）
+
+| 门 | 状态 | 证据（commit / 报告 / 命令）| 日期 |
+|---|---|---|---|
+| G0 | in-progress | 本文件创建；ADR-086 Accepted（降级）| 2026-12-05 |
+| G1 | in-progress | 重建 exit 0/0 error；**全量 `ctest -LE perf` = 286/286 通过**（2474 s）；定向 13/13；`verify_examples_rtl_sim` **PASS（20 项 · 两形态 checks=8 fails=0 · hier 17 module）**；`run_all_ported_tests` **PASS 30 / FAIL 0 / TIMEOUT 0**；`verify_port_naming` **PASS（1432）**；另 8 条护栏绿；待回填断言质量 / 测试接线两条复测 | 2026-12-05 |
+| G2 | todo | — | — |
+| G3 | todo | — | — |
+| G4 | todo | — | — |
+| ~~G5~~ | 并入 G4 | — | — |
+| G6 | todo | — | — |
+| G7 | todo | — | — |
+| G8 | todo（可选）| — | — |
+
+## 7. 风险与残留
+
+| # | 项 | 处置 |
+|---|---|---|
+| ① | **ADR-086 审查降级未补审** | 审查通道恢复后补 oracle + critic；出现 BLOCKER ⇒ 回修订流程（G3 前完成）|
+| ② | **审查通道故障**（`Model unavailable: opencode/minimax-m4`）| 影响所有 subagent 审查；不换模型重试；记录在案，恢复后补 |
+| ③ | **C-D3**（full SoC 的 `kind` 归属）| 需 ADR-077 D4′ + 独立 change；**不阻塞** G7，但 G7 验收时须在报告里登记为残留 |
+| ④ | **L2 写穿无 SoC 端到端判据**（ADR-086 残留①）| 组件级判据替代；若要求端到端 ⇒ 需 ADR-077 D3 的观测口决策 |
+| ⑤ | **w2/s2 永久预留** | ADR-086 残留③；未来扩展另立决策 |
+| ⑥ | **预存红 / 预算**（C-D2 已收口；以最新复测为准）| G0 复测后更新 C-B8 的 §4 表；G1 起每批复核 |
+| ⑦ | **时间/资源**：G1 全量 ctest ≈ 55–60 min；G5 需新组件 | 按批推进，不合并批次 |
+
+## 8. 变更记录（维护日志）
+
+- **2026-12-05 · planner**：创建本文件。ADR-086（单视图透明 L2）Accepted（审查降级 · 用户裁决）；
+  三个 change 的修订清单入 §2.2；执行顺序定为 G0 → G1 → G2 → G3–G6 → G7（G8 可选）。
+- **2026-12-05 · builder（G0 批）**：三 change 修订完成（见 §2.2 全部 done）；`verify_openspec_delta.sh` 4 条绿。
+  **G4/G5 合并**（ADR-086：DRAM 私有于 L2 ⇒ b2/b3 同批）。G0 剩余 = C-B8 的预存红**复测**（c3 跑测后回填）。

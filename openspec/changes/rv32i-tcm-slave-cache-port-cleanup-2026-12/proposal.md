@@ -12,7 +12,7 @@
 
 | # | 缺陷 | 位置 | 后果 |
 |---|---|---|---|
-| **R1** | `TcmAxiSlave` 的 **AR / W 并发窗口**：一笔 AR 落在「AW 已握手、W beat 未到」的窗口 ⇒ `r_active` 置位 ⇒ 后续 W beat 被 `!r_active` 门控**全部丢弃** | `include/axi4/tcm_axi_slave.h:117`（`ar_ready` **不看** `w_active`）+ `:186`（`tcm_wr_valid` 被 `!r_active` 门控）| **从口永久卡死**（`w_active` 永不清）⇒ ⇒ 隐蔽（无报错）|
+| **R1** | `TcmAxiSlave` 的 **AR / W 并发窗口**：一笔 AR 落在「AW 已握手、W beat 未到」的窗口 ⇒ `r_active` 置位 ⇒ 后续 W beat 被 `!r_active` 门控**全部丢弃** | `include/axi4/tcm_axi_slave.h:117`（`ar_ready` **不看** `w_active`）+ `:186`（`tcm_wr_valid` 被 `!r_active` 门控）| **写入静默丢失**（且 B 仍回 OKAY）；`w_active` 按 `w_fire` 清零 ⇒ ⇒ **实测不死锁**（立项时的「永久卡死」已证伪）|
 | **R2** | `TcmAxiSlave::tcm_ready` 是**死输入**（声明了但模块内**零读取点**）| `include/axi4/tcm_axi_slave.h:96` | 「装载期 AXI 写被背压」这个**机制不成立** ⇒ ⇒ 真实语义 = 装载的地址/数据选通赢 ⇒ ⇒ 装载期的 AXI 写被**吞掉** |
 | **R3** | `DCacheSync` 的 `b_resp` / `b_valid` / `b_ready` 是**死端口** | `include/cpu/cache/d_cache_sync.h:129-131`（`b_ready` 恒真）| D-L1 是 write-through ⇒ **B 通道在核边界被丢弃** ⇒ ⇒ 留着它 ⇒ 下游按「D-L1 会等写响应」接线会踩坑 |
 
@@ -52,6 +52,7 @@ AR 与 AW/W 的相对时序被拉开）⇒ ⇒ **R1 目前是潜伏缺陷** ⇒ 
 
 - [ ] **AC1（R1 修复 · 可判）** MUST 存在**库层级**用例构造「AW 已握手、W beat 未到」窗口并发起 AR
   ⇒ ⇒ 断言：W beat MUST **不被丢弃**（写入 MUST 生效）⇒ ⇒ 且从口 MUST **不死锁**（后续事务可继续）
+  ⇒ ⇒ ⚠️ **「不死锁」是附加不变量、无判别力**（缺陷形态也满足）⇒ ⇒ **判别判据 = 写入生效（读回哨兵）**
 - [ ] **AC2（R1 变异必红）** 把修复还原为缺陷形态 ⇒ ⇒ AC1 的用例 MUST **转红** ⇒ ⇒ 还原 + 重建 ⇒ 复绿
 - [ ] **AC3（R2 清理 · 公开面）** `tcm_ready` MUST 被**移除**，或 MUST 有**真实语义**并被**驱动**
   ⇒ ⇒ 若移除 ⇒ ⇒ `.rddf/checks/public-api-surface.md` 的「已移除 / 已改名的公开符号」MUST 有该行
@@ -60,8 +61,10 @@ AR 与 AW/W 的相对时序被拉开）⇒ ⇒ **R1 目前是潜伏缺陷** ⇒ 
 - [ ] **AC4（R3 清理 · 公开面）** `DCacheSync` 的 `b_resp` / `b_valid` / `b_ready` MUST 被**移除**
   ⇒ ⇒ 同 AC3 的登记与探针要求 ⇒ ⇒ **核的产品端口面 MUST 逐字不变（117）**
 - [ ] **AC5（零回归）** 既有判据 MUST 逐字仍绿（`test_cache_sync` · `test_cache_pipeline_integration` ·
-  `riscv_mini_cache_smoke` · 核级三条 · `test_dma_boot`）⇒ ⇒ 双后端覆盖 MUST 不缩面
-  （`DUAL_BACKEND_PARITY_*` 与 `VERILATOR_E2E_TOTAL` MUST 逐字不变）
+  `riscv_mini_cache_smoke` · 核级三条 · `test_dma_boot`）⇒ ⇒ 双后端覆盖 MUST **不缩面**
+  ⇒ ⇒ **锚点期望值（本批终态）**：`CTEST_TOTAL` = lib 289 / mini 2 / full 6 · `VERILATOR_E2E_TOTAL` = lib 86 / mini 1 / full 0 ·
+  `DUAL_BACKEND_PARITY_TOTAL` = mini 73 · `DUAL_BACKEND_PARITY_PAIRS` = **339**
+  （= 基线 338 + c1 批新增的 **1** 对；其余分量逐字不变）
 - [ ] **AC6（治理面 + 遗留清扫）** 全部受影响锚点 / 期望源 / 登记面 MUST 同批重算且全绿
   ⇒ ⇒ 遗留清扫（死端口 / 死输入 / 半截实现 / 临时日志 / 被 skip 的测试）逐条闭合
 

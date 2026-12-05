@@ -74,9 +74,15 @@
 
 ## 4. 判据口径
 
-- 期望值 MUST 手推：命中段 ⇒ 某可观测效应出现；未映射段 ⇒ **DECERR**（`2'b11`）+ **ID 回显**；
-- 等价面 = 「可观测端口」的**逐拍序列**（解释器 vs Verilog）⇒ ⇒ 逐拍全等；
-- ⚠️ **双后端一致 ≠ 正确** ⇒ ⇒ 因此判据 MUST 同时包含**手推的绝对期望**（不只是两两相等）。
+- **分层（MUST 如实登记）**：
+  - **产物面（本批）** 只用根端口可观测的量 ⇒ 命中侧 = 哨兵 write → `lw` → **控制流判别**（两条路径的
+    `store_count` / `writeback_count` 差值手推）；未映射侧 = DECERR **活性**（程序继续 ⇒ 终值）；
+  - **互连层（已覆盖，引用不重复）**：`rresp` / `bresp` = `2'b11` + ID 回显 + `rlast` ⇒ 归 U4/U5 +
+    `test_axi_interconnect_4x4`（库层双后端 23 对）。
+- **等价面 = 根端口可变量逐拍一致**（本线只有 `store_count` / `writeback_count` 两个可变量）⇒ ⇒
+  **强度弱于** mini 的 39 端口面（同名用例 `test_rv32i_soc_dual_parity`）⇒ ⇒ **不得**声称与 mini 等价。
+- **载体**：hand-crafted dual（2×`ch_device` + 2×`Simulator`）；`DUAL_BACKEND_TEST_PAIR` 宏不支持跨后端逐拍 diff。
+- 期望值 MUST 手推 ⇒ ⇒ **双后端一致 ≠ 正确**（同源 ⇒ 同构缺陷一致地错）。
 
 ## 5. 批次草案
 

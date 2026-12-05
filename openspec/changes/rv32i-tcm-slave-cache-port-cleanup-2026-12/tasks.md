@@ -44,6 +44,8 @@ spec delta 的 Requirement 正文）写的是「后续写数据 MUST 被丢弃 �
 ⇒ ⇒ spec delta 的 Requirement **主句**（「MUST NOT 在写数据在途时接受读地址」）仍然成立
 ⇒ ⇒ **不改 spec delta**（其「永久卡死」只是后果描述 ⇒ ⇒ 归档前由 `verify_openspec_delta.sh`
 复核时确认是否需要订正措辞 ⇒ 本批**不**擅自改 spec 文本）。
+> ⚠️ **2026-12-05（G0 批）后续**：该措辞**已按实测订正**（spec delta 的后果描述 + design/proposal 同批；
+> 主句不变）⇒ ⇒ 见 `specs/axi-slave-conformance/spec.md` 的「后果描述的事实订正」块。
 
 **变异证据**（AC2 · 两后端各跑一次）：
 
@@ -188,12 +190,18 @@ spec delta 的 Requirement 正文）写的是「后续写数据 MUST 被丢弃 �
 ## 3. c3 —— 收口
 
 - [ ] T3.1 零回归：`test_cache_sync` · `test_cache_pipeline_integration` · `riscv_mini_cache_smoke`
-      · 核级三条 · `test_dma_boot` · 双后端覆盖锚点**逐字不变**
+      · 核级三条 · `test_dma_boot` · 锚点期望值 = `CTEST_TOTAL` 289/2/6 · `VERILATOR_E2E_TOTAL` 86/1/0 ·
+      `DUAL_BACKEND_PARITY_TOTAL` 73 · `DUAL_BACKEND_PARITY_PAIRS` **339**（基线 338 + c1 的 1 对；其余分量逐字不变）
 - [ ] T3.2 受影响锚点 / 期望源 / 护栏全绿
 - [ ] T3.3 验收报告（逐条 AC + 工具证据 + 遗留清扫 + 已用轮次）
 - [ ] T3.4 归档 + 回填母 improvement + roadmap 行
 
 ## 4. 预存红
+
+> ⚠️ **2026-12-05（G0 批）**：本表立项于 2026-12-03，①–④ 已被 **C-D2**（`guard-ci-red-debt-2026-12` ·
+> 2026-12-04 归档）**全部收口**：① 78 条已按用户裁决登记（`port-naming-debt.md` · 锚点 1432，护栏转绿）·
+> ② 分析器词法误判已修（15 == 15）· ③ 超时口径已修（ADR-085 + 预算登记）· ④ 锚点工具已 fail-closed。
+> ⇒ ⇒ **c3 复测后按实测重写本表**；**不得**沿用下表作为「预存红」证据。
 
 | # | 护栏 | 现象 |
 |---|---|---|

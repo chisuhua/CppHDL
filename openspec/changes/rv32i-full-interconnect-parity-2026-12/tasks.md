@@ -54,15 +54,27 @@
 
 ## 2. p2 —— 产物面判据
 
-- [ ] T2.1 双后端用例（解释器 vs Verilog 产物 · 逐拍可观测面全等）
-- [ ] T2.2 **手推绝对期望**（命中段的可观测效应 · 未映射段的 DECERR + ID 回显）
-- [ ] T2.3 覆盖**至少两个窗口**（一命中 / 一未映射）
+- [ ] T2.1 载体 = **hand-crafted dual**（同一 `TEST_CASE` 内 2×`ch_device` + 2×`Simulator`）⇒ ⇒ 比对根端口
+      **可变量**（`store_count` / `writeback_count`；`line_id` 常量）逐拍一致
+      ⚠️ `DUAL_BACKEND_TEST_PAIR` 宏**不能**做跨后端逐拍 diff（mini 先例 `test_rv32i_soc_dual_parity.cpp:20-23`）
+      ⇒ ⇒ MUST 进 `scripts/lib/dual_backend_parity.py` 的 `HANDCRAFTED_DUAL` 白名单（见 T2.6）
+- [ ] T2.2 **手推绝对期望**：① 命中侧 = 非零哨兵 write → `lw` → **控制流判别**（两条路径的计数差手推）；
+      ② 未映射侧 = DECERR 活性（`writeback_count` 手推终值）；码值/ID 不在产物面（引用互连层用例）
+- [ ] T2.3 覆盖 **≥ 2 个场景**（一命中 / 一未映射）⇒ ⇒ 地址约束：命中用 **D-TCM**（s1）；未映射用
+      **非 MMIO 且不在任何窗口**的地址（如 `0x9000_0000`；或 `0x8010_8000` 以钉 MMIO 边界）
+      ⇒ ⇒ **MUST NOT** 用 `0x8010_0000`（full 核把 MMIO 段改道 `axil` · `rv32i_full_core_top.h:366-370` ⇒ 判据打空）
+      ⇒ ⇒ **MUST NOT** 用 `0xF000_0000` / `0xF001_0000`（C-B6 的 w2/w3；ADR-086 后 w3 = L2）
 - [ ] T2.4 变异自证（窗口表 base 错开 / 段序错位）⇒ ⇒ MUST 转红 ⇒ ⇒ 还原 + 重建 ⇒ 复绿
-- [ ] T2.5 层次化产物形态**同样覆盖**（若 Q2 选「两者都要」）
+- [ ] T2.5 层次化产物形态**同样覆盖**（`--emit-rtl --hierarchical` + 同一份手写 `.sv` TB 的断言；不声称逐拍）
+- [ ] T2.6 **白名单与锚点**：`HANDCRAFTED_DUAL` 加本用例（`dual_backend_parity.py` 自检 fixture MUST 同批过）；
+      `DUAL_BACKEND_PARITY_TOTAL` 73 → **74** · `..._PAIRS` **339 不变**；
+      `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` 按 T2.1 的 ctest 载体决定（新增 target ⇒ 同批重算）
+- [ ] T2.7 扁平/层次化产物面：`examples-rtl-sim-targets.tsv` 两行的 checks 计数 + `examples-rtl-expectations.md#riscv-full-rv32i-soc` 同批更新
 
 ## 3. p3 —— 收口
 
-- [ ] T3.1 锚点重算（`VERILATOR_E2E_TOTAL` · `DUAL_BACKEND_PARITY_TOTAL` · `..._PAIRS`）
+- [ ] T3.1 锚点重算（`DUAL_BACKEND_PARITY_TOTAL` 73 → **74** · `..._PAIRS` **339 不变** · `CTEST_TOTAL` /
+      `VERILATOR_E2E_TOTAL` 按 T2.1 的载体同批重算）
 - [ ] T3.2 期望源 / 登记面 / 受影响护栏全绿
 - [ ] T3.3 mini 零回归 + 既有 full 判据逐字仍绿
 - [ ] T3.4 验收报告 + 归档 + 回填母 improvement + roadmap 行

@@ -15,6 +15,12 @@
 > 本文件**不复制**判据（避免第三份真相）。
 > ⚠️ **同一时刻只推一个 change**：SoC 总线的改动面互相重叠（`include/axi4/**`、`examples/riscv-soc/**`、
 > `ci.yml`、`guard-reachability.md`），并行会互相踩。
+>
+> ⚠️ **2026-12-05 口径变更（full 线执行面）**：
+> ① full 线的**执行跟踪**改由 **`.rddf/roadmap/full-line-acceptance-track-2026-12.md`** 承担（唯一状态面）；
+> 本文件的 **C-B6 / C-B7 / C-B8** 行仍保留（作为全景索引），但**状态以跟踪文档为准**。
+> ② **C-B6 的拓扑由 `docs/adr/ADR-086`（Accepted 2026-12-05 · ⚠️ 审查降级）改定**：**单视图透明 L2**
+> —— DRAM 段 `0xF001_0000` ⇒ **s3 = L2** · DRAM 私有于 L2 · `w2`/s2 保持预留（**不再**是「L2 接 s2 · DRAM 接 s3」的两个独立视图）。
 
 ---
 

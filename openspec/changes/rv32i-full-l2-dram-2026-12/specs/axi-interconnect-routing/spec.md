@@ -7,7 +7,7 @@
 
 #### Scenario: 扩段后既有地址的落点不变
 
-- **WHEN** 窗口表新增 L2 / DRAM 两段
+- **WHEN** 窗口表新增内存段（w3 → s3）
 - **THEN** 既有段的**下标** MUST 逐字不变 ⇒ ⇒ 既有地址 MUST 仍路由到**同一个从口**
 - **AND** 未映射段 MUST **仍是 DECERR + ID 回显**（既有语义 MUST NOT 退化）
 

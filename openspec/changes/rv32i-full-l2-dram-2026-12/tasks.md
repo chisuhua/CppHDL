@@ -7,41 +7,58 @@
 
 ## 0. 开工前（**未完成 ⇒ 不得进 b1**）
 
-- [ ] T0.1 **Q1（DRAM 初值装载通道）= architect 裁决项** ⇒ ⇒ ⚠️ **候选③（DMA 写 DRAM）已被 A1 排除**
-      （`docs/adr/ADR-078-...md` §7.5 · 「DMA 目标 = I-TCM」锁死）⇒ ⇒ 候选只剩 **①②**
-      ⇒ ⇒ 两条都触碰 **ADR-077 D3**（根端口面 9）⇒ ⇒ **MUST NOT 由 builder 自选**
-      ⇒ ⇒ **未闭不得进 b1**
-- [ ] T0.2 **Q2 / Q3（L2 形态与参数）定案** ⇒ ⇒ 结论 MUST 写进 `design.md` §3（**留痕**）
-- [ ] T0.3 确认 `AxiInterconnect4x4` 的 **s2 / s3** 预留口径与窗口表段序一致
-      （`AxiAddrWindow` **无 `target`** ⇒ ⇒ 段序 == 从口下标 ⇒ ⇒ 段序不可乱）
+- [x] T0.1 **Q1 已裁决 = ①′**（用户 2026-12-03 采纳）：`prog_addr` = **绝对字节地址** + 同一张地址表译码装载目标
+      ⇒ ⇒ **不触** ADR-077 D3（根端口面 9 不变）· 落点 = capability + change
+      ⇒ ⇒ 载体 = `.rddf/reviews/decision-recommendations-c-b6-c-b7-c-d3-2026-12-03.md` §1 + 末尾 dated
+      ⇒ ⇒ **开工闸门已闭**
+- [ ] T0.2 **Q2 / Q3 定案（**必须在 b1 前**）**：L2 实现形态 · **容量 / 相联度 / 行大小（行 MUST = 16 B）/ 替换策略** ·
+      **窗口容量（段大小）** ⇒ ⇒ 结论 MUST 写进 `design.md` §3（留痕）
+      ⚠️ 理由：Q3 决定**新段的 base/size**（b1 直接消费）⇒ ⇒ 先定后 b1，避免返工
+- [ ] T0.3 确认窗口/从口口径：**w2（`0xF000_0000`）保持预留 ↔ s2 tie 0** · **w3（`0xF001_0000`）=
+      内存段 ↔ s3 = L2** · **DRAM 私有于 L2（不作互连从口）**（ADR-086 D1）
+      ⇒ ⇒ `AxiAddrWindow` **无 `target` 字段** ⇒ ⇒ 段序 == 从口下标 ⇒ 段序不可乱
 
 ## 1. b1 —— 地址表 + 窗口表扩段（**零行为变化**）
 
-- [ ] T1.1 `include/cpu/riscv/rv32i_mem_map.h` 加 L2 段与 DRAM 段（两两不重叠 + 编译期断言）
+- [ ] T1.1 `include/cpu/riscv/rv32i_mem_map.h` 加 **`kDram`**（`0xF001_0000` · 容量按 Q3）与 **预留段**
+      （`0xF000_0000` · 语义 = 保留、不接设备）（两两不重叠 + 编译期断言）
       ⇒ ⇒ ⚠️ **必答项（architect 建议书 §7）**：`openspec/specs/verilator-rv32i-e2e/spec.md:185` 的
       `prog_*` 条款归属 —— **已核实为 mini 线专属**（上下文 = `Rv32iPipelineTop` 装配 `InstrTCM`/`DataTCM`）
       ⇒ ⇒ 与 full 线的 `prog_*` 语义变更**无碰撞** ⇒ ⇒ 但**实施时 MUST 复核该行未被泛化**
-      （若已被改成两线通用 ⇒ ⇒ spec delta 面再加一条）
-      ⇒ ⇒ ⚠️ **设备与窗口的绑定 MUST 在本批定**（s2 = L2 · s3 = DRAM —— 与 roadmap / design §2 一致；
-      **结构性事实** = 窗口下标 == 从口下标 ⇒ ⇒ w2 ↔ s2 · w3 ↔ s3）
-- [ ] T1.2 `FullSocInterconnectMap` 加两段（逐段 `static_assert` + MMIO 非重叠断言仍在）
+      ⇒ ⇒ ⚠️ **设备与窗口的绑定**（ADR-086）：**w3 = 内存段 → s3 = L2** · **w2 = 预留 → s2 tie 0**
+- [ ] T1.2 `FullSocInterconnectMap` 的 **w3 派生自 `kDram`**、**w2 派生自预留段**（逐段 `static_assert` +
+      MMIO 非重叠断言仍在；既有段逐字不变）
 - [ ] T1.3 既有段的地址与大小**逐字未变** ⇒ ⇒ 既有判据逐字仍绿
-- [ ] T1.4 ⚠️ **中间态登记**：s2 / s3 已在表里但**仍 tie 0** ⇒ ⇒ 访问这两段 = **路由但无响应**
-      （**不是** DECERR）⇒ ⇒ 该形态 MUST 在判据里被钉住（承 C-B5a 的 U6 先例）
+- [ ] T1.4 ⚠️ **中间态登记**：w3 在表里但 **s3 仍 tie 0** ⇒ ⇒ 访问该段 = **路由但无响应**（**不是** DECERR）
+      ⇒ ⇒ 该形态 MUST 在判据里被钉住（承 C-B5a 的 U6 先例）
+- [ ] T1.5 **Q1 落地路径**（同批，否则归档口径分叉）：
+      ① capability `rv32i-full-memory-bus` ADDED（DRAM 初值 MUST 可装载且读回同值 · 装载目标由同一张表派生）
+      ② `rv32i-firmware-loading` 的 scope 句**加交叉指引**（不弱化原句）
+      ③ `public-api-surface.md:66`（full SoC 装载语义）+ `:115`（mini 预告）两处更新
+      ④ `docs/CHANGELOG.md` 行为变更条目（装载序列：字索引 → 字节地址）
+      ⑤ **5 处消费方**装载序列改写：`tb_riscv_full_soc.cpp` / `tb_riscv_full_soc.sv` /
+      `tests/test_rv32i_full_soc.cpp` / `tests/test_dma_boot.cpp` / `tests/test_full_interconnect.cpp`
+      ⇒ ⇒ ⚠️ core 级 harness 的同名 `prog_addr`（`full_core_harness.h` 等 4 处）**不在**本语义变更范围（harness 自有字索引）
 
-## 2. b2 —— SoC 级 DRAM（可编程数组）
+## 2. b2 —— 存储层次（DRAM 私有 + L2 前置）
 
-- [ ] T2.1 DRAM 从设备（`ch_mem` + 装载 API · 形态按 T0.1 结论）
-- [ ] T2.2 判据：装载值 ⇒ 读回同值；未装载处读回**确定值**
-- [ ] T2.3 判据：DRAM 段访问 ⇒ 路由到 **s3**（其余从口 MUST NOT 被选中）
+> ⚠️ **b2 与 b3 MUST 同批落地**（ADR-086 D1：DRAM **私有于 L2** ⇒ 没有 L2 时 DRAM 不可达）
+> ⇒ ⇒ 本节的判据在 §3 完成后一起跑；**不得**只交 b2。
+
+- [ ] T2.1 DRAM（`ch_mem` + 装载 API）· **私有于 L2**（**不**作互连从口 · 不经 m2/m3）
+- [ ] T2.2 装载通道：`prog_addr` = **绝对字节地址** + 同一张地址表译码（I-TCM 段 ⇒ I-TCM · DRAM 段 ⇒ DRAM）；
+      装载期 L2 **处于复位**（tag 无效）⇒ ⇒ 装载后无陈旧行
+- [ ] T2.3 判据：装载值 ⇒ **经 CPU 经 L2** 读回**同值**；未装载处读回 **0**
 - [ ] T2.4 变异自证 ≥ 2 条（各自必红 ⇒ 还原 ⇒ 重建 ⇒ 复绿）
 
-## 3. b3 —— SoC 级 L2（write-through）
+## 3. b3 —— SoC 级 L2（write-through · 私有下游）
 
-- [ ] T3.1 L2 从设备（形态按 T0.2 / T0.3 结论 · **不持 dirty line**）
-- [ ] T3.2 判据：经 L2 的写 ⇒ **下一级（DRAM）可见** ⇒ ⇒ L2 **无 dirty 位**
-- [ ] T3.3 判据：L2 段访问 ⇒ 路由到 **s2**（其余从口 MUST NOT 被选中）
-- [ ] T3.4 变异自证 ≥ 2 条（把 L2 改成 write-back ⇒ 「下一级可见」红）
+- [ ] T3.1 L2 组件（形态按 T0.2 · **write-through · 无 dirty · 16 B 行 · 单 outstanding** ·
+      下游**私有直连** DRAM（不经互连）· 与 DRAM/互连同窗口复位）
+- [ ] T3.2 判据（**组件级**）：L2 + 记录型 DRAM 从口 ⇒ 写经 L2 ⇒ DRAM 侧收到**同值写**，且 L2 的上游应答
+      在 DRAM 写完成**之后** ⇒ ⇒ L2 无 dirty 位
+- [ ] T3.3 判据：**内存段（w3）⇒ 路由到 s3（= L2）**（其余从口 MUST NOT 被选中）；w2 的预留语义不变
+- [ ] T3.4 变异自证 ≥ 2 条（改 write-back ⇒ 写穿判据红；提前应答 ⇒ 顺序判据红）
 
 ## 4. b4 —— 收口
 
