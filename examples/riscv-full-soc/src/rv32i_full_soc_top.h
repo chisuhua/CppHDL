@@ -46,6 +46,7 @@
 #include "axi4/axi_interconnect_4x4.h"     // **SoC 级 full 互连**（C-B5a a1 批）
 #include "full_soc_interconnect_map.h"    // **full 互连的窗口表**（独立成头 · a2 批：判据探针共用）
 #include "axi4/byte_lane.h"                // 字节写 = 读-改-写（`ch_mem` 无字节使能写）
+#include "full_soc_l2.h"                   // **SoC 级 L2**（C-B5b b2/b3 批 · ADR-086）
 
 namespace riscv_full_soc {
 
@@ -121,17 +122,21 @@ public:
                              const std::string &name = kFullSocRootName,
                              const std::vector<uint32_t> &itcm_init = {},
                              const std::vector<uint32_t> &dtcm_init = {},
-                             const std::vector<uint32_t> &src_init = {})
+                             const std::vector<uint32_t> &src_init = {},
+                             const std::vector<uint32_t> &dram_init = {})
         : ch::Component(parent, name),
           itcm_init_(itcm_init),
           dtcm_init_(dtcm_init),
-          src_init_(src_init) {}
+          src_init_(src_init),
+          dram_init_(dram_init) {}
 
     /// 初值字镜像（**空 = 无初值** ⇒ 零行为变化）
     std::vector<uint32_t> itcm_init_;
     std::vector<uint32_t> dtcm_init_;
     /// **DMA 读源的初值镜像**（C-B4 C5 批）
     std::vector<uint32_t> src_init_;
+    /// **DRAM 的初值镜像**（C-B5b b2 批 · ADR-086 D2）——空 = 无初值（由装载通道 `prog_*` 装载）
+    std::vector<uint32_t> dram_init_;
 
     void create_ports() override { new (io_storage_) io_type; }
 
@@ -176,6 +181,17 @@ public:
         //   —— mini 线的 6 个外设同型）。
         ch_mem<ch_uint<32>, 1u << riscv_full::Rv32iFullCoreTop::kTcmAddrWidth>
             src_mem(src_init_, "src_mem");
+
+        // ── C-B5b b2/b3 批：**SoC 级 DRAM（私有于 L2）+ SoC 级 L2**（ADR-086 D2）──
+        //   · `dram_mem` = **DRAM 记忆体**（SoC 内联 `ch_mem` · 4096 字 = 16 KiB · Q3）——
+        //     **私有于 L2**（不经互连 m2/m3）⇒ ⇒ 只有 L2 的私有下游口 + 装载通道能写它；
+        //   · `l2` = `FullSocL2`（ch_layer）——上游 = 互连的 **s3**（内存段 w3）；
+        //     下游 = `dram_mem` 的私有读-改-写口。
+        //   ⚠️ 记忆体容量 = `riscv::kDram.size / 4`（16 KiB / 4 = 4096 字）⇒ ⇒ 与段**等容**（Q3）。
+        constexpr unsigned kDramWords = riscv::kDram.size / 4u;
+        static_assert(kDramWords == 4096u, "DRAM MUST be 4096 words (16 KiB · Q3)");
+        ch_mem<ch_uint<32>, kDramWords> dram_mem(dram_init_, "dram_mem");
+        ch::ch_layer<FullSocL2> l2{"l2", "FullSocL2"};
 
         // ── 复位（低有效）：`ext_rst` 高有效 ⇒ 取反 ──
         lite.io().rst_n      <<= !io().ext_rst;
@@ -374,6 +390,32 @@ public:
         //    ⇒ ⇒ 从口的 TCM 侧**没有** backpressure 输入（2026-12-03 · C-B8 c2 移除了
         //    从不被读取的 `tcm_ready` 死输入）⇒ ⇒ 装载期到达的 AXI 写会被 mux **屏蔽**
         //    （不是被背压）⇒ ⇒ 固件 MUST 在 `ext_rst` 释放前装载完。
+
+        // ── **DRAM（私有于 L2）+ 装载通道**（C-B5b b2 批 · ADR-086 D2 / D4）──
+        //   · 主存段（`riscv::kDram`）命中 ⇒ 装载进 **DRAM 记忆体**（绝对字节地址 ⇒ 段内字索引）；
+        //   · 其它段 ⇒ **不写** DRAM（fail-closed）；
+        //   · 装载期 L2 处于**复位**（`ext_rst` 高 ⇒ `l2.rst_n=0`）⇒ ⇒ L2 无写请求
+        //     ⇒ ⇒ 装载写口独占 DRAM ⇒ ⇒ 装载后**无陈旧行**（复位代机制，见 `full_soc_l2.h`）。
+        auto prog_in_dram = (io().prog_addr >= ch_uint<32>(riscv::kDram.base)) &
+                            (io().prog_addr <
+                             ch_uint<32>(riscv::kDram.base + riscv::kDram.size));
+        auto prog_dram_word =
+            bits<13, 2>(io().prog_addr - ch_uint<32>(riscv::kDram.base));
+        // 写口 mux：装载期选装载地址/数据/使能，否则选 L2 的私有写
+        auto l2_word     = bits<13, 2>(l2.io().mem_addr);
+        auto dram_word   = select(prog_active, prog_dram_word, l2_word);
+        auto dram_wdata  = select(prog_active, io().prog_data, l2.io().mem_wdata);
+        auto dram_wstrbe = select(prog_active, ch_uint<4>(0xF_h), l2.io().mem_wstrb);
+        auto dram_we     = select(prog_active, prog_in_dram, l2.io().mem_we);
+        // 读 = `aread`（0 拍组合）：同时供 L2 供数（`mem_rdata`）与写旁路 RMW（`dram_old`）
+        ch_uint<32> dram_old;
+        dram_old <<= dram_mem.aread(dram_word);
+        l2.io().mem_rdata <<= dram_old;
+        // 字节写 = 读-改-写（`ch_mem` 只写整字）
+        auto dram_lane = axi4::detail::byte_lane_mask<32>(dram_wstrbe);
+        auto dram_merge =
+            axi4::detail::byte_lane_apply<32, 32>(dram_old, dram_wdata, dram_lane);
+        dram_mem.write(dram_word, dram_merge, dram_we);
 
         // ── **SoC 级 D-TCM 的 TCM 侧**（无装载口 ⇒ 纯 AXI）──
         ch_uint<32> dtcm_old;
@@ -581,22 +623,44 @@ public:
         xbar.io().s2_rlast <<= ch_bool(false);         // 1 位
         xbar.io().s2_rvalid <<= ch_bool(false);        // 1 位
 
-        // ── xbar s3 未用（b 批的 DRAM / L2 预留）⇒ 输入全 tie ──
-        // ⚠️ **宽度 MUST 逐口对齐**（`AxiInterconnect4x4<32, 32, 4, Map>` ⇒
-        //    ID = 4 位 · 响应码 = 2 位 · 数据 = 32 位）—— 平铺仿真**读 0 不报错**
-        //    ⇒ ⇒ 只有**产物面的宽度判据**（Verilator `WIDTHEXPAND`）能抓到
-        //    ⇒ ⇒ tie-off MUST 用**该口的真实位宽**，不能用统一的 `ch_bool(false)`。
-        xbar.io().s3_awready <<= ch_bool(false);        // 1 位
-        xbar.io().s3_wready <<= ch_bool(false);         // 1 位
-        xbar.io().s3_bid <<= ch_uint<4>(0_d);           // 4 位（ID_WIDTH）
-        xbar.io().s3_bresp <<= ch_uint<2>(0_d);         // 2 位（AXI 响应码）
-        xbar.io().s3_bvalid <<= ch_bool(false);        // 1 位
-        xbar.io().s3_arready <<= ch_bool(false);       // 1 位
-        xbar.io().s3_rdata <<= ch_uint<32>(0_d);       // 32 位（DATA_WIDTH）
-        xbar.io().s3_rid <<= ch_uint<4>(0_d);           // 4 位（ID_WIDTH）
-        xbar.io().s3_rresp <<= ch_uint<2>(0_d);         // 2 位（AXI 响应码）
-        xbar.io().s3_rlast <<= ch_bool(false);         // 1 位
-        xbar.io().s3_rvalid <<= ch_bool(false);        // 1 位
+        // ── **xbar s3 → SoC 级 L2**（内存段 w3 · ADR-086 D1/D2 · C-B5b b2/b3 批）──
+        //   · w3（`riscv::kDram` · 16 KiB）在窗口表里指向 s3 ⇒ ⇒ 内存段访问路由到这里；
+        //   · L2 下游 = **私有** DRAM（不经互连 m2/m3）⇒ ⇒ 与互连**无**其它连接。
+        //   ⚠️ `s3_wid`（xbar 的 W 数据 ID 输出）在 L2 侧**无对应**（L2 只有 `w_strb`）⇒ 不接。
+        l2.io().aw_addr  <<= xbar.io().s3_awaddr;
+        l2.io().aw_id    <<= xbar.io().s3_awid;
+        l2.io().aw_len   <<= xbar.io().s3_awlen;
+        l2.io().aw_size  <<= xbar.io().s3_awsize;
+        l2.io().aw_burst <<= xbar.io().s3_awburst;
+        l2.io().aw_valid <<= xbar.io().s3_awvalid;
+        xbar.io().s3_awready <<= l2.io().aw_ready;
+        l2.io().w_data  <<= xbar.io().s3_wdata;
+        l2.io().w_strb  <<= xbar.io().s3_wstrb;
+        l2.io().w_last  <<= xbar.io().s3_wlast;
+        l2.io().w_valid <<= xbar.io().s3_wvalid;
+        xbar.io().s3_wready <<= l2.io().w_ready;
+        xbar.io().s3_bid    <<= l2.io().bid;
+        xbar.io().s3_bresp  <<= l2.io().bresp;
+        xbar.io().s3_bvalid <<= l2.io().bvalid;
+        l2.io().bready <<= xbar.io().s3_bready;
+        l2.io().ar_addr  <<= xbar.io().s3_araddr;
+        l2.io().ar_id    <<= xbar.io().s3_arid;
+        l2.io().ar_len   <<= xbar.io().s3_arlen;
+        l2.io().ar_size  <<= xbar.io().s3_arsize;
+        l2.io().ar_burst <<= xbar.io().s3_arburst;
+        l2.io().ar_valid <<= xbar.io().s3_arvalid;
+        xbar.io().s3_arready <<= l2.io().ar_ready;
+        xbar.io().s3_rdata  <<= l2.io().r_data;
+        xbar.io().s3_rid    <<= l2.io().r_id;
+        xbar.io().s3_rresp  <<= l2.io().r_resp;
+        xbar.io().s3_rlast  <<= l2.io().r_last;
+        xbar.io().s3_rvalid <<= l2.io().r_valid;
+        l2.io().r_ready <<= xbar.io().s3_rready;
+        // 复位：与 DRAM / 互连**同窗口**（`ext_rst` 高有效 ⇒ 取反）
+        l2.io().rst_n <<= !io().ext_rst;
+
+        // ⚠️ **L2 ↔ 私有 DRAM 记忆体**的接线在下方「装载通道」段与装载口**合并**驱动
+        //    （同一个 `ch_mem` 写口只能有一个驱动者 ⇒ ⇒ mux 后再驱动）。
 
         // ── 根自有语义：两个计数（**不是** 后代信号直通）──
         // ⚠️ `obs_data_write_en` 是**单拍脉冲**（store 提交事件 ·

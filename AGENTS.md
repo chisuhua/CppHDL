@@ -474,8 +474,12 @@ bash scripts/rv32i_rtl_sim_env.sh
      together when adding/removing tests. Do not reformat.
      ⚠️ 2026-12-05（change `rv32i-full-interconnect-parity-2026-12` p2 批）
      riscv-full 6 → **7**：新增 ctest target `test_full_soc_dual_parity`
-     （full SoC 根端口面的 hand-crafted 双后端判据）。 -->
-- CTEST_TOTAL: lib=289, riscv-mini=2, riscv-full=7
+     （full SoC 根端口面的 hand-crafted 双后端判据）。
+     ⚠️ 2026-12-06（change `rv32i-full-l2-dram-2026-12` b2/b3 批）
+     riscv-full 7 → **8**：新增 ctest target `test_full_soc_l2`（SoC 级 L2 的组件级
+     判据 J1–J5）。⚠️ 同批在既有 `test_full_soc_dual_parity` 里**新增一个 TEST_CASE**
+     （DRAM 经 L2 读回 · 双后端）⇒ **不新增 target/source** ⇒ 其余锚点不变。 -->
+- CTEST_TOTAL: lib=289, riscv-mini=2, riscv-full=8
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -543,10 +547,13 @@ bash scripts/rv32i_rtl_sim_env.sh
      TEMPLATE_TEST_CASE / TEMPLATE_PRODUCT_TEST_CASE / SCENARIO）的
      .cpp/.cc/.cxx/.C ∪ (b) 含 `CATCH_` 的同类文件 ∪ (c) `examples/**/tests/`
      下的任意 .cpp/.cc/.cxx/.C，去重。Do not reformat. -->
-- EXAMPLES_TEST_SOURCES: riscv-mini=26, riscv-full=7
+- EXAMPLES_TEST_SOURCES: riscv-mini=26, riscv-full=8
      ⚠️ 2026-12-05（change `rv32i-full-interconnect-parity-2026-12` p2 批）：
      riscv-full 6 → **7**：新增 `examples/riscv-full-soc/tests/test_full_soc_dual_parity.cpp`
      （hand-crafted 双后端 · 根端口面路由判据）。
+     ⚠️ 2026-12-06（change `rv32i-full-l2-dram-2026-12` b2/b3 批）：
+     riscv-full 7 → **8**：新增 `examples/riscv-full-soc/tests/test_full_soc_l2.cpp`
+     （SoC 级 L2 的组件级判据 J1–J5）。
      ⚠️ **`CPPHDL_BUILD_EXAMPLES=OFF` 下的显式接受项**（`example-file-boundary-2026-11` **C5** · AC20）：
      上述 examples 相关锚点（`EXAMPLES_TEST_SOURCES` · 「examples 的 main() 程序」计数 ·
      `CTEST_TOTAL` 里的 `spinalhdl_*` 条目）**只在默认配置（`BUILD_EXAMPLES=ON`）成立** ⇒ ⇒

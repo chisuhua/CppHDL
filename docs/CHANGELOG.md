@@ -1,3 +1,23 @@
+## 2026-12-06 — **full 线 SoC 接入 SoC 级 L2 + 私有 DRAM**（C-B6 b2/b3）
+
+change `rv32i-full-l2-dram-2026-12`（**b2/b3** 批）。**功能新增**（内存段可达）
+⇒ ⇒ **顶层端口面 9 根逐字不变**（ADR-077 D3）。
+
+- **SoC 级 L2**（`examples/riscv-full-soc/src/full_soc_l2.h` · `FullSocL2` · **example-local** ⇒
+  公开面**零增长**）：**write-through · 无 dirty · 16 B 行（4×32 bit）· 16 KiB（1024 行）·
+  直接映射（段等容 ⇒ 无替换）· 单 outstanding** ⇒ ⇒ 接在互连 **s3 = 内存段（w3 = `riscv::kDram`）**；
+  下游 **私有直连 DRAM**（不经 m2/m3 · ADR-086 D2）。行有效性用 **`{valid, gen}` 复位代**机制
+  （`ch_mem` 不可复位 ⇒ 复位期 `gen` 自增 ⇒ 陈旧行自动失效）；写穿 ⇒ 写必作废缓存行。
+- **私有 DRAM**（`Rv32iFullSocTop` 内联 `ch_mem` · 4096 字 = 16 KiB）：**只**由 L2 私有下游口 +
+  装载通道访问 ⇒ ⇒ 不是互连从口。**装载通道**（`prog_*` 绝对字节地址 · 与 I-TCM 同一张表译码）
+  在装载期（L2 复位）**直写 DRAM 记忆体** ⇒ ⇒ 装载后无陈旧行（ADR-086 D2 / V9）。
+- **行为**：内存段（`0xF001_0000`）的读写经 D/I-L1 → 互连 m0/m1 → **s3（L2）→ 私有 DRAM** 可达且正确；
+  **w2（`0xF000_0000`）预留语义不变**（s2 仍 tie 0）⇒ ⇒ 未映射地址仍由互连 DECERR 应答。
+- **产物面**：层次化 module 集 **17 → 18**（新增 `FullSocL2`）⇒ ⇒ 根端口面 / 其余 module 逐字不变。
+- **验证**：组件级判据 J1–J5（`tests/test_full_soc_l2` · **35 断言**）· SoC 级「经 CPU 经 L2 读回
+  装载值 + 未装载读 0」双后端（`tests/test_full_soc_dual_parity` 新增 TEST_CASE · **每后端 310 断言** ·
+  逐拍根端口全等）· 4+1 条变异各自转红（写失效 / 提前应答 / 填充错位 / 复位代冻结 / 装载不写 DRAM）。
+
 ## 2026-12-06 — **full 线 SoC 根的运行期装载口改用绝对字节地址** + 地址表扩段（C-B6 b1）
 
 change `rv32i-full-l2-dram-2026-12`（**b1** 批）。**行为变更**（运行期装载口的**地址语义**）

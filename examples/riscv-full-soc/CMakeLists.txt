@@ -118,6 +118,25 @@ set_tests_properties(test_full_soc_dual_parity PROPERTIES
     TIMEOUT 900
 )
 
+# ── Catch2 判据：**SoC 级 L2 的组件级判据**（change `rv32i-full-l2-dram-2026-12`
+#    · **b2/b3** 批 · T3.2）──
+# ⚠️ 与上面同一条纪律：**target 名与测试源同行**（`verify_example_test_wiring.sh` 的 MAP
+#    解析逐行取「`fn(` 的首个实参 = target」+「**最后一个** `.cpp` 实参 = 源」）。
+add_executable(test_full_soc_l2 tests/test_full_soc_l2.cpp)
+target_sources(test_full_soc_l2 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/catch_amalgamated.cpp)
+target_link_libraries(test_full_soc_l2 PRIVATE cpphdl)
+target_include_directories(test_full_soc_l2 PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-full/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-soc/src
+    ${PROJECT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../tests
+)
+set_target_properties(test_full_soc_l2 PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+add_test(NAME test_full_soc_l2 COMMAND test_full_soc_l2)
+set_tests_properties(test_full_soc_l2 PROPERTIES LABELS "base" TIMEOUT 300)
+
 # ADR-085 D4：预算按构建配置定值（登记表 = .rddf/checks/runtime-budget-registry.tsv）。
 ch_apply_test_budget(test_dma_boot)
 ch_apply_test_budget(test_full_soc_dual_parity)

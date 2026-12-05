@@ -44,6 +44,7 @@
 #include "simulator.h"
 
 #include "full_soc_program.h"
+#include "full_soc_dram_program.h"
 #include "rv32i_full_soc_top.h"
 
 #include <sys/stat.h>
@@ -115,6 +116,39 @@ bool load_firmware(Sim &sim, Io &io) {
             u64(sim.get_port_value(io.writeback_count)) != 0u) {
             clean = false;
         }
+    }
+    sim.set_input_value(io.prog_we, 0u);
+    sim.set_input_value(io.prog_addr, 0u);
+    sim.set_input_value(io.prog_data, 0u);
+    return clean;
+}
+
+/// 装载 **DRAM 读回固件**：I-TCM = `dram_e2e` 程序；DRAM[0] = 哨兵（同一装载通道 ·
+/// 绝对字节地址）⇒ ⇒ 走 `prog_*` ⇒ 装载期 L2 复位 ⇒ 装载后无陈旧行（ADR-086 D2）。
+/// @return 装载**全程**两计数是否始终为 0
+template <typename Sim, typename Io>
+bool load_dram_firmware(Sim &sim, Io &io) {
+    bool clean = true;
+    sim.set_input_value(io.ext_rst, 1u);
+    sim.set_input_value(io.prog_we, 1u);
+    for (std::size_t i = 0; i < riscv_full_soc::dram_e2e::kFillWords; ++i) {
+        sim.set_input_value(io.prog_addr,
+                           riscv::kItcm.base + static_cast<std::uint64_t>(i) * 4ull);
+        sim.set_input_value(io.prog_data, riscv_full_soc::dram_e2e::word(i));
+        sim.tick(1);
+        if (u64(sim.get_port_value(io.store_count)) != 0u ||
+            u64(sim.get_port_value(io.writeback_count)) != 0u) {
+            clean = false;
+        }
+    }
+    // DRAM[0] = 哨兵（**绝对字节地址** ⇒ 同一张地址表译码到 DRAM 记忆体）
+    sim.set_input_value(io.prog_addr,
+                       static_cast<std::uint64_t>(riscv::kDram.base));
+    sim.set_input_value(io.prog_data, riscv_full_soc::dram_e2e::kDramWord0);
+    sim.tick(1);
+    if (u64(sim.get_port_value(io.store_count)) != 0u ||
+        u64(sim.get_port_value(io.writeback_count)) != 0u) {
+        clean = false;
     }
     sim.set_input_value(io.prog_we, 0u);
     sim.set_input_value(io.prog_addr, 0u);
@@ -218,6 +252,84 @@ TEST_CASE("Rv32iFullSoc - RootPortDualParity",
     CHECK(fb.store_count == riscv_full_soc::e2e::kExpectStores);
 
     // ---- 产品线身份（常量）----
+    CHECK(fa.line_id == static_cast<std::uint64_t>(riscv_full_soc::kFullLineId));
+    CHECK(fb.line_id == static_cast<std::uint64_t>(riscv_full_soc::kFullLineId));
+}
+
+// ===========================================================================
+// DRAM 经 L2 读回（T2.3 / T3.3 · b2/b3 批 · ADR-086 D2）
+// ===========================================================================
+// 判据：
+//   · **读回同值**：装载进 DRAM 的哨兵 ⇒ CPU `lw` **经 L2** 读回同值 ⇒ 写回 8（否则 7）
+//   · **未装载读 0**：同一行 word1 未装载 ⇒ 读回 0 ⇒ 仍有第 2 条 store（否则写回 7）
+//   · 两后端**逐拍**根端口可变量全等（含 L2 的 codegen 面 ⇒ 只在 verilator 侧被真正执行）
+TEST_CASE("Rv32iFullSoc - DramL2ReadbackDualParity",
+          "[rv32i][full][soc][dual][verilator][e2e][dram]") {
+    if (!tool_available("verilator")) {
+        WARN("verilator not on PATH - verilator half skipped");
+        return;
+    }
+
+    auto dev_a = std::make_unique<ch::ch_device<Rv32iFullSocTop>>();
+    auto dev_b = std::make_unique<ch::ch_device<Rv32iFullSocTop>>();
+    auto sim_a = std::make_unique<Simulator>(dev_a->context());
+    auto sim_b = std::make_unique<Simulator>(dev_b->context());
+
+#if __has_include("jit/jit_compiler.h")
+    sim_a->set_jit_enabled(false);
+#endif
+    sim_a->set_backend(std::make_unique<ch::InterpreterBackend>());
+
+    ch::data_map_t data_map_b;
+    auto workdir = make_temp_dir("_full_soc_dram");
+    REQUIRE_FALSE(workdir.empty());
+    auto backend = std::make_unique<ch::VerilatorBackend>(workdir);
+    if (!backend->initialize(dev_b->context(), data_map_b)) {
+        WARN("VerilatorBackend::initialize() returned false - verilator half skipped");
+        return;
+    }
+    if (backend->port_access_snapshot().empty()) {
+        WARN("verilator dlopen did not populate port_access_ - skipped");
+        return;
+    }
+    sim_b->set_backend(std::move(backend));
+
+    auto &io_a = dev_a->instance().io();
+    auto &io_b = dev_b->instance().io();
+
+    const bool clean_a = load_dram_firmware(*sim_a, io_a);
+    const bool clean_b = load_dram_firmware(*sim_b, io_b);
+    REQUIRE(clean_a);
+    REQUIRE(clean_b);
+
+    sim_a->set_input_value(io_a.ext_rst, 0u);
+    sim_b->set_input_value(io_b.ext_rst, 0u);
+
+    const auto ta = run_trace(*sim_a, io_a, riscv_full_soc::dram_e2e::kCycles);
+    const auto tb = run_trace(*sim_b, io_b, riscv_full_soc::dram_e2e::kCycles);
+
+    // ---- 逐拍全等（含 L2 的 Verilog codegen）----
+    REQUIRE(ta.size() == tb.size());
+    for (std::size_t c = 0; c < ta.size(); ++c) {
+        INFO("cycle " << c << " interp={store=" << ta[c].store_count
+                      << ", wb=" << ta[c].writeback_count << ", line=" << ta[c].line_id
+                      << "} verilator={store=" << tb[c].store_count
+                      << ", wb=" << tb[c].writeback_count << ", line=" << tb[c].line_id
+                      << "}");
+        REQUIRE(ta[c] == tb[c]);
+    }
+
+    const Obs &fa = ta.back();
+    const Obs &fb = tb.back();
+
+    // ---- 读回同值 + 未装载读 0（写回 8；任一坏 ⇒ 7）----
+    CHECK(fa.writeback_count == riscv_full_soc::dram_e2e::kExpectWritebacks);
+    CHECK(fb.writeback_count == riscv_full_soc::dram_e2e::kExpectWritebacks);
+
+    // ---- 两条 store 都执行（读回同值 + 未装载读 0 双证 ⇒ 2；任一坏 ⇒ ≤ 1）----
+    CHECK(fa.store_count == riscv_full_soc::dram_e2e::kExpectStores);
+    CHECK(fb.store_count == riscv_full_soc::dram_e2e::kExpectStores);
+
     CHECK(fa.line_id == static_cast<std::uint64_t>(riscv_full_soc::kFullLineId));
     CHECK(fb.line_id == static_cast<std::uint64_t>(riscv_full_soc::kFullLineId));
 }
