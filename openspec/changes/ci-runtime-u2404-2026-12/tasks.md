@@ -19,6 +19,10 @@
 - [x] T1.7 编译器统一 `g++-14`：6 处 `Install g++` 删 `software-properties-common` +
       `add-apt-repository` + `GCC_BIN`/`GXX_BIN` if-else ⇒ `apt-get install -y g++-14 gcc-14`；
       符号链接固定 `gcc`/`g++` + **新增 `cc`**（CMake 的 C 语言候选名只有 `cc`）
+- [x] T1.8 既有缺陷修复（AC9 暴露）：`ci.yml` 顶层 `env` 加 `TMPDIR: /tmp` ——
+      守卫脚本的 `${TMPDIR:-/tmp/opencode}` 在 runner 上会 `mktemp` 失败
+      （`/tmp/opencode` 是开发机约定；`build-and-test` 里靠
+      `verify_address_map_single_truth.sh` 的 `mkdir -p` 副作用才没炸）
 
 ## 2. 本地验证
 
@@ -42,6 +46,8 @@
 - [ ] T3.3 Release leg 日志里 MUST 看到 4 条 `test_rv32i_official_suite_g*` 被执行
 - [ ] T3.4 **手动 dispatch `nightly-verilator` 一次**（AC9：noble 上的 Verilator 冷构建）
 - [ ] T3.5 该轮日志的 `g++ --version` 显示 **14.x**（AC10，同时覆盖 nightly 那条路径）
+- [ ] T3.6 push 后**再 dispatch 一次** `nightly-verilator`：确认 `Verify flat RTL emit products`
+      与后续步骤全绿（TMPDIR 修复生效）
 
 ## 4. 收口
 

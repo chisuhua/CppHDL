@@ -1,6 +1,6 @@
 ## 2026-12-05 — **CI**：runner 迁到 Ubuntu 24.04 + 编译器统一 g++-14 + Debug leg 不再跑 RV32I official suite + 3 条边际预算
 
-change `ci-runtime-u2404-2026-12`。四块改动都是 CI 配置面，**不改任何测试的通过条件**（断言 / SKIP / 期望值）。
+change `ci-runtime-u2404-2026-12`。五块改动都是 CI 配置面，**不改任何测试的通过条件**（断言 / SKIP / 期望值）。
 
 **A. runner `ubuntu-22.04` → `ubuntu-24.04`**
 
@@ -48,6 +48,16 @@ change `ci-runtime-u2404-2026-12`。四块改动都是 CI 配置面，**不改�
   补丁（22.04 档案没有 13），24.04 自带 13/14 ⇒ 已无存在理由，还多一层网络依赖
 - 代价（已登记）：换编译器 = 换判定面；仓内无 `-Werror`，库 + 测试已在本机 g++-14 下通过；
   唯一无本地证据的是 vendored Verilator 用 14 冷构建 ⇒ 由 `nightly-verilator` dispatch 覆盖
+
+**E. 既有缺陷：守卫脚本的 `/tmp/opencode` 默认值（由 AC9 暴露）**
+
+- 症状：`nightly-verilator` 在 `Verify flat RTL emit products` 步 `exit 2`（`cannot create temp dir`）
+- 根因：`scripts/verify_flat_rtl_emit.sh` 等写 `mktemp -d "${TMPDIR:-/tmp/opencode}/..."`，
+  而 `/tmp/opencode` 是**开发机**的约定目录，runner 上不存在；`build-and-test` 之所以没炸，
+  是因为同 job 里 `verify_address_map_single_truth.sh` 会先 `mkdir -p /tmp/opencode`（隐藏顺序耦合）
+- 修法：`ci.yml` 顶层 `env` 加 `TMPDIR: /tmp`（1 行）；已审查仓内无 `rm -rf ${TMPDIR...}`
+- 背景：`nightly-verilator` 自 2026-11-27 起每轮 cron 都失败，原因是 `zlibc` 装不上
+  （22.04 也没有）—— 该阻塞由本 change 的 C 块修掉，修完才走到这个第 3 个阻塞项
 
 **效应（预期）**：Debug `Run tests` 32.5 → ~12 min ⇒ 整轮 ~43 → **~27 min**；
 迁移后首轮缓存全冷（cache key 加了 `u2404`）。

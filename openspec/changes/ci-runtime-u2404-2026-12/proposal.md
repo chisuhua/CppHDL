@@ -94,6 +94,23 @@
 本机已证明「库 + 全部测试」在 g++-14 下可编，且仓内**无 `-Werror`**；唯一没有本地证据的是
 **vendored Verilator 用 g++-14 冷构建** ⇒ 由 AC9 的 `nightly-verilator` dispatch 覆盖。
 
+### E. 既有缺陷：守卫脚本的 `/tmp/opencode` 默认值（AC9 暴露）
+
+**不是本次引入**，但它挡住 AC9，且修法是 1 行：
+
+- 症状：`nightly-verilator` 在 `Verify flat RTL emit products` 步 `exit 2`，日志
+  `::error cannot create temp dir`
+- 根因：`scripts/verify_flat_rtl_emit.sh:68` 等脚本写
+  `mktemp -d "${TMPDIR:-/tmp/opencode}/..."`，而 `/tmp/opencode` 是**开发机**的
+  临时目录约定（`~/.config/opencode/AGENTS.md`），runner 上不存在。
+  之所以 `build-and-test` 里没炸，是因为同一 job 里 `verify_address_map_single_truth.sh:72-73`
+  会先 `mkdir -p /tmp/opencode` 当副作用 ⇒ **隐藏的顺序耦合**
+- 修法：`ci.yml` 顶层 `env` 加 `TMPDIR: /tmp`（1 行）⇒ 所有 `${TMPDIR:-...}` 落到 `/tmp`。
+  已审查：仓内**无** `rm -rf ${TMPDIR...}`（不会有误删 `/tmp` 的风险）
+- 历史：`nightly-verilator` 自 2026-11-27 起每轮 `schedule` 都失败 —— 原因是
+  `E: Unable to locate package zlibc`（22.04 也没有该包）。那个由本 change 的 C 块修掉，
+  修完后才暴露到这个第 3 个阻塞项（22.04 时代 install 就红了，根本走不到这里）
+
 ## 验收标准
 
 - [ ] **AC1** Debug leg 的 `Run tests` MUST NOT 执行 `test_rv32i_official_suite_g1..g4`；
