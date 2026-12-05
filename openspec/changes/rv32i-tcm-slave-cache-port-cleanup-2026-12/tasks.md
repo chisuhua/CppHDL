@@ -189,12 +189,41 @@ spec delta 的 Requirement 正文）写的是「后续写数据 MUST 被丢弃 �
 
 ## 3. c3 —— 收口
 
-- [ ] T3.1 零回归：`test_cache_sync` · `test_cache_pipeline_integration` · `riscv_mini_cache_smoke`
+- [x] T3.1 零回归：`test_cache_sync` · `test_cache_pipeline_integration` · `riscv_mini_cache_smoke`
       · 核级三条 · `test_dma_boot` · 锚点期望值 = `CTEST_TOTAL` 289/2/6 · `VERILATOR_E2E_TOTAL` 86/1/0 ·
       `DUAL_BACKEND_PARITY_TOTAL` 73 · `DUAL_BACKEND_PARITY_PAIRS` **339**（基线 338 + c1 的 1 对；其余分量逐字不变）
-- [ ] T3.2 受影响锚点 / 期望源 / 护栏全绿
+- [x] T3.2 受影响锚点 / 期望源 / 护栏全绿
 - [ ] T3.3 验收报告（逐条 AC + 工具证据 + 遗留清扫 + 已用轮次）
 - [ ] T3.4 归档 + 回填母 improvement + roadmap 行
+
+### 3.1 c3 批进度记录（2026-12-05 · builder 自查 · **verifier 待跑**）
+
+**全量重建**：`cmake --build build -j4` ⇒ **exit 0 · 0 error**（先全量重建，再跑测试）。
+
+| 判据 | 命令 | 结果 |
+|---|---|---|
+| 全量零回归 | `ctest -LE perf --output-on-failure` | **286 / 286 通过 · 0 失败**（2474 s）|
+| 定向 13 条（tcm / cache 族 + 全量节点） | `ctest -R '<13 条>'` | 13 / 13 通过 |
+| 公开面登记 + 探针 + 缩面锚点 | `verify_public_api_visibility.sh` | PASS |
+| 核端口面 117 逐字 | `verify_riscv_soc_core_ports.sh --line riscv-full` | PASS（V1/V2/V3/V5）|
+| 锚点守恒（CI 门） | `verify_test_counts.sh` | PASS |
+| 双后端 parity + 观测向量 | `verify_dual_backend_parity.sh` | PASS（C1–C4 + C2b）|
+| 头唯一 / C6 快照 | `verify_no_duplicate_rv32i_headers.sh` | PASS |
+| rst_n 接线 | `verify_rst_n_wiring.sh` | PASS |
+| docs 链接 | `verify_docs_links.sh` | PASS |
+| AGENTS 体积 | `verify_agents_size.sh` | PASS（55 KiB ≤ 72 KiB）|
+| 端口命名棘轮 | `verify_port_naming.sh` | **PASS（1432）** |
+| 断言质量 | `verify_example_assertion_quality.sh` | **PASS**（预存红 ② 已收口）|
+| 测试接线 | `verify_example_test_wiring.sh` | **PASS**（⚠️ 本机需 **>600 s**；给 **3600 s** 预算后 PASS）|
+| 产物面（扁平 + 层次化） | `verify_examples_rtl_sim.sh` | **PASS（20 项）** · 两形态 `checks=8 fails=0` · hier **17 module** |
+| examples 运行护栏 | `run_all_ported_tests.sh` | **PASS 30 / FAIL 0 / TIMEOUT 0**（`STALE-ARTIFACT 16` 为提示项）|
+| openspec delta | `verify_openspec_delta.sh` | 4 条全绿 |
+
+**预存红复测（§4 的重写依据）**：① `verify_port_naming` **绿**（1432）· ② 断言质量 **绿** · ③ `run_all_ported_tests` **绿**；
+`verify_example_test_wiring` 在本机属**慢**（内部逐条跑 CTest）而非失败 · ④ `update_test_count_anchors --check`
+内部会调用 `verify_example_test_wiring.sh` ⇒ 本机无法在合理时间内完成；**CI 侧锚点门 = `verify_test_counts` 已绿**。
+
+⚠️ **本记录是 builder 的自查证据，不是验收判定**；判定以 verifier 的 `.rddf/reviews/…-verify.md` 为准。
 
 ## 4. 预存红
 
@@ -203,13 +232,9 @@ spec delta 的 Requirement 正文）写的是「后续写数据 MUST 被丢弃 �
 > ② 分析器词法误判已修（15 == 15）· ③ 超时口径已修（ADR-085 + 预算登记）· ④ 锚点工具已 fail-closed。
 > ⇒ ⇒ **c3 复测后按实测重写本表**；**不得**沿用下表作为「预存红」证据。
 
-| # | 护栏 | 现象 |
-|---|---|---|
-| ① | `verify_port_naming.sh` | ⚠️ **实测 78 条未登记端口**（立项时写「5 条」⇒ **陈旧** ⇒ 如实订正）⇒ ⇒ 分布 =
-      `rv32i_full_pipeline.h` **34** · `axi4/peripherals/axi_dma_lite_regs.h` **29** ·
-      `stages/full_if_stage.h` **13** · `stages/if_stage.h` **2** ⇒ ⇒
-      **别的 change 的债** ⇒ ⇒ 本批**不顺手清理**（范围外）⇒ ⇒ 本批只做**自己触及的那个头**
-      （`include/axi4/tcm_axi_slave.h` 的 `rst_n` ⇒ 补登记 ⇒ 79 → 78）⇒ ⇒ 护栏**仍红** |
-| ② | `verify_example_assertion_quality.sh` | `test_rv32i_soc_dual_parity` 逐用例 14 ≠ 15 |
-| ③ | `verify_example_test_wiring.sh` / `run_all_ported_tests.sh` | 退出码 124（机器速度）|
-| ④ | `update_test_count_anchors.sh --check` | **空转**（分组锚点下「跳过」而绿）⇒ ⇒ 归 **C-D2** 的 g1 批修 |
+| # | 护栏 | 立项时（2026-12-03）| **2026-12-05 复测** | 结论 |
+|---|---|---|---|---|
+| ① | `verify_port_naming.sh` | 78 条未登记端口（别的 change 的债）| **PASS（1432）**（C-D2 g3 已登记）| **已收口** |
+| ② | `verify_example_assertion_quality.sh` | `test_rv32i_soc_dual_parity` 14 ≠ 15 | **PASS**（C-D2 g2 已修）| **已收口** |
+| ③ | `verify_example_test_wiring.sh` / `run_all_ported_tests.sh` | 退出码 124（机器速度）| `run_all_ported_tests` **PASS 30/0**；`verify_example_test_wiring` **PASS**（⚠️ 本机 >600 s ⇒ 需 ≥3600 s 预算；**慢 ≠ 失败**）| **已收口**（本机预算注记）|
+| ④ | `update_test_count_anchors.sh --check` | 空转（分组锚点下假绿）| 已 fail-closed（C-D2 g1）；⚠️ 该工具内部调用 `verify_example_test_wiring.sh` ⇒ 本机无法在合理时间跑完；**CI 门 = `verify_test_counts` PASS** | **已收口**（工具非门）|

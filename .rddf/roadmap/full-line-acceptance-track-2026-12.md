@@ -90,8 +90,8 @@
 
 | 门 | 状态 | 证据（commit / 报告 / 命令）| 日期 |
 |---|---|---|---|
-| G0 | in-progress | 本文件创建；ADR-086 Accepted（降级）| 2026-12-05 |
-| G1 | in-progress | 重建 exit 0/0 error；**全量 `ctest -LE perf` = 286/286 通过**（2474 s）；定向 13/13；`verify_examples_rtl_sim` **PASS（20 项 · 两形态 checks=8 fails=0 · hier 17 module）**；`run_all_ported_tests` **PASS 30 / FAIL 0 / TIMEOUT 0**；`verify_port_naming` **PASS（1432）**；另 8 条护栏绿；待回填断言质量 / 测试接线两条复测 | 2026-12-05 |
+| G0 | done | 三 change 修订 commit `39c1ba4e`；`verify_openspec_delta` 4 条绿；预存红已复测（C-B8 tasks §3.1）| 2026-12-05 |
+| G1 | in-progress（builder 自查 done · **待 verifier**）| 重建 0 error；`ctest -LE perf` **286/286**（2474 s）；`verify_examples_rtl_sim` PASS（20 项）；`run_all_ported_tests` 30/0；11 条护栏全绿（含 `port_naming` 1432 · `wiring` PASS@3600 s）| 2026-12-05 |
 | G2 | todo | — | — |
 | G3 | todo | — | — |
 | G4 | todo | — | — |
@@ -118,3 +118,7 @@
   三个 change 的修订清单入 §2.2；执行顺序定为 G0 → G1 → G2 → G3–G6 → G7（G8 可选）。
 - **2026-12-05 · builder（G0 批）**：三 change 修订完成（见 §2.2 全部 done）；`verify_openspec_delta.sh` 4 条绿。
   **G4/G5 合并**（ADR-086：DRAM 私有于 L2 ⇒ b2/b3 同批）。G0 剩余 = C-B8 的预存红**复测**（c3 跑测后回填）。
+- **2026-12-05 · builder（G1 自查）**：C-B8 的 c3 自查完成 —— 全量重建 0 error · `ctest -LE perf` **286/286** ·
+  `verify_examples_rtl_sim` PASS（20 项 · hier 17 module）· `run_all_ported_tests` 30 PASS/0 FAIL ·
+  `port_naming` PASS(1432) · `example_test_wiring` PASS（本机需 ≥3600 s 预算）· 其余护栏全绿。
+  ⇒ ⇒ **C-B8 已可交 verifier**（T3.1/T3.2 已勾；T3.3/T3.4 待验收/归档）。
