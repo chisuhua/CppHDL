@@ -1,3 +1,31 @@
+## 2026-12-06 — **full SoC 根端口面的产物级路由判据**（C-B7 p2/p3）
+
+change `rv32i-full-interconnect-parity-2026-12`。**只加判据** ⇒ ⇒ 产品面**零变更**
+（无新增公开符号 · 无行为变更）⇒ ⇒ 迁移 = **无**。
+
+- **为什么需要**：full 线 SoC 根的端口面只有 **9** 根（框架 2 + 根自有 7 · ADR-072 D1）⇒ ⇒
+  「地址命中哪个从口」在根端口面**不可直接观测** ⇒ ⇒ 此前该行为**只在互连层**有判据
+  （`examples/riscv-full-soc/tests/test_full_interconnect.cpp` 的 U1–U7 + 库层
+  `tests/test_axi_interconnect_4x4.cpp` 的 **23** 对双后端用例）⇒ ⇒ 缺一条**产物面**
+  （解释器 vs Verilog 产物）的等价判据。
+- **判据形状**（Q1 = ① 的裁决边界：**码值 / ID 回显 / `rlast` 归互连层**，根端口面只判
+  「命中侧闭环」+「未映射侧活性」）：**13 字固件** —— 哨兵 `0xDEADB5A5` 写入 D-TCM → `lw` 读回 →
+  `bne` **控制流判别**（写回 **9**；读回错 ⇒ **8**）；`0x9000_0000`（**未映射**且**非 MMIO**）的读
+  触发 **DECERR** ⇒ 程序**必须继续**（第二条 store ⇒ **2**；挂死 / trap ⇒ **1**）。
+- **载体**：新 ctest `test_full_soc_dual_parity`（**hand-crafted 双后端**：同一 `TEST_CASE` 内
+  2×`ch_device` + 2×`Simulator`，interpreter vs verilator **逐拍**比对 3 个根端口可变量 ——
+  `DUAL_BACKEND_TEST_PAIR` 宏不支持跨后端逐拍 diff）+ 产品 TB（C++ 与手写 `.sv` **各自**手推
+  同一组字面量）⇒ ⇒ 扁平 + 层次化两形态各 `checks=8 fails=0`。
+- **判别力自证**：窗口表 base 错开（+0x4000）⇒ 写回 8（**只** C5 红）· 段序错位 ⇒ 零事件
+  （C4 + C5 红）⇒ ⇒ 还原 + 重建**复绿**；产物面 M1/M2/M3 复测 3/1/1 红。
+- **登记面 / 锚点**：`CTEST_TOTAL` riscv-full **6 → 7** · `VERILATOR_E2E_TOTAL` riscv-full
+  **0 → 1**（full 线**首次**有 verilator 覆盖）· `DUAL_BACKEND_PARITY_TOTAL` **73 → 74**
+  （`..._PAIRS` **339 不变** · 该用例不含 macro 调用）· `EXAMPLES_TEST_SOURCES` riscv-full **6 → 7**。
+- **验证**：全量 `ctest -LE perf` **287/287**（2556 s · `verilator_e2e` **88** 条）·
+  `run_all_ported_tests` **30 PASS / 0 FAIL** · `verify_examples_rtl_sim` **PASS（20 项）** ·
+  `verify_example_test_wiring` **PASS** · 其余护栏（锚点 / 双后端 parity / 端口命名 / 断言质量 /
+  产品线 / 预算登记表 / 公开面 / openspec delta）全绿。
+
 ## 2026-12-05 — **CI**：runner 迁到 Ubuntu 24.04 + 编译器统一 g++-14 + Debug leg 不再跑 RV32I official suite + 3 条边际预算
 
 change `ci-runtime-u2404-2026-12`。六块改动都是 CI 与构建配置面，**不改任何测试的通过条件**（断言 / SKIP / 期望值）。
