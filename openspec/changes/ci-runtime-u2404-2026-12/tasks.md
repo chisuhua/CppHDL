@@ -23,6 +23,10 @@
       守卫脚本的 `${TMPDIR:-/tmp/opencode}` 在 runner 上会 `mktemp` 失败
       （`/tmp/opencode` 是开发机约定；`build-and-test` 里靠
       `verify_address_map_single_truth.sh` 的 `mkdir -p` 副作用才没炸）
+- [x] T1.9 既有缺陷修复（AC9 暴露）：`CPPHDL_VERILATOR_*` 三处赋值**前移**到
+      `add_subdirectory(examples)` 之前 —— example 侧测试的 ctest PATH 注入
+      （`_soc_vl_path_env`）此前**恒为空** ⇒ `test_rv32i_hier_rtl` 的 lint 门
+      报 `sh: 1: verilator: not found`
 
 ## 2. 本地验证
 

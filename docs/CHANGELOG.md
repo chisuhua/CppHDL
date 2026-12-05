@@ -1,6 +1,6 @@
 ## 2026-12-05 — **CI**：runner 迁到 Ubuntu 24.04 + 编译器统一 g++-14 + Debug leg 不再跑 RV32I official suite + 3 条边际预算
 
-change `ci-runtime-u2404-2026-12`。五块改动都是 CI 配置面，**不改任何测试的通过条件**（断言 / SKIP / 期望值）。
+change `ci-runtime-u2404-2026-12`。六块改动都是 CI 与构建配置面，**不改任何测试的通过条件**（断言 / SKIP / 期望值）。
 
 **A. runner `ubuntu-22.04` → `ubuntu-24.04`**
 
@@ -58,6 +58,18 @@ change `ci-runtime-u2404-2026-12`。五块改动都是 CI 配置面，**不改�
 - 修法：`ci.yml` 顶层 `env` 加 `TMPDIR: /tmp`（1 行）；已审查仓内无 `rm -rf ${TMPDIR...}`
 - 背景：`nightly-verilator` 自 2026-11-27 起每轮 cron 都失败，原因是 `zlibc` 装不上
   （22.04 也没有）—— 该阻塞由本 change 的 C 块修掉，修完才走到这个第 3 个阻塞项
+
+**F. 既有缺陷：example 侧测试拿不到 `verilator` 的 PATH**
+
+- 症状：nightly 的 `Run tests (including perf/verilator)` 296/297 通过，仅
+  `test_rv32i_hier_rtl` 失败：`lint log: sh: 1: verilator: not found`
+- 根因：根 `CMakeLists.txt` 里 `CPPHDL_VERILATOR_*` 三处赋值在
+  `add_subdirectory(examples)` **之后** ⇒ example 侧测试构造 ctest PATH 注入
+  （`_soc_vl_path_env`）时变量为空 ⇒ `ENVIRONMENT ""`
+- 为什么没被发现：该测试带 `verilator_e2e` 标签 ⇒ `build-and-test` 的
+  `-LE 'perf|verilator_e2e'` 把它排除；nightly 此前卡在更早的阻塞项
+- 修法：三处赋值前移到 `add_subdirectory(examples)` 之前（ExternalProject 保持原位）；
+  `build`（ON）生成的 `CTestTestfile.cmake` 已确认 PATH 里带 `verilator-install/bin`
 
 **效应（预期）**：Debug `Run tests` 32.5 → ~12 min ⇒ 整轮 ~43 → **~27 min**；
 迁移后首轮缓存全冷（cache key 加了 `u2404`）。

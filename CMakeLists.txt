@@ -314,6 +314,24 @@ enable_testing()
 
 # 添加示例子目录 (可由父项目通过 CPPHDL_BUILD_EXAMPLES=OFF 关闭)
 if(CPPHDL_BUILD_EXAMPLES)
+    # ⚠️ **必须早于 `add_subdirectory(examples)`**（2026-12-05 修）：
+    #   example 侧的两条重量级测试（`test_rv32i_hier_rtl` / `test_rv32i_soc_dual_parity`）
+    #   用 `CPPHDL_VERILATOR_WRAPPER` 构造 ctest 的 PATH 注入（`_soc_vl_path_env`）。
+    #   这两处赋值原先在 examples **之后**（与 ExternalProject_Add 同块）⇒ 恒为空
+    #   ⇒ 测试进程拿不到 `verilator` ⇒ `sh: 1: verilator: not found`（rc=127）
+    #   ⇒ 只在真正 shell 调 verilator 的用例上炸（`hier_rtl` 的 lint 门）。
+    #   暴露路径 = `nightly-verilator` 手动 dispatch（run `47470592581`）；
+    #   该 job 此前数周卡在更早的阻塞项 ⇒ 缺陷一直未被看见。
+    if(BUILD_VERILATOR)
+        set(CPPHDL_VERILATOR_DIR     "${CMAKE_BINARY_DIR}/verilator-install" CACHE PATH "Verilator install directory")
+        set(CPPHDL_VERILATOR_WRAPPER "${CPPHDL_VERILATOR_DIR}/bin/verilator"  CACHE PATH "Verilator Perl wrapper")
+        set(CPPHDL_VERILATOR_BIN     "${CPPHDL_VERILATOR_DIR}/bin/verilator_bin" CACHE PATH "Verilator binary")
+    else()
+        set(CPPHDL_VERILATOR_DIR     "" CACHE PATH "Verilator install directory (empty when BUILD_VERILATOR=OFF)")
+        set(CPPHDL_VERILATOR_WRAPPER "" CACHE PATH "Verilator Perl wrapper (empty when BUILD_VERILATOR=OFF)")
+        set(CPPHDL_VERILATOR_BIN     "" CACHE PATH "Verilator binary (empty when BUILD_VERILATOR=OFF)")
+    endif()
+
     add_subdirectory(samples)
 
     # examples/ 的聚合入口：子目录清单 + **被运行护栏跟踪**的 target 单一来源
@@ -420,20 +438,13 @@ if(BUILD_VERILATOR)
         COMMENT       "Building Verilator (10-30 min cold; seconds warm)"
     )
 
-    # Cache install paths for downstream consumers (tests/benchmark/CMakeLists.txt).
-    # VERILATOR_ROOT is the install PREFIX (NOT share/verilator — verified
-    # against upstream CMakeLists.txt:175 install(DIRECTORY include ...)).
-    set(CPPHDL_VERILATOR_DIR      "${CMAKE_BINARY_DIR}/verilator-install" CACHE PATH "Verilator install directory")
-    set(CPPHDL_VERILATOR_WRAPPER  "${CPPHDL_VERILATOR_DIR}/bin/verilator"   CACHE PATH "Verilator Perl wrapper")
-    set(CPPHDL_VERILATOR_BIN      "${CPPHDL_VERILATOR_DIR}/bin/verilator_bin" CACHE PATH "Verilator binary")
+    # （三个 `CPPHDL_VERILATOR_*` 路径已在**文件上方**（`add_subdirectory(examples)`
+    #   之前）定义 —— 见那里的说明；此处只打印。）
     message(STATUS "Verilator (BUILD_VERILATOR=ON):")
     message(STATUS "  wrapper: ${CPPHDL_VERILATOR_WRAPPER}")
     message(STATUS "  binary:  ${CPPHDL_VERILATOR_BIN}")
     message(STATUS "  install: ${CPPHDL_VERILATOR_DIR}")
 else()
-    set(CPPHDL_VERILATOR_DIR     "" CACHE PATH "Verilator install directory (empty when BUILD_VERILATOR=OFF)")
-    set(CPPHDL_VERILATOR_WRAPPER "" CACHE PATH "Verilator Perl wrapper (empty when BUILD_VERILATOR=OFF)")
-    set(CPPHDL_VERILATOR_BIN     "" CACHE PATH "Verilator binary (empty when BUILD_VERILATOR=OFF)")
     message(STATUS "Verilator (BUILD_VERILATOR=OFF): skipping submodule build")
 endif()
 

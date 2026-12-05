@@ -111,6 +111,25 @@
   `E: Unable to locate package zlibc`（22.04 也没有该包）。那个由本 change 的 C 块修掉，
   修完后才暴露到这个第 3 个阻塞项（22.04 时代 install 就红了，根本走不到这里）
 
+### F. 既有缺陷：example 侧测试拿不到 `verilator` 的 PATH（AC9 暴露）
+
+**同样不是本次引入**，但它是 AC9 的最后一个已知阻塞：
+
+- 症状：nightly 的 `Run tests (including perf/verilator)` **296/297** 通过，仅
+  `test_rv32i_hier_rtl` 失败 —— `lint log: sh: 1: verilator: not found`（rc=127<<8）
+- 根因：`examples/riscv-mini/CMakeLists.txt` 用 `CPPHDL_VERILATOR_WRAPPER` 构造 ctest 的
+  PATH 注入（`_soc_vl_path_env`），而根 `CMakeLists.txt` 里那三个 `CPPHDL_VERILATOR_*`
+  路径的赋值在 **`add_subdirectory(examples)` 之后** ⇒ 处理 examples 时变量还是空的
+  ⇒ `ENVIRONMENT ""` ⇒ 测试进程 PATH 里没有 `verilator`
+- 为什么一直没被发现：该测试带 `verilator_e2e` 标签 ⇒ `build-and-test` 的
+  `-LE 'perf|verilator_e2e'` **把它排除**；`pr-verilator-fast` 会跑它但 PR 事件少；
+  `nightly-verilator` 此前卡在更早的两个阻塞项
+- 修法：把三个 `CPPHDL_VERILATOR_*` 的赋值**前移**到 `add_subdirectory(examples)` 之前
+  （`ExternalProject_Add(verilator)` 保持原位，语义不变）
+- 本地验证：`build`（`BUILD_VERILATOR=ON`）生成的 `CTestTestfile.cmake` 里
+  `test_rv32i_hier_rtl` 的 `ENVIRONMENT` 现在以 `:.../build/verilator-install/bin` 结尾；
+  `build-debug`（OFF）仍为 `""`（行为不变）
+
 ## 验收标准
 
 - [ ] **AC1** Debug leg 的 `Run tests` MUST NOT 执行 `test_rv32i_official_suite_g1..g4`；
