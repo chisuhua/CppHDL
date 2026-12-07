@@ -1,0 +1,65 @@
+# Proposal: 通用 stream 路由引擎（一期 Lite + Full）+ 3 条互连 spec 的 MODIFIED delta
+
+> **母 improvement**：`.rddf/improvements/stream-bus-composition-2026-12.md`
+> **架构依据**：`docs/adr/ADR-087-stream-bus-composition.md`（Accepted 2026-12-07 · oracle 1 + critic 5 · 12 BLOCKER 闭合）
+> **证据**：`docs/architecture/2026-12-07-stream-bus-compiler-spike-evidence.md`（Spike A/B/B2/C/D）
+> **配套 change**：`stream-bus-composition-purpose-2026-12`（change B · `skip_specs:true` · 只承载 `## Purpose:12-16` 的手工补写）
+
+## Why
+
+现状两个互连实现风格分叉（ADR-087 事实①②）：
+
+- AXI4-Lite 互连（`AxiLiteCrossbar`）的数据面**已由 `chlib` stream 组合子拼接**；
+- AXI4 Full 互连（`AxiInterconnect4x4`）**零 stream**：5 通道全部手写 `valid/ready`，
+  116 个端口声明、1104 行。
+
+⇒ 同一条互连不变量（`include/axi4/AGENTS.md` 互连层 8 条）要在两份代码里各自维护，
+且 full SoC 当前正用 **tie-off + 预留窗口** 硬塞固定的 4×4（`examples/riscv-full-soc/src/rv32i_full_soc_top.h:504-505`、
+`full_soc_interconnect_map.h:19-21`：预留窗口「无响应 ⇒ 挂死，不是 DECERR」）。
+
+⇒ 本 change 引入**一个通用路由引擎**（header-only 类模板，`describe()` 内组合 stream），
+一期**同时**实例化 Lite 与 Full；并承载与之冲突的 3 条主 spec Requirement 的 MODIFIED delta。
+
+⚠️ **价值定位（诚实，同 ADR-082）**：收益 = 互连不变量**单一实现** + Full 样板收敛，
+**不是产品面改善**；本 change 结项时 full SoC 零收益（替换调用点属命名 follow-up
+`stream-bus-compose-full-soc-cutover`，触发 = 本 change 的 Full golden 等价通过）。
+
+## What Changes
+
+1. **新增通用引擎**（`include/axi4/` 新头 · 类模板）：`stream_mux`/`stream_demux` 组合的 5 平面路由，
+   **MUST NOT** 是 `Component`、**MUST NOT** 产生 module 边界（ADR-087 D5）。
+2. **多拍运输 = 打包宽 `ch_uint`**（MSB = last），**不改** chlib 组合子；burst route-lock 在 stream 之外，
+   按平面分述（AW/AR = live-until-locked；W/B/R = 握手锁存路由）（ADR-087 D2）。
+3. **外部端口面 = 端口结构体（真 `ch_in`/`ch_out`）+ 每实例前缀 + 薄 wrapper Component**（ADR-087 D3/D5）。
+4. **Full 抽象先行、Lite 回填在后**（ADR-087 D1.1）。
+5. **3 条 MODIFIED delta**（本 change 的 `specs/axi-interconnect-routing/spec.md`）：
+   - `AXI 互连层 MUST 锁存路由目标`：登记 live-until-locked 在 `valid && !ready` 窗口用锁存 grant 的偏离；
+   - `仲裁 MUST 每方向独立轮转且未获授权的请求 MUST 保持`：登记 `locked`/`grant_lat` 在 `valid` 抬起那拍写入的偏离；
+   - `AXI4-Lite 互联的端口面 MUST 是 19 根 Lite 通道`：显式裁定新引擎（端口结构体形态）**不在该 Requirement 的适用范围**，
+     并写明管辖新引擎端口面的口径（`prefix+ident` + 哪条护栏承重）。
+
+## 目标 / 非目标
+
+**目标**：引擎本体 + Full 描述符 + 薄 wrapper（Full）落地；3 条 MODIFIED delta；既有 3 互连零回归。
+
+**非目标**（ADR-087 D6 + §5.3）：不做自动地址分配；不做协议自动转换；不泛化 >64 位数据面；
+不改 chlib multi-beat 能力；不改 ADR-042 D5；**本 change 不替换** full SoC 的调用点（另立 follow-up）。
+
+## 实施批次（详见 tasks.md）
+
+- **P0** live-until-locked spike（机判：PASS/FAIL + 非 0 退码）—— 未过不得宣称 D2 形态成立；
+- **P1** 4 个文本护栏扩展 + 窗口守卫 G1/G4/G5（**先于**引入端口结构体到 product 面）；
+- **P2** spike 源码入库 + 73 位 payload/端口结构体形态的产物面前置门；
+- **P3** 通用引擎 + Full 描述符 + 薄 wrapper（Full）+ 本 change 的 3 条 MODIFIED；
+- **P4** Lite 回填 + 薄 wrapper（Lite）（前置 = P3 的 V1a/V16 全绿）。
+
+## 验证
+
+按 `.rddf/improvements/stream-bus-composition-2026-12.md` §3 的 V1a–V21 + 前置门 + 规范面，
+双后端 + 手推期望值；实测证据落 `.rddf/reviews/stream-bus-composition-2026-12-verify.md`。
+
+## 待 architect 决策（不阻塞本 change 立项，阻塞 V13 的读侧口径）
+
+ADR-087 D7 只列 **3 条 MODIFIED**；而 V13 把**读侧指针轮转**从 `spec.md:149` 字面 `rvalid && rready`
+收紧为 `&& rlast`。这属**设计面**变更（第 4 条 MODIFIED or 契约解释），**不由 planner/builder 顺手裁** ⇒
+交 architect 定案后回填（见 `design.md` §悬案）。

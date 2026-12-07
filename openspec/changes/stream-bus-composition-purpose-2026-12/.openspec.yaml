@@ -1,0 +1,8 @@
+schema: spec-driven
+created: 2026-12-07
+# 本 change **仅作 `## Purpose` 段的专用载体**（`axi-interconnect-routing` 的适用对象段 `:12-16`）。
+# openspec 的 delta **不含 `## Purpose`**（它不会被合并）⇒ 该段 MUST 在归档后**手工**补写
+# （`docs/developer_guide/openspec-specs-guide.md` 明文；`scripts/verify_openspec_delta.sh` 不检查该共存）。
+# ⇒ 本 change MUST 带 `skip_specs: true`（归档时零 spec 合并）。
+# ⚠️ 与之配套的 3 条 MODIFIED delta 在**另一个** change（stream-bus-composition-2026-12，不带 skip_specs）。
+skip_specs: true
