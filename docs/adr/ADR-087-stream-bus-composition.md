@@ -1,16 +1,22 @@
 # ADR-087 —— 总线**内部数据面 = ch_stream 组合**，编译期按协议实例化路由引擎（一期含 AXI4-Lite + Full）
 
-- **Status**: **Accepted**（2026-12-07 · 决策被接受）—— **审稿链** = oracle 1 轮（APPROVE 附阻断条件）+ critic **5 轮**（B1–B12 全部闭合 · 第 5 轮判定 **APPROVE · mergeable: yes**）；**轮次流水见 `.rddf/reviews/ADR-087-stream-bus-composition.md`**（不在本行承载）
-- **Date**: 2026-12-07
+- **Status**: **Accepted**（**rev.1** · 2026-12-07 · 决策被接受）—— **审稿链** = oracle 1 轮（APPROVE 附阻断条件）+ critic **5 轮**（B1–B12 全部闭合 · 第 5 轮判定 **APPROVE · mergeable: yes**）；**轮次流水见 `.rddf/reviews/ADR-087-stream-bus-composition.md`**（不在本行承载）
+  - ⚠️ **rev.2（2026-12-08）**：**Draft（送审中）** —— 新增 **D8**（读侧轮转的规范载体裁定）+ D7 增第 4 条 MODIFIED 义务（3 条 → **4 条**）。
+    **rev.1 的「Accepted」只覆盖 rev.1 的决策面（D1–D7）**；rev.2 的 D8 在其审稿链闭合前 **MUST NOT** 被当作已决。
+    审稿链待补（轮次流水同落 `.rddf/reviews/ADR-087-stream-bus-composition.md`）。
+- **Date**: 2026-12-07（**rev.2**: 2026-12-08）
 - **Author**: architect 角色（build agent）
 - **Parent**: capability `chlib-stream-semantics`（ADR-045）· `chlib-stream-ready-ownership`（ADR-054/055/056/057）·
   `axi-interconnect-routing`（互连 8 条不变量）· `axi4-full-slave-burst` · ADR-042 D5（顶层不用 bundle 承载 TB 接口）
-- **关联 change**: **未立项** ⇒ 按 `backlog: stream-bus-composition-2026-12` 占位（立项与 AC 编号由 planner 阶段补）
+- **关联 change**: `openspec/changes/stream-bus-composition-2026-12`（**change A** · 立项 change · 承载 **4 条** MODIFIED delta —— rev.2 起）
+  + `openspec/changes/stream-bus-composition-purpose-2026-12`（**change B** · `skip_specs:true` · `## Purpose` 专用载体）
+  ⇒ AC 映射 = 母 improvement `.rddf/improvements/stream-bus-composition-2026-12.md` §3 的 V1a–V21 + 前置门（见下方「AC 映射」行）
 - **关联 ADR**: **ADR-082**（从口面收敛 = 不采纳 · 与本篇**正交**：那篇论「是否**加**窄总线」，本篇论「已有总线**内部**怎么组合」）·
   **ADR-083**（地址单一真相 · D6 明示不引入自动分配）· **ADR-081**（窗口表不重叠守卫 · 本篇沿用）
 - **证据载体**: `docs/architecture/2026-12-07-stream-bus-compiler-spike-evidence.md`（Spike A / B / B2 / C / D 的复现命令与实测输出）
   —— **可枚举的实测清单不进本文正文**（ADR 不承载过程日志）
-- **AC 映射**: **待立项后回填**（change 尚未立项 ⇒ 本篇只给前瞻判据 V1a/V1b + V2–V18，供 planner 拆 AC 时对照）
+- **AC 映射**: **已回填**（2026-12-08 · 立项后）⇒ V1a/V1b/V1b′/V1b″/V2–V21 + 前置门 + 规范面
+  ⇒ 对应 change A 的 `tasks.md`（P0–P4 批次 + T6 收口）；母 improvement = `.rddf/improvements/stream-bus-composition-2026-12.md`
 - **超长自检**: 正文 > 250 建议线 ⇒ 判定 = **决策 + 后果 + 前瞻判据**（**非**设计规格）⇒ ⇒ **不拆分**。
   超出来源 = 四轮审查强制落地的**可判据 MUST**：D2 平面分述表（live-until-locked）· D3.1 分工 ·
   D4 两张表 · D7 修订义务（三条分通道 + 双 change）· V1a/V1b + V2–V18 判据。
@@ -251,7 +257,8 @@
    ⇒ ⇒ 新引擎（新头文件、`include/axi4/**` 下）**MUST** 在 ADR-082 留一条**修订记录**
    （确认"新引擎是第 4 个互连组件"，并说明 ADR-082 的"不采纳窄总线"结论是否被影响 —— 预计不受影响）。
    ⚠️ 本条**不是**"与本篇正交"就能豁免的：ADR-082 D6 的"已评估可发现性"机制要求**新增第 4 个即触发**。
-2. **主 spec `axi-interconnect-routing`**（`openspec/specs/axi-interconnect-routing/spec.md`）—— **四条义务，分通道**：
+2. **主 spec `axi-interconnect-routing`**（`openspec/specs/axi-interconnect-routing/spec.md`）—— **五条义务，分通道**
+   （⚠️ **rev.2**：原四条 + **D8 追加的第 4 条 MODIFIED**，共 **4 条 MODIFIED + 1 条 Purpose 手工写**）：
    - **握手决策 Requirement**（`:83-100`，真标题 = `AXI 互连层 MUST 锁存路由目标`）：明文「握手决策（正向转发/反查）MUST 用**当拍**地址解码 + **当拍** grant」（`:93-95`）。
      ⇒ ⇒ 本 ADR 的 **live-until-locked**（D2）在"`valid` 抬起后、`ready` 未到"窗口用**锁存** grant，与 `:95` 的字面"当拍 grant"**有偏离** ⇒
      **MUST** 走 MODIFIED delta，显式登记偏离：「当拍 grant 在 `valid && !ready` 窗口内会随另一 master 加入而切换 ⇒ 不安全（Spike C 结论）；
@@ -274,17 +281,129 @@
      **(a)** 改写为「端口名 = **实例前缀 + 成员名**」（与 D3 义务 3 一致）—— ⚠️ 该 Requirement scoped 到 `AxiLiteCrossbar`，
          改写会**同时放松既有 3 个组件**的该契约（由 `verify_port_naming.sh` 棘轮承重）⇒ 选 (a) MUST 登记此副作用；
      **(b)** 显式裁定新引擎**不在**该 Requirement 的适用范围内，并写明管辖它的口径（**低副作用，推荐**）。
+   - **读侧轮转 Requirement**（`:136-165`，真标题 = `AXI 互连层 MUST 为写通道与读通道提供独立的仲裁器`）——
+     `:149` 明文「读侧 = **当前 grant 指向的**那个 slave 的 `rvalid && rready`」。
+     ⇒ ⇒ 该 Requirement **同时管辖 Full**（`## Purpose:12-16` 的适用对象含 `AxiInterconnect4x4`）⇒ ⇒ 对**多拍**读，
+     字面 `rvalid && rready` 是**电平** ⇒ ⇒ 每个**响应握手拍**都成立（`rready` 常高时**每个时钟沿**都推进）
+     ⇒ ⇒ 字面读法 = 指针**反复推进** ⇒ ⇒ 违反 `:153`「在途 master 保持授权直到事务完成」的推进语义 / 公平性。
+     ⚠️ **"中途换路由"不是必然后果**（`:99-100` 要求 W/B/R 用锁存路由 ⇒ 后续 beat 仍回到原 master）——
+     三层论证见 §2.8.1。
+     ⇒ ⇒ **MUST** 走**第 4 条 MODIFIED delta**（改写为协议无关的「事务完成拍」措辞）——
+     完整裁定、证据与副作用见 **D8**（§2.8）；⚠️ 该条**不豁免**残留⑪（Lite crossbar 的 `ar_fire` 偏差）。
 
    ⚠️ **`## Purpose` 段与 `## Requirements` 段的通道互斥 —— 必须用两个 change（B11 定论）**：
    `skip_specs: true`（Purpose 专用载体）⇒ 归档**零 spec 合并**；而 `:83-100`、`:350-362` 与 `:305` 的 MODIFIED delta **必须合并**。
    两者在**同一个 change** 上不可同时成立（先例：`openspec/changes/archive/2026-11-30-axi-interconnect-routing-purpose-applicability-2026-11/proposal.md:29`
    的 Purpose 专用载体 `skip_specs:true`；`...-window-overlap-guard-2026-11/proposal.md:177`「本 change 有 ADDED delta ⇒ 该通道不可用」）。
    ⇒ ⇒ **MUST 拆为两个 change**：
-   - **change A（立项 change）**：承载 `:83-100`、`:350-362` 与 `:305` 的 **3 条 MODIFIED delta**（`.openspec.yaml` **不带** `skip_specs`，正常归档合并）；
+   - **change A（立项 change）**：承载 `:83-100`、`:350-362`、`:305` 与（**D8 追加**）`:136` 的 **4 条 MODIFIED delta**（`.openspec.yaml` **不带** `skip_specs`，正常归档合并）；
    - **change B（Purpose 专用载体）**：`skip_specs: true`，归档后手工补写 `:12-16` 适用对象段。
    ⚠️ **无护栏会抓落空**：`scripts/verify_openspec_delta.sh` 的 R1–R4 **不检查** `skip_specs` 与 `specs/` 共存 ⇒
    ⇒ 若把 delta 塞进 `skip_specs:true` 的 change，MODIFIED **静默不合并**。⇒ 立项后 MUST 核 change A **不带** `skip_specs`
-   且其 `specs/axi-interconnect-routing/spec.md` 里**三条 MODIFIED 标题与主 spec 逐字一致**。
+   且其 `specs/axi-interconnect-routing/spec.md` 里**四条 MODIFIED 标题与主 spec 逐字一致**。
+   ⚠️ **rev.2 追加**：D8 裁定后本条义务由 **3 条 MODIFIED 增至 4 条**（新增 `:136` 的读侧轮转条款）
+   ⇒ change A 的 delta 载体 MUST 相应增加第 4 条（标题见 D8）。
+
+### 2.8 **D8** —— 读侧轮转的**规范载体**：**第 4 条 MODIFIED delta**（改 `:136` 的第 4 点）
+
+> **本条是 rev.2 新增**（2026-12-08）。触发 = metis gap 分析发现 **V13 的读侧口径无规范承载**。
+
+#### 2.8.1 缺口事实（可复核）
+
+| # | 事实 | 证据 |
+|---|---|---|
+| ① | **V13 的读侧条件落在 Requirement `:136`**（真标题 = `AXI 互连层 MUST 为写通道与读通道提供独立的仲裁器`）的**第 4 点**（`:147-151`），**不在** D7 已登记的三条（`:83-100` / `:350-362` / `:305`）之内 | `openspec/specs/axi-interconnect-routing/spec.md:136`、`:147-151` |
+| ② | 该第 4 点字面：「轮转指针 MUST 在**事务真正完成**时轮转：… 读侧 = **当前 grant 指向的**那个 slave 的 `rvalid && rready`」 | 同上 `:148-150` |
+| ③ | ⚠️ **该 Requirement 同时管辖 Full**（`:136` 段位于「AXI 互连层」总纲下，`## Purpose:12-16` 列的适用对象含 `AxiInterconnect4x4`）⇒ ⇒ 字面 `rvalid && rready` 是**电平**：对 **多拍**读，它在**每个响应握手拍**成立（`rready` 常高时**每个时钟沿**都成立）⇒ ⇒ 字面读法 = 指针**反复**推进 | `spec.md:12-16`、`:136`、`:148-150` |
+| ④ | **既有 4×4 早已按 `r_hs & rlast` 实现** ⇒ ⇒ 既有实现**已经**与字面（③）分叉，且该分叉**从未被登记**（残留⑪ 只登记了 Lite 的 `aw_fire` 偏差） | `include/axi4/axi_interconnect_4x4.h:1005-1006`（`rd_done = (r_hs_m0 & m0_rlast) \| …`）· ADR-087 §6⑪ |
+| ⑤ | **Lite matrix 2×2 的读侧按 `rd_active & r_hs` 推进** ⇒ Lite 单拍 ⇒ 与字面一致（无分叉） | `include/axi4/axi4_lite_matrix.h:530-532` |
+| ⑥ | **Lite crossbar 的读侧在 `ar_fire` 推进** ⇒ 偏离"事务完成"（≠ `r_hs`）⇒ 已登记为残留⑪ | `include/axi4/axi_lite_crossbar.h:823-824` |
+| ⑦ | ⚠️ **同一 spec 内已有正确的多拍完成判据**：Requirement `:487`「共享 AXI4 从口的 2:1 单事务串行 mux」明文「**读方向的完成握手 = `r_valid & r_ready & r_last`**；写方向的完成握手 = `bvalid & bready`」⇒ ⇒ `:149` 的字面与**本 spec 自己的既有定义**冲突 | `spec.md:492-493` |
+| ⑧ | ⚠️ **同一 Requirement 内自相矛盾**：第 4 点总则写「轮转指针 MUST 在**事务真正完成**时轮转」，第 5 点写「在途事务的 master MUST 保持授权，**直到其事务完成**」⇒ ⇒ 两句都要求"事务完成"，而字面展开式在多拍下**不等于**事务完成 ⇒ ⇒ **条款内部冲突** | `spec.md:147`、`:153` |
+| ⑨ | ⚠️ **兄弟条款 `:350-362` 的推进时机**：`:353` 写「指针 MUST **只在握手后**推进（MUST NOT 每拍自转）」⇒ ⇒ "只在握手后"是**必要条件**，"每拍自转"**不覆盖**"每个 beat 握手都推进" ⇒ ⇒ 只改 `:136` 后**仍留一条可字面满足而行为错的条款** ⇒ ⇒ MUST 在**同一 change** 内同批收紧 | `spec.md:350-362`、`:353` |
+
+⇒ ⇒ **结论（三层论证 · 按强度排序）**：
+1. **同 spec 内部冲突**（事实⑧）：总则与第 5 点要求"事务完成"，字面展开式在多拍下**不是**事务完成 ⇒ ⇒ **条款缺陷**（不是可两解的措辞）。
+2. **与同 spec 既有定义冲突**（事实⑦）：`:492-493` 已把读方向的完成握手定义为 `r_valid & r_ready & r_last` ⇒ ⇒ `:149` 是**同一 capability 内的两个不同答案**。
+3. **行为后果**（事实③）：照字面实现 ⇒ 指针在响应握手拍**反复推进** ⇒ ⇒ **仲裁顺序 / 公平性违反**（违反 `:153`「在途 master 保持授权直到事务完成」的推进语义，
+   并可能使某 master 被跳过 ⇒ 饿死风险）。
+   ⚠️ **"中途换路由"不是必然后果**（**rev.2 订正**）：同一 Requirement `:99-100` 要求 W / B / R 通道 MUST 用**锁存路由**转发
+   ⇒ ⇒ 即使指针中途推进，后续 beat 仍按锁存路由回到原 master ⇒ ⇒ **不会**必然错路由；
+   **错路由只在实现同时违反 `:99-100`（用活 grant 转发 R）时出现** ⇒ ⇒ 本条 MUST NOT 把"中途换路由"当必然后果来论证。
+
+⇒ ⇒ **因此 V13 的 `&& rlast` 不是"收紧解释"，而是修复一处与同 spec 自身冲突的条款缺陷**，
+且该修复**与既有 4×4 的实现方向一致**（事实④ ⇒ 既有实现才是对的，字面是错的）。
+
+#### 2.8.2 三选项与裁定
+
+| 选项 | 形态 | 结论 | 理由 |
+|---|---|---|---|
+| **(i)** | **第 4 条 MODIFIED delta**（改 `:136` 第 4 点读侧 + 同批收紧 `:350-362` 的推进时机句） | ✅ **采用** | ① 字面与同 spec 自身冲突（事实⑦⑧）⇒ 不是"解释"能覆盖的，是**条款缺陷** ⇒ 缺陷只能由 delta 修；② `:136` 是**唯一逐字承载读侧完成判据**的 Requirement（②）⇒ 载体唯一；③ MODIFIED 按标题合并 ⇒ 新增第 4 条**不覆盖**既有 3 条 ⇒ **既有组件行为零变化**；④ 修正后 spec 与既有 4×4（④）**同向** ⇒ 新引擎按 spec 实现即合规；⑤ 兄弟条款 `:353` 的漏洞（事实⑨）同批堵上 ⇒ 不留"可字面满足而行为错"的条款。 |
+| (ii) | **契约解释**：不改 spec，把「`rvalid && rready`」解释为「事务完成拍」 | ❌ 未取 | ⚠️ 字面与同 spec 自身冲突（事实⑦⑧）⇒ "解释"只能靠**读者自觉替换字面** ⇒ 下一个实现者照字面写即**指针反复推进**（事实③）⇒ 违反 `:153` 的推进语义；且既有 4×4（④）会一直是"**已知但保留**的偏离"（⇒ 非"未登记分叉"，本 ADR 的 D7 义务将落空）。 |
+| (iii) | **ADDED 新 Requirement**（另立一条讲多拍轮转） | ❌ 未取 | ADDED **只增不替** ⇒ 字面（②）**仍在主 spec 里** ⇒ 两条规范并存且字面仍与 `:147`/`:153` 冲突 ⇒ 读者仍会照字面写 ⇒ **缺陷未消**；且与 `:136` 第 4 点**并存冲突**。 |
+
+#### 2.8.3 裁定内容（**具体到条款文本**）
+
+- **change A MUST 新增第 4 条 MODIFIED delta**，标题逐字 = `AXI 互连层 MUST 为写通道与读通道提供独立的仲裁器`，
+  且该 MODIFIED 块 MUST **逐字保留**以下内容：**写侧半句**（`写侧 = 当前 grant 指向的那个 slave 的 `bvalid && bready``）、
+  MUST NOT 用「某个 slave 的 `awready` 为 1」、MUST NOT 用「任一 slave 的 `bvalid && bready`」、**编号点 1/2/3/5 全文**、
+  **原有 2 个 Scenario**（`在途写事务期间授权不切换` / `读事务不被写请求阻塞`）⇒ **唯一允许的改动 = 读侧那半句 + 新增 1 个 Scenario**。
+  ⚠️ **授权边界（rev.2 收紧 · oracle B3）**：该 MODIFIED 块 MUST **只含规范条款与 Scenario**，
+  **MUST NOT** 含 `**MODIFIED**` 过程注释等**非规范**内容（MODIFIED 是**整块替换** ⇒ 块内每一行都会逐字进入主 spec）⇒
+  过程性说明 MUST 留在 change 的 `proposal.md` / `design.md`。
+- **读侧 MUST 改写为协议无关 + 带 mapping 的措辞**（rev.2 收紧 · oracle H2/H3 · critic B2）：
+  - ⚠️ **归属修正只限读侧半句**（critic B2 的裁定 **(b)**）：原字面「**当前 grant 指向的**那个 slave」是**范畴错误**
+    （仲裁器选的是 **master**：spec `:139-141` 的请求取自 master 的 `awvalid`/`arvalid`；
+    `AxiInterconnect4x4::arbitrate` 的输入是 master 侧的 `req`/`act`；`AxiLiteMatrix2x2` 的 `aw_ptr`/`ar_ptr` 也是 master 指针）
+    ⇒ ⇒ **读侧半句** MUST 改为「当前获授权 master 的读事务在响应通道上的完成拍握手（其锁存路由目标 slave 的最后一个响应 beat）」。
+  - ⚠️ **写侧半句 MUST 保持主 spec 原文**（`写侧 = 当前 grant 指向的那个 slave 的 `bvalid && bready``）——
+    **不**在本 delta 内改其归属措辞。理由（critic B2 的实质风险）：把写侧改为「当前获授权 master 的完成握手」是**契约收紧** ——
+    既有 `AxiInterconnect4x4` 的 `wr_done = b_hs_m0 | … | b_hs_m3`（`axi_interconnect_4x4.h:968`）是「**任一在途** master 的 B 握手」，
+    在**异 slave 并发**（残留⑭ 要求新引擎实现的能力）下与「当前获授权 master」**不等价**
+    ⇒ ⇒ 若改写侧，必须补足对 3 个既有组件 + 新引擎在异 slave 并发下的合规分析 —— **超出 D8「只修读侧缺陷」的范围**
+    ⇒ ⇒ 写侧归属措辞的范畴错误 **登记为残留⑯**（见 §6），另立 change 修。
+  - ⚠️ **MUST NOT** 只写 AXI 专名而漏掉 Lite 的对应判据（oracle H3）：条款 MUST 带**协议 mapping**：
+    「**AXI4 Full** = 末拍（该拍为该读事务的最后一拍）；**AXI4-Lite** = 唯一响应拍；
+    **其它协议 MUST 提供等价的事务结束判据（否则本点对其不适用）并在本 capability 另行登记其完成判据**」。
+    ⇒ 协议专名（`rlast`）只进 change 的实现说明与测试判据，**不进**主 spec 条款正文。
+  - ⚠️ **授权边界据此收窄**：第 4 点 MODIFIED 的 diff **只允许**落在 **① 读侧那半句**（归属 + 完成判据）**② 新增 Scenario**；
+    **写侧半句与编号点 1/2/3/5 逐字不变**。handoff 的 body-diff 断言按此口径设期望。
+- ⚠️ **兄弟条款 MUST 在同一 change 内同批收紧**（oracle H1 · 事实⑨）：change A 已承载的 `:350-362` MODIFIED 中，
+  `:353` 的「指针 MUST **只在握手后**推进（MUST NOT 每拍自转）」MUST 收紧为
+  「指针 MUST 只在该方向**事务完成**后推进（完成判据见 `:136` 第 4 点）；MUST NOT 每拍自转，
+  **MUST NOT 在每个响应握手拍都推进**」⇒ ⇒ 否则归档后仍留一条可字面满足而行为错的条款。
+- ⚠️ **本 delta 对既有 3 个组件的行为零变化**（逐条 · 合规状态分列 · oracle M5）：
+  | 组件 | 改前 | 改后 | 行为 | 合规状态 |
+  |---|---|---|---|---|
+  | `AxiInterconnect4x4`（Full） | 末拍 `r_hs & rlast`（④） | 同 | **不变** | **对本条**：由"**未登记的字面分叉**"变为"合规"；⚠️ 它**仍违反** `:369`（残留⑭）⇒ **MUST NOT** 据此认为其全面合规 |
+  | `AxiLiteMatrix2x2`（Lite） | `rd_active & r_hs`（⑤，单拍） | 同 | **不变** | **不变**（单拍 ⇒ 完成拍 = 该拍） |
+  | `AxiLiteCrossbar`（Lite） | `ar_fire`（⑥） | 同 | **不变** | ⚠️ **仍违规**（D8 **不豁免**；见残留⑪ 的归位条件） |
+- ⚠️ **残留⑪ 的处置不变**：Lite crossbar 的 `ar_fire` 偏差**仍**是偏差 ⇒ 本 delta **不豁免**它；
+  **闭环条件见 §6 残留⑪**（backlog 登记 **或** follow-up change，二者择一 MUST 落地）。
+- **V13 的读侧口径随之改写**：MUST NOT 再称其为"收紧解释"（不准确）⇒ 改为「与修订后 spec 一致」。
+  ⚠️ **`spec.md:147-151` 的引用 MUST 随之更新** —— 不止 V13：**D2**（§2.2）、**D4**（§2.4 的「仲裁指针轮转条件」行）、**V13** 均引用该区间
+  （`:149` 的字面将被本 delta 改写 ⇒ 全部引用 MUST 指向修订后的条款，不得再引"`rvalid && rready`"为读侧判据）。
+- ⚠️ **change A 的 `.openspec.yaml` MUST NOT 带 `skip_specs`**（4 条 MODIFIED 全部要合并）⇒ 与 D7 的双 change 拆分**不冲突**
+  （change B 仍只承载 `## Purpose`）。
+- ⚠️ **逐字文本载体（oracle M6）**：第 4 条 MODIFIED 的**逐字文本**落
+  `docs/architecture/2026-12-08-adr-087-rev2-d8-delta-handoff.md` §3（architect 写集内）；
+  **本节 §2.8.3 是授权范围** ⇒ ⇒ 两者**不一致时以本节为准**，且 MUST **先修 handoff** 再落 change A。
+
+#### 2.8.4 副作用清单
+
+| 副作用 | 评估 |
+|---|---|
+| 主 spec `:136` 第 4 点被改写 | ⚠️ **改写既有已签批条款** ⇒ MUST 走 MODIFIED（`openspec` 的唯一改既有条款通道）⇒ **不手改主 spec**（`openspec/specs/` 直改被禁） |
+| `:136` 的原 2 个 Scenario | MUST **全部保留**（MODIFIED 是整块替换 ⇒ 漏一个 ⇒ `openspec validate --strict` 直接拒）⇒ 已实测过一次该失败形态 |
+| ⚠️ **原 Requirement 的编号点 1/2/3/5 无护栏**（oracle M1） | `verify_openspec_delta.sh` R3 **只比标题存在性**；`openspec validate` **只保护 Scenario**（漏编号点**不会**被拒）⇒ ⇒ **编号点漏失无机械门** ⇒ ⇒ 由 change A `tasks.md` 的 **body-diff 断言**承担（MUST 逐条核对 delta 正文与主 spec 的 diff **只允许读侧那半句**） |
+| 既有 3 组件的行为 | **零变化**（逐条见 §2.8.3）⇒ 既有测试全绿预期不变（⚠️ 合规状态分列：crossbar 仍违规） |
+| 兄弟条款 `:350-362` 的推进时机句 | ⚠️ **同批收紧**（事实⑨ / H1）⇒ 该 MODIFIED 的第 2 条 bullet 改写。⚠️ **不影响 4×4 / matrix 的行为**（它们本就不在该句字面内推进 = 按完成握手推进）；⚠️ **但 `AxiLiteCrossbar` 仍违规**（在 `aw_fire`/`ar_fire` 推进）⇒ ⇒ 残留⑪ 的闭环登记 MUST **同时点名两条**（`:136` 第 4 点 **与** 收紧后的 `:350-362` 第 2 bullet）|
+| 残留⑪（Lite crossbar 偏差） | **不豁免** ⇒ **闭环条件见 §6 残留⑪**（backlog **或** follow-up change，择一 MUST 落地） |
+| 新引擎的 V13 判据 | 从"无规范承载的收紧解释"变为"**规范明确要求的协议无关条款**" ⇒ V13 的判别力与可机判性同时改善（⚠️ 读侧变异 MUST 观测「下一笔授权顺序」，MUST NOT 靠中途路由） |
+| ADR-087 正文体量 | §2.8 为**新增决策面**（D8）⇒ 正文超 250 建议线 ⇒ 按既有超长自检口径，**推导与逐条证据留在 `docs/architecture/` 与审稿记录**，正文只留决策 + 判据 |
+
+> ⚠️ **D8 与 D7 的关系**：D8 **不推翻** D7 ⇒ D7 的双 change 拆分、3+1 条 MODIFIED 的归属
+> （change A 承载 Requirements 条款、change B 承载 Purpose）**全部不变**，只是 MODIFIED 从 3 条增至 4 条。
 
 ---
 
@@ -333,6 +452,8 @@
 - 73 位内部 payload（`DATA_WIDTH=64` 的 Full W 通道）**本仓无实测先例** ⇒ 见 §6 ③ 的立项前置门。
 
 **回滚**：新引擎是新头文件、不动既有互连（D5）⇒ 删除新头 + 撤回调用点即可；产品端口面与既有产物零变化。
+⚠️ **D8 的 spec delta 无回滚路径**（critic SF8）：条款改动在 **archive 后不可撤销** ⇒ 若 D8 被判错，唯一路径是
+**另立 change 再改条款**（复原 = 恢复条款缺陷）。⇒ ⇒ 这也是 D8 必须在立项前把论证与副作用钉死的原因。
 
 ---
 
@@ -367,13 +488,25 @@
       且 `bid` 回显锁存的 `awid`。变异「只回 1 拍 B」⇒ 必红。
 - [ ] **V12（`active` 释放判据 · Full 侧）**：变异「把 Full 的 `rd_active` 清 0 条件从**末拍 R** 改成**任一 `r_fire`**」
       ⇒ 后续 R beat 被静默丢弃 + master 挂死 ⇒ **必红**（同一变异对 Lite 应**不**变红 —— 证明判据确实按协议分离）。
-- [ ] **V13（仲裁指针轮转 = 事务完成）**：写侧指针 MUST 在**当前 grant 指向 slave 的 `bvalid && bready`** 轮转，
-      读侧 MUST 在 **`rvalid && rready && rlast`** 轮转；**MUST NOT** 用 `aw_fire`/`ar_fire`/`wlast`/`awready` 等
-      与事务完成无关的条件（主 spec `:147-151`）。变异「用 `wlast` 代替 B 握手 / 用 `aw_fire` 推进」⇒ **必红**。
-      ⚠️ **判别力前提**：单请求者下指针时机不可观测（唯一请求者恒被 grant）⇒ 该变异 MUST 用**争用 + 依赖指针顺序**的激励。
-      ⚠️ **读侧口径**：`spec.md:149` 字面是 `rvalid && rready`，本 ADR 加 `&& rlast` 是**收紧解释**（唯一能同时满足
-      `spec.md:152`「在途 master MUST 保持授权直到事务完成」的读法；与合规参照 `axi_interconnect_4x4.h:1005-1006` 一致）⇒
-      MINOR 措辞见 §7。
+- [ ] **V13（仲裁指针轮转 = 事务完成）**：写侧指针 MUST 在**当前 grant 指向的 slave**（该 grant 的锁存路由目标）
+      的 `bvalid` 与 master 的 `bready` 同时为 1 时轮转（⚠️ 写侧口径 = **主 spec `:148` 原文**，D8 **不改**它；
+      「grant 指向 slave」的归属措辞问题另见残留⑯，**不属于**本 V13 的判据收紧）；
+      读侧 MUST 在**事务完成拍**的握手轮转（单拍 = 该拍 `rvalid && rready`；**多拍 = 末拍**）；
+      **MUST NOT** 用 `aw_fire`/`ar_fire`/`wlast`/`awready` 等与事务完成无关的条件
+      （主 spec `:136` 的第 4 点 —— ⚠️ **rev.2**：该条款经 **D8** 的第 4 条 MODIFIED delta 改写；
+      兄弟条款 `:350-362` 的推进时机句同批收紧）。
+      变异「用 `wlast` 代替 B 握手 / 用 `aw_fire` 推进」⇒ **必红**。
+      ⚠️ **读侧口径（rev.2 订正）**：此前称「`&& rlast` 是收紧解释」**不准确** ⇒ ⇒ 字面 `rvalid && rready` 在**多拍**下
+      **每个响应握手拍**都成立 ⇒ ⇒ 字面读法 = 指针**反复推进**（违反 `:153` 的推进语义 / 公平性）；
+      ⚠️ **"中途换路由"不是必然后果**（`:99-100` 要求 W/B/R 用锁存路由）⇒ ⇒ 该条款是**缺陷**（不是可两解的措辞）⇒
+      ⇒ 由 **D8** 走第 4 条 MODIFIED delta 修正 ⇒ ⇒ V13 与**修订后**的 spec 一致。
+      - **读侧变异（rev.2 新增 · oracle B4）**：变异「读指针在**每个响应握手拍**推进」⇒ **必红**。
+        ⚠️ **观测面（关键）**：指针**不是端口** ⇒ MUST NOT 靠「中途路由」观测（那是锁存路由保证的，与指针无关）⇒
+        **MUST 观测「完成后的下一笔授权顺序」**。
+        ⚠️ **模数盲区**：若 beat 数 ≡ 1 (mod M)，两种实现的指针终态**相同** ⇒ 变异**恒绿** ⇒
+        **MUST NOT** 选这类 beat 数。**判别力激励表**：`M = 4` · `len = 1`（**2 beat**）· 复位后 `start = 0` ·
+        m1/m2/m3 同时请求 ⇒ **合规**下一授权 = **m1**（指针恰好前进一格）；**每拍推进** ⇒ 下一授权 = **m2** ⇒ **必红**。
+        ⚠️ 写侧同样补时序前提：B 响应 MUST **晚于**末拍 `wlast`（否则「用 `wlast` 代替 B 握手」的变异不可观测）。
 - [ ] **V18（命令平面 live-until-locked）**：AW/AR 的 `stream_mux` select MUST 是 **live-until-locked**
       （空闲 = `live_grant`，`valid && !ready` = `grant_lat`）。
       变异「全程用纯组合 `live_grant`」+ 激励「复位后 `last_grant=0`、m0 指向 s3 且 `s3_awready=0` 期间 m1 加入请求」
@@ -405,22 +538,29 @@
 | ⑧ | **端口结构体的层次化发射 / Verilator lint 未验**（Spike B 只验 flat `toVerilog()`）| 与残留③合并为**立项前置门**：结构体形态 DUT MUST 先过 `--emit-rtl --hierarchical` + `verify_hierarchical_rtl.sh` R8′（端口表）+ Verilator lint |
 | ⑨ | **参数化端口集合形态未验完整 AXI face**（Spike D 只验了同型小例：`VecDut<3>` / `ParDut<3>`）| 若选用集合形态（D3.1），首个 19 字段 × 2 方向 × M 实例的 DUT MUST 先过产物面编译（同⑧的前置门）|
 | ⑩ | **D3 义务 3「P1 不变式改写」的载体未逐一点名**（`PORT-NAMING-GUIDE.md` / `include/core/AGENTS.md` / `verify_port_naming.sh` 三处同源）| 立项 change MUST 在「改哪几处 + 谁改 + 走什么流程」上落地；否则 P1 判据与实现长期不一致 |
-| ⑪ | **`AxiLiteCrossbar` 的仲裁指针在 `aw_fire`/`ar_fire` 推进，与主 spec `:147-151` 的"事务完成才轮转"不一致**（Lite 现实现的偏差；`AxiInterconnect4x4` 合规）| 新引擎 MUST 按 spec（完成时轮转）；V1a 的"Lite 逐拍等价"对该格作契约解释。旧 Lite 的该偏差**另立 change** 修（不在本篇范围），且 MUST NOT 被固化进新引擎 |
+| ⑪ | **`AxiLiteCrossbar` 的仲裁指针在 `aw_fire`/`ar_fire` 推进，与主 spec `:136` 第 4 点的"事务完成才轮转"不一致**（Lite 现实现的偏差；`AxiInterconnect4x4` 对本条合规）| 新引擎 MUST 按 spec（完成时轮转）；⚠️ **rev.2 订正（oracle M4）**：该偏差**不被** V1a 的等价判据覆盖（V1a 是**单请求者**、指针时机本就不可观测；V1b 不判 grant 序列）⇒ ⇒ **由 V13 单独判**；旧 Lite 的该偏差**另立 change** 修（不在本篇范围），且 MUST NOT 被固化进新引擎。⚠️ **rev.2**：D8 的第 4 条 MODIFIED **不豁免**本偏差（它只修条款的多拍表述，不改 Lite 的实现）⇒ ⇒ **闭环条件（oracle H4）**：**必须**在下列二者中择一落地 —— **(a) backlog**：在 `.rddf/checks/` 建一条登记（component = `AxiLiteCrossbar` · requirement = **`:136` 第 4 点 与 收紧后的 `:350-362` 第 2 bullet 两条** · 当前行为 = `aw_fire`/`ar_fire` 推进 · 为何本 change 不修 = D5 的 golden baseline · 建议修法 = 把 `s.aw_last_grant` / `s.ar_last_grant` 的推进改到完成握手（`r_fire` / `b_fire` 且 `rd_active`/`wr_active`）· **trigger** = 新引擎 Lite 回填（P4）之前或下一次触及 crossbar 时）；**(b) follow-up change**：直接改该实现 + 补双后端用例。⚠️ **MUST NOT** 再用「契约解释」含糊带过 |
 | ⑫ | **live-until-locked 未实测**（D2 的命令平面形态：`select = locked ? grant_lat : live_grant`）| 立项首批任务 MUST 起一个 spike 验证三件事：① 空闲态 0 拍等价（AW/AR 转发与 golden 同拍）；② `valid && !ready` 窗口用 `grant_lat` 后从口 payload 稳定；③ `last_grant=0` 复位争用下变异（全程 `live_grant`）必红。未验前 MUST NOT 宣称该形态成立 |
 | ⑬ | **live-until-locked 的 `locked`/`grant_lat` 在 `valid` 抬起那拍写入，偏离主 spec `:355`「状态只在握手当拍更新」** | D7 已登记 `:350-362` 的 MODIFIED delta；该偏离**不能消除**（挪到握手当拍 = 退化为 +1 拍或 Spike C 失败形态）⇒ 属**设计接受的偏离**，由 change A 的 delta 承载 |
 | ⑭ | **既有 `AxiInterconnect4x4` 的全局 grant-hold 过阻塞**（`axi_interconnect_4x4.h:333-337` 的 `any_act` 让任一方向有在途时**所有** master 的 AW 被门 0）⇒ 违反 `spec.md:369`「不同 slave 的并发事务 MUST NOT 被阻塞」（Lite 的 `wr_busy[j]` 是 per-slave，合规）| **BACKLOG（另立 change 修，不返工本 change）**；新引擎 MUST 按 D4「同一 slave 串行」行实现（per-master + per-slave 门控，不阻塞异 slave）；verifier 的争用判据补一条「两 master 各指向不同 slave ⇒ 双方均应在有限拍内被接受」（现 V1b/V16 只查"单 slave 不并发"，无此反向判据）|
+| ⑯ | ⚠️ **rev.2 新增（critic B2）**：主 spec `:148` 的**写侧半句**「写侧 = **当前 grant 指向的**那个 slave 的 `bvalid && bready`」也含「grant 指向 slave」的**范畴错误**（仲裁器选 master）。D8 **不**在本 delta 内改它 —— 因为把写侧改为「当前获授权 master 的完成握手」是**契约收紧**（`AxiInterconnect4x4` 的 `wr_done = b_hs_m0\|…\|b_hs_m3` 是「**任一在途** master 的 B 握手」，在异 slave 并发〔残留⑭〕下与「当前获授权 master」**不等价**）⇒ 改写侧须补足 3 组件 + 新引擎在异 slave 并发下的合规分析 ⇒ 超出 D8 范围 | **闭环登记（与⑪ 同口径 · critic SF）**：**(a) backlog** —— `slug = axi-write-side-arbitration-attribution`（建议值）· **requirement** = 主 spec `:148` 写侧半句 · **当前行为** = 3 组件均按「已登记/已实现的完成判据」轮转（`AxiInterconnect4x4` = 任一在途 master 的 `b_hs_m0\|…\|b_hs_m3`；`AxiLiteMatrix2x2` / `AxiLiteCrossbar` = `b_fire`）· **为何不修** = 改写侧是契约收紧且未做异 slave 并发分析（见左栏）· **建议修法** = 补足 3 组件 + 新引擎在异 slave 并发下的合规分析后再「master 化」归属措辞 · **trigger** = 残留⑭ 的异 slave 并发能力落地时，或下一次触及写侧仲裁时 · **owner** = 该 change 的 builder；**(b) follow-up change**：直接改该条款 + 补三组件与新引擎的异 slave 并发用例。⚠️ 写作时 MUST 同时处置「与残留⑭ 的交互」 |
+
+> **历史事实（非残留）**：`AxiInterconnect4x4` 的读侧轮转**早已按末拍实现**（`axi_interconnect_4x4.h:1005-1006`）
+> ⇒ 在 D8 合入前它与 `:149` 字面分叉 ⇒ **D8 合入后该实现即对本条合规**（已在 §2.8.1 事实④登记）。
+> ⚠️ **边界**：该事实**只覆盖读侧轮转** ⇒ `AxiInterconnect4x4` **仍违反** `:369`（残留⑭）⇒ **MUST NOT** 据此认为其全面合规。
 
 ---
 
 ## 7. 审查状态（**如实登记**）
 
 - **审查链（终态）**：oracle **第 1 轮**（APPROVE 附阻断条件）→ critic **第 1 轮**（REJECT · B1–B4）→ 第 2 轮（B1–B4 闭，新 B5–B7）→ 第 3 轮（B5–B7 闭，新 B8–B11）→ 第 4 轮（B8–B11 闭，新 B12）→ **第 5 轮（B12 闭，APPROVE · mergeable: yes）**。
-  **全部 12 条 BLOCKER 已闭合**；第 5 轮无新 BLOCKER。**Status = Accepted**。
+  **全部 12 条 BLOCKER 已闭合**；第 5 轮无新 BLOCKER。**Status = Accepted（rev.1）**。
 - **审稿记录落点**：`.rddf/reviews/ADR-087-stream-bus-composition.md`（**轮次流水与逐条 finding/处置在此**；本文正文只留指针）。
 - **系统性对照（第 4→5 轮之间由 architect 主动做）**：把主 spec **全部 20 条 Requirement** 逐条对过 D2/D4/D5/D7/V ⇒
-  delta 义务已穷尽：**3 条 MODIFIED**（`:83-100` / `:350-362` / `:305`）+ **`## Purpose` 手工写**（change B）。
+  delta 义务已穷尽（**rev.1**）：**3 条 MODIFIED**（`:83-100` / `:350-362` / `:305`）+ **`## Purpose` 手工写**（change B）。
+  ⚠️ **rev.2 订正**：该「已穷尽」结论**对 rev.2 不成立** —— D8 新增第 4 条 MODIFIED（`:136` 的读侧轮转条款）
+  ⇒ ⇒ rev.2 的 delta 义务 = **4 条 MODIFIED**（`:83-100` / `:350-362` / `:305` / `:136`）+ **`## Purpose` 手工写**（change B）。
 - **收口后残留（交下游，不返工本 ADR）**：
   - §6 残留⑫（live-until-locked 未实测）→ 立项首批 spike；
   - §6 残留⑭（既有 `AxiInterconnect4x4` 全局 grant-hold 过阻塞，违反 `spec.md:369`）→ **BACKLOG，另立 change 修**；新引擎 MUST NOT 固化；
   - change A 立项后回填 AC 映射（§元数据）；
-  - change A/B 的 D7 义务在立项阶段落地（change A 不带 `skip_specs` + 3 条 MODIFIED 标题逐字；change B `skip_specs:true`）。
+  - change A/B 的 D7 义务在立项阶段落地（change A 不带 `skip_specs` + **4 条** MODIFIED 标题逐字；change B `skip_specs:true`）。
