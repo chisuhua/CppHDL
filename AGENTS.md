@@ -477,8 +477,13 @@ bash scripts/rv32i_rtl_sim_env.sh
      （full SoC 根端口面的 hand-crafted 双后端判据）。
      ⚠️ 2026-12-06（change `rv32i-full-l2-dram-2026-12` b2/b3 批）
      riscv-full 7 → **8**：新增 ctest target `test_full_soc_l2`（SoC 级 L2 的组件级
-     判据 J1–J5）。⚠️ 同批在既有 `test_full_soc_dual_parity` 里**新增一个 TEST_CASE**
-     （DRAM 经 L2 读回 · 双后端）⇒ **不新增 target/source** ⇒ 其余锚点不变。 -->
+     判据 J1–J6）。⚠️ 同批在既有 `test_full_soc_dual_parity` 里**新增一个 TEST_CASE**
+     （DRAM 经 L2 读回 · 双后端）⇒ **不新增 target/source** ⇒ 其余锚点不变。
+     ⚠️ 2026-12-07（同 change **b4** 批）：**锚点不变**（riscv-full 仍 = 8）⇒ ⇒ 组件级
+     判据 **J1–J8**（新增 J7 异拍 4-beat + J8 异拍 @ 非零偏移）· 组件级 **41 → 65 断言 /
+     3 → 5 用例** · `test_full_soc_dual_parity` **620 → 930 断言 / 2 → 3 用例**
+     （新增 store 方向 TEST_CASE）⇒ ⇒ **无新增 ctest target / 无新增测试源文件**
+     ⇒ ⇒ 其余锚点（含 `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*`）**逐字不变**。 -->
 - CTEST_TOTAL: lib=289, riscv-mini=2, riscv-full=8
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
@@ -553,7 +558,10 @@ bash scripts/rv32i_rtl_sim_env.sh
      （hand-crafted 双后端 · 根端口面路由判据）。
      ⚠️ 2026-12-06（change `rv32i-full-l2-dram-2026-12` b2/b3 批）：
      riscv-full 7 → **8**：新增 `examples/riscv-full-soc/tests/test_full_soc_l2.cpp`
-     （SoC 级 L2 的组件级判据 J1–J5）。
+     （SoC 级 L2 的组件级判据 J1–J6）。
+     ⚠️ 2026-12-07（同 change **b4** 批）：**锚点不变**（riscv-full 仍 = 8）⇒ ⇒ 新增
+     `examples/riscv-full-soc/tests/full_soc_dram_store_program.h`（**固件头** ⇒ **不是**
+     测试源文件 ⇒ 不计入本锚点）⇒ ⇒ 组件级判据 **J1–J8**（新增 J7 / J8）。
      ⚠️ **`CPPHDL_BUILD_EXAMPLES=OFF` 下的显式接受项**（`example-file-boundary-2026-11` **C5** · AC20）：
      上述 examples 相关锚点（`EXAMPLES_TEST_SOURCES` · 「examples 的 main() 程序」计数 ·
      `CTEST_TOTAL` 里的 `spinalhdl_*` 条目）**只在默认配置（`BUILD_EXAMPLES=ON`）成立** ⇒ ⇒

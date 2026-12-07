@@ -145,7 +145,7 @@ public:
         // ── 状态寄存器（**全部**带复位 pattern：`select(!rst_n, <init>, <正常>)`）──
         ch_reg<ch_uint<kGenBits>> gen{0_d, "gen"};      ///< 复位代（复位期间自增 ⇒ 陈旧行全失效）
         ch_reg<ch_bool>     w_active{false, "w_active"};  ///< AW 已握手 · W 在途
-        ch_reg<ch_uint<32>> w_addr{0_d, "w_addr"};        ///< 当前写 beat 的段内字节偏移
+        ch_reg<ch_uint<32>> w_addr{0_d, "w_addr"};        ///< **下一个**将被接受的 beat 的段内字节偏移
         ch_reg<ch_uint<4>>  w_id{0_d, "w_id"};
         ch_reg<ch_bool>     b_valid{false, "b_valid"};    ///< 上游 B 应答待发
         ch_reg<ch_uint<4>>  b_id{0_d, "b_id"};
@@ -171,6 +171,9 @@ public:
         //   只看 `w_active`（AW 下一拍才置位）⇒ ⇒ 第一个 beat 会被**延后一拍**用到
         //   `w_addr` 的复位值（= 段内偏移 0）⇒ ⇒ 写落到错误地址（实测缺陷）。
         //   ⇒ ⇒ `w_ready` MUST 含 `aw_fire`（本拍 AW 被接受 ⇒ 本拍即可收 W）。
+        // ⚠️⚠️ **`w_ready` 只解决「能不能收 W」，不解决「W 写到哪」** ⇒ ⇒ AW 偏移
+        //   **必须另外锁存进状态**（见 `w_addr->next` 的不变量）⇒ ⇒ 否则**异拍**形态
+        //   （= 生产形态 · D-L1 的 `w_hold` ⇒ W 晚一拍）下 `w_beat_off` 取陈旧值。
         const ch_bool aw_fire = io().aw_valid & io().aw_ready;
         io().w_ready <<= (w_active | aw_fire) & !b_valid;
 
@@ -186,8 +189,19 @@ public:
         w_active->next = select(!io().rst_n, ch_bool(false),
                                 select(w_last_fire, ch_bool(false),
                                        select(aw_fire, ch_bool(true), w_active)));
+        // ⚠️ **AW 偏移 MUST 在 `aw_fire` 时锁存进状态**（否则**异拍**形态下 `w_beat_off`
+        //   取**陈旧** `w_addr` ⇒ ⇒ 写落到**段首** + 作废**错误的行** ⇒ ⇒ 真陈旧读）。
+        //   ⇒ ⇒ 本寄存器的语义 =「**下一个**将被接受的 beat 的段内字节偏移」：
+        //     · `aw_fire` 时 = 本事务的 AW 偏移（**同拍**再收一个 beat ⇒ +4）
+        //     · `w_fire` 时  = 当前 beat 偏移 + 4（= 下一个 beat）
+        //   ⇒ ⇒ 不变量「`w_beat_off` == 本事务 AW 偏移 + 4 × 已接受 beat 数」对
+        //     「同拍 / 异拍 / 单 beat / 多 beat」**同时**成立（ADR-086 D3 写穿语义）。
         w_addr->next = select(!io().rst_n, ch_uint<32>(0_d),
-                              select(w_fire, w_beat_off + ch_uint<32>(4_d), w_addr));
+                              select(aw_fire,
+                                     aw_off + select(w_fire, ch_uint<32>(4_d),
+                                                     ch_uint<32>(0_d)),
+                                     select(w_fire, w_beat_off + ch_uint<32>(4_d),
+                                            w_addr)));
         w_id->next = select(!io().rst_n, ch_uint<4>(0_d),
                             select(aw_fire, io().aw_id, w_id));
 

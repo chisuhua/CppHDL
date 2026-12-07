@@ -134,6 +134,7 @@
 - [x] T2.4 变异自证 ≥ 2 条（各自必红 ⇒ 还原 ⇒ 重建 ⇒ 复绿）
       ⇒ ⇒ **✅ 已实施（2026-12-06）**：**M5** 装载不写 DRAM（`dram_we` 装载期强制 0）⇒
       DRAM[0]=0 ≠ 哨兵 ⇒ 终值 `writeback 7 / store 1`（期望 8/2）⇒ **红**（两后端）⇒ 还原 ⇒ 重建复绿。
+      ⚠️ 本 task **专属** M5（b2 侧）；连同 T3.4 的 M1–M4 + M6 ⇒ ⇒ 本批变异 **6 条** ≥ 2 ✓。
 
 ## 3. b3 —— SoC 级 L2（write-through · 私有下游）
 
@@ -164,12 +165,13 @@
       ⇒ D-L1 → 互连 m0 → w3 → s3 → L2 → 私有 DRAM ⇒ 读回哨兵 ⇒ 控制流命中）· **w2 预留不变**
       （s2 仍 tie 0 · `riscv::kReserved` 窗口由 `FullSocInterconnectMap` 派生）。
 - [x] T3.4 变异自证 ≥ 2 条（改 write-back ⇒ 写穿判据红；提前应答 ⇒ 顺序判据红）
-      ⇒ ⇒ **✅ 已实施（2026-12-06 · builder · 4 条变异各自转红 ⇒ 还原 ⇒ 重建 ⇒ 复绿）**：
+      ⇒ ⇒ **✅ 已实施（2026-12-06 · builder · 5 条变异各自转红 ⇒ 还原 ⇒ 重建 ⇒ 复绿）**：
       **M1** 去掉写失效（`stamp.write(..., w_fire)` → `false`）⇒ J4 红（命中陈旧行）；
       **M2** 提前应答（`bvalid ← w_last_fire | b_valid`）⇒ J1b 红（`bvalid cycle=3` 与最后一笔写同拍）；
       **M3** 填充错位（`cache.write` 索引恒定用 0）⇒ J2 红（`beat[0]=0xA0000003`）；
-      **M4** 复位代冻结（`gen->next = gen`）⇒ J5 红（复位后再读 `rd_count=0` 命中陈旧行）。
-      ⚠️ 4 条均**先确认编译通过**（避免跑旧二进制假绿）⇒ 还原后**重建**复绿（35 断言）。
+      **M4** 复位代冻结（`gen->next = gen`）⇒ J5 红（复位后再读 `rd_count=0` 命中陈旧行）；
+      **M6** `r_off` 行号（掩码改回行号）⇒ **J6** 红（取到 word 2..5）。
+      ⚠️ 5 条均**先确认编译通过**（避免跑旧二进制假绿）⇒ 还原后**重建**复绿（41 断言）。
 
 ### 3.1 b2/b3 批进度记录（2026-12-06 · builder 自查）
 
@@ -198,21 +200,88 @@
 | 既有 SoC 回归 | `test_dma_boot` / `test_rv32i_full_soc` / `test_full_interconnect` | **11 / 10 / 43 断言全绿** |
 | 产品 TB（扁平） | `tb_riscv_full_soc` | **RESULT: checks=8 fails=0** |
 | RTL 产物面总护栏 | `verify_examples_rtl_sim.sh` | **PASS（20 项）** · 层次化 module **18** |
-| 变异自证（5 条必红 → 还原复绿）| M1 写失效 / M2 提前应答 / M3 填充错位 / M4 复位代冻结 / M5 装载不写 DRAM / M6 r_off 行号 | 各自转红，还原后全绿 |
+| 变异自证（**6 条**必红 → 还原复绿）| M1 写失效 / M2 提前应答 / M3 填充错位 / M4 复位代冻结 / M5 装载不写 DRAM / M6 r_off 行号 | 各自转红，还原后全绿 |
 | 锚点 / 登记 / 治理 | `verify_test_counts` / `verify_runtime_budget_registry` / `gen_product_lines --check` / `verify_openspec_delta` / `verify_openspec_purpose` / `verify_docs_links` / `verify_public_api_visibility` / `verify_port_naming`（新端口全部**具名**）/ `verify_rst_n_wiring` | 全绿 |
+
+⚠️ **本记录是 builder 的自查证据，不是验收判定**（T4.3 交 verifier）。
+
+### 3.2 b4 批进度记录（2026-12-07 · builder 自查）
+
+**修的实现缺陷（F1 · 唯一未闭项）**：`FullSocL2` 的 `w_addr`（**写偏移的唯一源**）只在接受写 beat 时
+前进（`w_beat_off + 4`）⇒ ⇒ **AW 握手时不锁存 AW 偏移** ⇒ ⇒ 在**异拍**形态下（= **生产形态** ·
+D-L1 的 `w_hold` ⇒ W 晚一拍）`w_beat_off` 取**陈旧**值 ⇒ ⇒ ① 写落到**段首**（`0x00`）而非目标地址
+② 且**作废错误的行** ⇒ ⇒ 目标行**永不作废** ⇒ ⇒ 后续读命中**陈旧副本**（真陈旧读）。
+
+**修法 = 相位无关的**不变量**（不是「写法」）**：`w_addr` 语义改为「**下一个**将被接受的 beat 的段内
+字节偏移」⇒ ⇒ `aw_fire` 时 = 本事务 AW 偏移（**同拍**再收一个 beat ⇒ +4）/ `w_fire` 时 = 当前 beat + 4
+⇒ ⇒ 不变量「`w_beat_off` == 本事务 AW 偏移 + 4 × 已接受 beat 数」对「同拍 / 异拍 / 单 beat /
+多 beat」**同时**成立 ⇒ ⇒ `w_beat_off` → `w_index`（写失效）与 `mem_addr`（下游地址）**同源**自动正确。
+⚠️ **唯一源** = `w_addr` ⇒ ⇒ 不需要（也不应）分别改派生表达式。
+
+**改动面**：
+
+| 文件 | 改了什么 |
+|---|---|
+| `examples/riscv-full-soc/src/full_soc_l2.h` | **唯一源** `w_addr->next`（+13 行注释含不变量推导）· `w_addr` 声明注释改语义 · `w_ready` 段补「`w_ready` 只解决能不能收 W · 不解决 W 写到哪」|
+| `examples/riscv-full-soc/tests/test_full_soc_l2.cpp` | **追加**两个 TEST_CASE（**既有 J1–J6 逐字未变**）：**J7**（异拍 4-beat · 落点 MUST = `0x40/44/48/4C`）· **J8**（异拍 @ **非零偏移** `0x40` · 读 → 异拍写 → 再读 ⇒ MUST 重取 4 笔且得新值）|
+| `examples/riscv-full-soc/tests/full_soc_dram_store_program.h`（**新增**）| SoC 级 **store 方向**固件（**8 字** · 手推 wb **5**（失败 **4**）/ store **1**）⇒ ⚠️ **无 `lw` 预载**（D-L1 写命中更新自己的副本 ⇒ 读回命中 D-L1 ⇒ **掩盖** L2 缺陷 ⇒ 恒绿）|
+| `examples/riscv-full-soc/tests/test_full_soc_dual_parity.cpp` | 新增 TEST_CASE **`Rv32iFullSoc - DramStoreDualParity`**（**310 断言**）· 装载器泛化（`load_program`：命名空间**不能**作模板类型实参 ⇒ 改传「装载字数 + 取字函数」）|
+| `docs/CHANGELOG.md` | b2/b3 条目计数订正（**J1–J6 / 41 断言 / 6 条变异**）+ **新增 b4 条目** |
+| `AGENTS.md` | 两处 CI 锚点注释订正 + b4 批注（**锚点值逐字不变**）|
+| `.rddf/checks/runtime-budget-registry.tsv` | `test_full_soc_l2` 行：判据名 + **实测**重算 |
+| `.rddf/roadmap/full-line-acceptance-track-2026-12.md` | G4 行：**dangling commit `48934cdb` → `de8a77e3`** + b4 批状态 + 变异条数 |
+| `.rddf/handoffs/next-session-2026-12-06.md` | 交接件 **rev2**（metis → oracle → critic 三段链归并 19 条 + 执行期实测记录）|
+
+**判别力（red-first · 变异）**：
+
+| 形态 | 期望 | 实测 |
+|---|---|---|
+| 未修树 · 组件级 | **J7 红**（`write[0] addr=0x0` vs `0x40`）· **J8 红**（读回 `0xA0000010` = 陈旧行）| ✅ 红（J1–J6 仍全绿 · 50 断言通过）|
+| 未修树 · SoC 级 | **终值计数红**（`4 == 5`）⇒ ⇒ **300 条 parity 断言全绿** ⇒ ⇒ **实测确认 parity 对 F1 结构性恒绿** | ✅ 红 |
+| ⓐ 半修负向对照（源不修 + 只把 `mem_addr` 改成 `aw_off`）| **J1 / J7 / J8** 红 | ✅ 三条红 |
+| ⓑ **M1**（去掉写失效）| **J4 + J8** 红（⇒ M1 首次在**生产形态**下有判别力）| ✅ 两条红 |
+| ⓒ **M7**（去掉 `aw_fire` 锁存项 · F1 回归变异）| **J7 + J8** 红而 **J1 绿**（⇒ 生产形态专属）| ✅ 两条红 + J1 绿 |
+| 每条变异 | 还原 → **全量重建** → 复绿 | ✅ 全部复绿（**65 断言 / 5 用例**）|
+
+**验证**：
+
+| 项 | 命令 | 结果 |
+|---|---|---|
+| 组件级 L2 | `test_full_soc_l2` | **All tests passed（65 断言 / 5 用例）** |
+| SoC 级双后端（含 L2 codegen）| `test_full_soc_dual_parity` | **All tests passed（930 断言 / 3 用例）** |
+| 形态矩阵四格 | J1(M-A) / J7(M-B) / J4(M-C) / J8(M-D) | 全绿 ⇒ ⇒ **既有 J1（同拍）未回归** ⇒ ⇒ 排除「`aw_fire` 时直接 = `aw_off`」写法（实测打红 J1：落点 `0x40,0x40,0x44,0x48`）|
+| 既有 SoC 回归 | `test_dma_boot` / `test_rv32i_full_soc` / `test_full_interconnect` | **89.72 / 29.72 / 38.39 s** 全绿 |
+| 全量回归 | `cmake --build build -j$(nproc)`（1m47s）→ `ctest --test-dir build -LE perf` | **288/288 全 Passed · 0 失败**（⚠️ 因 shell 单次超时上限 3600 s ⇒ 拆两段跑：第 1–283 条 + `-I 284,288` 补 5 条 ⇒ **合起来覆盖全部 288 条 · 无跳过**）|
+| 锚点 / 登记 / 治理 | `verify_test_counts` / `verify_runtime_budget_registry` / `gen_product_lines --check` / `verify_product_lines` / `verify_openspec_delta` / `verify_openspec_purpose` / `verify_docs_links` / `verify_public_api_visibility` / `verify_agents_size` / `verify_roadmap_fragments` | **全绿（exit 0）** |
+| 端口 / 复位命名 | `verify_port_naming` / `verify_rst_n_wiring` | **全绿（exit 0）** |
+| RTL 产物面总护栏 | `verify_examples_rtl_sim.sh` | **PASS（20 项）** · 层次化 module **18** |
+| examples 运行护栏 | `run_all_ported_tests.sh` | **PASS 30 / FAIL 0 / TIMEOUT 0**（`STALE-ARTIFACT 16` = 旧构建目录里**已从 CMake 删除**的 target 残留二进制 ⇒ 与本批无关）|
 
 ⚠️ **本记录是 builder 的自查证据，不是验收判定**（T4.3 交 verifier）。
 
 ## 4. b4 —— 收口
 
 - [x] T4.1 全部受影响锚点 / 护栏 / 期望源 / 登记面同批重算且全绿
-      ⇒ ⇒ **✅ 已完成（2026-12-06）**：`CTEST_TOTAL` riscv-full **8** · `EXAMPLES_TEST_SOURCES` riscv-full **8** ·
-      `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*` **不变**（新 TEST_CASE 复用既有 target/文件）·
-      层次化 module **18**（`examples-rtl-expectations.md`）· `runtime-budget-registry` 登记 `test_full_soc_l2`（300s）·
-      `product-lines.md` 重生成 ⇒ `verify_test_counts` / `verify_runtime_budget_registry` / `gen_product_lines --check` /
-      `verify_examples_rtl_sim`（**20 项 PASS**）/ `verify_port_naming` / `verify_rst_n_wiring` /
-      `verify_openspec_delta` / `verify_openspec_purpose` / `verify_docs_links` / `verify_public_api_visibility` /
-      `verify_product_lines` / `run_all_ported_tests`（30/0）**全绿**。
+      ⇒ ⇒ ⚠️ **2026-12-07（b4 批）撤销勾选并重做**：本项在 b2/b3 批被勾上，但**登记面**实际有
+      **9 处漂移**（`CHANGELOG.md` 写「J1–J5 · 35 断言 · 4+1 条变异」· `AGENTS.md` 两处
+      「J1–J5」· `runtime-budget-registry.tsv` 两行（`test_full_soc_l2` 的「J1–J5 · 0.265 s」+
+      `test_full_soc_dual_parity` 的「33 s」）· 跟踪文档指向**不存在的提交** `48934cdb`
+      （dangling · 真实 HEAD = `de8a77e3`）· `tasks.md` 三处计数不一致）⇒ ⇒ 该勾选**当时不成立**
+      ⇒ ⇒ b4 批**同批订正**后才重勾（见下）。
+      ⇒ ⇒ **✅ 已重做（2026-12-07 · builder · 修后实测）**：`CTEST_TOTAL` riscv-full **8**（**不变**）·
+      `EXAMPLES_TEST_SOURCES` riscv-full **8**（**不变** · 新增 `full_soc_dram_store_program.h` 是
+      **固件头** ⇒ 不计入该锚点）· `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*` **不变**
+      （新 TEST_CASE 复用既有 target/文件）· 组件级判据 **J1–J8**（**65 断言 / 5 用例**）·
+      `test_full_soc_dual_parity` **930 断言 / 3 用例** · 层次化 module **18**
+      （`examples-rtl-expectations.md`）· `runtime-budget-registry` 两行重算
+      （`test_full_soc_l2` 实测 **0.65 s** / `test_full_soc_dual_parity` 实测 **110.33 s**）·
+      `product-lines.md` 重生成（`gen_product_lines --check` 绿）⇒ **全量 `ctest -LE perf` 288/288
+      全绿** + `verify_test_counts` / `verify_runtime_budget_registry` / `verify_product_lines` /
+      `verify_openspec_delta` / `verify_openspec_purpose` / `verify_docs_links` /
+      `verify_public_api_visibility` / `verify_agents_size` / `verify_roadmap_fragments` /
+      `verify_port_naming` / `verify_rst_n_wiring` / `verify_examples_rtl_sim`（**20 项 PASS**）/
+      `run_all_ported_tests`（**30/0**）**全绿**。
+      ⚠️ 剩余登记面回填（roadmap G6 行 + `soc-bus-changes` 两处 + 母 improvement）归**归档批**（T4.4）。
 - [x] T4.2 mini 零回归（八条 mini 护栏 + `tb_rv32i_soc` / `tb_riscv_soc` 逐字仍绿）
       ⇒ ⇒ **✅ 已核实（2026-12-06）**：本批**只改** `examples/riscv-full-soc/**` + 治理面（未触
       `include/**` / `examples/riscv-mini/**` / `examples/riscv-soc/**`）⇒ ⇒ mini 结构上不受影响。

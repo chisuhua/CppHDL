@@ -499,3 +499,181 @@ TEST_CASE("full-soc L2: 复位使缓存行失效（复位代）⇒ 复位后再�
     REQUIRE(beats.size() == 4u);
     REQUIRE(rd_count == 4u);
 }
+
+// ===========================================================================
+// J7：**异拍**写（AW 先握手 · W 下一拍）⇒ 4 个 beat 的落点仍按 **AW 偏移**前进
+// ===========================================================================
+// 判据（**生产形态**）：AW 在拍 N 握手、W 在拍 N+1 才给出
+//   （= D-L1 的 `w_hold` 形态 ⇒ `include/cpu/cache/d_cache_sync.h:299-308`）⇒ ⇒ 4 个 beat
+//   的落点 MUST 仍是 `kWriteOff + 4*i`（**手推**）。
+//
+// ⚠️ **为什么 J1（同拍）覆盖不到这个形态**（本判据的存在理由）：
+//   J1（`:301-379`）把 AW 与首拍 W 放在**同拍** ⇒ ⇒ `w_beat_off`（`full_soc_l2.h:184`）走
+//   `aw_fire` 分支取 `aw_off` ⇒ ⇒ 与「AW 偏移是否被锁存进状态」**无关** ⇒ ⇒
+//   「AW 偏移未锁存」这一缺陷在同拍形态下**结构性不可观测**（同拍落点恒正确）。
+//   ⇒ ⇒ 本判据是 J1 的**镜像**：AW 与 W **不同拍** ⇒ ⇒ 落点 MUST 仍按 AW 偏移前进。
+//
+// 手推依据：写 burst 落段内偏移 `0x40`（字下标 16）⇒ ⇒ 4 笔写偏移 = `0x40/0x44/0x48/0x4C`
+//   ⇒ ⇒ 数据 = `0xDEAD_0000 + beat`（手推常量）；应答 `bvalid` 拍号 **>** 最后一笔写的拍号。
+TEST_CASE("full-soc L2: 异拍写（AW 先握手 · W 下一拍）⇒ 4 个 beat 落点仍按 AW 偏移前进",
+          "[riscv-full-soc][l2][write-through]") {
+    ch::ch_device<L2Harness> dev;
+    Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+
+    // ⚠️ **全部 `ch_in` 显式驱动**（未驱动的输入读到未定义值 ⇒ 期望值会「碰巧」通过）
+    drive_idle(sim, io);
+
+    // ── 复位窗口（4 拍）⇒ ⇒ 复位代自增 ⇒ ⇒ 复位前的行全失效 ──
+    for (int c = 0; c < 4; ++c) sim.tick(1);
+    sim.set_input_value(io.rst_n, 1u);
+
+    // ── 拍 N：**只有 AW**（`w_valid` 保持 0 ⇒ `drive_idle` 已置 0）⇒ AW 握手 ──
+    sim.set_input_value(io.aw_addr, riscv::kDram.base + kWriteOff);
+    sim.set_input_value(io.aw_id, 0x3u);
+    sim.set_input_value(io.aw_len, 0x3u);
+    sim.set_input_value(io.aw_size, 0x2u);
+    sim.set_input_value(io.aw_burst, 0x1u);
+    sim.set_input_value(io.aw_valid, 1u);
+
+    std::vector<WriteEvent> writes;
+    std::uint64_t bvalid_cycle = 0;
+    bool saw_bvalid = false;
+
+    for (std::uint64_t cycle = 0; cycle < 32; ++cycle) {
+        // ⚠️ 先 settle 组合值（同 J1 `:335`）⇒ ⇒ 否则**首拍**读到的是复位期的陈旧组合值
+        sim.eval_combinational();
+        // 采样**本拍**组合观测（写请求在**本拍**被呈现 ⇒ ⇒ 拍号精确）
+        if (u64(sim.get_port_value(io.obs_wr_now)) != 0u) {
+            writes.push_back(WriteEvent{
+                cycle,
+                static_cast<std::uint32_t>(u64(sim.get_port_value(io.obs_wr_addr))),
+                static_cast<std::uint32_t>(u64(sim.get_port_value(io.obs_wr_data)))});
+        }
+        if (u64(sim.get_port_value(io.bvalid)) != 0u && !saw_bvalid) {
+            saw_bvalid = true;
+            bvalid_cycle = cycle;
+        }
+
+        sim.tick(1);
+
+        // ── 为**下一拍**准备输入 ──
+        //   拍 N   ：只有 AW（无 W）· 拍 N+1 ：撤 AW · 给 W（beat 0）
+        //   拍 N+2 ：beat 1 · 拍 N+3 ：beat 2 · 拍 N+4 ：beat 3（`w_last=1`）
+        if (cycle == 0) {
+            sim.set_input_value(io.aw_valid, 0u);
+            sim.set_input_value(io.w_data, kWriteDataBase + 0u);
+            sim.set_input_value(io.w_strb, 0xFu);
+            sim.set_input_value(io.w_last, 0u);
+            sim.set_input_value(io.w_valid, 1u);
+        } else if (cycle <= 3) {
+            const std::uint64_t nb = cycle;   // 1 ⇒ beat1 · 2 ⇒ beat2 · 3 ⇒ beat3
+            sim.set_input_value(io.w_data,
+                                kWriteDataBase + static_cast<std::uint32_t>(nb));
+            sim.set_input_value(io.w_last, nb == 3 ? 1u : 0u);
+            sim.set_input_value(io.w_valid, 1u);
+        } else {
+            sim.set_input_value(io.w_valid, 0u);
+        }
+        if (saw_bvalid) break;
+    }
+
+    // ── J7：DRAM 侧收到 **4 笔**写，且落点 = `kWriteOff + 4*i`（**手推**）──
+    REQUIRE(writes.size() == 4u);
+    for (std::size_t i = 0; i < writes.size(); ++i) {
+        INFO("write[" << i << "] cycle=" << writes[i].cycle
+                      << " addr=0x" << std::hex << writes[i].addr << std::dec
+                      << " data=0x" << std::hex << writes[i].data << std::dec);
+        REQUIRE(writes[i].addr == kWriteOff + 4u * static_cast<std::uint32_t>(i));
+        REQUIRE(writes[i].data == kWriteDataBase + static_cast<std::uint32_t>(i));
+    }
+    // ── 应答仍**严格晚于**最后一笔写（ADR-086 D2 · 与 J1 同口径）──
+    REQUIRE(saw_bvalid);
+    INFO("last write cycle=" << writes.back().cycle << " bvalid cycle=" << bvalid_cycle);
+    REQUIRE(bvalid_cycle > writes.back().cycle);
+}
+
+// ===========================================================================
+// J8：**异拍**写 @ **非零偏移** ⇒ 写必**作废**该行 ⇒ 再读必重取**新值**
+// ===========================================================================
+// 判据（三步 · 顺序固定）：
+//   ① 预载读 `0x40` ⇒ 把该行填成 valid（miss ⇒ 4 笔读请求）
+//   ② **异拍**单 beat 写 `0x40`（拍 N 只握手 AW · 拍 N+1 才给 W）
+//   ③ 再读 `0x40` ⇒ ⇒ MUST **重取**（`rd_count == 4` ⇒ 该行被作废）且值 = 写后的新值
+//
+// ⚠️ **偏移 MUST 非 0**（本判据的判别力来源）：
+//   · 偏移 0 时，「AW 偏移未锁存」的错误落点（= `w_addr` 的复位值 0）与**正确**落点
+//     **逐字相同** ⇒ ⇒ 该形态对「地址面缺陷」**零判别力**；
+//   · 偏移 0 时，「只修地址不修作废」作废的恰是**正确行** ⇒ ⇒ 对**半修**同样恒绿。
+//   ⇒ ⇒ MUST 取非零偏移（本判据取 `0x40` = 字下标 16）· MUST NOT 复用 `kReadOff`（= 0）。
+//
+// 手推依据：DRAM 字内容 = `0xA000_0000 + 字下标` ⇒ 偏移 `0x40` ⇒ 字 16..19 ⇒
+//   `0xA0000010..13`；只写了 beat 0 ⇒ ⇒ 再读得 `0x1234'5678` / `0xA0000011..13`。
+TEST_CASE("full-soc L2: 异拍写 @ 非零偏移 ⇒ 写必作废该行（再读必重取新值）",
+          "[riscv-full-soc][l2][write-through][read-path]") {
+    ch::ch_device<L2Harness> dev;
+    Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+
+    drive_idle(sim, io);
+
+    for (int c = 0; c < 4; ++c) sim.tick(1);
+    sim.set_input_value(io.rst_n, 1u);
+
+    // ⚠️ **非零偏移**（MUST NOT 取 0 · MUST NOT 复用 `kReadOff`）
+    constexpr std::uint32_t kOff = 0x40u;        // 段内字节偏移 = 字下标 16
+    constexpr std::uint32_t kWordBase = kOff / 4u;   // 16
+
+    std::vector<std::uint32_t> beats;
+    std::uint32_t rd_count = 0;
+
+    // ── ① 预载读（miss ⇒ 4 笔读请求）⇒ 把 `0x40` 行填成 valid ──
+    read_line(sim, io, beats, rd_count, kOff);
+    REQUIRE(beats.size() == 4u);
+    for (std::size_t i = 0; i < beats.size(); ++i) {
+        INFO("preload beat[" << i << "] = 0x" << std::hex << beats[i] << std::dec);
+        REQUIRE(beats[i] == kDramPattern + kWordBase + static_cast<std::uint32_t>(i));
+    }
+    REQUIRE(rd_count == 4u);
+
+    // ── ② **异拍**单 beat 写 `0x40`（拍 N 只握手 AW · 拍 N+1 才给 W）──
+    sim.set_input_value(io.aw_addr, riscv::kDram.base + kOff);
+    sim.set_input_value(io.aw_id, 0x3u);
+    sim.set_input_value(io.aw_len, 0x0u);
+    sim.set_input_value(io.aw_size, 0x2u);
+    sim.set_input_value(io.aw_burst, 0x1u);
+    sim.set_input_value(io.aw_valid, 1u);
+    sim.set_input_value(io.w_data, 0x1234'5678u);
+    sim.set_input_value(io.w_strb, 0xFu);
+    sim.set_input_value(io.w_last, 1u);
+    // ⚠️ `w_valid` 保持 0 ⇒ 拍 N **只有 AW** ⇒ AW 握手
+
+    bool saw_bvalid = false;
+    for (int step = 0; step < 16; ++step) {
+        if (step == 1) {
+            // 拍 N+1：撤 AW · 才给 W（beat 0 · `w_last=1`）
+            sim.set_input_value(io.aw_valid, 0u);
+            sim.set_input_value(io.w_valid, 1u);
+        }
+        const bool bv = u64(sim.get_port_value(io.bvalid)) != 0u;
+        sim.tick(1);
+        if (bv) {
+            saw_bvalid = true;
+            break;
+        }
+    }
+    REQUIRE(saw_bvalid);
+
+    // ── ③ 再读 `0x40` ⇒ ⇒ MUST **重取**（行被作废）且值 = 写后的新值 ──
+    read_line(sim, io, beats, rd_count, kOff);
+    REQUIRE(beats.size() == 4u);
+    // 手推：只写了 beat 0 ⇒ ⇒ 第 0 个 beat = 新值，其余 3 个 = 原 pattern
+    REQUIRE(beats[0] == 0x1234'5678u);
+    for (std::size_t i = 1; i < beats.size(); ++i) {
+        INFO("post beat[" << i << "] = 0x" << std::hex << beats[i] << std::dec);
+        REQUIRE(beats[i] == kDramPattern + kWordBase + static_cast<std::uint32_t>(i));
+    }
+    // ⚠️ **关键判别点**：该行 MUST 被作废 ⇒ ⇒ 必须回 DRAM 重取（4 笔读请求）
+    //   ⇒ 若「只修地址不修作废」⇒ 命中旧行 ⇒ `rd_count == 0` ⇒ ⇒ 红
+    REQUIRE(rd_count == 4u);
+}
