@@ -67,7 +67,7 @@ Full 互连的 **固定 4×4 形状已经在用 tie-off + 预留窗口硬塞**�
   为**只读** golden；**MUST NOT** 同一 change 重写两个产品互连。
 - **D6**：不做自动地址分配 / 协议自动转换 / >64 位数据面 / 改 chlib multi-beat / 改 ADR-042 D5。
 - **D7（硬前置 · 规范面）**：ADR-082 留修订记录；主 spec `axi-interconnect-routing` 的
-  **3 条 MODIFIED delta**（`:83-100` / `:350-362` / `:305`）+ **`## Purpose:12-16` 手工写**；
+  **4 条 MODIFIED delta**（`:83-100` / `:350-362` / `:305` / `:136`）+ **`## Purpose:12-16` 手工写**；
   **MUST 拆两个 change**（A 不带 `skip_specs`；B 为 `skip_specs:true` 的 Purpose 专用载体）。
   ⚠️ **窗口表契约二义（metis，MUST 钉死）**：Lite 用 `AxiLiteMapWindow{base,size,target}`
   （`axi_lite_crossbar.h:296,338` 读 `w.target`），Full 用 `AxiAddrWindow{base,size}` 且
@@ -83,7 +83,7 @@ Full 互连的 **固定 4×4 形状已经在用 tie-off + 预留窗口硬塞**�
 | **P0** | **Spike「live-until-locked」**（残留⑫）→ **机判**（见 §6-10） | 无 | 可执行自检 PASS/FAIL + 非 0 退码；观察协议写死（端口/拍/期望值） |
 | **P1** | **4 文本护栏扩展** + 窗口守卫（G1/G4/G5）+ P1 不变式改口径 + `.verif` 用端口名 | 无 | 见 V7（逐护栏 poison 表） |
 | **P2** | spike 源码入库 `docs/architecture/spikes/`；73 位 payload + 端口结构体形态产物面前置门 | P0/P1 | 复现命令 + 期望输出入库；`--emit-rtl --hierarchical` + R8′ + Verilator lint + 双后端 |
-| **P3** | 通用引擎 + **Full 描述符** + 薄 wrapper（Full）+ change A（3 条 MODIFIED） | P0–P2 | **交付清单 MUST NOT 含 Lite 实例**；V2/V16 全绿 |
+| **P3** | 通用引擎 + **Full 描述符** + 薄 wrapper（Full）+ change A（4 条 MODIFIED） | P0–P2 | **交付清单 MUST NOT 含 Lite 实例**；V2/V16 全绿 |
 | **P4** | **Lite 回填** + 薄 wrapper（Lite）+ change B（`skip_specs:true`） | P3 | **前置 = P3 的 V1a/V16 全绿** |
 
 > **N1**：= 证据文档 §「关于 spike 源码」的"4 个 spike 源码未入库、`/tmp` 下跑、当前不可执行"。
@@ -138,8 +138,12 @@ Full 互连的 **固定 4×4 形状已经在用 tie-off + 预留窗口硬塞**�
 - [ ] **V11** 未映射写：收满 `len+1` W beat **后**才置 `bvalid`，`bid` 回显 `awid`。
 - [ ] **V12** `active` 释放（Full 侧）：变异「`rd_active` 从**末拍**改**任一 `r_fire`**」⇒ 后续 R beat 丢弃+挂死
       ⇒ 必红（同一变异对 Lite **不**变红 ⇒ 证明按协议分离）；**并**加"去掉 Lite pack 的 last 位 ⇒ 第 2 笔挂死"变异（D1.1 反向泄漏）。
-- [ ] **V13** 仲裁指针轮转=事务完成（写=B 握手、读=`rvalid&&rready&&rlast`），禁 `aw_fire`/`wlast`/`awready`；
-      变异必红（须争用+依赖指针顺序激励）。⚠️ **读侧 `&&rlast` 属契约解释**（见 §4 悬案）。
+- [ ] **V13** 仲裁指针轮转=事务完成（写=当前 grant 指向的 slave 的 `bvalid && bready`（主 spec 原文）；
+      读=**事务完成拍**握手：单拍 = 该拍 `rvalid && rready`，多拍 = 末拍），禁 `aw_fire`/`ar_fire`/`wlast`/`awready`；
+      变异必红（须争用+依赖指针顺序激励）。⚠️ **读侧口径（rev.2 订正）**：不再称「`&&rlast` 契约解释」——
+      字面 `rvalid && rready` 在多拍下是电平 ⇒ 指针反复推进 ⇒ 属条款缺陷 ⇒ 由 **ADR-087 rev.2 D8 的第 4 条 MODIFIED** 修正。
+      **读侧变异**：变异「读指针在**每个响应握手拍**推进」⇒ 必红；⚠️ 指针不是端口 ⇒ MUST 观测「完成后的下一笔授权顺序」，
+      **模数盲区**：beat 数 ≡ 1 (mod M) 时变异恒绿 ⇒ 判别激励 `M=4` · `len=1`（2 beat）· 复位后 start=0 ⇒ 合规=m1 / 每拍推进=m2。
 - [ ] **V14** AW→W 相位分离：W 晚到（含同拍 AW+W 时该拍 W 不被接受）；写路由用 AW 锁存地址，禁活 `awaddr`；
       **反向**：W 先于 AW 到达 ⇒ AW 未握手前 `wready=0`、不吞 beat、不误路由 ⇒ 变异必红。
 - [ ] **V15** V3 的 DECERR 用例 MUST 用**非默认映射**实例化（Lite / Full 各自的非默认 Map）。
@@ -156,7 +160,7 @@ Full 互连的 **固定 4×4 形状已经在用 tie-off + 预留窗口硬塞**�
       `verify_header_odr.sh` + 无 orphan header + 公开符号面登记（`.rddf/checks/public-api-surface.md` + `verify_public_api_visibility.sh`）。
 - [ ] **前置门**（P2）：73 位内部 payload + 端口结构体形态 DUT 先过 `--emit-rtl --hierarchical` +
       `verify_hierarchical_rtl.sh` R8′ + Verilator lint + 双后端。
-- [ ] **规范面**（D7）：change A 承载 3 条 MODIFIED delta（标题逐字对齐主 spec、不带 `skip_specs`）；
+- [ ] **规范面**（D7）：change A 承载 4 条 MODIFIED delta（标题逐字对齐主 spec、不带 `skip_specs`）；
       change B `skip_specs:true` 且归档后手工补 `## Purpose:12-16`；
       ADR-082 留**可 grep** 的修订记录（⚠️ 无机械门 ⇒ AC 只要求"文档存在该记录"，不得声称脚本会拦）。
 - [ ] **计数锚点（metis 修正）**：新增测试必然新增 ctest target ⇒ **MUST 按实测更新并写期望值**：
@@ -175,11 +179,13 @@ Full 互连的 **固定 4×4 形状已经在用 tie-off + 预留窗口硬塞**�
     （前缀规则 `prefix+ident` + 由哪个护栏承重），否则 (b) 等于规范空白；(a) 改写为"前缀+成员名"须登记放松既有 3 组件的副作用。
 - **`## Purpose:12-16` 适用对象段**：走 change B（`skip_specs:true`）⇒ 归档**后**手工写（无护栏抓落空 ⇒ 立项后 MUST 核 change A 不带 `skip_specs`）。
 - **ADR-082**：新增第 4 个互连 ⇒ MUST 留可 grep 修订记录。
-- ⚠️ **悬案（交 architect · 不由 planner 单方裁）**：V13 把读侧轮转收紧为 `rvalid&&rready&&rlast`，
-  而 `spec.md:149` 字面是 `rvalid && rready`（无 rlast）。二选一：
-  **(i)** 作为**第 4 条 MODIFIED**（`spec.md:147-151`，需 architect 追加 ADR D7 第 4 条 delta）；或
-  **(ii)** 显式标为**契约解释、不改 spec** 并给解释链。**ADR 当前只列 3 条 MODIFIED** ⇒ 若选 (i)
-  属设计面变更 ⇒ 回 architect，不在 planner/builder 顺手改。
+- ✅ **悬案已裁定（ADR-087 rev.2 D8，2026-12-08）**：V13 读侧轮转的规范载体定为**第 4 条 MODIFIED**
+  （`spec.md:136` 第 4 点）。理由：字面 `rvalid && rready` 在**多拍**下是**电平**（每个响应握手拍都成立）
+  ⇒ 指针反复推进 ⇒ 违反 `:153` 推进语义与同 spec `:492-493`（读方向完成握手 = `r_valid & r_ready & r_last`）
+  ⇒ 属**条款缺陷**（非可两解措辞）。改法 = 读侧半句改为「事务完成拍握手」，**写侧半句逐字保留原文**
+  （写侧归属措辞问题登记为 ADR-087 残留⑯，本 delta 不碰），编号点 1/2/3/5 + 原 2 Scenario 逐字保留 + 新增 1 读侧判别 Scenario。
+  否决 (ii) 契约解释（字面自相矛盾、靠读者自觉替换）与 (iii) ADDED（只增不替、与 `:136` 并存冲突）。
+  逐字 delta + 机械断言见 `docs/architecture/2026-12-08-adr-087-rev2-d8-delta-handoff.md`。
 
 ## 5. Impact（影响面）
 
@@ -187,7 +193,7 @@ Full 互连的 **固定 4×4 形状已经在用 tie-off + 预留窗口硬塞**�
 - **新增文件**：通用引擎头（`include/axi4/` 新头，类模板）；**薄 wrapper Component**（持有 `__io` + 端口结构体实例，
   Full 一份、Lite 一份）；端口结构体（master/slave 各一）；`docs/architecture/spikes/*.cpp`；新测试（引擎 Lite/Full 双后端 + 非 golden 形状）。
 - **改动文件**：4 文本护栏（P1）+ 窗口守卫登记 + `PORT-NAMING-GUIDE.md`/`include/core/AGENTS.md` 的 P1 不变式口径；
-  主 spec 的 3 条 MODIFIED + Purpose（经 change A/B）。
+  主 spec 的 4 条 MODIFIED + Purpose（经 change A/B）。
 - **爆炸半径**：**中** —— 不改既有产品互连（D5）；但端口面形态 + P1 不变式改口径触及所有按 `cpp_member` 反查的工具/文档
   （Spike B2：`cpp_member = 前缀+成员名`）。
 - **P1 工作量订正（metis）**：`scripts/lib/port_naming.py:158-205` 只解析 `__io` 内 `ch_in<T> ident{"literal"}`；
@@ -235,7 +241,7 @@ metis 子会话 `ses_daec2d5baffe3refKSTnr9nxvP` 输出 6 节。逐条处置（�
 | 17 | V7 对 input_port_additions 不可实现（只列不判） | ✅ V7 重写为逐护栏 poison 表（该护栏判"非零报告"） |
 | 18 | V7 端口命名缺可判形态 / 数字不一致 | ✅ V7 钉 `prefix+ident` + 统一棘轮数字 |
 | 19 | 窗口守卫不止 G5（G1/G4/G5 + 文本含 Map::windows） | ✅ V7 |
-| 20 | 规格面漏 `:147-151`（读侧 rlast 收紧无承载）+ "§7"悬空指针 | ✅ §4 悬案（交 architect 二选一） |
+| 20 | 规格面漏 `:147-151`（读侧 rlast 收紧无承载）+ "§7"悬空指针 | ✅ 已由 **ADR-087 rev.2 D8 裁定**（第 4 条 MODIFIED）：读侧半句改为事务完成拍握手，写侧保留原文，+ 新增 1 读侧判别 Scenario（详见 §4 已裁定段） |
 | 21 | `:361` 轮转/反固定优先没判 | ✅ V1b′ |
 | 22 | 读写独立/异 slave 不阻塞缺 AC | ✅ V1b″ |
 | 23 | 双后端口径缺总则 | ✅ §3 总则 |
@@ -253,4 +259,4 @@ metis 子会话 `ses_daec2d5baffe3refKSTnr9nxvP` 输出 6 节。逐条处置（�
 | 35 | 顺序保证无机判 | ✅ §3 顺序机械保证 + P3/P4 |
 | 36 | `:305` 二选一必须选一个 | ✅ §4 选 (b)+口径 |
 
-> **未采纳 / 待上游**：#20 的 `:147-151` 若判为"第 4 条 MODIFIED" ⇒ 属设计面 ⇒ 交 architect（见 §4 悬案）。
+> **未采纳 / 待上游**：#20 的 `:147-151` **已裁定为第 4 条 MODIFIED**（ADR-087 rev.2 D8，2026-12-08）⇒ 不再是待上游项；见 §4 已裁定段。

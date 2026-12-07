@@ -80,7 +80,8 @@
 ### Requirement: 仲裁 MUST 每方向独立轮转且未获授权的请求 MUST 保持
 
 - 仲裁 MUST 是**每方向独立**的 round-robin（AW / AR 各一套指针）。
-- 指针 MUST **只在握手后**推进（MUST NOT 每拍自转）。
+- 指针 MUST 只在该方向**事务完成**后推进（完成判据见「AXI 互连层 MUST 为写通道与读通道提供独立的仲裁器」第 4 点）；
+  MUST NOT 每拍自转，MUST NOT 在每个响应握手拍都推进。
 - 未获授权的请求 MUST **保持**（level 信号，MUST NOT 被丢弃或吞掉）。
 - 状态（在途标志 / 路由 / 响应）MUST **只在握手当拍**更新。
 - **命令平面 grant 锁存的写入时机（live-until-locked 的机制必需偏离）**：
@@ -150,3 +151,45 @@ MUST 是 AXI4-Lite 的 **19 根**通道：
 - **THEN** 生成的顶层端口名 MUST 为 `m0_awaddr`（前缀 + 成员名）
 - **AND** 同名多实例 MUST 因前缀不同而不冲突
 - **AND** 该形态 MUST NOT 被上面「标识符 == 名字串」判据误判为不合规（判据对该形态用「后缀 == 成员标识符」）
+
+### Requirement: AXI 互连层 MUST 为写通道与读通道提供独立的仲裁器
+
+1. AW 通道与 AR 通道 MUST 各有一套独立的 round-robin 仲裁器。
+2. 仲裁请求 MUST 取自**该通道自己的 valid 信号**
+   （写仲裁用 `awvalid`，读仲裁用 `arvalid`），
+   MUST NOT 用写请求驱动读授权。
+3. **仲裁 MUST NOT 出现「所有 grant 恒为 0」的饿死状态**：
+   当至少一个 master 有请求且**无在途事务**时，MUST 至少有一个 grant 为 1
+   （指针指向无请求的 master 时，MUST 让位给有请求的 master）。
+   ⚠️ 「无在途事务」限定词是契约的一部分：在途期间 grant MUST 保持给在途 master，
+   此时其他 master 的 grant 为 0 是**正确**行为，不构成饿死。
+4. 轮转指针 MUST 在**事务真正完成**时轮转：
+   写侧 = **当前 grant 指向的**那个 slave 的 `bvalid && bready`；
+   读侧 = **当前获授权 master** 的读事务在响应通道上的**事务完成拍**握手
+   （其锁存路由目标 slave 的最后一个响应 beat；
+   **AXI4 Full** = 末拍；**AXI4-Lite** = 唯一响应拍；
+   **其它协议 MUST 提供等价的事务结束判据（否则本点对其不适用）并在本 capability 另行登记其完成判据**）。
+   MUST NOT 用「某个 slave 的 `awready` 为 1」这类与事务完成无关的条件，
+   MUST NOT 用「任一 slave 的 `bvalid && bready`」（后者是原缺陷的换皮）。
+5. **在途事务的 master MUST 保持授权**，直到其事务完成。
+
+#### Scenario: 在途写事务期间授权不切换
+
+- **WHEN** m0 完成 AW 握手，W 数据尚未到达
+- **AND** 此时 m1 也在请求
+- **THEN** m0 的 W 数据 MUST 仍被转发到 m0 的目标 slave
+- **AND** m0 的 B 响应 MUST 回到 m0
+
+#### Scenario: 读事务不被写请求阻塞
+
+- **WHEN** m0 只有读请求（`arvalid = 1`，`awvalid = 0`），m1 只有写请求
+- **THEN** m0 的读事务 MUST 能被接受
+- **AND** m1 的写事务 MUST 能被接受
+
+#### Scenario: 多拍读的指针 MUST 只在事务完成拍推进
+
+- **WHEN** m0 完成一笔含多个 beat 的读事务
+- **AND** 其余**全部** master 在该事务**完成前**即同时提出请求
+- **THEN** 该读事务**完成拍**之后的那一笔授权 MUST 是 round-robin 中**紧随 m0 的 master**
+- **AND** MUST NOT 是跳过 m0 之后的下一个 master
+- **AND** MUST NOT 在该读事务的**非完成拍**上推进轮转指针

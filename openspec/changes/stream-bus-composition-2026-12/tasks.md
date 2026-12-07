@@ -1,4 +1,4 @@
-# Tasks: 通用 stream 路由引擎（一期 Lite + Full）+ 3 条 MODIFIED delta
+# Tasks: 通用 stream 路由引擎（一期 Lite + Full）+ 4 条 MODIFIED delta
 
 > **立项**：2026-12-07 · 母 improvement = `.rddf/improvements/stream-bus-composition-2026-12.md`
 > **架构依据**：`docs/adr/ADR-087-stream-bus-composition.md`（Accepted）
@@ -7,12 +7,29 @@
 
 ## 0. 开工前（闸门）
 
-- [ ] T0.1 **架构悬案**：V13 读侧轮转 `&& rlast` 是否升为第 4 条 MODIFIED or 契约解释 ⇒
-      **交 architect 定案**（属设计面，planner/builder 不顺手裁）。**阻塞 V13 落地，不阻塞 P0–P2**。
+- [ ] T0.1 **架构悬案（已裁定）**：V13 读侧轮转的规范载体 **已由 ADR-087 rev.2 D8 定为第 4 条 MODIFIED**
+      （读侧半句改为「事务完成拍握手」，写侧保持原文，+ 新增 1 个读侧判别 Scenario）。
+      逐字 delta + 机械断言见 `docs/architecture/2026-12-08-adr-087-rev2-d8-delta-handoff.md`。
 - [ ] T0.2 核对本 change 的 `.openspec.yaml` **不带** `skip_specs`（MODIFIED 才会合并）；
       change B 的 `.openspec.yaml` 带 `skip_specs: true`。
-- [ ] T0.3 核对 3 条 MODIFIED 标题与主 spec `openspec/specs/axi-interconnect-routing/spec.md` **逐字一致**
-      （运行 `bash scripts/verify_openspec_delta.sh` ⇒ R3 通过）。
+- [ ] T0.3 核对 **4 条** MODIFIED 标题与主 spec `openspec/specs/axi-interconnect-routing/spec.md` **逐字一致**
+      （运行 `bash scripts/verify_openspec_delta.sh` ⇒ R3 通过），并跑下列机械断言
+      （R3 只比标题存在性、`validate` 只保护 Scenario ⇒ 编号点/写侧半句的漏失由 body-diff 兜）：
+
+      ```bash
+      D=openspec/changes/stream-bus-composition-2026-12/specs/axi-interconnect-routing/spec.md
+      test "$(grep -c '^### Requirement:' "$D")" = 4
+      grep -qxF '### Requirement: AXI 互连层 MUST 为写通道与读通道提供独立的仲裁器' "$D"
+      grep -qxF '### Requirement: AXI 互连层 MUST 锁存路由目标' "$D"
+      grep -qxF '### Requirement: 仲裁 MUST 每方向独立轮转且未获授权的请求 MUST 保持' "$D"
+      grep -qxF '### Requirement: AXI4-Lite 互联的端口面 MUST 是 19 根 Lite 通道' "$D"
+      # body-diff：抽出「:136 那条 Requirement 的整块」（到下一个 ### Requirement 之前，不含该标题行）
+      block_of() { awk '/^### Requirement: AXI 互连层 MUST 为写通道与读通道提供独立的仲裁器/{f=1} f' "$1" \
+                   | awk 'NR>1 && /^### Requirement: /{exit} {print}'; }
+      diff <(block_of openspec/specs/axi-interconnect-routing/spec.md) <(block_of "$D")
+      ```
+
+      ⚠️ `diff` 的**期望输出** = 仅读侧那半句改写 + 新增的 Scenario ⇒ 其它行 MUST 无差异。
 
 ## 1. P0 —— live-until-locked spike（机判 · 未过不得宣称 D2 成立）
 
@@ -46,7 +63,7 @@
       **MUST NOT** 是 `Component`；窗口 `static_assert` 落**类作用域**。
 - [ ] T4.2 端口结构体（master/slave 各一）+ 薄 wrapper `Component`（持有 `__io` + 描述符实例化）。
 - [ ] T4.3 交付物清单**文件级枚举**且 **MUST NOT 含 Lite 实例**（顺序机械保证）。
-- [ ] T4.4 3 条 MODIFIED delta 合入本 change 的 `specs/`。
+- [ ] T4.4 4 条 MODIFIED delta 合入本 change 的 `specs/`。
 - [ ] T4.5 V2 / V16 全绿（Full 多拍路由 + Full golden 等价）。
 
 ## 5. P4 —— Lite 回填（前置 = P3 的 V1a/V16 全绿）

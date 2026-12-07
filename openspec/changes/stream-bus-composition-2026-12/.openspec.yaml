@@ -1,5 +1,5 @@
 schema: spec-driven
 created: 2026-12-07
-# 本 change **承载 3 条 MODIFIED delta**（主 capability `axi-interconnect-routing`）⇒
+# 本 change **承载 4 条 MODIFIED delta**（主 capability `axi-interconnect-routing`）⇒
 # ⇒ MUST NOT 带 `skip_specs`（带了 MODIFIED 会静默不合并 —— `verify_openspec_delta.sh` R1–R4 不检查该共存）。
 # Purpose 段（`:12-16` 适用对象）走**另一个** change（B · skip_specs:true），不在本 change。
