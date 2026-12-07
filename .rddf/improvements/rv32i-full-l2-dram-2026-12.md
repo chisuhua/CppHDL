@@ -15,7 +15,7 @@ evidence: probe:scripts/verify_examples_rtl_sim.sh
 
 - **Date drafted**: 2026-12-03
 - **Drafted by**: planner（build agent 代执行）
-- **Status**: 🟡 **已立项 · 未开工**（roadmap **C-B6**）
+- **Status**: ✅ **已归档（2026-12-07 · roadmap C-B6）** ⇒ `openspec/changes/archive/2026-12-07-rv32i-full-l2-dram-2026-12/`（b1–b4 四批 · 验收轮次 3 PASS（builder 自查）· spec +5）
 - **来源**: C-B5a 归档后的残余① + 用户 2026-12-02 裁决（「C-B5 拆两批 · C-B5b = L2 + DRAM · L2 =
   write-through · DRAM = 可编程数组」）
 

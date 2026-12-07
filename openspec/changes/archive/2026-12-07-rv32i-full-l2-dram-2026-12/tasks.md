@@ -290,7 +290,10 @@ D-L1 的 `w_hold` ⇒ W 晚一拍）`w_beat_off` 取**陈旧**值 ⇒ ⇒ ① �
       ⇒ ⇒ ✅ **已闭（2026-12-07）**：`.rddf/reviews/rv32i-full-l2-dram-2026-12-verify.md` **轮次 3**（补审收口复验）
       = **PASS**（builder 自查 · 轮次 3/3）· AC0–AC8 逐条证据 + 判别力 M9/M10 + 遗留清扫 · 全量 288/288 零回归。
       ⚠️ 轮次 3 为 builder 自查（用户裁决「直接切 builder 收口归档」，非独立 verifier 复核）⇒ 如实登记于报告。
-- [ ] T4.4 归档（`openspec archive` + `rddf archive-sync`）+ 回填母 improvement + roadmap C-B5b 行
+- [x] T4.4 归档（`openspec archive` + `rddf archive-sync`）+ 回填母 improvement + roadmap C-B5b 行
+      ⇒ ⇒ ✅ **已归档（2026-12-07）**：`openspec archive rv32i-full-l2-dram-2026-12` ⇒ `openspec/changes/archive/2026-12-07-rv32i-full-l2-dram-2026-12/`
+      （spec 合并 **+5**：`axi-interconnect-routing` +1 · `rv32i-firmware-loading` +1 · `rv32i-full-memory-bus` +3）·
+      `rddf archive-sync` ⇒ iteration.json 更新 · 回填见 roadmap G6 / soc-bus-changes / 母 improvement
 - [x] T4.5 ⚠️ **归档前**：A1 / A2 两条 dated addendum MUST 有结论（否则主 spec 与 ADR 的拓扑口径继续分叉）
       ⇒ ⇒ **✅ 已闭（2026-12-03 · 非本批引入）**：**A1** = ADR-078 §7.5 + §2.11 指针（「DMA 目标 = I-TCM」锁死 ⇒
       「让 DMA 写 DRAM」被决策面排除 ⇒ Q1 候选收窄为两条）· **A2** = ADR-077 §5 末尾 dated addendum
