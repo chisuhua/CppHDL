@@ -82,3 +82,103 @@
 ## 6. 已用轮次
 
 - **轮次 1 / 3**（本轮 = FAIL · 唯一未闭项 **F1**（实现缺口 · `implementation_gap`）+ 3 处登记面漂移（G1–G3）+ 1 处跟踪 SHA 失效 ⇒ 与 C-B7 的轮次 1 同型（曾因 F1 = 缺 CHANGELOG 条目返工）⇒ ⇒ **路由回 builder**；轮次 2 将为**复验**（只验 F1 是否闭合 + 登记面是否订正 + 是否引入新红）。
+
+---
+
+# 轮次 2（复验）—— 2026-12-07
+
+- **日期**：2026-12-07 · **角色**：verifier（build agent · 经 `scripts/role-switch.sh verifier --by user` 切换）
+- **验收对象**：`de8a77e3`（b2/b3 基线）→ **`791ba5f0`**（b4 批：修 F1 + 补 store 方向判据 + 登记面订正）
+  → `de4953e2`（交接件 rev2 · 文档）
+- **轮次**：**2 / 3**
+- **结论**：**PASS** —— F1 **闭合** · 登记面 **9 处全部订正** · **无新红**
+  ⇒ ⇒ **AC3 / AC4 / AC5 / AC8 由 FAIL / PARTIAL 转 PASS** · AC0 / AC1 / AC2 / AC6 / AC7 维持 PASS
+
+## 0. 判据来源与分流记录
+
+- **判据来源**（按优先级）：
+  1. **用户 2026-12-07 裁决**：Q1 = **路径 A**（收窄口径 · 不动 ADR-086）· Q2 = W7 合并一个 architect 回合 ·
+     Q3 = **本会话继续** · Q4 = rev2 落盘后一起提交 ⇒ 以及本会话的**完成门 G1–G12**；
+  2. `proposal.md` 的 **AC0–AC8**（`:48` `## 验收标准`）；
+  3. 本次变更自己声明（`791ba5f0` 的 commit message + `tasks.md` §3.2 b4 批进度记录 + `CHANGELOG.md` b4 条目）；
+  4. `ADR-086` 的 **D1–D4 + V1–V10**。
+- **分流记录**：① `proposal.md` 含 `## 验收标准` ✓ ② **`.rddf/state/iteration.json` 无本 change 条目**
+  ⇒ ⇒ **P3 archive gate 未触发** ⇒ ⇒ **分流条件不满足** ⇒ 走**本地验收（1–5 步）**；
+  ③ `rdd-skills.sh --json` 报 `rdd-verifier` 在 `available[]`（但 ② 已否 ⇒ 不调用）。
+  ⇒ ⇒ 未产生 `.rddf/state/verifier/.ac-verdict-<change>.json`（该缓存是 skill 路径的产物）。
+- **角色边界**：verifier **只验不改**。本轮所有变异取证都在**仓外副本**（`/tmp/opencode/mut/`）完成 ——
+  角色门控实测**拒绝**了对 `examples/riscv-full-soc/src/full_soc_l2.h` 的 edit（`role-gate: 角色「verifier」禁止 …`）
+  ⇒ ⇒ 仓库实现面**全程未被触碰**（`git status --porcelain` ⇒ **空**）。
+
+## 1. 逐条判定
+
+| AC | 轮次 1 | 本轮判据（摘要）| 工具证据（verifier 亲自运行）| 判定 |
+|---|---|---|---|---|
+| **AC0**（Q1 归属）| PASS | Q1 = ①′ · 根端口面 9 不变 · 不触 ADR-077 D3 | `grep kFullSocTopPorts` ⇒ `rv32i_full_soc_top.h:93` = **9**；装载通道实测为**绝对字节地址**（`:368-374` `prog_in_itcm = prog_addr ≥ kItcm.base` · `:399-403` `prog_in_dram = prog_addr ≥ kDram.base` + `prog_dram_word = bits<13,2>(prog_addr − kDram.base)`）；`verify_examples_rtl_sim` ⑧ 四件套「manifest 端口表 == 产物端口表」PASS ⇒ 未加端口 | **PASS** |
+| **AC1**（库层地址表）| PASS | L2/DRAM 段在库层表 · 两两不重叠 · 既有段逐字不变 | `grep kDram include/cpu/riscv/rv32i_mem_map.h` ⇒ `:126` `kDramBytes = 0x4000` · `:129` `kDram{0xF001'0000,0x4000}` · `:135-147` 4 条 `static_assert`（2 的幂 / 对齐 / 不重叠 ×2）；`git diff --name-only de8a77e3..HEAD` ⇒ **未触及 `include/**`** ⇒ 既有段逐字不变 | **PASS** |
+| **AC2**（窗口表 → s3 · w2 预留）| PASS | w3 派生自 `kDram` → s3 · 每段编译期断言 · w2 预留 | `grep` `full_soc_interconnect_map.h` ⇒ `:41` w2 = `kReserved`（注释「→ s2 = **预留** · tie 0」）· `:42` w3 = `kDram`（「→ s3 = **主存段**」）· `:47-62` 逐窗口 `static_assert`（w2/w3 两条明写「MUST 等于库层表」）；装配侧 `rv32i_full_soc_top.h:614-624` `xbar.s2_*` **全 tie 0** · `:630-660` `xbar.s3_*` ↔ `l2.io()` 四通道 + B **全接** | **PASS** |
+| **AC3**（L2 write-through · 组件级）| **FAIL**（F1）| F1 是否闭合 + **判据是否承重** | ① 修法 = 改**唯一源** `full_soc_l2.h:199-204`（`w_addr->next` 增加 `aw_fire` 分支 ⇒ 不变量「`w_beat_off` == AW 偏移 + 4×已接受 beat 数」对同拍/异拍/单/多 beat 同时成立）⇒ `w_beat_off` → `w_index`(`:210`)/`mem_addr`(`:298`) 同源自动正确；② `./build/examples/riscv-full-soc/test_full_soc_l2` ⇒ **65 断言 / 5 用例全绿**（J1–J8 · 形态矩阵四格：J1=M-A 同拍 4-beat · J7=M-B 异拍 4-beat · J4=M-C 同拍单 beat · J8=M-D 异拍单 beat）；③ **承重取证（仓外副本 · verifier 独立复现 4 次编译）**：F1 复现 ⇒ J7(`:587` `0 == 64`) + J8(`:671`) **红** · ⓐ 半修 ⇒ J1(`:372`)+J7(`:587`)+J8(`:671`) **三红** · ⓑ M1 ⇒ J4(`:442`)+J8(`:671`) **双红** · ⓒ M7 ⇒ J7+J8 **红而 J1 绿**（生产形态专属）| **PASS**（F1 闭合 · 判据承重）|
+| **AC4**（DRAM 可编程数组 · 读+写）| PASS（读方向）· store 未验收 | 装载值经 CPU 经 L2 读回同值 · 未装载读 0 · **且 store 方向** | `./build/examples/riscv-full-soc/test_full_soc_dual_parity` ⇒ **930 断言 / 3 用例全绿**：`DramL2ReadbackDualParity`（读回 `writeback 8` / 未装载读 0 · 双后端逐拍全等）+ **新 `DramStoreDualParity`**（store → 读回同值 ⇒ 经 `bne` 接控制流 ⇒ 终值写回 **5** / 失败路径 **4**）；**手推机械复核**：从固件指令列表派生写回数（rd≠x0 的 字 0/1/2/4/6）⇒ 5 · 失败路径跳过 字 6 ⇒ 4 · store 数 = 1 ⇒ **与声明常量逐一相等且 5≠4**（判别力成立）；固件编码与文件头程序表**逐条一致** | **PASS**（读 + 写双向）|
+| **AC5**（路由）| **PARTIAL**（写方向未验收）| w3 ⇒ s3（其余从口不被选中）· w2 预留 · 未映射仍 DECERR + ID 回显 · **store 方向** | 静态：`xbar.s3_*` ↔ `l2.io()` · `xbar.s2_*` tie 0（见 AC2）；运行期：`test_full_interconnect` **Passed（36.98 s）**（U8 主存段 ⇒ s3 被选中 · w2 预留 · 未映射 DECERR + ID 回显）+ `test_dma_boot` **Passed（63.70 s）**（DECERR 后核继续执行的终值判据）+ **`DramStoreDualParity` 的 `store_count == 1` 断言**（那条 store 确实执行 ⇒ 未被 DECERR 吞掉）⇒ **写方向首次有证据** | **PASS** |
+| **AC6**（等价性 · 承重）| PASS | 既有断言期望值**逐字未变**且仍绿 | ① **机械核对**：`git show de8a77e3:<f>` 与 HEAD 的 `REQUIRE/CHECK/INFO` 行集合作 diff ⇒ **零删除、零改写**（只新增 17 + 12 行）⇒ 两个测试文件的既有断言**逐字未变**；② `ctest --test-dir build -LE perf`（verifier 亲自跑 · **一次跑完**）⇒ **288 / 288 全 Passed · 0 失败 · exit 0 · 3305.31 s**（`verilator_e2e` 88 条 = 1562.90 s）⇒ 在**新二进制**上仍绿；③ `tb_riscv_full_soc` 两形态 `RESULT: checks=8 fails=0`（`verify_examples_rtl_sim` ⑨）| **PASS** |
+| **AC7**（mini 零回归）| PASS | mini 线逐字不变 + 护栏全绿 | `git diff --name-only de8a77e3..HEAD` ⇒ **未触及** `include/**` / `src/**` / `examples/riscv-mini/**` / `examples/riscv-soc/**` / `tests/**` ⇒ 结构上不受影响；`run_all_ported_tests.sh` ⇒ **PASS 30 / FAIL 0 / TIMEOUT 0**（含 `tb_rv32i_soc` / `tb_riscv_soc`）；ctest 内 mini 的 `test_rv32i_soc_dual_parity` **Passed（452.10 s）** ⇒ 逐字仍绿 | **PASS** |
+| **AC8**（治理面 + 遗留清扫）| **PARTIAL**（3 处 + SHA）| 锚点/护栏/期望源/登记面同批重算且全绿 · 遗留清扫逐条闭合 | **登记面 9 处全订正**（轮次 1 的 4 处 + b4 批新发现 5 处）：R1 CHANGELOG b2/b3 条目（→ J1–J6 / 41 断言 / 6 条变异）+ 新增 b4 条目 · R2 `AGENTS.md:480`/`:556`（→ J1–J6 + b4 注释）· R3 `runtime-budget-registry:50`（**0.265 → 0.65 s** · J1–J5 → J1–J8）· R4 跟踪文档 dangling `48934cdb` → **`de8a77e3`** · R5/R6 `tasks.md:167`/`:172`（4 → 5 条变异含 M6 · 35 → 41 断言）· R7 `tasks.md:201`（5 条 → **6 条**必红）· R8 `tasks.md:208` **T4.1 撤销 → 重做 → 重勾** · **R9（b4 新发现）** `runtime-budget-registry` 的 `test_full_soc_dual_parity` 行（**33 → 110.33 s** · 用例 2 → 3）。**护栏（verifier 亲自跑 · 全 exit 0）**：`verify_test_counts` · `verify_runtime_budget_registry` · `verify_openspec_delta` · `verify_openspec_purpose` · `verify_docs_links` · `verify_public_api_visibility` · `verify_agents_size` · `verify_roadmap_fragments` · `verify_product_lines` · `verify_examples_rtl_sim`（**PASS 20 项** · 层次化 module **18**）· `run_all_ported_tests`（**30/0/0**）；**遗留清扫**见 §3 | **PASS** |
+
+⇒ ⇒ **AC0 / AC1 / AC2 / AC3 / AC4 / AC5 / AC6 / AC7 / AC8 全部 PASS**。
+⇒ ⇒ 轮次 1 的 **F1 闭合**；**AC6 的「仍绿」在新二进制上重跑**（不继承轮次 1 证据）；**无新红**（288/288）。
+
+## 2. 判别力取证（verifier 独立复现 · 仓外副本）
+
+> 角色门控拒绝对实现面的 edit ⇒ 四个变异体全部在 `/tmp/opencode/mut/<variant>/` 用**仓内同一测试源**
+> + 改过的 `full_soc_l2.h` **副本**编译（`g++-14` + 该 target 的 `flags.make` 原样 include/flags + 链 `libcpphdl.a`）。
+
+| 变异体 | 期望 | 实测 | 判定 |
+|---|---|---|---|
+| **F1 复现**（去掉 `aw_fire` 锁存项 · = 未修态）| J7 + J8 红 | `:587` `0 == 64`（J7 落点回段首）· `:671`（J8 读回陈旧行）⇒ **2 failed / 5 用例** | ✓ |
+| **ⓐ 半修负向对照**（源不修 + 只把 `mem_addr` 改成 `aw_off`）| J1 / J7 / J8 红 | `:372`（J1 多 beat 落点被压平）+ `:587` + `:671` ⇒ **3 failed** | ✓ |
+| **ⓑ M1**（`stamp.write(..., w_fire)` → `false`）| J4 + J8 红 | `:442`（既有 J4）+ `:671`（新 J8）⇒ **2 failed** ⇒ **M1 首次在生产形态下有判别力**（轮次 1 §3 曾指出它「在真实链路上不可判别」）| ✓ |
+| **ⓒ M7**（F1 回归变异）| J7 + J8 红 · **J1 绿** | `:587` + `:671` 红 · J1 全绿 ⇒ **生产形态专属** | ✓ |
+
+⇒ ⇒ **判据承重成立**：新判据（J7/J8）在**未修态**转红、在**半修态**转红、在**正确修复**下全绿；
+既有 J1（同拍）在 M7 下**仍绿** ⇒ 佐证「同拍形态对 F1 结构性不可判」。
+⇒ ⇒ 另实测：**「`aw_fire` 时直接 = `aw_off`」的字面写法会打红 J1**（落点 `0x40,0x40,0x44,0x48`）
+⇒ 交接件 rev2 因此改为「不变量 + 形态矩阵」而非写法 —— 该写法**已在本批被排除**。
+
+## 3. 遗留清扫（本 change 范围 · 代码文件 4 个）
+
+| 项 | 检查 | 结果 |
+|---|---|---|
+| TODO / FIXME / XXX / HACK | `grep -nF` 于 4 个被触代码文件 | **0** |
+| 被 skip 的测试 | `SKIP(` / `DISABLED` / `mayfail` / `shouldfail` | **0** |
+| 临时调试日志 | `std::cout` / `printf(` | 唯一 `std::cout` = `test_full_soc_dual_parity.cpp:222` = **环境变量门控**的逐拍 dump（`FULL_SOC_DUAL_DEBUG`）· **既有形态**（`git diff -U0` 未命中）⇒ 记录、**不判缺陷** |
+| 注释掉的代码 | `^\s*//\s*(io\(\)|sim\.|const |ch_bool|ch_uint|std::)` | **0** |
+| 半截实现 | 修法的三个派生消费者（`w_beat_off`/`w_index`/`mem_addr`）**同源** ⇒ 无「只改一处」的分支残留 | 无 |
+| 未替换的 mock / 临时 fallback | 判据跑真实 SoC 装配 + 真实 verilator 产物（`RecordingDram` 是**登记在案的 test-only 替身**，非本批新增）| 无 |
+| 文档未回填标记 | `tasks.md` / 交接件 / CHANGELOG 的 `⏳`/`待回填` | **0**（`行名待定` = **归档批**义务，已登记于交接件 §五 step 5）|
+
+## 4. 新发现（**不构成 AC 失败** · 但 MUST 在归档前登记）
+
+| # | 内容 | 影响面 | 处置建议 |
+|---|---|---|---|
+| **N1** | **同拍 AW+AR 双接受**：`full_soc_l2.h:168` `busy = w_active \| b_valid \| r_active` **同时**门控 `aw_ready`(`:169`) 与 `ar_ready`(`:226`) ⇒ **顺序上**写/读互斥**已成立**；真洞是 `busy=0` 时两个 `ready` **同拍**为高 ⇒ 下一拍 `w_active` 与 `filling` 同真 ⇒ `mem_addr` 2:1 mux（`:298`）**写优先** ⇒ 填充拍被静默丢弃而 `fill_beat` 照常自增 ⇒ **缓存行静默损坏**（违反 `ADR-086:60` D2 + 组件头注释 `:47`）| **当前接线不可达**：D-L1 的 `is_read = !we`（`d_cache_sync.h:206`）与 `is_write = we & req`（`:289`）互斥 + m1（I 侧）取指只走 I-TCM ⇒ 属**潜在**缺陷 | **architect 面**：并入 ADR-086 补审回合 ⇒ **§6 残留表新增一行**（注明「当前接线不可达」）· **本批不修**（改 `aw_ready`/`ar_ready` 属设计面）· **不加判据**（对未修缺陷加判据 = 永久红）|
+| **N2** | **ADR-086 §7 的审查欠账仍未补**（`ADR-086:3-6` / `:145-153`：2026-12-05 两次 oracle 调用均 `Model unavailable` ⇒ 登记「审查恢复后 MUST 补 oracle + critic」）| 决策面（**不是**本 change 的 AC）| **归档前 MUST 闭**（architect 面 · 独立回合）⇒ 若补审出 BLOCKER ⇒ 改在归档**前**（成本最低）|
+| **N3** | `gen` 复位代 15 bit ⇒ 连续复位 32768 拍后回绕 ⇒ 陈旧行可能复活 | 生产装载期仅几十拍 ⇒ **不可达** | 非阻断 · 已记入交接件 §六（建议加一行注释登记该边界）|
+
+## 5. 结论与路由
+
+- **本轮结论 = PASS**：F1 **闭合**（唯一源修复 + 判据承重，四条变异仓外独立复现）· 登记面 **9 处全订正** ·
+  **无新红**（288/288）· 遗留清扫闭合 · 既有断言**逐字未变**。
+- **T4.3（验收报告）= 可勾**；`tasks.md` 的 **T4.1 已重勾**（b4 批）。
+- **归档（T4.4）的剩余前置**（**不属于本报告的 AC 判定**，但 MUST 在归档前闭）：
+  1. **N2**：ADR-086 的 oracle + critic 补审（**architect 角色** · 独立回合）；
+  2. **N1**：同拍 AW+AR 残留登记（建议并入 1 的同一回合）；
+  3. 归档批回填：roadmap `G6` 行 + `.rddf/roadmap/soc-bus-changes-2026-11.md:39`/`:359` +
+     母 improvement 的 `S4c-3b` 行。
+- **本轮未使用 `rdd-verifier` skill**（分流条件 ② 不满足：`iteration.json` 无本 change 条目）⇒
+  **无** `.rddf/state/verifier/.ac-verdict-<change>.json`；若归档门需要该缓存 ⇒ 由后续走 skill 的回合产生。
+
+## 6. 已用轮次
+
+- **轮次 2 / 3**（本轮 = **PASS**）⇒ 剩余 **1 轮**额度**未使用**。
+- 轮次 1 = FAIL（F1 + 3 处登记面 + SHA）⇒ 轮次 2 = 复验（F1 闭合 + 登记面 + 无新红 + **AC3/4/5/8 重判**
+  + **AC6/7/8 在新二进制上重跑**）⇒ 两轮之间**无第 3 轮**需求。
