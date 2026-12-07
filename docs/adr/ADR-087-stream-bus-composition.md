@@ -1,0 +1,426 @@
+# ADR-087 —— 总线**内部数据面 = ch_stream 组合**，编译期按协议实例化路由引擎（一期含 AXI4-Lite + Full）
+
+- **Status**: **Accepted**（2026-12-07 · 决策被接受）—— **审稿链** = oracle 1 轮（APPROVE 附阻断条件）+ critic **5 轮**（B1–B12 全部闭合 · 第 5 轮判定 **APPROVE · mergeable: yes**）；**轮次流水见 `.rddf/reviews/ADR-087-stream-bus-composition.md`**（不在本行承载）
+- **Date**: 2026-12-07
+- **Author**: architect 角色（build agent）
+- **Parent**: capability `chlib-stream-semantics`（ADR-045）· `chlib-stream-ready-ownership`（ADR-054/055/056/057）·
+  `axi-interconnect-routing`（互连 8 条不变量）· `axi4-full-slave-burst` · ADR-042 D5（顶层不用 bundle 承载 TB 接口）
+- **关联 change**: **未立项** ⇒ 按 `backlog: stream-bus-composition-2026-12` 占位（立项与 AC 编号由 planner 阶段补）
+- **关联 ADR**: **ADR-082**（从口面收敛 = 不采纳 · 与本篇**正交**：那篇论「是否**加**窄总线」，本篇论「已有总线**内部**怎么组合」）·
+  **ADR-083**（地址单一真相 · D6 明示不引入自动分配）· **ADR-081**（窗口表不重叠守卫 · 本篇沿用）
+- **证据载体**: `docs/architecture/2026-12-07-stream-bus-compiler-spike-evidence.md`（Spike A / B / B2 / C / D 的复现命令与实测输出）
+  —— **可枚举的实测清单不进本文正文**（ADR 不承载过程日志）
+- **AC 映射**: **待立项后回填**（change 尚未立项 ⇒ 本篇只给前瞻判据 V1a/V1b + V2–V18，供 planner 拆 AC 时对照）
+- **超长自检**: 正文 > 250 建议线 ⇒ 判定 = **决策 + 后果 + 前瞻判据**（**非**设计规格）⇒ ⇒ **不拆分**。
+  超出来源 = 四轮审查强制落地的**可判据 MUST**：D2 平面分述表（live-until-locked）· D3.1 分工 ·
+  D4 两张表 · D7 修订义务（三条分通道 + 双 change）· V1a/V1b + V2–V18 判据。
+  可枚举清单（spike 实测输出 / 逐条 finding 处置）**已外置**到 `docs/architecture/2026-12-07-*.md` 与
+  `.rddf/reviews/ADR-087-*.md` ⇒ 正文只剩决策与前瞻判据。若后续仍嫌长，拆分点 = D7（可独立成"规范面同步"短 ADR）。
+
+---
+
+## 1. 背景与问题
+
+### 1.1 现状事实（可复核）
+
+| # | 事实 | 证据 |
+|---|---|---|
+| ① | **Lite 互连的数据面已完全由 stream 组合**：AW/AR = `stream_mux`→`stream_demux`，W = 每 master demux→每 slave mux，B/R = 每 slave demux→每 master mux；内部**不手写** `ready` 转发 | `include/axi4/axi_lite_crossbar.h:522-784`（头注释 `:12-24` 明文约束） |
+| ② | **Full 互连（4×4）零 stream**：5 通道全部手写 valid/ready 与逐通道 decode/arbitrate，116 个端口声明、1104 行 | `include/axi4/axi_interconnect_4x4.h`（全文无 `ch_stream`） |
+| ③ | **Lite 互连的 master/slave 数是类常量**，不是模板参数（从口面是 114 根具名端口；`b_demux`/`r_demux`/`b_mux`/`r_mux` 共 **21 处** `stream_demux`/`stream_mux` 实例、`b_demux{`/`r_demux{` 两个 7 项 initializer list **硬编码穷举**） | `axi_lite_crossbar.h:56-59` · `:617-632` · `:726-741`；ADR-082 事实②③ |
+| ④ | **多拍在仓内一律手写 FSM**（AXI4 Full slave、TCM slave、I/D-Cache burst fill、端口 mux），从不经 stream | `axi4_full.h` · `tcm_axi_slave.h` · `cpu/cache/{i,d}_cache_sync.h` · `tcm_axi_port_mux.h` |
+| ⑤ | **`ch_stream<T>` 只有 payload/valid/ready**，无 last/beat 计数；`demux<T>` 的默认值是硬编码 `0_d`（非数值 payload 编译失败） | `bundle/stream_bundle.h:19-24` · `chlib/logic.h:181-191` |
+| ⑥ | **`ch_fragment<T>`（data_beat/last/first）存在，但挂 `ch_flow`（无 ready）且只在 `samples/` 用**，从未进总线 | `bundle/fragment.h:16-38` · 消费者仅 `samples/spinalhdl_stream_example.cpp` / `samples/nested_fragment_demo.cpp` |
+| ⑦ | **框架无端口反射**：`__io` 展开成静态 `struct io_type`；`manifest.cpp` 的 `cpp_member` = 节点名减 owner 前缀（无反射 ⇒ 唯一存活的是显式命名串） | `include/core/io.h:319-329` · `src/rtl_emit/manifest.cpp:195-204` · `scripts/verify_port_naming.sh` 头注释 |
+| ⑧ | **端口命名棘轮**已登记 **1432** 条未具名豁免；分析器只扫 `__io(...)` 块内文本 | `scripts/verify_port_naming.sh:64` · `scripts/lib/port_naming.py:34-45` |
+
+### 1.2 问题
+
+「用 stream 组合总线、按协议在编译期实例化」在 Lite 上已有半个实证（事实①），但要把它推到**一期含 Full**，有三处结构性缺口互不独立：
+
+1. **多拍没有运输格式**（事实④⑤）。Lite 是单拍协议，所以"一笔事务 = 一次 stream 握手"成立；Full 的一笔事务 = `len+1` 个 beat 且路由必须全程锁定。若为此改造 `demux` 或引入 `ch_fragment` 组合子族（事实⑥），改动面大且无判别力证据。
+2. **端口面无法自动生成**（事实⑦）。每加一种协议就要复制 19–30 根具名端口；`__io` 是静态声明，框架不反射 ⇒ 若不做任何事，"总线编译器"在端口面上仍要人肉书写。事实⑧说明端口命名还有一条**文本级**护栏，任何新端口形态都必须让它继续承重。
+3. **可泛化边界未定义**。把"协议差异"错泛化会**静默错路由**（比不泛化更危险）；而不泛化则本 ADR 没有价值。必须**逐项**裁定哪些能进通用引擎、哪些必须每协议显式写。
+
+### 1.3 本次实证（结论摘要）
+
+| spike | 假设 | 结论 |
+|---|---|---|
+| **A** | `{last, data}` 打包成 `ch_uint<W+1>` 可原样穿过 `stream_mux`/`stream_demux`，反压不被破坏 | ✅ **成立**（含反压、bit8=last 穿越）|
+| **B** | 端口**结构体**（装真 `ch_in`/`ch_out`）放进 `__io` 可得真实唯一顶层端口 | ✅ **成立**（仿真隔离 + 生成 Verilog 端口表正确） |
+| **B2** | 该形态下 `manifest` / `.verif` 解析链仍可用 | ⚠️ **可用但口径变**：`cpp_member = m0_awaddr`（= 前缀+成员名），**不是** C++ 路径 `io().m0.awaddr` |
+| **C** | **裸** `stream_mux` 在 stall 期间改 `select` ⇒ payload 变值 | 🔴 **已实测复现**：`0xA5 → 0x13C`（未完成握手下变值）；把 `select` **寄存器化**（不是直接接组合选择）后稳定 ⇒ **选择信号 MUST 来自寄存器，MUST NOT 是裸组合**（D2 不是选择而是必需；具体锁存时机按 D2 平面分述表） |
+
+> 详细复现命令与输出 = 证据载体文档（§元数据「证据载体」）。本文只用其结论。
+
+---
+
+## 2. 决策
+
+> **决策面 = D1–D6。D1 定目标与范围，D2/D3 定两个使能形态，D4 定泛化边界，D5 定迁移安全，D6 定不做的事。**
+
+### 2.1 **D1** —— 目标形态：**内部数据面 = `ch_stream` 组合**，一期**同时**覆盖 Lite 与 Full
+
+> 「总线」= **编译期按协议描述符实例化的路由引擎**：通道平面由 `ch_stream` 组合子（`stream_mux` / `stream_demux` /
+> `stream_arbiter_round_robin`）拼接，**内部 MUST NOT 手写 `ready` 反压转发**（沿用 ADR-054/056 的 ready 所有权）。
+
+- 一期范围 **MUST** 同时包含 AXI4-Lite 与 AXI4 Full。**只做 Lite 不算达成** —— Lite 已被事实①证明，不构成新证据。
+- 判据落点：**同一个通用引擎**（模板）至少实例化出 Lite 与 Full 各一个互连；Lite 的既有 `AxiLiteCrossbar` 作 **golden 对照**。
+- ⚠️ **本 ADR 不承诺"生成 RTL 的编译器"**：它承诺的是"**按协议描述符在 C++ 编译期实例化**路由引擎"。
+  端口面（D3）与多拍（D2）各自有显式形态，不靠元编程"自动发现"协议。
+
+#### 2.1.1 事务抽象的**定义方向**：由 **Full** 定义，Lite 是退化实例
+
+> **一笔事务 = 带 `last` 的 beat 流**（`last ≡ 1` 即单拍）。Lite 的打包 payload 里的 `last` 位 **恒为常量 1**。
+
+- **引擎按"等到 `last` 才释放 `active` / 才轮转仲裁指针"实现**，对 Lite 天然退化为单拍释放。
+- 反过来做（先按 Lite 单拍语义、再给 Full 打补丁）会产出**两个方向的静默错**：
+  - *Lite 泄漏进 Full*：`active` 在首拍清 ⇒ Full 的后续 R beat 被 `r_demux` 继续从从口消费并**静默丢弃** ⇒ master 等 `rlast` 永久挂死；
+  - *Full 泄漏进 Lite*：若 Lite 的 pack **不含** `last` 位、而引擎按"等 `last` 释放"，则 `last` 恒 0 ⇒ `wr_act` **永不清零** ⇒ 第 2 笔起 `awready` 恒 0（**第一笔能过、第二笔挂死**——单笔激励抓不到）。
+- ⇒ ⇒ **实施顺序**：先写 Full 的描述符与 beat 抽象，再回填 Lite。**golden 不定义抽象**（Lite 实例只做验收对照）。
+- ⇒ ⇒ 判据要求：每个 master MUST 连续 ≥2 笔事务（V1a），专门抓"`active` 永不清零"。
+
+### 2.2 **D2** —— 多拍运输格式 = **打包宽 `ch_uint`**；burst 路由锁 **MUST 在 stream 之外**
+
+- 多拍信息（`last` / beat 计数 / ID 等）**MUST** 打包进位宽型 payload（例：`ch_uint<DATA_WIDTH+1>`，MSB = last），
+  与既有 crossbar 的 `AwPayload = ch_uint<ADDR_WIDTH+2>` 同型（事实①的既有做法）。
+- **MUST NOT** 为多拍改造 chlib 组合子：不改 `demux` 的 `0_d` 默认值、不引入 `ch_stream<ch_fragment<T>>` 组合子族、
+  不改 `stream_mux` 的快路径判据。理由（两条，都实测）：
+  1. Spike A 证明打包形态**零改动**即可承载 `last`；
+  2. **打包 `ch_uint<N>` 是唯一与 `stream_fifo` 现实现天然兼容的 payload 形态** —— `stream_fifo` 内部是
+     `sync_fifo<ch_width_v<T>, …>`（只存原始位），回写是 `result.pop_stream.payload = fifo_result.q_async`
+     （`ch_uint<W>`）；bundle 只有 `operator=(const Derived&)`（节点重绑定）⇒ **bundle payload 无法从 `ch_uint` 回写**。
+     ⇒ ⇒ 选打包形态不是"更省"，而是**结构上只能这样**。
+- ⚠️ **`stream_fifo` 不在本引擎一期使用**（见 D4「必须显式写」的说明）：Spike A 未覆盖 fifo、且它是本仓踩坑最多的
+  组合子（`stream.h:408-488` 的 7 段警示）。若未来某路由需求确需 fifo，须补 Spike C′ 再纳入。
+- **route / grant 的机制 MUST 按平面分述**（**不是**一个统一的 "select 锁存寄存器"）：
+
+  | 平面 | 选择信号来源 | 何时更新 / 保持 | 现状证据 |
+  |---|---|---|---|
+  | **AW / AR**（命令平面，单拍） | **live-until-locked**：`select = locked ? grant_lat : live_grant`。`live_grant` = `round_robin_selector` 输出的组合当拍仲裁结果；`grant_lat` = 首次发出 `valid` 时锁存的仲裁结果寄存器 | 空闲（未 `valid`）⇒ 用 `live_grant`（**0 拍**，与 golden 一致）；一旦 `valid` 抬起、`ready` 未到 ⇒ 切到 `grant_lat`（**stall 期间不变**）；`fire` 后解锁 | 见下方 B8/B9 说明；`axi_lite_crossbar.h:524-543`（永远活 grant，**stall 期会变** = 偏差）；`axi_interconnect_4x4.h:968-972`（`aw_ptr` 在 `wr_done` 轮转）合规参照 |
+  | **W**（写数据，多拍） | **AW 握手锁存**的 `wr_route` | 锁存值，保持到 **B 握手** | `axi_lite_crossbar.h:575-603`（`w_demux` select = `wr_route[i]`）· `:795-796`（`aw_mine` 锁存 `wr_route`） |
+  | **B** / **R**（响应，多拍） | **握手锁存**的 `wr_route` / `rd_route` | B 保持到 B 握手；R 保持到 **末拍 `rlast`** | `:643-657`（`b_mux` select = `wr_route`）· `axi_interconnect_4x4.h:975-982`（`rd_route` 在 `ar_hs`）· `:992-1003`（`rd_active` 在 `r_hs & rlast`） |
+
+  ⇒ ⇒ **live-until-locked 是本 ADR 定的形态**，它同时满足三条约束（trilemma 的解）：
+  - **保 0 拍等价**：空闲时用 `live_grant` ⇒ AW/AR 转发与两个 golden 一样是**组合 0 拍**（不引入 +1 拍）；
+  - **保 stall 稳定**：`valid && !ready` 窗口切到 `grant_lat` ⇒ 另一 master 加入也不会让从口看到的选择/载荷变化（Spike C 的失败形态被消除）；
+  - **不违反 spec 的"握手决策用当拍 grant"**：**首次**握手决策（`valid` 抬起那拍）确实用当拍 `live_grant`；只有在"已举起 `valid` 但 `ready` 未到"的窗口才用锁存值 —— 而这正是 spec `:93-95` 未覆盖的窗口（它只要求"握手当拍用当拍解码"，`valid` 抬起那拍已满足）。
+
+- **仲裁指针的轮转条件 MUST = 事务真正完成**（写侧 = 当前 grant 指向 slave 的 `bvalid && bready`；
+  读侧 = `rvalid && rready && rlast`）—— 这是**已签批主 spec** `axi-interconnect-routing:147-151` 的 MUST，
+  新引擎 MUST 遵守。
+  ⚠️ **现状分叉（如实登记）**：`AxiLiteCrossbar` 在 `aw_fire`/`ar_fire` 推进指针（`:805-806` / `:823-824`），
+  这与 `spec.md:147-151` 的"事务完成才轮转"**不一致**（Lite 在单 outstanding 下多数场景等价，但契约面是偏差）；
+  `AxiInterconnect4x4` 在 `wr_done`/`rd_done` 推进（`:968-972` / `:1005-1010`）是**合规**参照。
+  ⇒ ⇒ **新引擎 MUST 按 spec（完成时轮转）**；V1a 的"Lite 逐拍等价"对该格作契约解释（见 §6⑪），不得反向把旧偏差固化成规范。
+  ⇒ ⇒ **MUST NOT 用"每个 beat 都 `fire`"的条件去更新 W/B/R 的选择信号**（多拍通道每 beat 都 `fire` ⇒ burst 中途重路由）。
+  ⇒ ⇒ **MUST NOT 用活地址/活 grant 转发 W/B/R**（AGENTS.md 互连层第 1 条 + ANTI-PATTERNS 首条）。
+
+- ⚠️ **组合 `select`（无锁存）在多拍通道上是错的**：Spike C 已实测 —— 裸 `stream_mux` 的 payload 是组合
+  `mux(payloads, select)`（`stream.h:879`），若 `select` 在 `valid && !ready` 窗口内变化，payload 会在
+  **未完成握手下变值**（`0xA5 → 0x13C`）。
+  ⇒ ⇒ **W / B / R 平面的 select MUST 是锁存寄存器**（握手锁存的路由），**MUST NOT** 直接接组合选择。
+  ⇒ ⇒ **AW / AR 平面 MUST 用 live-until-locked（见上表）**：空闲用组合 `live_grant`、`valid && !ready` 窗口用 `grant_lat`。
+  **MUST NOT** 把"每个 select 都是寄存器"当 blanket 规则 —— 那会强加 +1 拍、破坏 V1a/V16 的逐拍等价（B9）。
+- ⚠️ **"始终用组合活 grant"不是可接受形态**：`round_robin_selector` 的 `grant` 是 `request` 的**纯组合函数**
+  （`selector_arbiter.h:184-239`：逐位 `select(req_at_pos & !valid, …)`，只有 `ptr_reg->next` `:172` 是寄存器）
+  ⇒ ⇒ 若另一 master 在 `valid && !ready` 窗口内举起请求，`request` 集合变 ⇒ grant 组合切换 ⇒ 从口看到的
+  payload/目标从口在未完成握手下变化（违反 V10）。⇒ 这就是 live-until-locked 必须存在的理由。
+- ⚠️ **打包 payload MUST NOT 暴露为顶层端口**：Verilator 后端对 `ch_in`/`ch_out` 有 **64 位上限**（ADR-035 R3）。
+  `{last, data}` 在 `DATA_WIDTH = 64` 时是 **73 位**（=`64+8+1`）⇒ ⇒ 双后端测试的观测口**MUST**拆字段对外。
+  ⚠️ 该 73 位在**内部**线上跑（端口上限只管端口）—— 但**本仓无实测先例**，见 §6 ③ 的立项前置门。
+
+### 2.3 **D3** —— 外部端口面 = **端口结构体 + 实例前缀**（每协议一次、每实例一行）
+
+> 每个协议写**一次**「端口结构体」（成员是真 `ch_in`/`ch_out`，构造时接名字前缀），实例化处只给前缀：
+> `__io(LiteM m0{"m0_"}; LiteM m1{"m1_"};)`。Spike B/B2 已证：端口照常注册、生成端口名正确、`manifest` 可用。
+
+#### 2.3.1 分工（**决策级，必须与 D4 一起读**）
+
+> **数量参数化作用在【引擎】**（`StreamEngine<M, S, Desc>`，内部 `std::array` 尺寸由 M/S 推导）；
+> **端口面按具体 (M,S) 实例化**（每产品一个薄 wrapper）。
+
+- **端口面的"每实例一行"是当前可接受的形态，但它不是唯一形态**（Spike D 实测）：
+  `vector<unique_ptr<ch_in/ch_out>>` + 循环命名可让端口**数量与名字都随模板参数变**
+  （实测 `VecDut<3>` 得到 `top_m0/m1/m2`；`ParDut<3>` 可循环驱动且生成 Verilog `top_min0/mout0 …`）。
+  ⇒ ⇒ 本章选"具名结构体实例"（每实例一行）而非"参数化集合"，理由是**访问语法**：
+  具名结构体让 `describe()` 写 `io().m0.awaddr`（可读、可 grep）；集合形态是 `io().p.in[i]`（索引式）。
+- ⇒ ⇒ **数量若必须随 N 变**，走"D3 Spike D 形态"（集合 + 循环命名），**不必**退到选项 E（文本生成）。
+  ⚠️ 集合形态的**完整 AXI face**（19 字段 × 2 方向 × M 实例）机制同型但**未实测** ⇒ 见 §6⑨。
+- 依据：`__io` 是静态 `struct io_type`（`io.h:319-329`），框架**无端口反射**（事实⑦）—— 但这**不阻止**
+  在 `io_type` 里放一个**构造期循环填充的容器**（端口在构造期注册，与容器类型无关）。
+  原"数量无法随模板参数变"的断言**已被 Spike D 证伪**，不再作为决策依据。
+
+#### 2.3.2 其余义务
+
+- **MUST** master face 与 slave face **两份**结构体（方向不同，不可共用）。
+- **MUST** 每个实例给**唯一前缀**（否则顶层端口名冲突）。
+- **MUST NOT** 用 bundle **信号**承载顶层端口 —— ADR-042 D5 逐字不变（本篇用的是"结构体里的真端口"，不是 bundle 信号）。
+- **代价义务（与 D3 同批，缺一则 D3 不成立）**：
+  1. **文本扫描型护栏 MUST 同步扩展**（结构体形态对它们是**同一种失明**，已实测其一）：
+     - `scripts/verify_port_naming.sh`（当前对该形态**判 0 个端口**，1432 条豁免棘轮失明）；
+     - `scripts/verify_input_port_additions.sh`（按 `__io` 体内 `ch_in<` 文本找"新增端口 + 实例化点" ⇒ 结构体形态下实例面归零）；
+     - `scripts/verify_input_port_required_registry.sh`（登记表双向校验依赖别名/端口文本）；
+     - `scripts/verify_rst_n_wiring.sh`（`COMPONENTS_W_RST_N` 清单 + per-test-case 文本检测）。
+  2. **`verify_axi_window_overlap_guard.sh` 发现式扫描**（`include/axi4/**` 中读 `Map::windows` 者）会**自动发现**新引擎
+     ⇒ ⇒ 新引擎 MUST 登记为窗口表消费者 + 每产品或引擎一条重叠 TU（该守卫的 G1/G4/G5）。
+  3. 既有 P1 不变式「端口名可解析到 C++ 成员名」**改写**为「端口名 = **实例前缀 + 成员名**」，
+     前缀规则 MUST 文档化（Spike B2：`cpp_member = m0_awaddr`，C++ 路径是 `io().m0.awaddr`）。
+  4. `.verif` DSL 的标识符 MUST 用**端口名**（`m0_awaddr`），不是 C++ 访问路径。
+- **降级路径（用户已接受的备选）**：若实施中发现结构体形态有不可解障碍 ⇒ 退回"端口面手写、仅内部路由自动生成"
+  （= 现状 crossbar 的分工）。该降级**不改本 ADR 其余决策**。
+
+### 2.4 **D4** —— 泛化边界：**可参数化** 与 **必须每协议显式写** 逐项裁定
+
+**可进通用引擎（MUST 参数化）**：
+
+| 项 | 现状缺口 |
+|---|---|
+| master / slave 数量 | 现在是**类常量**（事实③）⇒ MUST 变模板参数 |
+| 各通道的 payload 打包类型 | 每通道一个 `using XxxPayload = ch_uint<…>`，由协议描述符给出 |
+| 地址窗口 → 路由档解码（含 ERR 档） | 与 `Map` 同型（ADR-081 的不重叠守卫 MUST 保留） |
+| owner / route 锁存策略 | 抽成策略对象（既有 `wr_route`/`rd_route` 的泛化） |
+| ERR 应答的**触发条件** | 未映射 / `kErr` 窗口 ⇒ 互连自应答 |
+
+**必须每协议显式写（MUST NOT 泛化）**：
+
+| 项 | 为什么不能泛化 | 现状证据（契约存在性） |
+|---|---|---|
+| 端口结构体（D3） | 端口方向/位宽/命名是协议身份本身 | `io.h:319-329` |
+| 通道语义（AW→W 相位分离、burst 类型、`wlast`/`rlast` 判定） | 泛化会把**协议差异**藏进运行时分支 ⇒ 静默错 | `axi4_full.h` · `tcm_axi_slave.h` |
+| DECERR 的**拍数**（读方向） | Lite = **1 拍**；Full = **`len+1` 拍** | `include/axi4/AGENTS.md` 互连层第 5 条 |
+| **`active` / `route` 的释放判据**（写 = B 握手；读 = **末拍** R） | 用 Lite 的"任一 `r_fire` 即清"⇒ Full 首拍解锁 ⇒ 后续 R beat 静默丢弃 + 挂死 | Lite 现实现 `axi_lite_crossbar.h:810-813`（`r_fire` 清 `rd_active`）；Full 用末拍语义 `axi_interconnect_4x4.h:706-740` |
+| **在途门控的落点 = 门在 stream 的 `input.valid`，不能只门 `ready`** | 只门 `ready` ⇒ 幻影 AW ⇒ 双向死锁（`awvalid=1&awready=1` 即一次握手） | `axi_interconnect_4x4.h:389-397` · `AGENTS.md:109-117` |
+| **仲裁指针轮转条件**（读 = 末拍 R；写 = B；两个独立 arbiter） | 指针在 `valid`（而非事务完成）推进 ⇒ **select 在 stall 中变化** ⇒ 从口接受另一 master 的载荷（Spike C 实测形态）；且**违反主 spec `:147-151`** | `spec.md:147-151`（MUST 事务完成才轮转）· `axi_interconnect_4x4.h:968-972,1005-1010`（合规）· `axi_lite_crossbar.h:805-806`（**Lite 偏差**，见 §6⑪） |
+| **响应载荷在途门控**（无在途时 `bresp`/`bid`/`rdata`/`rresp`/`rlast` = 0） | 漏门控 ⇒ 镜像别的 master 的响应（"响应串线"表象） | `axi_interconnect_4x4.h:683-703,744-760` · `axi_lite_crossbar.h:662-666` |
+| **未映射写的 W beat 全收 + `bvalid` 寄存器保持 + ID 回显** | 只回 1 拍 B ⇒ 早于 W 结束 ⇒ 双方状态失配（`bvalid` 必须在**最后一个 W beat 被接受后**才置位） | `axi_interconnect_4x4.h:219-222`（`err_w_busy/err_w_valid/err_w_remaining/err_w_id`）· `:604-644` |
+| **同一 slave 串行**（同方向另一笔 MUST 不被接受：master 侧 `ready=0` 且 slave MUST NOT 看到第二次 `valid`） | 新引擎走 `round_robin_selector`（**无 active 入参**）⇒ 若不同时门控 "在途 master" 与 "同一 slave 在途"，会静默并发到同一 slave | `spec.md:364-369`；Lite 靠 `wr_busy[j]`（`axi_lite_crossbar.h:552-559`）、4×4 靠 `arbitrate` 的 `any_act` 全局 grant-hold（`axi_interconnect_4x4.h:332-337`） |
+| 复位窗口义务（互连与下游 slave 同窗口） | 跨协议一致的**义务**，但落点在各协议状态机里；不同步 ⇒ 陈旧路由 ⇒ 永久死锁 | `include/axi4/AGENTS.md` 互连层第 7 条 |
+
+⇒ ⇒ 「能泛化」的判据 = **该差异是数量/类型参数**；「不能泛化」的判据 = **该差异改变可观测协议行为**
+（含"何时释放在途 / 何时轮转"这类**时序契约** —— 它们是 Lite 与 Full 的**语义差异**，不是数量差异）。
+
+### 2.5 **D5** —— 迁移安全：**新增引擎 + golden 对照**，不重写既有产品互连
+
+- 新引擎 **MUST** 是新头文件；既有 `AxiLiteCrossbar` **MUST** 先作 golden，
+  **等价通过之后**才允许替换调用点 —— 替换本身**另立 change**（不在本篇的子 change 里顺手做）。
+- **引擎 MUST NOT 产生 module 边界**：它是 `describe()` 内组合 `stream_mux`/`stream_demux` 的 helper，
+  **不是** `Component`/`ch_module`（⚠️ 措辞订正：既有 `AxiLiteCrossbar` **是**带 `__io` 的 `Component`，引擎**不同型**——
+  引擎是 header-only、在宿主 `describe()` 内被内联组合的 helper）。理由：若引擎自己是 `Component`，它的 `__io`
+  受同一反射缺口约束 ⇒ 「数量参数化在引擎」退化为名义，且薄 wrapper 之外还要 O(N) 引擎端口面 + 接线
+  （D3.1 的"19–30 根 → 1 行"代价陈述就不成立）。
+- ⚠️ **引擎 MUST 是【类模板】而非函数模板**：互连第 8 条要求窗口表两两不重叠的 `static_assert` 落在
+  **类作用域**（`include/axi4/AGENTS.md:155`：「放在非 static 成员函数体内 ⇒ 只在该函数被 odr-use 时才求值
+  ⇒ 判据不承重」）。若引擎是函数模板，该编译期门会**静默失效**。
+- 同一 change **MUST NOT** 同时重写 `AxiInterconnect4x4` 与 `AxiLiteCrossbar` 两个产品互连。
+- **Full 实例 MUST 以 `AxiInterconnect4x4` 作为只读 golden 对照**（新能力是 Full，只靠 Lite golden 不够）：
+  `AxiInterconnect4x4` 是互连 8 条不变量的参考实现，且已有 23 对 / 46 TEST_CASE / 474 断言的判别力资产
+  （`include/axi4/AGENTS.md:327`）。"MUST NOT 同时重写两个产品互连"约束的是**重写**，不禁止把它当**只读 golden**。
+- **等价判据 MUST 分层**（否则会把新引擎绑死到旧实现的仲裁序列上，而那**不是契约**）：
+  - **单请求者**（全路由 / DECERR / `rst_n` 中途复位）⇒ **逐拍 + 载荷精确**（可判、应判）；
+  - **多 master 争用同一 slave** ⇒ **契约判据**：任一拍至多一个 grant、每个请求最终被服务、
+    单 slave 不并发、无 beat 丢失 —— **不**判 grant 序列相同。
+  - 依据：`round_robin_selector` 是 `last_grant` + 组合 request 的函数（`selector_arbiter.h:185-225`）；
+    指针规则是**应用层纪律**而非 chlib 契约 ⇒ 参数化引擎不必克隆旧指针规则。
+- 新引擎 **MUST** 保留互连的既有不变量（`include/axi4/AGENTS.md` 互连层 1–8 条），**落点逐条**：
+  | 不变量 | 落点 |
+  |---|---|
+  | 1 路由锁存（W/B/R 用锁存路由，MUST NOT 用活地址/活 grant） | D4 第二表「`active`/`route` 释放判据」+ D2 平面分述表 + D4 第一表「owner/route 锁存策略」 |
+  | 2 在途门控 | D4 第二表「在途门控落点」 |
+  | 3 独立仲裁（读=末拍 R / 写=B / 指针无请求则让位） | D4 第二表「仲裁指针轮转条件」 |
+  | 4 地址映射可配置（实测 DECERR MUST 用**非默认映射**） | D4 第一表「窗口→路由档解码」+ V3 的激励前提 |
+  | 5 error responder（写=bvalid 寄存器保持+ID 回显；读=len+1 拍） | D4 第二表「未映射写 W beat 全收」+ D4 第二表「DECERR 拍数」 |
+  | 6 响应载荷在途门控 | D4 第二表「响应载荷在途门控」 |
+  | 7 复位（同窗口） | D4 第二表「复位窗口义务」 |
+  | 8 窗口表两两不重叠（编译期拒收） | D4 第一表「窗口→路由档解码」+ D3 义务 2（窗口守卫登记） |
+
+### 2.6 **D6** —— **不做**的事（Out of Scope，显式登记）
+
+- **不做**自动地址分配 / 不生成窗口表（ADR-083 结论不变）。
+- **不做**协议自动转换（既有 `axi_to_axilite.h` 保留，不被本引擎吸收）。
+- **不泛化** > 64 位数据面（未验证；见 D2 的 Verilator 上限）。
+- **不改造** chlib 组合子的 multi-beat 能力（D2）。
+- **不改** ADR-042 D5（顶层端口仍不用 bundle 信号）。
+
+### 2.7 **D7** —— 与既有已签批 ADR / 主 spec 的**修订义务**（**本条是硬性前置**）
+
+> 本 ADR 引入"第 4 个互连组件"并改变端口面形态 ⇒ ⇒ 必须同步处置两处既有规范，否则新引擎落在**无规范管辖的空白**里。
+
+1. **ADR-082 V1③**（`docs/adr/ADR-082-axi-peripheral-bus-face-convergence.md:224-227`）明文：
+   「互连组件清单**当前 3 个**（发现式扫描 `include/axi4/**`）⇒ 新增第 4 个 ⇒ **MUST 触发本篇的修订**（或 G-6 的重开记录）」。
+   ⇒ ⇒ 新引擎（新头文件、`include/axi4/**` 下）**MUST** 在 ADR-082 留一条**修订记录**
+   （确认"新引擎是第 4 个互连组件"，并说明 ADR-082 的"不采纳窄总线"结论是否被影响 —— 预计不受影响）。
+   ⚠️ 本条**不是**"与本篇正交"就能豁免的：ADR-082 D6 的"已评估可发现性"机制要求**新增第 4 个即触发**。
+2. **主 spec `axi-interconnect-routing`**（`openspec/specs/axi-interconnect-routing/spec.md`）—— **四条义务，分通道**：
+   - **握手决策 Requirement**（`:83-100`，真标题 = `AXI 互连层 MUST 锁存路由目标`）：明文「握手决策（正向转发/反查）MUST 用**当拍**地址解码 + **当拍** grant」（`:93-95`）。
+     ⇒ ⇒ 本 ADR 的 **live-until-locked**（D2）在"`valid` 抬起后、`ready` 未到"窗口用**锁存** grant，与 `:95` 的字面"当拍 grant"**有偏离** ⇒
+     **MUST** 走 MODIFIED delta，显式登记偏离：「当拍 grant 在 `valid && !ready` 窗口内会随另一 master 加入而切换 ⇒ 不安全（Spike C 结论）；
+     故首次握手决策用当拍 grant，此后窗口内用锁存 grant」。
+   - **仲裁 / 状态更新时机 Requirement**（`:350-362`，标题 = `仲裁 MUST 每方向独立轮转且未获授权的请求 MUST 保持`）：
+     `:355` 明文「状态（在途标志 / 路由 / 响应）MUST **只在握手当拍**更新」。
+     ⇒ ⇒ live-until-locked 的 `locked`（命令平面在途标志）与 `grant_lat`（路由选择）**MUST 在 `valid` 抬起那一拍写入**（早于握手）
+     ⇒ ⇒ 与 `:355` 字面「只在握手当拍」**有偏离** ⇒ **MUST** 走 MODIFIED delta，显式登记：
+     「`locked`/`grant_lat` 在 `valid` 抬起那拍写入（stall 窗口在握手**之前**）；该偏离是 live-until-locked 的机制必需
+     （挪到握手当拍即退化为 +1 拍或 Spike C 失败形态）」。
+     ⚠️ **这是与 `:83-100` 不同的 Requirement 标题** —— MODIFIED delta 按标题合并（`verify_openspec_delta.sh:136-161` R3），
+     合并不到 `:355` ⇒ 必须**单独**登记这一条 MODIFIED（B12）。
+   - **适用对象段**（`:12-16`，位于 **`## Purpose` 内**）现列 3 个组件 ⇒ 新引擎 MUST 补登记进该段。
+     ⚠️ **通道 = 归档后手工写**：openspec 的 delta **不含 `## Purpose`**（`docs/developer_guide/openspec-specs-guide.md:157-163`；
+     `scripts/verify_openspec_delta.sh:112` 的「`## Purpose` 不会被合并 ⇒ 不算违规」）⇒ ⇒ **change 流程改不了已存在 capability 的 Purpose**。
+   - **端口具名 Requirement**（`spec.md:305`，真标题 = `AXI4-Lite 互联的端口面 MUST 是 19 根 Lite 通道`，位于 `## Requirements` 内、**scoped 到 `AxiLiteCrossbar`**，`:298-301`）——
+     明文「每个端口 MUST **具名**（**标识符 == 名字串**）」；端口结构体形态按构造**必然**不满足
+     （成员 `awaddr`、名字串 `m0_awaddr`；Spike B2 实测 `cpp_member=m0_awaddr`）。
+     ⇒ ⇒ 该 Requirement **MUST** 显式处置二选一：
+     **(a)** 改写为「端口名 = **实例前缀 + 成员名**」（与 D3 义务 3 一致）—— ⚠️ 该 Requirement scoped 到 `AxiLiteCrossbar`，
+         改写会**同时放松既有 3 个组件**的该契约（由 `verify_port_naming.sh` 棘轮承重）⇒ 选 (a) MUST 登记此副作用；
+     **(b)** 显式裁定新引擎**不在**该 Requirement 的适用范围内，并写明管辖它的口径（**低副作用，推荐**）。
+
+   ⚠️ **`## Purpose` 段与 `## Requirements` 段的通道互斥 —— 必须用两个 change（B11 定论）**：
+   `skip_specs: true`（Purpose 专用载体）⇒ 归档**零 spec 合并**；而 `:83-100`、`:350-362` 与 `:305` 的 MODIFIED delta **必须合并**。
+   两者在**同一个 change** 上不可同时成立（先例：`openspec/changes/archive/2026-11-30-axi-interconnect-routing-purpose-applicability-2026-11/proposal.md:29`
+   的 Purpose 专用载体 `skip_specs:true`；`...-window-overlap-guard-2026-11/proposal.md:177`「本 change 有 ADDED delta ⇒ 该通道不可用」）。
+   ⇒ ⇒ **MUST 拆为两个 change**：
+   - **change A（立项 change）**：承载 `:83-100`、`:350-362` 与 `:305` 的 **3 条 MODIFIED delta**（`.openspec.yaml` **不带** `skip_specs`，正常归档合并）；
+   - **change B（Purpose 专用载体）**：`skip_specs: true`，归档后手工补写 `:12-16` 适用对象段。
+   ⚠️ **无护栏会抓落空**：`scripts/verify_openspec_delta.sh` 的 R1–R4 **不检查** `skip_specs` 与 `specs/` 共存 ⇒
+   ⇒ 若把 delta 塞进 `skip_specs:true` 的 change，MODIFIED **静默不合并**。⇒ 立项后 MUST 核 change A **不带** `skip_specs`
+   且其 `specs/axi-interconnect-routing/spec.md` 里**三条 MODIFIED 标题与主 spec 逐字一致**。
+
+---
+
+## 3. 选项对比
+
+| # | 方案 | 结论 | 理由 / 代价 |
+|---|---|---|---|
+| **B** | **端口结构体 + 打包宽 `ch_uint` + 通用引擎**（D1–D5） | ✅ **采用** | 两个使能项各有实证（Spike A/B/B2/C）；内部样板归零；端口名产物不变（`top_m0_awaddr` 等）；打包 `ch_uint` 是唯一与 `stream_fifo` 天然兼容的 payload 形态；Lite 可作 golden。代价 = 4 个文本护栏 + 窗口守卫同步扩展（D3 义务）|
+| A | **维持现状**：每协议手写互连（Lite 用 stream、Full 手写） | ❌ 未取 | 两个互连实现风格分叉（事实①②）⇒ 同一不变量要在两份代码里各自维护；Full 的 1104 行手写 valid/ready 无复用；一期含 Full 时样板继续膨胀 |
+| C | **让 bundle 信号成为顶层端口**（改框架/改 ADR-042 D5） | ❌ 未取 | **bundle 的方向是运行期状态** —— `ch_fragment::as_master_direction()`/`as_slave_direction()` 调 `make_output`/`make_input`（`fragment.h:29-31`），`ch_stream::as_master()`/`as_slave()` 同型（`stream_bundle.h:32-41`）；而顶层端口方向 MUST 在**建图期前**静态可知 ⇒ ⇒ 用运行期方向决定端口方向，与 ADR-042 静默失效第 3 条「`connect()` 方向盲」是**同族**缺陷。另加改动面（框架 + 全部既有产物 + 命名护栏）最大，相对 B 无额外收益 |
+| D | **`ch_stream<ch_fragment<T>>` 组合子族**（改 `demux` 的 `0_d` + 新增 fragment mux/demux/fifo） | ❌ 未取 | 除"改共享组合子 + `ch_fragment` 现挂 `ch_flow`（无 ready）"外，**硬证据**：`stream_fifo` 内部 `sync_fifo<ch_width_v<T>,…>` 只存原始位、回写 `pop_stream.payload = fifo_result.q_async`（`ch_uint<W>`），而 bundle 只有 `operator=(const Derived&)`（节点重绑定）⇒ **bundle payload 无法从 `ch_uint` 回写** ⇒ D 必须**同时**改造 fifo。Spike A 证明打包形态零改动即达同一目标 |
+| E | **代码生成器文本产出 `__io` 块** | ⏸ **保留为 D3 降级备选** | 可绕开结构体的反射缺口，但引入"生成代码不可读 / 生成器与手写风格漂移"的新债；**仅当 D3 的具名结构体形态有不可解障碍时启用**——注意：数量随 N 变**已由 Spike D 证明可做**（集合+循环命名），故 E **不再**是"数量必须随 N 变"的必需路径 |
+
+---
+
+## 4. 后果 / 代价
+
+**正面**
+
+- 同一套内部组合逻辑覆盖 Lite 与 Full ⇒ 互连不变量只有**一处**实现（现在两处，事实①②）。
+- Full 的 5 通道复用既有组合子 ⇒ 手写 `valid/ready` 从 1104 行量级收敛到"描述符 + 策略"。
+- 端口面每协议只写一次 ⇒ 新协议接入成本从"复制 19–30 根端口"降到"加一份结构体 + 一个打包描述符"。
+- Lite 既有实现可作 golden ⇒ 迁移期有逐拍等价判据，不是纯重构。
+- **打包 `ch_uint` 与 `stream_fifo` 结构兼容**（唯一兼容形态）⇒ 未来若需 fifo，无需改 payload 表示。
+
+**负面**
+
+- **4 个文本护栏必须先扩展**（D3 义务 1：端口命名 / 输入端口增量 / 必需端口登记 / `rst_n` 接线），
+  外加窗口重叠守卫登记（义务 2）。在此之前引入结构体形态会让这些护栏对新代码**失明**
+  ⇒ ⇒ 该扩展是 D3 的**前置条件**，不是可选项。
+- **P1 不变式改口径**：`cpp_member` 不再等于 C++ 成员路径（Spike B2 实测）⇒ 所有按 `cpp_member` 反查 C++ 成员的
+  工具/文档须同步；`.verif` DSL 的写法随之固定为端口名。
+- **端口面每实例一行是"访问语法"选择，不是被迫**（Spike D 证明数量可与名字都参数化）：若产品数增长，
+  改用集合形态（`vector<unique_ptr<port>>`）可让数量随 N 变；代价是访问语法变索引式。
+- **多拍路由锁是新增状态**：Full 引擎比 Lite 多一层"burst 在途 + 路由锁"状态 ⇒ 状态面积与复位义务增加
+  （复位窗口不同步 ⇒ 陈旧路由 ⇒ 永久死锁，须在 V 判据里覆盖）。
+- **双后端观测面受限**：打包 payload 不能整包上端口（D2）⇒ 测试须逐字段拆出，观测代码略增。
+- **不是零成本替换**：既有 `AxiInterconnect4x4` / `AxiLiteCrossbar` 的调用点迁移另立 change（D5）。
+
+**风险**
+
+- 把协议差异误泛化（D4 的"必须显式写"表，尤其 `active` 释放 / 仲裁轮转 / 在途门控落点这三条时序契约）
+  ⇒ 静默错路由，且**两后端同源 ⇒ parity 结构性失明**（根 AGENTS.md ANTI-PATTERNS）。
+- **实施顺序若反过来**（先按 Lite 单拍语义、再补 Full）⇒ 两个方向的静默错（D1.1 已列）；正确顺序 = 先 Full 抽象、再回填 Lite。
+- 端口结构体形态若被"顺手"引入而不扩护栏 ⇒ 命名债在新代码上**无护栏增长**。
+- 73 位内部 payload（`DATA_WIDTH=64` 的 Full W 通道）**本仓无实测先例** ⇒ 见 §6 ③ 的立项前置门。
+
+**回滚**：新引擎是新头文件、不动既有互连（D5）⇒ 删除新头 + 撤回调用点即可；产品端口面与既有产物零变化。
+
+---
+
+## 5. Verification（前瞻 · 可勾选）
+
+- [ ] **V1a（Lite 等价 · 单请求者 · 逐拍 + 载荷精确）**：新引擎 Lite 实例与既有 `AxiLiteCrossbar` 在**单请求者**
+      激励下**逐拍 + 载荷精确**等价（覆盖 2×7 全路由、DECERR、`rst_n` 中途复位）；
+      且**每个 master 连续 ≥2 笔事务**（专抓 `active` 永不清零 ⇒ 第 2 笔 `awready` 恒 0）。
+      变异「路由档差一 / owner 反查错 / `active` 释放条件错」⇒ **必红**。
+- [ ] **V1b（Lite 等价 · 争用 · 契约判据）**：多 master 争用同一 slave ⇒ 任一拍至多一个 grant、
+      每个请求最终被服务、单 slave 不并发、无 beat 丢失（**不**判 grant 序列相同）。
+- [ ] **V2（Full 多拍路由）**：一笔 `len ≥ 1` 的 INCR burst 经新引擎路由到唯一从口，**全程**路由锁不变；
+      `rlast`/`bid`/`rid` 与手推期望一致。变异「中途按 beat 重算 route」⇒ **必红**。
+- [ ] **V3（未映射 burst 不退化）**：未映射 **Full** 读回 **`len+1` 拍** DECERR（末拍 `rlast=1`）；
+      未映射 **Lite** 恒 **1 拍**。变异「Full 只回 1 拍」⇒ master 等 `rlast` 挂死 ⇒ **必红**。
+- [ ] **V4（在途门控 / 幻影拒绝）**：master 在途期间举起下一笔 AW/AR ⇒ 不被转发给 slave、`awready`/`arready` 为 0。
+      变异「去掉在途门控」⇒ **必红**（幻影 AW）。
+- [ ] **V5（响应载荷门控）**：无在途事务时 `bresp`/`rdata`/`rresp`（Full 另含 `bid`/`rid`/`rlast`）为 0。
+- [ ] **V6（端口面）**：结构体形态产出的顶层端口名 == 手写形态的端口名（逐字逐序），且 `manifest.port_table[]`
+      与产物一致；`verif` DSL 能按端口名解析。变异「前缀缺失 / 两实例同前缀」⇒ 端口冲突 ⇒ **必红**。
+- [ ] **V7（命名护栏承重）**：D3 义务 1 的 4 个护栏对端口结构体内部的**未具名 / 前缀不符**端口各自转红
+      （每护栏 `--self-test` 投毒证据）；窗口重叠守卫 G5 把新引擎**发现**为消费者（未登记 ⇒ 红）。
+- [ ] **V8（泛化边界）**：D4「必须显式写」的项在代码中**各自独立**（不得被模板参数吞掉）——
+      判据 = 修改 Lite 的 DECERR 拍数不影响 Full，反之亦然；`active` 释放判据在两侧可独立替换。
+- [ ] **V9（既有面零回归）**：既有 `AxiLiteCrossbar` / `AxiInterconnect4x4` 的测试全绿；产品端口面与既有 golden 逐字节不变。
+- [ ] **V10（stall 期间选择信号稳定性）**：`valid && !ready` 窗口内**从口看到的 payload/addr MUST 逐拍不变**。
+      变异按平面分：**W/B/R** 变异「把锁存路由换成当拍活选择」；**AW/AR** 变异「去掉 live-until-locked、全程用组合
+      `live_grant`」⇒ 另一 master 加入 ⇒ 从口选择/载荷变化 ⇒ **必红**（Spike C 实测形态：payload `0xA5→0x13C`）。
+      ⚠️ **前置条件**：AW/AR 的变异要求复位后 `last_grant = 0` 的争用激励（`round_robin_selector` 的 `start_pos`
+      从 `last_grant_idx+1` 起，若 `last_grant` 恰指向另一 master 则该变异可能不切换 grant ⇒ 恒绿）。
+- [ ] **V11（未映射写：`len+1` 个 W beat 全收 + ID 回显）**：未映射写 MUST 收满 `len+1` 个 W beat **之后**才置 `bvalid`，
+      且 `bid` 回显锁存的 `awid`。变异「只回 1 拍 B」⇒ 必红。
+- [ ] **V12（`active` 释放判据 · Full 侧）**：变异「把 Full 的 `rd_active` 清 0 条件从**末拍 R** 改成**任一 `r_fire`**」
+      ⇒ 后续 R beat 被静默丢弃 + master 挂死 ⇒ **必红**（同一变异对 Lite 应**不**变红 —— 证明判据确实按协议分离）。
+- [ ] **V13（仲裁指针轮转 = 事务完成）**：写侧指针 MUST 在**当前 grant 指向 slave 的 `bvalid && bready`** 轮转，
+      读侧 MUST 在 **`rvalid && rready && rlast`** 轮转；**MUST NOT** 用 `aw_fire`/`ar_fire`/`wlast`/`awready` 等
+      与事务完成无关的条件（主 spec `:147-151`）。变异「用 `wlast` 代替 B 握手 / 用 `aw_fire` 推进」⇒ **必红**。
+      ⚠️ **判别力前提**：单请求者下指针时机不可观测（唯一请求者恒被 grant）⇒ 该变异 MUST 用**争用 + 依赖指针顺序**的激励。
+      ⚠️ **读侧口径**：`spec.md:149` 字面是 `rvalid && rready`，本 ADR 加 `&& rlast` 是**收紧解释**（唯一能同时满足
+      `spec.md:152`「在途 master MUST 保持授权直到事务完成」的读法；与合规参照 `axi_interconnect_4x4.h:1005-1006` 一致）⇒
+      MINOR 措辞见 §7。
+- [ ] **V18（命令平面 live-until-locked）**：AW/AR 的 `stream_mux` select MUST 是 **live-until-locked**
+      （空闲 = `live_grant`，`valid && !ready` = `grant_lat`）。
+      变异「全程用纯组合 `live_grant`」+ 激励「复位后 `last_grant=0`、m0 指向 s3 且 `s3_awready=0` 期间 m1 加入请求」
+      ⇒ 从口 `s3_awvalid`/`s3_awaddr` 在未完成握手下变化 ⇒ **必红**。
+      ⚠️ 必须同时验证 **0 拍等价**（空闲态用 `live_grant` ⇒ AW/AR 转发与 golden 同拍，不是 +1 拍）。
+- [ ] **V14（AW→W 相位分离）**：W 晚于 AW 若干拍到达（含同拍 AW+W 时该拍 W **不**被接受），
+      写侧路由 MUST 用 **AW 握手锁存**的地址、MUST NOT 用当拍活 `awaddr`。变异「用活 `awaddr` 解码」⇒ **必红**。
+- [ ] **V15（非默认映射下测 DECERR）**：V3 的 DECERR 用例 MUST 用**非默认映射**实例化
+      （默认映射铺满全地址 ⇒ DECERR 分支不可达 ⇒ V3 在默认映射下不可构造）。
+- [ ] **V16（Full golden 等价）**：新引擎的 Full 实例与 `AxiInterconnect4x4`（只读 golden）
+      在**单请求者**激励下逐拍 + 载荷精确等价；争用场景按 V1b 的契约判据。
+- [ ] **V17（复位窗口 · Full）**：Full 实例的中途 `rst_n` 与下游 slave 同窗口复位（V1a 只覆盖 Lite）。
+
+> 实施后的实测证据落 `.rddf/reviews/<change>-verify.md`；本表只写"什么算满足"，不誊写实测日志。
+
+---
+
+## 6. 已知残留（**如实登记**）
+
+| # | 残留 | 归位条件 |
+|---|---|---|
+| ① | **端口结构体形态下 4 个文本护栏失明**（已实测其一：端口命名判 0 个端口）| D3 义务 1 落地即闭；未落地前 MUST NOT 把该形态引入 product 面 |
+| ② | `cpp_member` 语义在该形态下是"前缀+成员名"，**不等于** C++ 访问路径 | 若将来引入反射，可恢复为真实成员路径；当前靠 D3 义务 3 的文档化承担 |
+| ③ | **>64 位打包 payload 不能上顶层端口**；且 `DATA_WIDTH=64` 的 Full W 通道有 **73 位内部 payload**（本仓无实测先例）| **立项前置门**：首个用 73 位内部 payload 的 DUT MUST 过 `--emit-rtl --hierarchical` + Verilator lint + 双后端跑通 **之后**才允许进 product 面（与残留①同构，范围扩到"产物面编译"）|
+| ④ | `ch_fragment<T>` 仍挂 `ch_flow`（无 ready），不进 stream | 若未来需要"带 last 的一等 stream 类型"，另立决策（本 ADR 已明确不采用）|
+| ⑤ | Lite 的从口面现状是 114 根具名端口 + `b_demux`/`r_demux` 两个 7 项 initializer list 硬编码 | D5 的迁移 change 内随"数量参数化"一并解决；本篇不实施 |
+| ⑥ | 本 ADR 未覆盖 **AXI4 的 `ID` 多 outstanding** 泛化（一期按单 outstanding 策略） | 若需要多 outstanding 路由，另立决策（ID 空间分配与响应交叉是两个独立问题）|
+| ⑦ | **`stream_fifo` 不在本引擎一期**（Spike A 未覆盖它；它是本仓踩坑最多的组合子）| 若某路由需求确需 fifo，补 Spike C′（打包 payload 过 fifo + 反压 + 双后端）再纳入 |
+| ⑧ | **端口结构体的层次化发射 / Verilator lint 未验**（Spike B 只验 flat `toVerilog()`）| 与残留③合并为**立项前置门**：结构体形态 DUT MUST 先过 `--emit-rtl --hierarchical` + `verify_hierarchical_rtl.sh` R8′（端口表）+ Verilator lint |
+| ⑨ | **参数化端口集合形态未验完整 AXI face**（Spike D 只验了同型小例：`VecDut<3>` / `ParDut<3>`）| 若选用集合形态（D3.1），首个 19 字段 × 2 方向 × M 实例的 DUT MUST 先过产物面编译（同⑧的前置门）|
+| ⑩ | **D3 义务 3「P1 不变式改写」的载体未逐一点名**（`PORT-NAMING-GUIDE.md` / `include/core/AGENTS.md` / `verify_port_naming.sh` 三处同源）| 立项 change MUST 在「改哪几处 + 谁改 + 走什么流程」上落地；否则 P1 判据与实现长期不一致 |
+| ⑪ | **`AxiLiteCrossbar` 的仲裁指针在 `aw_fire`/`ar_fire` 推进，与主 spec `:147-151` 的"事务完成才轮转"不一致**（Lite 现实现的偏差；`AxiInterconnect4x4` 合规）| 新引擎 MUST 按 spec（完成时轮转）；V1a 的"Lite 逐拍等价"对该格作契约解释。旧 Lite 的该偏差**另立 change** 修（不在本篇范围），且 MUST NOT 被固化进新引擎 |
+| ⑫ | **live-until-locked 未实测**（D2 的命令平面形态：`select = locked ? grant_lat : live_grant`）| 立项首批任务 MUST 起一个 spike 验证三件事：① 空闲态 0 拍等价（AW/AR 转发与 golden 同拍）；② `valid && !ready` 窗口用 `grant_lat` 后从口 payload 稳定；③ `last_grant=0` 复位争用下变异（全程 `live_grant`）必红。未验前 MUST NOT 宣称该形态成立 |
+| ⑬ | **live-until-locked 的 `locked`/`grant_lat` 在 `valid` 抬起那拍写入，偏离主 spec `:355`「状态只在握手当拍更新」** | D7 已登记 `:350-362` 的 MODIFIED delta；该偏离**不能消除**（挪到握手当拍 = 退化为 +1 拍或 Spike C 失败形态）⇒ 属**设计接受的偏离**，由 change A 的 delta 承载 |
+| ⑭ | **既有 `AxiInterconnect4x4` 的全局 grant-hold 过阻塞**（`axi_interconnect_4x4.h:333-337` 的 `any_act` 让任一方向有在途时**所有** master 的 AW 被门 0）⇒ 违反 `spec.md:369`「不同 slave 的并发事务 MUST NOT 被阻塞」（Lite 的 `wr_busy[j]` 是 per-slave，合规）| **BACKLOG（另立 change 修，不返工本 change）**；新引擎 MUST 按 D4「同一 slave 串行」行实现（per-master + per-slave 门控，不阻塞异 slave）；verifier 的争用判据补一条「两 master 各指向不同 slave ⇒ 双方均应在有限拍内被接受」（现 V1b/V16 只查"单 slave 不并发"，无此反向判据）|
+
+---
+
+## 7. 审查状态（**如实登记**）
+
+- **审查链（终态）**：oracle **第 1 轮**（APPROVE 附阻断条件）→ critic **第 1 轮**（REJECT · B1–B4）→ 第 2 轮（B1–B4 闭，新 B5–B7）→ 第 3 轮（B5–B7 闭，新 B8–B11）→ 第 4 轮（B8–B11 闭，新 B12）→ **第 5 轮（B12 闭，APPROVE · mergeable: yes）**。
+  **全部 12 条 BLOCKER 已闭合**；第 5 轮无新 BLOCKER。**Status = Accepted**。
+- **审稿记录落点**：`.rddf/reviews/ADR-087-stream-bus-composition.md`（**轮次流水与逐条 finding/处置在此**；本文正文只留指针）。
+- **系统性对照（第 4→5 轮之间由 architect 主动做）**：把主 spec **全部 20 条 Requirement** 逐条对过 D2/D4/D5/D7/V ⇒
+  delta 义务已穷尽：**3 条 MODIFIED**（`:83-100` / `:350-362` / `:305`）+ **`## Purpose` 手工写**（change B）。
+- **收口后残留（交下游，不返工本 ADR）**：
+  - §6 残留⑫（live-until-locked 未实测）→ 立项首批 spike；
+  - §6 残留⑭（既有 `AxiInterconnect4x4` 全局 grant-hold 过阻塞，违反 `spec.md:369`）→ **BACKLOG，另立 change 修**；新引擎 MUST NOT 固化；
+  - change A 立项后回填 AC 映射（§元数据）；
+  - change A/B 的 D7 义务在立项阶段落地（change A 不带 `skip_specs` + 3 条 MODIFIED 标题逐字；change B `skip_specs:true`）。
