@@ -58,8 +58,12 @@
   ⇒ ⇒ 段下标 MUST 对应 **s3** ⇒ ⇒ 每段 MUST 有编译期断言；**w2 MUST 保持预留**（派生自预留段 · s2 tie 0）
   ⇒ ⇒ ⚠️ `AxiAddrWindow` **无 `target` 字段** ⇒ ⇒ 「指错口」只能靠「不进表」表达
 - [ ] **AC3（L2 · write-through · **组件级**判据）** L2 MUST 是 write-through（无 dirty · 16 B 行 · 单 outstanding）
-  ⇒ ⇒ **判据**：L2 + **记录型 DRAM 从口** —— 写经 L2 ⇒ DRAM 侧收到**同值写**，且 L2 的上游应答 MUST 在
-  DRAM 写完成**之后**（ADR-086 D2/D3）
+  ⇒ ⇒ **判据**（`test_full_soc_l2` 的 **J1 / J7 / J8 / J9 / J10**）：
+  · 写经 L2 ⇒ DRAM 侧收到**同址同值**写（含 **AW/W 异拍**生产形态 · J7）；
+  · 上游应答 MUST 在 DRAM 写完成**之后**（J1）· **写后同址读回** MUST 返回**新值**（J8 · 副本新鲜度）；
+  · **接受互斥**：同拍 `aw_valid`+`ar_valid` ⇒ `aw_ready` 与 `ar_ready` MUST NOT 同拍为高（J9）；
+  · **偏移读**：非行基址读 MUST 按行内偏移供数、不返回行首字（J10）
+  ⇒ ⇒ 上述均对 ADR-086 D2/D3 **修订后**语义（副本新鲜度 / 接受互斥 / 写地址来源）
 - [ ] **AC4（DRAM · 可编程数组）** DRAM MUST 是可编程数组 ⇒ ⇒ **判据**：装载一个值 ⇒ **经 CPU 经 L2** 读回**同一值**；
   未装载处读回**确定值 = 0**（`ch_mem` 初值 · 不得未定义）
 - [ ] **AC5（路由）** 内存段（w3）的访问 MUST 路由到 **s3（= L2）**（其余从口 MUST NOT 被选中）

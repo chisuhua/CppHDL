@@ -1,12 +1,11 @@
 # ADR-086 —— full 线 L2/DRAM 的**地址语义与拓扑**（单视图透明 L2）
 
-- **Status**: **Accepted**（2026-12-05 · architect 角色（build agent）· ⚠️ **审查降级**：oracle / critic 因
-  `Model unavailable: opencode/minimax-m4` **不可用** ⇒ ⇒ 已执行**内置自检清单**；**用户 2026-12-05 裁决接受**
-  （降级与自检记录 = `.rddf/reviews/ADR-086-full-line-l2-dram-address-semantics.md`）
-  ⇒ ⇒ **审查恢复后 MUST 补 oracle + critic**；若出现 BLOCKER ⇒ 回到本 ADR 的修订流程）
+- **Status**: **Accepted**（2026-12-05 · 用户裁决接受）；**2026-12-07 补审** = oracle **REJECT · 2 BLOCKER** 已按修订流程修，
+  critic 待做（详见 §7）
 - **Date**: 2026-12-05
 - **Author**: architect 角色（build agent）
-- **Parent**: **ADR-078 D5**（L2 置于 SoC 层 · 内容另立）· **ADR-077 D3**（根端口面 9 · `prog_*` 保留）·
+- **Parent**: **ADR-078 D5**（L2 置于 SoC 层 · 内容另立）· **ADR-077 D3**（`prog_*` 保留为 SoC 根端口）
+  + **ADR-077 §5 dated addendum**（2026-12-03 · full 线根端口面 **9** / 核端口面 **117**）·
   **ADR-081**（窗口表两两不重叠）· **ADR-083**（地址表单一真相）
 - **关联 change**: `openspec/changes/rv32i-full-l2-dram-2026-12/`（roadmap **C-B6** · 批次 b1–b4）
 - **AC 映射**（供 verifier 对照 change 的 AC 段）：
@@ -25,7 +24,7 @@
 
 | # | 事实 | 证据 |
 |---|---|---|
-| ① | L2 / DRAM 两段仍是**预留窗口**（`0xF000_0000` / `0xF001_0000` · 各 4 KB · 从口 tie 0）| `examples/riscv-full-soc/src/full_soc_interconnect_map.h:34-43` · `rv32i_full_soc_top.h:453-495` |
+| ① | L2 / DRAM 两段仍是**预留窗口**（`0xF000_0000` / `0xF001_0000` · 从口 tie 0；w2 = 4 KiB · w3 = **16 KiB**〔Q3 定案〕）| **决策时基线快照**（b2/b3 后 s3 已接 L2）；`full_soc_interconnect_map.h:34-43` · `rv32i_full_soc_top.h:453-495` · `rv32i_mem_map.h:126-129` |
 | ② | `AxiInterconnect4x4` 的窗口表是**全局单表**（所有 master 共享 `Map::windows`），**无 per-master 路由** | `include/axi4/axi_interconnect_4x4.h` |
 | ③ | 互连 **m2 / m3 预留**（注释「b 批的 L2 / DRAM 预留」）| `rv32i_full_soc_top.h:453-495` |
 | ④ | SoC 根**无总线口**：根自有输出只有 `store_count` / `writeback_count` / `line_id` | `rv32i_full_soc_top.h:99-113` |
@@ -50,6 +49,10 @@ L2 与 DRAM 的**地址关系**与**拓扑**未定。当前 change 文本假定�
 
 - L2 是该地址视图的**唯一入口** ⇒ 软件访问主存即获得缓存行为，无需选择视图、无需别名。
 - 段基址与大小 MUST **由库层地址表派生**（`rv32i_mem_map.h`）；MUST 为 2 的幂、按大小对齐、与既有段两两不重叠（ADR-081）。
+- **等容不变量（在 Q3 参数下 · 本线 L2 无 tag ⇒ 依赖等容）**：段大小 == DRAM 容量 == **L2 容量**；
+  三者不等容 ⇒ 无 tag 的直接映射会**截断 / 别名** ⇒ MUST 有**编译期断言**（不得只靠 `kOffsetBits` / `kLines`
+  的字面量 与 `kDramBytes` 之间「人工一致」）。⚠️ 该不变量是**无 tag 实现**的推论（非本 ADR 的决策）⇒
+  若未来引入 tag，可放宽为「L2 ≤ DRAM」；**当前线 = 不可缩放的直连镜像**（L2 不能小于 DRAM）。
 - `w2` / s2 **不接任何设备**；不得在本 ADR 下把它改成第二个内存视图（理由见 §3 的 A 行）。
 
 ### 2.2 **D2** = L2 的下游 = **私有直连 DRAM**，不经互连
@@ -57,23 +60,42 @@ L2 与 DRAM 的**地址关系**与**拓扑**未定。当前 change 文本假定�
 > L2 的主口 MUST 直连 DRAM 从口（私有链路）；**MUST NOT** 经互连的 m2/m3 转发 ⇒ ⇒ m2/m3 **保持预留**。
 
 - **无地址改写、无回环**：私有链路不经过窗口表。
-- **单 outstanding**（或等价的私有 ID 空间）：L2 MUST NOT 让两笔下游事务的响应无法对应 —— 本批取**单 outstanding**（最小正确形态）。
+- **单 outstanding 的真实语义 = 接受互斥 + 数据通路不得隐式丢弃**（BLOCKER-2 · 2026-12-07 补审）：同一拍
+  MUST **至多接受一笔**上游事务（判据落在 `aw_fire & ar_fire` 互斥，即 `aw_ready & aw_valid` 与
+  `ar_ready & ar_valid` 不同拍同真；等价地 `aw_ready` 与 `ar_ready` MUST NOT 同拍为高）；若未来改为多
+  outstanding（私有 ID 空间），数据通路 MUST 在并发下仍正确（MUST NOT 靠「写优先」mux 静默丢弃填充拍）。
+  「响应一一对应」是**必要非充分**条件 —— 本批取**单 outstanding**（最小正确形态）。
+  ⚠️ **这是 L2 的局部收窄，非通用 slave 契约**：`axi4-full-slave-burst` 对 `Axi4Slave`（`include/axi4/axi4_full.h`）
+  的「读写独立、禁止降级为读写互斥」逐字不变；`FullSocL2` 是 example-local 从口，本条只约束它。
+- **上游 burst 形态**（隐式前提显式化）：L1 的读现为「**行基址 + 4 beat INCR + size=4**」
+  （`d_cache_sync.h:212-215`）。L2 MUST 正确供数：**行基址读**（含单 beat `ar_len=0`、4-beat `ar_len=3`）
+  按 beat 序供字；**非行基址偏移读**（`ar_off[3:2] ≠ 0`）MUST 按行内偏移供数（返回该偏移对应的字）⇒
+  MUST NOT 静默返回行首字。⚠️ 偏移读供数已修（`r_lane` 寄存器 · 见 §6 ⑨ · 判据 J10）。
+- **写地址来源**：MUST 锁存 **AW 偏移**为本笔写的**唯一地址来源**。AXI 的 AW/W 相位分离 ⇒ W 可能晚于 AW
+  一拍（生产形态）⇒ MUST NOT 只在 W 握手时推进偏移（否则异拍下写落到段首并作废错误的行 ⇒ 真陈旧读）。
 - **顺序**：写 MUST 在**下游写完成之后**才应答上游（否则「写穿」只是名义）；读 MUST 在填充完成后应答。
-- **复位**：L2 MUST 与 DRAM、互连**同窗口复位**（`rst_n` 同源）；装载期（`ext_rst=1`）L2 处于复位 ⇒ tag 全无效。
+- **复位**：L2 MUST 与 DRAM、互连**同窗口复位**（`rst_n` 同源；只指**控制态** —— `ch_mem` 不可复位，DRAM 内容不清）；装载期（`ext_rst=1`）L2 处于复位 ⇒ tag 全无效。
 
 ### 2.3 **D3** = L2 = write-through · 无 dirty · 行 16 B
 
 - **MUST NOT** 持有 dirty line；每次写**同步写穿**到 DRAM。
+- **副本新鲜度**（BLOCKER-1 · 2026-12-07 补审）：一次写 MUST 使 L2 中该行的副本**同步更新或作废**
+  （MUST NOT 留下「clean 但陈旧」的行）。本 ADR 的「无一致性协议」只指**无 dirty 状态驱动的协议**，
+  **不是**「无副本新鲜度义务」⇒ ⇒ **只转发、不动副本**是**错误的 write-through 读法**。
 - 行大小 **MUST = 16 B**（4×32-bit），与 L1 一致 ⇒ L2 侧不再切 burst。
 - 容量 / 相联度 / 替换策略 = change 的 Q3 定案（本 ADR 只钉写策略与行大小）。
 - **MUST NOT** 引入一致性协议（write-through ⇒ 无 dirty）。
 
 ### 2.4 **D4** = 边界
 
-- **根端口面 9 不变**（ADR-077 D3）：L2 / DRAM 全在 SoC 内部。
+- **根端口面 9 不变**（ADR-077 §5 dated addendum 2026-12-03）：L2 / DRAM 全在 SoC 内部。
 - **核端口面 117 不变**：核不知道 L2 / DRAM 存在（ADR-078 D5）。
 - `prog_*` 仍为 SoC 根端口；DRAM 初值装载按 C-B6 的 Q1 裁决（绝对字节地址 + 同一张地址表译码），
   **直写 DRAM 记忆体**（装载期 L2 复位）⇒ 装载后不存在陈旧行。
+- **`prog_*` MUST 仅在 `ext_rst=1`（装载期）使用**；装载期之外驱动 `prog_*` ⇒ 硬件 SHOULD 以
+  `prog_active & !ext_rst` 拒绝（或同拍作废目标行）⇒ ⇒ **运行期装载是第二条需要失效的路径**
+  （ADR-077 D3 明写 `prog_*` 长期保留）⇒ ⇒ 因此 §6 ④ 的「无 invalidate/flush ⇒ 仅当改 write-back 时需要」
+  **不成立**（已订正，见 §6 ④）。
 - L2 的实现 **MUST NOT 依赖核内组件**（不得直接复用 `ICacheSync` / `DCacheSync` 作为 L2；只可用库层
   AXI / `ch_mem` / 组合子）⇒ 避免「SoC 层 L2 反向依赖核内实现」。
 - 本 ADR **不改** ADR-078 D5 的结论，只细化「内容另立」的**地址与拓扑**。
@@ -83,11 +105,11 @@ L2 与 DRAM 的**地址关系**与**拓扑**未定。当前 change 文本假定�
 | # | 方案 | 结论 | 理由 / 代价 |
 |---|---|---|---|
 | **B** | **单视图透明**：内存段 ⇒ s3 = L2；DRAM 私有于 L2；L2 私有下游直连 | ✅ **采用** | 单一地址空间、无别名、**无跨视图一致性缺口**；无回环/无地址改写；m2/m3 仍空；装载 ⇒ 读回仍端到端覆盖（L2 miss → fill）|
-| A | **两窗别名**：`w2` 缓存视图（s2 = L2）· `w3` 直访视图（s3 = DRAM）；L2 经 m2 转发并改写地址 | ❌ 未取 | 需要额外的「直访视图只读」过滤件才能消除**跨视图陈旧**（写 `w3` 后读 `w2` 命中旧行）；还要地址改写 + 回环防护 ⇒ 移动部件多、文档与判据负担大 |
-| C | L2 只做**地址映射**、不做缓存 | ❌ 未取 | 与 ADR-078 D5「多级缓存」不符 |
-| D | L2 挂**核内** | ❌ 未取 | 违反 ADR-078 D5；核端口面要动 |
-| E | L2 直连 DRAM，但 DRAM **仍作互连从口**（s3 = DRAM）| ❌ 未取 | DRAM 会有两个上游 ⇒ 需 2:1 mux，改 C-B5a 既有接线；且与 B 相比无收益 |
-| F | 把互连改成 **per-master 路由**（同一地址对不同 master 走不同从口）| ❌ 未取 | 改 `AxiInterconnect4x4` 的 `Map` 语义（库层公开面）⇒ 超出本批，ADR-081 与全部互连判据要重推 |
+| A | **两窗别名**：`w2` 缓存视图（s2 = L2）· `w3` 直访视图（s3 = DRAM）；L2 经 m2 转发并改写地址 | ❌ 未取 | **可写**直访视图 ⇒ 跨视图陈旧（写 `w3` 后读 `w2` 命中旧行），需只读过滤件；**只读**直访视图自洽，但要写过滤器 + **打破 U6**（w2 现状是「预留 ⇒ 路由 s2 且不应答」= 判据载体，A 会改它；与 B 的「既有判据零改动」决定性反差）+ 多一窗 ⇒ 相对 B **无收益** |
+| C | L2 只做**地址映射**、不做缓存 | ❌ 未取 | 行为上**等价于直连**（无新鲜度问题，是最省的完全正确解）⇒ 选 B 的依据是**产品意图**（「多级缓存」），**非可判据理由**（L2 当前无 hit/miss 观测面 ⇒ 无判据能观测 B 相对 C 的收益）；ADR-078 D5 只作范围句，不构成「L2 MUST 缓存」的规范 |
+| D | L2 挂**核内** | ❌ 未取 | 违反 ADR-078 D5；核端口面 117 要动 |
+| E | L2 直连 DRAM，但 DRAM **仍作互连从口**（s3 = DRAM）| ❌ 未取 | DRAM 出现两个上游 ⇒ 需 2:1 mux，且非缓存视图与 L2 副本形成与 A 同型的新鲜度缺口（s3 当时是预留 tie 0 ⇒ 与 B 的差异**不在**「改既有接线」）；与 B 相比无收益 |
+| F | 把互连改成 **per-master 路由**（同一地址对不同 master 走不同从口）| ❌ 未取 | 对本目标（单一视图）**零收益** + 改 `AxiInterconnect4x4` 的 `Map` 公开语义（破坏面 > 收益）；per-master 可作叠加覆盖表实现、不必否定 ADR-081 |
 
 ## 4. 后果 / 代价
 
@@ -100,12 +122,15 @@ L2 与 DRAM 的**地址关系**与**拓扑**未定。当前 change 文本假定�
 
 **负面**
 
-- **写穿可见性只能在组件级观测**（SoC 根无总线口，DRAM 私有于 L2）⇒ AC3 的判据形态 = 组件级
-  「L2 + 记录型 DRAM 从口」，不是 SoC 端到端。
+- **写穿可见性无「不动用复位/观测口」的端到端判据**（SoC 根无总线口，DRAM 私有于 L2）⇒ AC3 的判据形态 =
+  组件级「L2 + 记录型 DRAM 从口」。⚠️ 存在一个**破坏性** SoC 级判别形态（store → `ext_rst` 一拍 → 重取读回：
+  write-through 得新值 / write-back 得旧值），但它把「写穿」与「复位不丢数据」耦合 ⇒ **不作判据**（见 §6 ①）。
 - DRAM 不再是互连从口 ⇒ 总线上的其他 master **无法**直接访问 DRAM（DMA 目标已锁 I-TCM · ADR-078 §7.5；
   未来若需 DMA 访问 DRAM，另立决策）。
 - `w2` / s2 **永久预留**（本 ADR 不占用）；若未来另作他用，另立决策。
-- 4 KB 段为初值（Q3 可调，改的是新段，不触既有段）。
+- 段 / DRAM / L2 容量 = **16 KiB**（Q3 定案 · 2026-12-07 已归位，取代旧 4 KB 初值；改的是新段，不触既有段）。
+- **读写接受串行**（单 outstanding）：互连的 AW/AR 仲裁是独立的（`axi_interconnect_4x4.h`），本 ADR 在从口处把并发降级为串行 ⇒ 峰值吞吐损失（换取无数据竞争的最小正确形态）。
+- **L2 不可小于 DRAM**（无 tag ⇒ 等容；本线是直连镜像而非可缩放缓存）⇒ 参数演进空间受限（见 §6 ⑤ / ⑧）。
 
 **风险**
 
@@ -122,13 +147,18 @@ L2 与 DRAM 的**地址关系**与**拓扑**未定。当前 change 文本假定�
 - [ ] **V1（既有段零变化）**：`w0` / `w1` / `w2` 的基址与大小逐字不变；U1–U7 与 `tb_riscv_full_soc` 既有断言全绿。
 - [ ] **V2（路由）**：内存段（`0xF001_0000`）只选中 **s3**；其余从口 MUST NOT 被选中（探针 + 手推下标）。
 - [ ] **V3（装载 ⇒ 读回 · 端到端）**：装载非零哨兵 ⇒ CPU 读回同值（手推）；变异「L2 不填 line / 填错 lane」⇒ **必红**。
-- [ ] **V4（write-through · 组件级）**：L2 + 记录型 DRAM 从口；写经 L2 ⇒ DRAM 侧收到同值写，且上游应答在 DRAM 写完成之后；变异「改 write-back / 不写穿」⇒ **必红**。
+- [ ] **V4（write-through · 组件级）**：L2 + 记录型 DRAM 从口；写经 L2 ⇒ DRAM 侧收到**同址同值**写
+  （MUST 覆盖 **AW/W 异拍**这一生产形态 —— 地址来源 = 锁存的 AW 偏移），且上游应答在 DRAM 写完成之后；
+  **写后同址读回 MUST 返回新值**（覆盖「只转发、不动副本」的坏读法）；变异「改 write-back / 不写穿 / 写只转发不更新副本」⇒ **必红**。
 - [ ] **V5（未映射不退化）**：未映射地址仍 **DECERR**，且核侧**继续执行**（`writeback_count` 到达手推终值）。
 - [ ] **V6（边界）**：根端口面 **9**、核端口面 **117** 逐字不变。
-- [ ] **V7（单 outstanding）**：连续两笔下游事务的响应必须一一对应（无错配）。
+- [ ] **V7（单 outstanding）**：响应一一对应（**当前固件可达区间**：不注入并发 AW+AR）；**接受互斥**（`aw_fire & ar_fire` 不同拍同真）是 D2 的 MUST，其实现缺陷（同拍双接受 = N1）登记于 §6 ⑥、本批不修 ⇒ **不注入并发 AW+AR 激励**（否则永久红）。
 - [ ] **V8（行对齐）**：L2 行 = **16 B**，与 burst 参数一致（编译期断言 + 判据）。
-- [ ] **V9（复位窗口）**：L2 与 DRAM 同窗口复位；装载期 L2 复位（tag 无效）——变异「L2 不复位」⇒ 陈旧行判据红。
+- [ ] **V9（复位窗口）**：L2 与 DRAM 同窗口复位（**只指控制态** · `ch_mem` 不可复位 ⇒ DRAM 内容不清）；装载期 L2 复位（tag 无效）；装载期复位时长 MUST ≤ 2^(gen 位宽)−1 拍（当前几十拍，远小于 2^15）—— 变异「L2 不复位」⇒ 陈旧行判据红。⚠️ `gen` **回绕**（连续复位 ≥ 2^15 拍）属未修缺陷，登记于 §6 ⑦，**不**作为判据（对未修缺陷加判据 = 永久红）。
 - [ ] **V10（登记面）**：`rv32i-full-memory-bus` / `axi-interconnect-routing` delta 反映 D1–D3；窗口表对库层表的派生有编译期断言。
+
+> ⇒ ⇒ **实测证据**见 change 的验收报告（`.rddf/reviews/rv32i-full-l2-dram-2026-12-verify.md` · 轮次 2 = **PASS**）。
+> 本表**不**誊写实测日志 —— §5 是**前瞻方法**（「什么算满足」），过程记录归验收报告（本 ADR 只留指针）。
 
 ## 6. 已知残留（**如实登记**）
 
@@ -137,17 +167,23 @@ L2 与 DRAM 的**地址关系**与**拓扑**未定。当前 change 文本假定�
 | ① | **写穿可见性无 SoC 端到端判据**（组件级替代）| 若将来给根端口加观测口（触 ADR-077 D3）或引入可观测的总线探针 ⇒ 另立决策 |
 | ② | **DRAM 私有于 L2**（非互连从口）⇒ 其他 master 不可直访 | 若需要 DMA → DRAM，另立决策（D11 当前锁 DMA 目标 = I-TCM）|
 | ③ | `w2` / s2 **永久预留** | 未来扩展时另立决策；本 ADR 不占用，也不允许改成第二内存视图（§3 A 行的理由）|
-| ④ | **无 invalidate / flush 通路** | 仅当 L2 改 write-back 时需要（独立 ADR）|
-| ⑤ | **容量 / 相联度 / 替换策略未定** | C-B6 的 Q3 |
+| ④ | **无 invalidate / flush 通路** ⇒ ⇒ 改 write-back 时需要（独立 ADR）；**运行期 `prog_*` 装载**也属第二条需要失效的路径（ADR-077 D3 长期保留 `prog_*` ⇒ D4 已约束「仅装载期使用」，但硬件无强制失效）| 若引入 write-back 或运行期装载 ⇒ 另立决策 |
+| ⑤ | ~~容量 / 相联度 / 替换策略未定~~ ⇒ **已归位（2026-12-07）**：Q3 定案 = **16 KiB · 1024 行 · 16 B 行 · 直接映射 · 无替换**（**在 Q3 参数下**段 / DRAM / L2 **等容** ⇒ 段内地址唯一映射 ⇒ 无替换策略可谈；见 change 的 `design.md §3.1`）| **已闭**（在 Q3 参数下；若段 / 容量不再等容则重新打开）|
+| ⑥ | **同拍 AW + AR 双接受**：`busy = w_active \| b_valid \| r_active` 同拍门控两侧 `ready`（`aw_ready` 与 `ar_ready`）⇒ `busy=0` 的拍上两者**同时为高** ⇒ 下一拍 `w_active` 与填充态同真 ⇒ `mem_addr` 的 2:1 mux **写优先** ⇒ 填充 beat 被静默丢弃而 `fill_beat` 照常自增 ⇒ **缓存行静默损坏**（违反**修订后**的 §2.2 D2「接受互斥 / 数据通路不得隐式丢弃」· 亦违反 `full_soc_l2.h:47` 的「写 / 读 / B 应答三者互斥」）| **当前固件形态不可达，非架构性**：D-L1 的 `is_read = !io().we`（`d_cache_sync.h:206`）与 `is_write = io().we & io().req`（`:289`）互斥 + m1（I 侧）取指当前只走 I-TCM ⇒ s3 不会同拍见到 AW + AR。⚠️ 窗口表是**全局单表**、m1 的 AR 也走它（`rv32i_full_soc_top.h`）⇒ ⇒ **只要把 `.text` 放进主存段（D1 明示的自然用法），或新增第二个写主 ⇒ 即达**。真要修 ⇒ 改两路 `ready` 的接受条件（`ar_ready = !busy & !aw_fire` 一行；**设计面 · 本 ADR 不实施**）。⇒ ⇒ **本 ADR 不为此加独立 Verification 条目**（接受互斥的 MUST 见 D2；V7 只在当前可达区间验证）。登记来源 = verifier 轮次 2 的 **N1**（`.rddf/reviews/rv32i-full-l2-dram-2026-12-verify.md`）|
+| ⑦ | **复位代 `gen` 位宽回绕**：`gen`（15 bit · `full_soc_l2.h:146`）每拍自增 ⇒ 连续复位 ≥ 32768 拍后回绕 ⇒ 复位前的 `stamp` 可能复发 ⇒ 陈旧行复活（verifier 轮次 2 的 **N3**）| 需长复位激励才可观测；正常装载仅几十拍 ⇒ 低风险。若放宽复位时长或 `gen` 位宽不足 ⇒ 另立决策（V9 已要求覆盖该上界）|
+| ⑧ | ~~**等容不变量的代码侧未落地**~~ ⇒ **已落实（2026-12-07 · 本 change b4 批）**：`full_soc_l2.h` 加 `static_assert(kCacheWords*4 == riscv::kDramBytes)` + `static_assert((1u<<kOffsetBits) == riscv::kDramBytes)` ⇒ 段/DRAM/L2 不等容即编译失败（§2.1 D1 等容不变量）| **已闭** |
+| ⑨ | ~~**偏移读静默返回行首字**~~ ⇒ **已修（2026-12-07 · 本 change b4 批）**：新增 `r_lane` 寄存器锁存 `ar_off[3:2]`，`r_data` 字下标 = `r_index*4 + bits<1,0>(r_lane + r_beat)` ⇒ 偏移读按行内偏移供数、不再返回行首字（判据 = `test_full_soc_l2` **J10**）。⚠️ **跨行 burst 不支持**（单行 L2 · 行内回绕）| **已闭**（行内偏移；跨行 burst 登记为限制）|
 
 ## 7. 审查状态（**如实登记**）
 
-- 本 ADR **未取得独立的 oracle / critic 判定**：2026-12-05 两次 oracle 调用均返回
-  `Model unavailable: opencode/minimax-m4`（同一环境故障，非本篇内容问题）。
-- 已按「审查者不可用 ⇒ 内置自检清单」执行：architect 产出形态四要素（元数据 / ≥3 选项 / 独立后果章 /
-  前瞻 Verification）逐条对照通过；arch 档判据摘要的 BLOCKER 四类与 SHOULD_FIX 六类逐条自问无未处置项。
-- **自检发现并已修正的实质问题**：初稿曾选「两窗别名」（A），自检指出**跨视图陈旧**（写直访视图后读缓存视图
-  命中旧行）是结构性缺口、且消除它需额外的只读过滤件 ⇒ ⇒ 改为单视图（B）。
-- **用户裁决（2026-12-05）**：接受本 ADR（`Accepted`）⇒ ⇒ 审查降级事实与自检清单已落
-  `.rddf/reviews/ADR-086-full-line-l2-dram-address-semantics.md`。
-- ⇒ ⇒ **待办**：审查通道恢复后补 **oracle + critic**；若出现 BLOCKER ⇒ 按修订流程处理（不得以「已 Accepted」为由跳过）。
+- **审查链**：oracle（2026-12-07，`REJECT` · 2 BLOCKER → 已修）→ critic（2026-12-07，`APPROVE_WITH_CONDITIONS` · **无 BLOCKER**）。
+  详细记录（首轮降级自检 · oracle BLOCKER 清单与处置 · critic 5 SHOULD_FIX / 4 NITS 处置）= `.rddf/reviews/ADR-086-full-line-l2-dram-address-semantics.md`。
+- **首轮（2026-12-05）**：审查通道故障（`Model unavailable: opencode/minimax-m4`）⇒ 走「审查者不可用 ⇒ 内置自检清单」，用户裁决接受（`Accepted`）。
+- **oracle 补审（2026-12-07）**：`REJECT` · **BLOCKER = 2**（D2 缺接受互斥 · D3 缺副本新鲜度）+ 10 SHOULD_FIX ⇒ 已按修订流程改 D1–D4 / §3 / §4 / §5 / §6。
+- **critic 补审（2026-12-07）**：`APPROVE_WITH_CONDITIONS` · **无 BLOCKER** · 5 SHOULD_FIX + 4 NITS ⇒ 已按最小改法处置（SF1 burst 收窄+去二义/登记 ⑨ · SF2 局部收窄+代价 · SF3 V9 收窄 · SF4 D1 无 tag 限定+§4 · SF5 本清单；NIT 的 fire 判据 / 复位措辞 / §1.1 基线标注均已改）。判定面：与 ADR-077（D3 + §5 addendum 根 9/核 117）· ADR-078 D5 · ADR-081 · ADR-083 · `axi4-full-slave-burst` 无直接冲突。
+- **归档前 MUST 闭合的移交项**（builder 域）—— **2026-12-07 全部闭合**：
+  1. ✅ §6 ⑧ 等容断言（`static_assert`）代码侧已落地（`full_soc_l2.h`）；
+  2. ✅ §6 ⑨ 偏移读按行内偏移供数已修（`r_lane` 寄存器 · 判据 J10）；
+  3. ✅ capability `specs/rv32i-full-memory-bus/spec.md` 已补「副本新鲜度 / 接受互斥 / burst 形态 / `prog_*` 仅装载期」四类句（含「无 dirty 协议 ≠ 无新鲜度义务」）；
+  4. ✅ **AC 覆盖**：AC3 已扩为覆盖 B1/B2（副本新鲜度 / 接受互斥 / AW-W 异拍 / 写后同址读回），点名 `test_full_soc_l2` **J1/J7/J8/J9/J10**。
+  ⇒ ⇒ 上述 1–4 是**归档 b4 的前置**（critic SF5）⇒ **已满足**。

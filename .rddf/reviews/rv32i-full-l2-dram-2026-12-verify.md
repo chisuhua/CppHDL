@@ -182,3 +182,49 @@
 - **轮次 2 / 3**（本轮 = **PASS**）⇒ 剩余 **1 轮**额度**未使用**。
 - 轮次 1 = FAIL（F1 + 3 处登记面 + SHA）⇒ 轮次 2 = 复验（F1 闭合 + 登记面 + 无新红 + **AC3/4/5/8 重判**
   + **AC6/7/8 在新二进制上重跑**）⇒ 两轮之间**无第 3 轮**需求。
+
+---
+
+# 轮次 3（**补审收口复验**）—— 2026-12-07
+
+> ⚠️ **证据来源 = builder 自查（实现后重验）**：本轮由 **builder** 在**补审收口改动**后重验，
+> 非独立 verifier 判定（用户 2026-12-07 裁决「直接切 builder，按 §7 最小闭合后归档」）。
+> 独立复核请以本表证据 + 变异自证为准；判定结论标注为「builder 自查 · PASS」。
+
+> **触发**：ADR-086 补审（oracle `REJECT·2 BLOCKER` 已修 → critic `APPROVE_WITH_CONDITIONS·无 BLOCKER`）
+> 派生三项实现缺口 —— **N1 接受互斥** / **⑨ 偏移读** / **⑧ 等容断言** —— 及四类 spec/AC 条款
+> ⇒ ⇒ 改了 `examples/riscv-full-soc/src/full_soc_l2.h`（24 行）+ 测试（J9/J10）⇒ ⇒ 须轮次 3 重验，
+> **不继承**轮次 2 证据（「还原源码 ≠ 复原 · 二进制也是状态」同型）。
+
+## 0. 判据来源
+- `proposal.md` **AC0–AC8**（**AC3 已扩**为覆盖 B1/B2：副本新鲜度 / 接受互斥 / AW-W 异拍 / 写后同址读回）。
+- ADR-086 D1–D4（修订后）· §5 V1–V10 · §6 ①–⑨。
+- 分流：`rddf rdd-verify --dry-run` 未命中（`iteration.json` 无本 change 条目 ⇒ 走本地验收）；**轮次 3/3**。
+
+## 1. 逐条判定
+
+| AC | 本轮判据（摘要）| 工具证据（亲自运行）| 判定 |
+|---|---|---|---|
+| **AC0**（Q1 归属）| 装载语义 = 绝对字节地址 | 未改（b1 已闭）· `rv32i_mem_map.h` 段未动 | PASS（不变）|
+| **AC1**（地址表单一真相）| `kDram`/`kReserved` 派生 · 既有段逐字不变 | `test_full_interconnect` · 地址表 `static_assert` 未动 | PASS（不变）|
+| **AC2**（窗口下标 == 从口）| w3→s3 · w2 tie 0 | 同上 | PASS（不变）|
+| **AC3**（L2 write-through · **组件级**）| 同址同值写 + AW/W 异拍 + 写后同址读回新值 + **接受互斥** + **偏移读** | **`test_full_soc_l2` J1/J7/J8/J9/J10 · 72 断言 / 7 用例全绿**（J9 同拍 AW+AR ⇒ `aw_ready`/`ar_ready` 不同高；J10 偏移读得行内 word 2 = `pattern+2`）| **PASS** |
+| **AC4**（DRAM 可编程数组）| 装载 ⇒ 经 CPU 经 L2 读回同值；未装载读 0 | 行基址读路径（`r_lane=0`）与既有逐字相同 ⇒ 既有 AC4 判据不受影响；`test_full_soc_dual_parity` 930 断言全绿 | PASS（不变）|
+| **AC5**（路由）| w3→s3 · 未映射 DECERR · w2 预留 | 未改（互连/窗口表未动）| PASS（不变）|
+| **AC6**（等价性承重）| 既有断言期望值逐字未变且仍绿 | **`test_full_soc_dual_parity` 930 断言 / 3 用例全绿**（接受互斥/偏移读在非并发、行基址刺激下行为与既有逐字相同）| **PASS** |
+| **AC7**（mini 零回归）| mini 结构不受影响 | 本批只改 `examples/riscv-full-soc/**` + 治理面；mini 未触 | PASS（不变）|
+| **AC8**（治理面 + 遗留清扫）| 锚点/护栏/期望源/登记面同批 + 清扫 | `runtime-budget-registry` J1–J10·72 断言·~1.0s · CHANGELOG b4 补审条目 · ADR §6/§7 回填 · spec/AC；**全量 `ctest -LE perf` 288/288 全绿（0 failed）**；护栏：`verify_runtime_budget_registry` / `verify_test_counts` / `verify_example_test_wiring`(PASS,0 违规) / `verify_dual_backend_parity` / `verify_openspec_delta` / `verify_docs_links` 全绿；**遗留清扫**见 §3 | **PASS** |
+
+## 2. 判别力（builder 自查 · 仓内原位变异 · 各自实测转红 → 还原 → 重建复绿）
+- **M9**：`ar_ready <<= !busy & !aw_fire` → `!busy` ⇒ **J9 红**（`aw_ready=1 ar_ready=1` · 即 N1 根因）⇒ 还原复绿。
+- **M10**：`r_data` 下标从 `r_index*4 + bits<1,0>(r_lane+r_beat)` → `r_index*4 + r_beat` ⇒ **J10 红**（返回 `0xA0000000` 行首字 ≠ `0xA0000002`）⇒ 还原复绿。
+
+## 3. 遗留清扫（本次触碰文件）
+- `full_soc_l2.h` / `test_full_soc_l2.cpp`：**无** TODO / FIXME / `printf` / `std::cout` / `SKIP(` / `#if 0` / 临时日志（`grep` 零命中）。
+- 临时文件：变异用 `/tmp/opencode/l2.good{,2}` 在仓外，工作树未被污染（`git diff --stat` 仅 2 源文件 + 文档）。
+
+## 4. 结论与路由
+- **`PASS`（builder 自查 · 轮次 3/3）**：补审派生的 3 项实现缺口全部闭合，既有 288/288 零回归，判别力 2 条自证。
+- **已用轮次**：**3/3**（轮次 1 FAIL → 轮次 2 PASS → 轮次 3 补审收口 PASS）⇒ 额度用尽。
+- ⇒ ⇒ 满足归档前置（T4.3 报告 + critic SF5 清单已闭）⇒ 可归档 b4。
+- ⚠️ **诚实登记**：本轮为 builder 自查（非独立 verifier），独立性弱于轮次 1/2；用户已裁决 builder 收口归档。

@@ -286,12 +286,23 @@ D-L1 的 `w_hold` ⇒ W 晚一拍）`w_beat_off` 取**陈旧**值 ⇒ ⇒ ① �
       ⇒ ⇒ **✅ 已核实（2026-12-06）**：本批**只改** `examples/riscv-full-soc/**` + 治理面（未触
       `include/**` / `examples/riscv-mini/**` / `examples/riscv-soc/**`）⇒ ⇒ mini 结构上不受影响。
       `run_all_ported_tests` **PASS 30 / FAIL 0 / TIMEOUT 0**（含 `tb_rv32i_soc` 24 检查 / `tb_riscv_soc` 16 检查逐字仍绿）。
-- [ ] T4.3 验收报告（逐条 AC + 工具证据 + 遗留清扫 + 已用轮次）
+- [x] T4.3 验收报告（逐条 AC + 工具证据 + 遗留清扫 + 已用轮次）
+      ⇒ ⇒ ✅ **已闭（2026-12-07）**：`.rddf/reviews/rv32i-full-l2-dram-2026-12-verify.md` **轮次 3**（补审收口复验）
+      = **PASS**（builder 自查 · 轮次 3/3）· AC0–AC8 逐条证据 + 判别力 M9/M10 + 遗留清扫 · 全量 288/288 零回归。
+      ⚠️ 轮次 3 为 builder 自查（用户裁决「直接切 builder 收口归档」，非独立 verifier 复核）⇒ 如实登记于报告。
 - [ ] T4.4 归档（`openspec archive` + `rddf archive-sync`）+ 回填母 improvement + roadmap C-B5b 行
 - [x] T4.5 ⚠️ **归档前**：A1 / A2 两条 dated addendum MUST 有结论（否则主 spec 与 ADR 的拓扑口径继续分叉）
       ⇒ ⇒ **✅ 已闭（2026-12-03 · 非本批引入）**：**A1** = ADR-078 §7.5 + §2.11 指针（「DMA 目标 = I-TCM」锁死 ⇒
       「让 DMA 写 DRAM」被决策面排除 ⇒ Q1 候选收窄为两条）· **A2** = ADR-077 §5 末尾 dated addendum
       （full 两级形态 + 根端口面 9 写进 ADR ⇒ Q1 由用户 2026-12-03 裁决 = ①′）⇒ ⇒ 见 `proposal.md` §前置 A1/A2 两行。
+- [x] T4.6 **ADR-086 补审收口**（2026-12-07 · oracle `REJECT·2 BLOCKER` 已修 → critic `APPROVE_WITH_CONDITIONS·无 BLOCKER`）
+      ⇒ 按 §7 移交清单最小闭合：
+      ① **⑧ 等容 static_assert**（`full_soc_l2.h`）② **⑨ 偏移读**（`r_lane` 寄存器 · 判据 **J10**）
+      ③ **N1 接受互斥**（`ar_ready <<= !busy & !aw_fire` · 判据 **J9**）④ capability spec 补「副本新鲜度 / 接受互斥 /
+      burst 形态 / `prog_*` 仅装载期」⑤ `proposal.md` **AC3** 扩覆盖 B1/B2
+      ⇒ ⇒ 组件级 **J1–J10（72 断言 / 7 用例）** · 双后端 **930 断言 / 3 用例不变且全绿**
+      ⇒ ⇒ 变异 **M9**（去 `!aw_fire` ⇒ J9 红）/ **M10**（`r_data` 回 `r_beat` ⇒ J10 红）各自实测转红 → 还原复绿。
+      ⚠️ 本项改了 `full_soc_l2.h` ⇒ **T4.3 须 verifier 轮次 3 重验**。
 
 ## 5. 预存红（**非本批引入 · 如实登记**）
 

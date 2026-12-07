@@ -677,3 +677,119 @@ TEST_CASE("full-soc L2: 异拍写 @ 非零偏移 ⇒ 写必作废该行（再读
     //   ⇒ 若「只修地址不修作废」⇒ 命中旧行 ⇒ `rd_count == 0` ⇒ ⇒ 红
     REQUIRE(rd_count == 4u);
 }
+
+// ===========================================================================
+// J9：同拍 AW + AR ⇒ 接受互斥（至多一笔 ready）· ADR-086 D2 · §6 ⑥（N1）
+// ===========================================================================
+// 判据：busy=0 的拍上同拍给 AW + AR ⇒ ⇒ `aw_ready=1`（写优先接受）且 `ar_ready=0`
+//   ⇒ ⇒ 两者 MUST NOT 同拍为高（否则下一拍写 + 填充同真 ⇒ `mem_addr` 写优先 ⇒ 填充 beat 静默丢弃）。
+// 反向：写完成后 AR 不得**永久饥饿**（`ar_ready` MUST 恢复为 1）。
+TEST_CASE("full-soc L2: 同拍 AW+AR ⇒ 接受互斥（至多一笔 ready · N1）",
+          "[riscv-full-soc][l2][arbitration]") {
+    ch::ch_device<L2Harness> dev;
+    Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+
+    drive_idle(sim, io);
+
+    for (int c = 0; c < 4; ++c) sim.tick(1);
+    sim.set_input_value(io.rst_n, 1u);
+
+    // ── 同拍给 AW（单 beat 写）与 AR（4-beat 读）⇒ busy=0 ──
+    sim.set_input_value(io.aw_addr, riscv::kDram.base + kWriteOff);
+    sim.set_input_value(io.aw_id, 0x7u);
+    sim.set_input_value(io.aw_len, 0x0u);      // 单 beat 写
+    sim.set_input_value(io.aw_size, 0x2u);
+    sim.set_input_value(io.aw_burst, 0x1u);
+    sim.set_input_value(io.aw_valid, 1u);
+    sim.set_input_value(io.ar_addr, riscv::kDram.base + 0x80u);
+    sim.set_input_value(io.ar_id, 0x8u);
+    sim.set_input_value(io.ar_len, 0x3u);
+    sim.set_input_value(io.ar_size, 0x2u);
+    sim.set_input_value(io.ar_burst, 0x1u);
+    sim.set_input_value(io.ar_valid, 1u);
+
+    sim.eval_combinational();
+    const std::uint64_t aw_r = u64(sim.get_port_value(io.aw_ready));
+    const std::uint64_t ar_r = u64(sim.get_port_value(io.ar_ready));
+    INFO("aw_ready=" << aw_r << " ar_ready=" << ar_r);
+    // 手推：busy=0 ⇒ `aw_ready=1`（写优先接受）；接受互斥 ⇒ `ar_ready` MUST = 0
+    REQUIRE(aw_r == 1u);
+    REQUIRE(ar_r == 0u);
+    // 反向：两者 MUST NOT 同拍为高（= N1 的根因）——先算 bool 避免 Catch2 链式比较展开
+    const bool both_ready = (aw_r == 1u) && (ar_r == 1u);
+    REQUIRE_FALSE(both_ready);
+
+    // ── AW 已握手 ⇒ 撤 AW · 点 W（单 beat · w_last=1）完成写 ──
+    sim.tick(1);
+    sim.set_input_value(io.aw_valid, 0u);
+    sim.set_input_value(io.w_data, 0xCAFE'1234u);
+    sim.set_input_value(io.w_strb, 0xFu);
+    sim.set_input_value(io.w_last, 1u);
+    sim.set_input_value(io.w_valid, 1u);
+
+    bool saw_bvalid = false;
+    for (int step = 0; step < 16; ++step) {
+        sim.eval_combinational();
+        if (u64(sim.get_port_value(io.bvalid)) != 0u) saw_bvalid = true;
+        sim.tick(1);
+        sim.set_input_value(io.w_valid, 0u);   // 单 beat ⇒ 撤 W
+        if (saw_bvalid) break;
+    }
+    REQUIRE(saw_bvalid);
+
+    // ── 写完成（bready=1 ⇒ b_valid 清）后 ⇒ AR 不再被挡（不永久饥饿）──
+    bool ar_fired = false;
+    for (int step = 0; step < 32; ++step) {
+        sim.eval_combinational();
+        if (u64(sim.get_port_value(io.ar_ready)) != 0u) {
+            ar_fired = true;
+            break;
+        }
+        sim.tick(1);
+    }
+    REQUIRE(ar_fired);
+}
+
+// ===========================================================================
+// J10：偏移读 ⇒ 从行内偏移供数（不再返回行首字）· ADR-086 D2 · §6 ⑨
+// ===========================================================================
+// 判据：单 beat 读 @ 段内偏移 8（行内字 2）⇒ ⇒ 返回 **行内 word 2** = `pattern + 2`
+//   ⇒ ⇒ 若仍按 `r_beat`（= 0）供数 ⇒ 返回行首字 `pattern + 0` ⇒ 红（= ⑨ 的判别点）。
+// 手推依据：DRAM 字内容 = `0xA000_0000 + 字下标`；偏移 8 ⇒ 行 0 的 word 2 ⇒ `0xA000_0002`。
+TEST_CASE("full-soc L2: 偏移读 ⇒ 从行内偏移供数（不返回行首字 · §6 ⑨）",
+          "[riscv-full-soc][l2][read-path][offset]") {
+    ch::ch_device<L2Harness> dev;
+    Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+
+    drive_idle(sim, io);
+
+    for (int c = 0; c < 4; ++c) sim.tick(1);
+    sim.set_input_value(io.rst_n, 1u);
+
+    // ── 单 beat 读 @ 段内偏移 8（= 行内字 2）──
+    constexpr std::uint32_t kOff = 0x8u;
+    sim.set_input_value(io.ar_addr, riscv::kDram.base + kOff);
+    sim.set_input_value(io.ar_id, 0x9u);
+    sim.set_input_value(io.ar_len, 0x0u);      // 单 beat
+    sim.set_input_value(io.ar_size, 0x2u);
+    sim.set_input_value(io.ar_burst, 0x1u);
+    sim.set_input_value(io.ar_valid, 1u);
+
+    bool got = false;
+    std::uint32_t data = 0;
+    for (int step = 0; step < 64; ++step) {
+        sim.eval_combinational();
+        if (u64(sim.get_port_value(io.r_valid)) != 0u) {
+            data = static_cast<std::uint32_t>(u64(sim.get_port_value(io.r_data)));
+            got = true;
+            break;
+        }
+        sim.tick(1);
+        if (step == 0) sim.set_input_value(io.ar_valid, 0u);
+    }
+    REQUIRE(got);
+    INFO("offset-read data = 0x" << std::hex << data << std::dec);
+    REQUIRE(data == kDramPattern + 2u);
+}

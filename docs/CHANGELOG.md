@@ -51,6 +51,31 @@ change `rv32i-full-l2-dram-2026-12`（**b4** 批）。**缺陷修复**（实现�
 - **登记面**：CI 锚点**不变**（无新增 ctest target / 无新增测试源文件）⇒ ⇒ 断言数与实测耗时
   在 `runtime-budget-registry.tsv` / 本文件**同批重算**。
 
+## 2026-12-07 — **C-B6 b4 补审收口**：ADR-086 补审派生的 N1 / 偏移读 / 等容断言
+
+change `rv32i-full-l2-dram-2026-12`（**b4** 批 · 补审收口）。ADR-086 补审（oracle `REJECT·2 BLOCKER` 已修 →
+critic `APPROVE_WITH_CONDITIONS·无 BLOCKER`）派生三项 `FullSocL2` 实现缺口与四类 spec/AC 条款
+⇒ ⇒ **顶层端口面 9 根逐字不变** · **公开面零增长**（L2 = example-local）。
+
+- **N1（同拍 AW+AR 双接受 ⇒ 缓存行静默损坏）**：`ar_ready` 原为 `!busy`，`busy=0` 拍上
+  `aw_ready`/`ar_ready` 同高 ⇒ 下一拍写 + 填充同真 ⇒ `mem_addr` 写优先 ⇒ 填充 beat 静默丢弃而
+  `fill_beat` 自增 ⇒ 行静默损坏。**修**：`ar_ready <<= !busy & !aw_fire`（**接受互斥** · ADR-086 D2）⇒
+  判据 `test_full_soc_l2` **J9**（同拍 AW+AR ⇒ `aw_ready`/`ar_ready` MUST NOT 同拍为高 · 写完成后 AR 不永久饥饿）。
+- **⑨（偏移读静默返回行首字）**：读供数原用 `r_beat`（从 0）⇒ `ar_off[3:2]≠0` 时返回行首字（违反
+  ADR-086 D2）。**修**：新增 `r_lane` 寄存器锁存 `ar_off[3:2]`，`r_data` 下标 = `r_index*4 + bits<1,0>(r_lane+r_beat)`
+  ⇒ 行内偏移供数。判据 **J10**（单 beat 读 @ 偏移 8 ⇒ 得行内 word 2 = `pattern+2`，非行首字）。
+- **⑧（等容不变量无编译期联系）**：`full_soc_l2.h` 加 `static_assert(kCacheWords*4 == riscv::kDramBytes)` +
+  `static_assert((1u<<kOffsetBits) == riscv::kDramBytes)` ⇒ 段/DRAM/L2 不等容即编译失败（ADR-086 D1）。
+- **spec / AC 回填**：capability `rv32i-full-memory-bus` 的 write-through 场景补「副本新鲜度 / 接受互斥 /
+  burst 形态 / `prog_*` 仅装载期」；`proposal.md` **AC3** 扩为覆盖 B1/B2（副本新鲜度 / 接受互斥 / AW-W 异拍 /
+  写后同址读回），点名 J1/J7/J8/J9/J10。
+- **判据**：`test_full_soc_l2` 组件级 **65 → 72 断言 / 5 → 7 用例**（+J9 +J10）；`test_full_soc_dual_parity`
+  930 断言 / 3 用例**不变且全绿**（非并发、行基址刺激下行为与既有逐字相同）。
+- **变异（各实测转红 → 还原复绿）**：M9（`ar_ready` 去掉 `!aw_fire` ⇒ **J9** 红）· M10（`r_data` 回到 `r_beat`
+  ⇒ **J10** 红）。
+- **登记面**：CI 锚点**不变**（无新增 ctest target / 测试源文件）⇒ `runtime-budget-registry.tsv` 的
+  `test_full_soc_l2`（J1–J10 · 72 断言 / 7 用例 · ~1.0 s）同批更新。
+
 ## 2026-12-06 — **full 线 SoC 根的运行期装载口改用绝对字节地址** + 地址表扩段（C-B6 b1）
 
 change `rv32i-full-l2-dram-2026-12`（**b1** 批）。**行为变更**（运行期装载口的**地址语义**）

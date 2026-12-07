@@ -75,6 +75,14 @@ public:
     static constexpr unsigned kGenBits = 15;                           ///< 复位代位宽
     static constexpr unsigned kStampWords = kLines;
 
+    // ── 等容不变量（ADR-086 D1 · §6 ⑧）──
+    // 段大小 == DRAM 容量 == L2 容量 ⇒ 无 tag 直接映射不截断 / 不别名。
+    // 三者不等容 ⇒ MUST 编译期拒绝（不得只靠字面量与 `kDramBytes` 人工一致）。
+    static_assert(kCacheWords * 4u == riscv::kDramBytes,
+                  "L2 容量 MUST == DRAM 段容量（ADR-086 D1 等容不变量 · §6 ⑧）");
+    static_assert((1u << kOffsetBits) == riscv::kDramBytes,
+                  "段内偏移位宽 MUST 覆盖整个 DRAM 段（ADR-086 D1 等容不变量 · §6 ⑧）");
+
     __io(
         // ── AXI4 从口（上侧 · 接互连的 s3）──
         ch_in<ch_uint<32>>  aw_addr{"aw_addr"};
@@ -158,6 +166,7 @@ public:
         ch_reg<ch_uint<4>>  r_id{0_d, "r_id"};
         ch_reg<ch_uint<4>>  r_left{0_d, "r_left"};        ///< 待发 beat 数
         ch_reg<ch_uint<3>>  r_beat{0_d, "r_beat"};
+        ch_reg<ch_uint<2>>  r_lane{0_d, "r_lane"};        ///< 读起点行内字偏移（`ar_off[3:2]` · §6 ⑨）
 
         // ═══ 复位代：复位期间**每拍自增** ⇒ ⇒ 复位前的 stamp 全部失配 ═══
         // ⚠️ **硬件值参与 select**（不是 C++ `if`）⇒ ⇒ 复位是**运行期**行为。
@@ -223,7 +232,11 @@ public:
         io().bresp <<= ch_uint<2>(0_d);   // OKAY
 
         // ═══ 读通路 ═══
-        io().ar_ready <<= !busy;
+        // ⚠️ **接受互斥**（ADR-086 D2 · BLOCKER-2）：同拍**至多接受一笔**上游事务 ⇒ ⇒ 读侧
+        //   `ar_ready` 必须排除「本拍 AW 已握手」（`aw_fire`）的情形 ⇒ ⇒ 否则 `busy=0` 的拍上
+        //   `aw_ready` 与 `ar_ready` 同高 ⇒ 下一拍 `w_active` 与填充态同真 ⇒ `mem_addr` 写优先
+        //   ⇒ 填充 beat 被静默丢弃（N1 · §6 ⑥）⇒ ⇒ 缓存行静默损坏。
+        io().ar_ready <<= !busy & !aw_fire;
         const ch_bool ar_fire = io().ar_valid & io().ar_ready;
 
         const auto ar_off = bits<kOffsetBits - 1, 0>(
@@ -264,6 +277,10 @@ public:
                              //   （实测：0x80 的行会读成 word 2..5 而非 32..35）⇒ ⇒ 用**掩码**
                              //   保留字节基址（低 4 位清零）。
                              select(ar_fire, ar_off & ch_uint<kOffsetBits>(0x3FF0u), r_off));
+        // 读起点的**行内字偏移**（`ar_off[3:2]`）⇒ ⇒ 供数时叠加进缓存字下标（§6 ⑨）：
+        //   行基址读（`=0`）⇒ 与既有行为逐字相同；偏移读（≠0）⇒ 从该字起供数，不再返回行首字。
+        r_lane->next = select(!io().rst_n, ch_uint<2>(0_d),
+                              select(ar_fire, bits<3, 2>(ar_off), r_lane));
 
         cache.write(ch_uint<12>(r_index) * 4_d + ch_uint<12>(fill_beat),
                     io().mem_rdata, fill_active);
@@ -291,7 +308,10 @@ public:
         io().r_resp <<= ch_uint<2>(0_d);   // OKAY
         io().r_last <<= r_left == ch_uint<4>(1_d);
         //   供数数据 = 缓存行内当前 beat（命中 / 填充完成后都已在缓存里 ⇒ 同一路径）
-        io().r_data <<= cache.aread(ch_uint<12>(r_index) * 4_d + ch_uint<12>(r_beat));
+        //   §6 ⑨：字下标 = r_index*4 + ((r_lane + r_beat) 的行内 2 bit) ⇒ ⇒ 行基址读（r_lane=0）
+        //     与既有行为逐字相同；偏移读从 r_lane 起供数（行内回绕 · 跨行 burst 不支持 ⇒ 见 §6 ⑨）。
+        io().r_data <<= cache.aread(ch_uint<12>(r_index) * 4_d +
+                                    ch_uint<12>(bits<1, 0>(ch_uint<3>(r_lane) + r_beat)));
 
         // ═══ 下游（**私有** DRAM 链路）══
         //   ⚠️ 写与填充**互斥**（单 outstanding）⇒ ⇒ `mem_addr` 二选一即可。

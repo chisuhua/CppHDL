@@ -20,6 +20,21 @@ full 线的**多级内存层次** MUST 完全落在 **SoC 级**：核 MUST 保�
 - **WHEN** 一次写经 L2
 - **THEN** 该写 MUST 在**下一级**（DRAM）可见
 - **AND** L2 MUST **不持 dirty line** ⇒ ⇒ 因此 MUST NOT 引入任何一致性协议
+- **AND** **副本新鲜度**：一次写 MUST 使 L2 中该行的副本**同步更新或作废**
+  （MUST NOT 留下「clean 但陈旧」的行）⇒ ⇒ 「无 dirty 协议」只指**无 dirty 状态驱动的协议**，
+  **不是**「无副本新鲜度义务」⇒ ⇒ **只转发、不动副本**是**错误的 write-through 读法**
+- **AND** 写 MUST 使 DRAM 侧收到**同址同值**写（覆盖 **AW/W 异拍**这一生产形态 ⇒ 地址来源 MUST 为锁存的 AW 偏移）；
+  **写后同址读回** MUST 返回**新值**
+
+#### Scenario: 单 outstanding = **接受互斥**（同拍至多一笔）
+
+- **WHEN** 上游在 `busy=0` 的拍上同拍给出 `aw_valid` 与 `ar_valid`
+- **THEN** `aw_ready` 与 `ar_ready` MUST NOT 同拍为高（至多接受一笔上游事务）
+- **AND** 「响应一一对应」是**必要非充分**条件 —— 接受互斥 + 数据通路 MUST NOT 隐式丢弃并发事务
+- **AND** 若未来改为多 outstanding（私有 ID 空间）⇒ 数据通路 MUST 在并发下仍正确
+  （MUST NOT 靠「写优先」mux 静默丢弃填充拍）
+- **AND** **上游 burst 形态**：读 MUST 正确供数 —— 行基址读（含单 beat / 4-beat）按 beat 序供字；
+  **非行基址偏移读**（`ar_off[3:2] ≠ 0`）MUST 按行内偏移供数 ⇒ MUST NOT 静默返回行首字
 
 ### Requirement: DRAM 段与**预留段** MUST 派生自库层地址表
 
@@ -56,3 +71,12 @@ full 线 SoC 根的 `prog_addr` MUST 是**绝对字节地址**（**不是**区�
 - **WHEN** 装载语义由「区域内字索引」改为「绝对字节地址」
 - **THEN** 顶层端口表 MUST **逐字不变**（9 根）
 - **AND** MUST NOT 出现任何装载专用端口
+
+#### Scenario: 装载口 MUST 仅在复位期使用（运行期装载 = 第二条失效路径）
+
+- **WHEN** `ext_rst = 1`（装载期）
+- **THEN** `prog_*` MUST 直写记忆体；装载期 L2 处于复位 ⇒ tag 失效 ⇒ 装载后无陈旧行
+- **WHEN** `ext_rst = 0`（运行期）驱动 `prog_*`
+- **THEN** 硬件 SHOULD 以 `prog_active & !ext_rst` 拒绝（或同拍作废目标行）
+  ⇒ ⇒ **运行期装载**是**第二条**需要失效的路径（`prog_*` 长期保留为 SoC 根端口）
+  ⇒ ⇒ 「无 invalidate/flush 通路」**不**只对 write-back 成立
