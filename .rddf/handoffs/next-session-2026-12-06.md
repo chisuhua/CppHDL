@@ -44,6 +44,12 @@
   verify_openspec_delta / verify_openspec_purpose / verify_port_naming / verify_rst_n_wiring /
   verify_docs_links / verify_runtime_budget_registry 全 exit 0 · mini TB `tb_rv32i_soc` = checks=24 fails=0。
 · ⚠️ **登记面尚未订正**（§四 R1–R8）⇒ `tasks.md:208` 的 **T4.1 勾选不成立**（它声称「登记面…全绿」）。
+· ✅ **b4 批已实施（2026-12-07 · builder · 本会话）**：F1 **已修**（改**唯一源** `full_soc_l2.h` 的
+  `w_addr->next` · 18 行 diff）· 组件级新增 **J7 / J8**（**65 断言 / 5 用例**）· SoC 级新增
+  **`Rv32iFullSoc - DramStoreDualParity`**（**930 断言 / 3 用例**）· 变异 ⓐ/ⓑ/ⓒ 各自实测转红 ·
+  登记面 **9 处**订正（§附录 A′）· 全量 `ctest -LE perf` **288/288** + 13 条护栏全绿
+  ⇒ ⇒ **剩余**：verifier 轮次 2 报告（**需切 verifier 角色**）+ 归档批回填 + **ADR-086 补审**
+  （**需切 architect 角色** · 归档前必须闭）。
 
 ═══════════════════════════════════════════════════════════════
 二、F1（唯一未闭项 · 实现缺口 · 必须修）
@@ -52,6 +58,10 @@
         之后每笔 +4 顺序漂移 ⇒ 程序侧 store 不可见（D-L1 miss 后回 L2/DRAM 取到旧值）。
 
 【机制 · 唯一源 = `w_addr`】
+  ⚠️ **本节行号 = 修复前（`de8a77e3`）** 的 `full_soc_l2.h` ⇒ ⇒ 修复后（b4 批）因**新增注释行**
+     位移 **+13**（`w_beat_off` :184→:187 · `w_addr->next` :189-190→:199-204 · `w_index` :196→:210 ·
+     `stamp.write` :197→:211 · `mem_addr` :284→:298 · `busy` :168（不变）· `aw_ready` :169（不变）·
+     `ar_ready` :212→:226）。
   `examples/riscv-full-soc/src/full_soc_l2.h`
     :148  `ch_reg<ch_uint<32>> w_addr{0_d, "w_addr"};`   ///< 当前写 beat 的段内字节偏移
     :184  `const auto w_beat_off = select(aw_fire, aw_off, w_addr);`
@@ -94,7 +104,7 @@
 【违反的契约（判据来源）】
   · spec delta `openspec/changes/rv32i-full-l2-dram-2026-12/specs/rv32i-full-memory-bus/spec.md`
     「**WHEN** 一次写经 L2 **THEN** 该写 MUST 在**下一级**（DRAM）可见」
-  · `docs/adr/ADR-086-...md:66`（D3「每次写**同步写穿**到 DRAM」）
+  · `docs/adr/ADR-086-full-line-l2-dram-address-semantics.md:66`（D3「每次写**同步写穿**到 DRAM」）
   · 组件自身头注释 `full_soc_l2.h:43`（「**写**：AW 握手后**逐拍**收 W ⇒ **逐拍写穿**到 DRAM」）
     ⇒ 该注释**本身就承诺了异拍形态** ⇒ 现状与自身契约不符。
   · `include/axi4/AGENTS.md:55-57`（「地址锁存」约定）⇒ L2 违反该约定。
@@ -139,8 +149,8 @@
 ═══════════════════════════════════════════════════════════════
 三、同批 MUST 补的判据（否则新判据可能恒绿）
 ═══════════════════════════════════════════════════════════════
-【3.1-A】组件级：J1 加「异拍 4-beat」形态（M-B）
-  文件：`examples/riscv-full-soc/tests/test_full_soc_l2.cpp`（J1 的 TEST_CASE · :301-379）
+【3.1-A】组件级：J1 加「异拍 4-beat」形态（M-B）⇒ **落为新 TEST_CASE `J7`**
+  文件：`examples/riscv-full-soc/tests/test_full_soc_l2.cpp`（**追加在文件末尾** ⇒ 既有行号不变）
   驱动（与既有 J1 **同参**，只改 AW/W 的**拍关系**）：
     · 复位 4 拍 ⇒ `rst_n = 1`
     · 拍 N：`aw_valid=1`（`aw_addr = riscv::kDram.base + kWriteOff` · `aw_len=3` · `aw_size=2` ·
@@ -157,8 +167,8 @@
      · 首拍驱动要放在循环**之前**（既有 J1 `:321-325` 的做法）
   ⇒ 当前实现 ⇒ 落点 **0x00** ⇒ **红**
 
-【3.1-B】组件级：J4 加「异拍 + **非零偏移**」形态（M-D · **双向判别**）
-  文件：同 J2/J3/J4 的 TEST_CASE（`:384-446`）
+【3.1-B】组件级：J4 加「异拍 + **非零偏移**」形态（M-D · **双向判别**）⇒ **落为新 TEST_CASE `J8`**
+  文件：同文件（**追加在末尾** ⇒ 既有 J1–J6 的行号与期望值**逐字不变**）
   规格（**三步 · 顺序固定**）：
     ① `read_line(sim, io, beats, rd_count, 0x40)` ⇒ 把 0x40 行填成 valid
        手推：DRAM 字内容 = `0xA000_0000 + 字下标`（`:16` / `:60` / `:106`）⇒ 0x40 = 字 16..19
@@ -182,8 +192,11 @@
      · 正确修复                  ⇒ 三条期望全满足 ⇒ **绿**
 
 【3.2】SoC 级：store-to-DRAM 判据（store 方向目前**零覆盖**）
-  文件：`examples/riscv-full-soc/tests/full_soc_dram_program.h`（**新固件**）+
-        `examples/riscv-full-soc/tests/test_full_soc_dual_parity.cpp`（新 TEST_CASE）
+  ⇒ ⇒ **已实施（2026-12-07 · b4 批）**：新固件头
+     `examples/riscv-full-soc/tests/full_soc_dram_store_program.h`
+     （命名空间 `riscv_full_soc::dram_store_e2e` · **8 字**）+
+     `examples/riscv-full-soc/tests/test_full_soc_dual_parity.cpp` 新增 TEST_CASE
+     **`Rv32iFullSoc - DramStoreDualParity`**（**310 断言**）
   ⚠️ **新固件 MUST 独立写**（MUST NOT 改既有固件）：
      · 既有固件含两条 `bne … +12` 分支（`:23` / `:27`）⇒ 插入新指令会改**所有**分支偏移
        ⇒ ⇒ MUST NOT 改既有固件（且 AC6 要求既有断言期望值**逐字未变**）
@@ -192,8 +205,15 @@
   规格（**判据口径** —— 本件**不**给固件字序列，由执行者按此编写并**手推**期望值）：
     ① **非零偏移**：store 目标 = DRAM 基址 + **0x40**（MUST NOT 取 0 —— 理由同 3.1-B：
        偏移 0 ⇒ 正确值与错误值逐字相同 ⇒ 恒绿）
-    ② **三步序列**：预载读（把 0x40 行填 valid）→ store 哨兵到 0x40 → 再读 0x40
-       ⇒ 再读 MUST 得哨兵（正确实现）；同时覆盖「写失效」那一面（半修 ⇒ 命中旧值 ⇒ 红）
+    ② ⚠️⚠️ **SoC 级固件 MUST NOT 预载同一行**（**执行期实测发现的订正** ⇒ rev2 初稿此处**写错了**）：
+       D-L1 在**写命中**时更新自己的副本（`include/cpu/cache/d_cache_sync.h:312-314`
+       `ch_bool do_write = aw_fire & hit;` ⇒ `data_mem_way*.write(...)`）⇒ ⇒ 若固件先 `lw`
+       再 `sw` 同一地址 ⇒ ⇒ 随后的读回**命中 D-L1**（拿到**新**值）⇒ ⇒ **L2 的写穿缺陷被
+       完全掩盖** ⇒ ⇒ 判据**恒绿** ⇒ ⇒ 零判别力。
+       ⇒ ⇒ SoC 级固件 MUST 是「**store → 读回**」**两步**（**无** `lw` 预载）。
+       ⇒ ⇒ 「**预载 → store → 再读**」的三步形态**只**适用于**组件级**（J8 · 那里**无 D-L1**
+         参与）⇒ ⇒ **两级判据分工互补**：**组件级**抓「地址 + 作废」两面，**SoC 级**抓
+         「地址面 + 路由」。
     ③ **控制流判定**：读回值 MUST 经 `bne` **接进控制流**（命中侧 / 未命中侧走**不同**写回路径）
        ⇒ 沿用既有固件的形态（`:23` bne / `:24` 命中侧写回 / `:37-38` 手推失败路径终值）
     ④ **终值断言**：断言**终值写回计数 == 手推值**（既有形态：`:34-35` 写回 8 / store 2；
@@ -275,7 +295,7 @@
        · 母 improvement `.rddf/improvements/rv32i-soc-platform-2026-11.md`（S4c-3 系列的 **S4c-3b** 行 ·
          行名待定 · MUST 照既有 **S4c-3a** 的写法）
        ⚠️ `tasks.md:221` 写「roadmap **C-B5b** 行」—— **C-B5b 是 C-B6 的别名**
-       （`soc-bus-changes-2026-11.md:38`/`:39`）⇒ 实际要回填上面 **3 处**。
+       （`.rddf/roadmap/soc-bus-changes-2026-11.md:38`/`:39`）⇒ 实际要回填上面 **3 处**。
   6. **切 verifier 出轮次 2 报告**（写 `.rddf/reviews/rv32i-full-l2-dram-2026-12-verify.md` ·
      **追加**轮次 2 段 · **不覆盖**轮次 1）：
        · 轮次 2 = F1 是否闭合 + 登记面是否订正 + 是否引入新红
@@ -379,6 +399,21 @@
 | **X-2** | 自核新增 | §五 step 6 | §五 第 5 步列出**回填落点 3 处 + 母 improvement**（并订正 `tasks.md:221` 的「C-B5b」别名） | 落点可执行 |
 | **X-3** | 自核新增 | `:6` | 头部 + §六 注明探针现状（本机仍在 · 会话作用域 · 规格自足） | 可执行性边界明确 |
 | **X-4** | 自核新增 | —— | 头部 + §六 注明 **critic 预算 2/2 已用尽** ⇒ rev2 未再送审 ⇒ 以本表 + 用户复核收口 | 收口路径明确 |
+| **X-5** | **执行期新发现**（三段链均未覆盖）| rev2 初稿 §三 3.2②「预载读 → store → 再读」 | ① 订正为「SoC 级固件 **MUST NOT** 预载同一行」（D-L1 写命中更新自己的副本 ⇒ 读回命中 D-L1 ⇒ **掩盖** L2 缺陷 ⇒ 恒绿）⇒ 三步形态**只**归组件级（J8）② §三 3.2 补**实测固件**（`full_soc_dram_store_program.h` · 8 字）与**手推终值**（写回 **5** vs 失败 **4**）③ §三 3.1 补判据**落名**（`J7` / `J8`） | 三段链之外的**第四类**缺口（三者都只审「交接件写没写对」，没审「判据**能不能**在真实链路上判别」）⇒ 已订正并记录 |
+
+---
+
+## 附录 A′：执行期实测记录（2026-12-07 · b4 批 · 本会话完成）
+
+| 阶段 | 实测结果 |
+|---|---|
+| **P1 red-first**（组件级）| 未修树 `de8a77e3` 上：`J7` 在 `:587` 红（`write[0] addr=0x0` vs 期望 `0x40`）· `J8` 在 `:671` 红（读回 `0xA0000010` = 陈旧行）· J1–J6 全绿（50 断言通过）|
+| **P1 red-first**（SoC 级）| 未修树上：新 TEST_CASE 的 **300 条 parity 断言全绿**，只有**终值计数**那 2 条红（`4 == 5`）⇒ ⇒ **实测确认 parity 对 F1 结构性恒绿**（rev2 §三 3.2⑤ 的论点）|
+| **P2 修 F1** | 改**唯一源** `full_soc_l2.h:189-190`（18 行 diff）⇒ 组件级 **65 断言 / 5 用例全绿** + SoC 级 **930 断言 / 3 用例全绿**；形态矩阵四格（M-A/M-B/M-C/M-D）全绿 ⇒ **既有 J1（同拍）未回归** ⇒ 排除「`aw_fire` 时直接 = `aw_off`」写法 |
+| **P3 判别力** | ⓐ 半修（源不修 + 只把 `mem_addr` 改成 `aw_off`）⇒ **J1 / J7 / J8** 红（`:372`/`:587`/`:671`）ⓑ **M1** ⇒ **J4 + J8** 红（`:442`/`:671`）ⓒ **M7**（去 `aw_fire` 锁存项）⇒ **J7 + J8** 红而 **J1 绿**（生产形态专属）⇒ 三条各自**还原 → 全量重建 → 复绿** |
+| **P4 登记面** | R1（CHANGELOG b2/b3 条目订正 + 新增 b4 条目）· R2（AGENTS.md 两处锚点注释）· R5/R6/R7（tasks.md 变异条数 / 断言数 / T2.4 计数）· **R8**（`tasks.md` **T4.1 撤销勾选 → 同批订正 → 重勾**）· R4（roadmap G4 行的 dangling commit `48934cdb` → `de8a77e3`）· R3（registry 两行重算：`test_full_soc_l2` **0.265 → 0.65 s** + `test_full_soc_dual_parity` **33 → 110.33 s**）⇒ ⇒ **共 9 处**（不是 8 处 —— 新增第 9 处 = `dual_parity` 的实测值）|
+| **P5 全量回归** | `cmake --build build -j$(nproc)`（1m47s · 0 error）→ `ctest --test-dir build -LE perf` = **288/288 全 Passed · 0 失败**（⚠️ 因 shell 单次上限 3600 s ⇒ 拆两段：第 1–283 条 + `-I 284,288` 补 5 条 ⇒ **合起来覆盖全部 288 条 · 无跳过**）⇒ 护栏：`verify_examples_rtl_sim` **PASS(20)** · `run_all_ported_tests` **30/0/0** · `verify_test_counts` / `verify_runtime_budget_registry` / `gen_product_lines --check` / `verify_product_lines` / `verify_openspec_delta` / `verify_openspec_purpose` / `verify_docs_links` / `verify_public_api_visibility` / `verify_agents_size` / `verify_roadmap_fragments` / `verify_port_naming` / `verify_rst_n_wiring` **全 exit 0** |
+
 
 ---
 
