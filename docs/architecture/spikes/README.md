@@ -30,7 +30,7 @@ select = locked ? grant_lat : live_grant
 
 ```bash
 cd <repo-root>
-/workspace/main/opt/bin/g++-14 -std=c++23 -O1 \
+g++-14 -std=c++23 -O1 \
   -I include -I include/core -I include/ast -I include/abstract -I include/utils -I external/inipp \
   docs/architecture/spikes/live_until_locked_spike.cpp build/libcpphdl.a \
   -L/usr/lib/llvm-18/lib -lLLVM-18 -lpthread -ldl -o /tmp/opencode/lul_spike

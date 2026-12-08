@@ -8,7 +8,8 @@
 编译/链接命令（两个 spike 共用）：
 
 ```bash
-/workspace/main/opt/bin/g++-14 -std=c++23 -O1 \
+# 编译器因机而异（此处用 g++-14；MUST 与 build/libcpphdl.a 的构建工具链 ABI 一致）
+g++-14 -std=c++23 -O1 \
   -I include -I include/core -I include/ast -I include/abstract -I include/utils -I external/inipp \
   <spike>.cpp build/libcpphdl.a -L/usr/lib/llvm-18/lib -lLLVM-18 -lpthread -ldl -o <spike>
 ```

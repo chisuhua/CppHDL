@@ -28,8 +28,13 @@ Child of: `include/AGENTS.md` → root `AGENTS.md` (ZERO-DEBT POLICY + PHASE GAT
   （`port` 的具名构造是 `explicit`）⇒ ⇒ 且**名字串 MUST 与标识符逐字相同**
   （不一致时**名字串胜出** ⇒ ⇒ `cpp_member` 会与端口名对不上 ⇒ ⇒ 静态护栏 P1 拦）
   ⇒ ⇒ 组件**必须** override `create_ports()` 并 `new (io_storage_) io_type;`
+  ⇒ ⇒ **端口结构体形态（ADR-087 D3）**：端口名 = **实例前缀 + 成员名**（`m0_` + `awaddr`
+  ⇒ `m0_awaddr`），每实例 MUST 给唯一前缀 ⇒ ⇒ 此形态下「端口名可解析到 C++ 成员名」
+  **降级**为「端口名 = 实例前缀 + 成员名」（真实路径 `io().m0.awaddr` ≠ 端口名 `m0_awaddr`）
+  ⇒ ⇒ 结构体定义 = `struct` 内真 `ch_in`/`ch_out` + 构造期接前缀，`__io(LiteM m0{"m0_"};)`
+  ⇒ ⇒ 静态护栏 `verify_port_naming.sh` 的 `build_struct_index()` 承重（`--self-test` M5 自证）
   ⇒ ⇒ **完整约定 + 已知限制 + 验证命令** = `docs/developer_guide/patterns/PORT-NAMING-GUIDE.md`
-  ⇒ ⇒ 端到端探针 = `tests/test_port_name_named_ctor.cpp`
+  ⇒ ⇒ 端到端探针 = `tests/test_port_name_named_ctor.cpp` · 结构体形态探针 = `tests/fixtures/struct_ports/`
   ⚠️ **这条路径此前零调用点**（2026-11-11 首次端到端验证）⇒ ⇒ 新增具名端口 MUST 跑该探针
 
 - Context class manages global simulation state

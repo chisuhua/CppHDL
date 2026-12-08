@@ -49,6 +49,41 @@ void create_ports() override { new (io_storage_) io_type; }
 ⇒ ⇒ 「端口名可解析到 C++ 成员名」这条 MUST **不可验证**
 ⇒ ⇒ **静态护栏 P1 MUST 判「标识符 == 名字串」**（`scripts/verify_port_naming.sh`）。
 
+### ④ 端口**结构体**形态：端口名 = **实例前缀 + 成员名**（ADR-087 D3）
+
+> 当一个组件要把**整套协议端口**复用多份（如多个 master face），可把真 `ch_in`/`ch_out`
+> 装进一个结构体，构造时接名字前缀，`__io` 里给每个实例一个唯一前缀：
+
+```cpp
+template <unsigned AW, unsigned DW>
+struct LiteMasterPorts {
+    ch_in<ch_uint<AW>> awaddr;
+    ch_in<ch_bool>     awvalid;
+    explicit LiteMasterPorts(const std::string &p)
+        : awaddr{p + "awaddr"}, awvalid{p + "awvalid"} {}
+};
+using LiteM = LiteMasterPorts<32, 32>;
+
+class Top : public ch::Component {
+    __io(LiteM m0{"m0_"}; LiteM m1{"m1_"};)   // ← 每实例唯一前缀
+};
+```
+
+**规则（缺一不可）**：
+
+| # | 义务 | 说明 |
+|---|---|---|
+| a | 每个结构体成员的**端口名** = `实例前缀 + 成员名` | 例：前缀 `m0_` + 成员 `awaddr` ⇒ 端口名 `m0_awaddr` |
+| b | 每个实例 MUST 给**唯一前缀** | 否则顶层端口名冲突（`m0_` / `m1_` 即为此） |
+| c | **MUST NOT** 用 bundle **信号**承载顶层端口 | ADR-042 D5 不变 —— 本篇用的是"结构体里的**真**端口"，不是 bundle 信号 |
+| d | `.verif` DSL 的标识符 MUST 用**端口名**（`m0_awaddr`），**不是** C++ 访问路径（`io().m0.awaddr`） | manifest 的 `cpp_member` = 名字串去掉 owner 前缀（`m0_awaddr`），不是 C++ 路径 |
+
+⚠️ **「端口名可解析到 C++ 成员名」在结构体形态下**降级**为「端口名 = 实例前缀 + 成员名」**
+（ADR-087 D3.2 义务 3）—— 因为真实访问路径是 `io().m0.awaddr`，而端口名是 `m0_awaddr`。
+**静态护栏承重**：`scripts/verify_port_naming.sh` 的 `build_struct_index()` 会索引结构体成员 +
+`using` 别名，在 `__io(<Alias> <inst>{"<prefix>"})` 处**展开** ⇒ 判 `struct-member-ok`
+（`--self-test` 的 M5 用 `tests/fixtures/struct_ports/` 自证）。
+
 ---
 
 ## 2. 名字怎么变成产物（实测链路）

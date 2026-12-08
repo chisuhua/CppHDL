@@ -43,7 +43,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / ".rddf" / "checks" / "input-port-required-registry.md"
 RST_GUARD = ROOT / "scripts" / "verify_rst_n_wiring.sh"
 
-CLASS_RE = re.compile(r"^\s*(?:class|struct)\s+([A-Za-z_][A-Za-z0-9_]*)")
+CLASS_RE = re.compile(
+    r"^\s*(?:template\s*<[^>]*>\s*)?(?:class|struct)\s+([A-Za-z_][A-Za-z0-9_]*)")
 
 # 风险类 → 端口的声明正则
 RISK_PORTS = {

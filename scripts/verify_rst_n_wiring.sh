@@ -301,5 +301,58 @@ if [ "$violations" -gt 0 ]; then
   exit 1
 fi
 
+# ─────────────────────────────────────────────────────────────────────────────
+# --self-test：原地投毒（R1 的 per-test-case 驱动维度 MUST 有判别力）⇒ 必红 ⇒ 还原复绿
+#   ⚠️ 需要 trap：自检失败 / 中断都会把真实测试文件留在投毒态。
+#   ⚠️ 只在 --self-test 时进入；正常 CI 走上面的 exit 0 早退。
+# ─────────────────────────────────────────────────────────────────────────────
+if [ "${1:-}" = "--self-test" ]; then
+  echo "── 自检：R1（per-test-case 驱动）投毒 ⇒ 必红 ⇒ 还原炼金"
+  PROBE="tests/test_axi_gpio.cpp"
+  if [ ! -f "$PROBE" ]; then
+    echo "::error self-test probe $PROBE missing (fail-closed)"; exit 1
+  fi
+  WORK="$(mktemp -d "${TMPDIR:-/tmp/opencode}/rst_n_selftest.XXXXXX")" || {
+    echo "::error cannot create temp dir"; exit 1; }
+  cp "$PROBE" "$WORK/probe.bak"
+  poisoned=0
+  restore() {
+    if [ "$poisoned" = "1" ]; then cp "$WORK/probe.bak" "$PROBE" 2>/dev/null; poisoned=0; fi
+    rm -rf "$WORK"; return 0
+  }
+  trap 'restore' EXIT INT TERM
+  run_guard() { bash "$REPO_ROOT/scripts/verify_rst_n_wiring.sh" >/dev/null 2>&1; echo $?; }
+  poisoned=1
+  # 把该文件**全部** set_input_value(...rst_n...) 行**删除**（不是注释 ——
+  # ⚠️ awk 的 has_drive 正则 `set_input_value\([^;]*rst_n` **不锚行首** ⇒
+  #    注释掉的行仍会命中 ⇒ 假绿；MUST 物理删除才能证明判别力）
+  python3 - "$PROBE" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+out, n = [], 0
+for ln in s.splitlines(keepends=True):
+    if 'set_input_value' in ln and 'rst_n' in ln:
+        n += 1
+        continue
+    out.append(ln)
+open(p, 'w', encoding='utf-8').write(''.join(out))
+sys.stderr.write(f"removed {n} rst_n drive lines\n")
+PY
+  rc=$(run_guard)
+  if [ "$rc" -eq 0 ]; then
+    restore
+    echo "::error self-test: 注释掉全部 rst_n 驱动后护栏仍绿 ⇒ R1 无判别力"
+    exit 1
+  fi
+  restore
+  rc=$(run_guard)
+  if [ "$rc" -ne 0 ]; then
+    echo "::error self-test: 还原后护栏仍红 ⇒ 还原不彻底"; exit 1
+  fi
+  trap - EXIT INT TERM
+  echo "✅ self-test: R1 判别力成立（投毒⇒红 / 还原⇒绿）"
+fi
+
 echo "rst_n wiring OK (every simulated DUT drives rst_n; every wrapper forwards it) ✓"
 exit 0

@@ -129,11 +129,21 @@
       ⇒ **已完成**（2026-12-08）：`scripts/lib/input_port_additions.py` 的 `find_instantiations` 识别
       `__io(... <Type> <inst>{"<prefix>"} ...)`（端口结构体实例）；`CLASS_RE` 允许 `template<...>` 前缀
       （模板端口结构体如 `template<unsigned W> struct LiteM`）。self-test 加 structform case（7 fixture 全绿）。
-- [ ] T2.3 `scripts/verify_input_port_required_registry.sh` / `scripts/verify_rst_n_wiring.sh`：registry/驱动维度投毒转红。
-- [ ] T2.4 窗口重叠守卫 G1/G4/G5：新引擎/描述符头文本 MUST 含 `Map::windows`（G5 发现式扫描能扫到），
+- [x] T2.3 `scripts/verify_input_port_required_registry.sh` / `scripts/verify_rst_n_wiring.sh`：registry/驱动维度投毒转红。
+      ⇒ **已完成**（2026-12-08）：`input_port_registry.py` 的 `CLASS_RE` 允许 `template<...>` 前缀
+      （模板端口结构体取不到组件名 ⇒ 登记项归属判错）；required_registry self-test 全绿（5 种投毒 + 豁免 7 条）。
+      `verify_rst_n_wiring.sh` **新增 `--self-test`**：物理删除某测试文件全部 `set_input_value(...rst_n...)`
+      行 ⇒ R1 转红 ⇒ 还原复绿（判别力自证）。⚠️ 投毒 MUST **物理删除**而非注释 —— has_drive 正则
+      `set_input_value\([^;]*rst_n` 不锚行首 ⇒ 注释掉的行仍命中 ⇒ 假绿。
+- [x] T2.4 窗口重叠守卫 G1/G4/G5：新引擎/描述符头文本 MUST 含 `Map::windows`（G5 发现式扫描能扫到），
       并登记为窗口表消费者 + 每产品/引擎一条重叠 TU（G1/G4）。
-- [ ] T2.5 P1 不变式改口径（`PORT-NAMING-GUIDE.md` / `include/core/AGENTS.md`）：端口名 = 实例前缀 + 成员名；
+      ⇒ **已验证**（2026-12-08）：G5 是**发现式扫描**（`grep -rl 'Map::windows' include/axi4/**`）⇒ 临时造一个
+      未登记消费者头 ⇒ G5 **立即红**（点名该文件）；删除 ⇒ 复绿 ⇒ 判别力自证。**新引擎的接入义务由 G5 机械保障**
+      （放 `include/axi4/` 且读 `Map::windows` ⇒ 未登记即红）。G1/G2/G3/G4/G7 现状全绿。
+- [x] T2.5 P1 不变式改口径（`PORT-NAMING-GUIDE.md` / `include/core/AGENTS.md`）：端口名 = 实例前缀 + 成员名；
       `.verif` DSL 标识符 MUST 用端口名。
+      ⇒ **已完成**（2026-12-08）：`PORT-NAMING-GUIDE.md` 新增「④ 端口结构体形态」节（4 条义务表 + 降级说明 +
+      护栏承重）；`include/core/AGENTS.md` 的端口具名约定补结构体形态 + 降级 + 探针路径。
 
 ## 3. P2 —— 产物面前置门
 

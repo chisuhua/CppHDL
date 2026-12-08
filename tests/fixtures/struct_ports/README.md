@@ -29,7 +29,7 @@ class StructPortDut : public ch::Component {
 
 ```bash
 cd <repo-root>
-/workspace/main/opt/bin/g++-14 -std=c++23 -O1 \
+g++-14 -std=c++23 -O1 \
   -I include -I include/core -I include/ast -I include/abstract -I include/utils -I external/inipp \
   -I tests/fixtures/struct_ports \
   tests/fixtures/struct_ports/main.cpp build/libcpphdl.a \
