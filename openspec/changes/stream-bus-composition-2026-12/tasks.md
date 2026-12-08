@@ -124,8 +124,11 @@
 
 - [ ] T2.1 `scripts/verify_port_naming.sh`：扩展为 `prefix + ident` 可判形态（后缀 == 成员标识符）；
       `--self-test` 加 struct fixture；**存量棘轮条目逐条不变**（先统一 1432/1452 数字）。
-- [ ] T2.2 `scripts/verify_input_port_additions.sh`：结构体形态下增量报告 MUST **非零**列出新增 `ch_in`
+- [x] T2.2 `scripts/verify_input_port_additions.sh`：结构体形态下增量报告 MUST **非零**列出新增 `ch_in`
       与各实例化点（该脚本设计为「只列不判」⇒ 判据是"报告非零"而非"转红"）；`--self-test` 加 struct fixture。
+      ⇒ **已完成**（2026-12-08）：`scripts/lib/input_port_additions.py` 的 `find_instantiations` 识别
+      `__io(... <Type> <inst>{"<prefix>"} ...)`（端口结构体实例）；`CLASS_RE` 允许 `template<...>` 前缀
+      （模板端口结构体如 `template<unsigned W> struct LiteM`）。self-test 加 structform case（7 fixture 全绿）。
 - [ ] T2.3 `scripts/verify_input_port_required_registry.sh` / `scripts/verify_rst_n_wiring.sh`：registry/驱动维度投毒转红。
 - [ ] T2.4 窗口重叠守卫 G1/G4/G5：新引擎/描述符头文本 MUST 含 `Map::windows`（G5 发现式扫描能扫到），
       并登记为窗口表消费者 + 每产品/引擎一条重叠 TU（G1/G4）。

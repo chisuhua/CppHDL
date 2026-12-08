@@ -266,13 +266,42 @@ PY
         fi
     fi
 
+    # ⑦ 端口结构体形态（ADR-087 D3）：struct 内新增 ch_in ⇒ 报告列出端口 + 实例化点=__io(... LiteM32 ...)
+    mk_fixture structform
+    cat > "$FIXROOT/structform/include/ports.h" <<'PORTEOF'
+#pragma once
+#include "core/io.h"
+namespace demo {
+template <unsigned W> struct LiteM {
+    ch_in<ch_uint<W>> awaddr;
+};
+using LiteM32 = LiteM<32>;
+class Dut {
+public:
+    __io(LiteM32 m0{"m0_"};)
+    void describe() {}
+};
+}
+PORTEOF
+    git -C "$FIXROOT/structform" add -A >/dev/null; git -C "$FIXROOT/structform" commit -qm sbase
+    python3 - "$FIXROOT/structform" <<'PY'
+import pathlib, sys
+d = pathlib.Path(sys.argv[1])
+h = d / "include/ports.h"
+h.write_text(h.read_text().replace(
+    "    ch_in<ch_uint<W>> awaddr;",
+    "    ch_in<ch_uint<W>> awaddr;\n    ch_in<ch_bool> awvalid;"))
+PY
+    git -C "$FIXROOT/structform" add -A >/dev/null; git -C "$FIXROOT/structform" commit -qm shead
+    expect_contains structform "端口 awvalid" "端口结构体实例"
+
     rm -rf "$FIXROOT"
     trap - EXIT INT TERM
     if [ "$FAILS" -ne 0 ]; then
         fail "自检未全部通过（${FAILS} 项）"
         exit 1
     fi
-    ok "自检全部通过（6 个 fixture）"
+    ok "自检全部通过（7 个 fixture · 含端口结构体形态）"
 fi
 
 if [ "$FAILS" -ne 0 ]; then

@@ -40,7 +40,9 @@ SOURCE_EXTS = {".h", ".cpp", ".cc", ".cxx", ".C"}
 
 # `ch_in<...> name;` / `ch_in<...> name{...}`
 NEW_PORT_RE = re.compile(r"\bch_in\s*<[^;{}]*>\s*([A-Za-z_][A-Za-z0-9_]*)\s*(;|\{|,)")
-CLASS_RE = re.compile(r"^\s*(?:class|struct)\s+([A-Za-z_][A-Za-z0-9_]*)")
+# 允许前置 `template<...>`（ADR-087 D3：端口结构体常是模板，如 `template<unsigned W> struct LiteM`）
+CLASS_RE = re.compile(
+    r"^\s*(?:template\s*<[^>]*>\s*)?(?:class|struct)\s+([A-Za-z_][A-Za-z0-9_]*)")
 
 
 def git(root: pathlib.Path, *args: str) -> tuple[int, str]:
@@ -120,7 +122,8 @@ def type_aliases(root: pathlib.Path, component: str) -> list[str]:
 
 
 def find_instantiations(root: pathlib.Path, component: str) -> list[tuple[str, int, str]]:
-    """找该组件的实例化点（ch_device<T> / ch_module<T> / 类型别名作为模板实参）。"""
+    """找该组件的实例化点（ch_device<T> / ch_module<T> / 类型别名作为模板实参
+    / **端口结构体形态** `__io(... <Type> <inst>{"<prefix>"} ...)`）。"""
     names = {component, *type_aliases(root, component)}
     hits: list[tuple[str, int, str]] = []
     for p in sorted(root.rglob("*")):
@@ -135,6 +138,11 @@ def find_instantiations(root: pathlib.Path, component: str) -> list[tuple[str, i
                 if re.search(r"\bch_(?:device|module)\s*<\s*(?:[A-Za-z_][A-Za-z0-9_]*::)*"
                              + re.escape(nm) + r"\b", text):
                     hits.append((rel, ln, nm))
+                    break
+                # 端口结构体形态（ADR-087 D3）：__io(... <nm> <inst>{"<prefix>"} ...)
+                if re.search(r"__io\s*\([^)]*\b(?:[A-Za-z_]\w*::)*" + re.escape(nm)
+                             + r"\s+[A-Za-z_]\w*\s*\{\s*\"", text):
+                    hits.append((rel, ln, nm + "（端口结构体实例）"))
                     break
     return hits
 
