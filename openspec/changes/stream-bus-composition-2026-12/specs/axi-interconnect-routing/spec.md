@@ -163,6 +163,9 @@ MUST 是 AXI4-Lite 的 **19 根**通道：
    （指针指向无请求的 master 时，MUST 让位给有请求的 master）。
    ⚠️ 「无在途事务」限定词是契约的一部分：在途期间 grant MUST 保持给在途 master，
    此时其他 master 的 grant 为 0 是**正确**行为，不构成饿死。
+   ⚠️ **「在途」的粒度 MUST 是 `(master, slave, 方向)`** —— MUST NOT 把「某 slave 有在途」
+   扩大为「互连层有在途」⇒ **不同 slave 的在途事务 MUST NOT 使其它 master 对其它 slave 的 grant 为 0**
+   （与「同一 slave MUST 串行（写与读各自一套）」同口径）。
 4. 轮转指针 MUST 在**事务真正完成**时轮转：
    写侧 = **当前 grant 指向的**那个 slave 的 `bvalid && bready`；
    读侧 = **当前获授权 master** 的读事务在响应通道上的**事务完成拍**握手
@@ -189,7 +192,30 @@ MUST 是 AXI4-Lite 的 **19 根**通道：
 #### Scenario: 多拍读的指针 MUST 只在事务完成拍推进
 
 - **WHEN** m0 完成一笔含多个 beat 的读事务
-- **AND** 其余**全部** master 在该事务**完成前**即同时提出请求
+- **AND** 其余**全部** master 在该事务**完成前**即同时提出请求，且**均指向 m0 本次读的同一 slave**
+- **AND** m0 在该事务完成后 MUST 亦对同一 slave 重新提出请求
 - **THEN** 该读事务**完成拍**之后的那一笔授权 MUST 是 round-robin 中**紧随 m0 的 master**
 - **AND** MUST NOT 是跳过 m0 之后的下一个 master
-- **AND** MUST NOT 在该读事务的**非完成拍**上推进轮转指针
+
+### Requirement: 同一 slave MUST 串行（写与读各自一套）
+
+- 某个 slave 已有在途写时，同方向的**另一笔**请求 MUST 不被接受：
+  master 侧 `ready` MUST 为 0，**且**该 slave MUST NOT 看到第二次 `valid`。
+- 读方向同型，且读写各自独立（一读一写到同一 slave 可并存）。
+- 该限制 MUST 只影响**同一 slave**；不同 slave 的并发事务 MUST NOT 被阻塞。
+- **该限制的粒度 MUST 是 `(master, slave, 方向)`**：MUST NOT 把「某 slave 有在途」
+  扩大为「互连层有在途」⇒ **不同 slave 的在途事务 MUST NOT 阻塞其它 master 对其它 slave 的授权**
+  （与「AXI 互连层 MUST 为写通道与读通道提供独立的仲裁器」第 3 点同口径）。
+
+#### Scenario: 两 master 同时写同一 slave
+
+- **WHEN** master 0 与 master 1 同拍向同一 slave 发出 AW
+- **THEN** 第一笔被接受后，第二笔的 `awready` MUST 为 0
+- **AND** 该 slave MUST NOT 看到第二笔的 `awvalid`（`valid ∧ ready` 就是握手）
+- **AND** 第一笔的 B 完成后，第二笔 MUST 被接受
+
+#### Scenario: 指向不同 slave 的并发事务 MUST NOT 互相阻塞
+
+- **WHEN** master 0 指向 slave 0 且 master 1 指向 slave 1，两笔请求同时提出
+- **THEN** 两笔 MUST 都能被接受（各自的目标 slave MUST 看到对应的 `valid`）
+- **AND** 任一笔的在途 MUST NOT 使另一笔的 `ready` 为 0
