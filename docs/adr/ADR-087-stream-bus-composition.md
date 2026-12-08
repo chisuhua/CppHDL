@@ -1,18 +1,20 @@
 # ADR-087 —— 总线**内部数据面 = ch_stream 组合**，编译期按协议实例化路由引擎（一期含 AXI4-Lite + Full）
 
-- **Status**: **Accepted**（**rev.1** · 2026-12-07 · 决策被接受）—— **审稿链** = oracle 1 轮（APPROVE 附阻断条件）+ critic **5 轮**（B1–B12 全部闭合 · 第 5 轮判定 **APPROVE · mergeable: yes**）；**轮次流水见 `.rddf/reviews/ADR-087-stream-bus-composition.md`**（不在本行承载）
-  - ⚠️ **rev.2（2026-12-08）**：**Draft（送审中）** —— 新增 **D8**（读侧轮转的规范载体裁定）+ D7 增第 4 条 MODIFIED 义务（3 条 → **4 条**）。
-    **rev.1 的「Accepted」只覆盖 rev.1 的决策面（D1–D7）**；rev.2 的 D8 在其审稿链闭合前 **MUST NOT** 被当作已决。
-    审稿链待补（轮次流水同落 `.rddf/reviews/ADR-087-stream-bus-composition.md`）。
-  - ⚠️ **rev.3（2026-12-08 · oracle 独立审查 REJECT 后修订）**：**仍为 Draft** —— 用户裁决 **⑰ 提升为第 5 条 MODIFIED**
-    + **⑭ 提级** ⇒ ⇒ MODIFIED 义务 **4 条 → 5 条**；并**订正** rev.2 的第 3 层论证（`:152` 推导不成立）、
-    **补齐** V13 的指针表示前提（one-hot 形态下变异恒绿）、**消解** `:136` 第 3 点与 `:369` 的冲突。
-    ⇒ ⇒ **rev.3 的 D8 扩展面在签字前 MUST NOT 被当作已决**。
-  - ⚠️ **rev.4（2026-12-08 · critic 第 1 轮 APPROVE_WITH_CONDITIONS 后修订）**：**仍为 Draft** ——
-    critic 第 1 轮判 **APPROVE_WITH_CONDITIONS · mergeable: yes · 无 BLOCKER**（6 SHOULD_FIX + 4 NITS）
-    ⇒ ⇒ rev.4 **全量处置** 6 SF + 4 NITS（**不改裁定面**：第 4/5 条 MODIFIED 的条款文本逐字未动，
-    只改台账 / 措辞 / 护栏 / AC 载体）⇒ ⇒ ⚠️ **rev.4 的处置未经 critic 复审**（预算耗尽）⇒ 签字以**人工审阅**为准。
-- **Date**: 2026-12-07（**rev.2 / rev.3**: 2026-12-08）
+- **Status**: **Accepted**（**rev.4** · 2026-12-08 · 决策被接受）—— 覆盖 **rev.1 的 D1–D7** + **rev.2–rev.4 的 D8 扩展面**
+  （D8 = 读侧轮转规范载体 + 第 5 条 MODIFIED + ⑭ 提级）。
+  **审稿链（终态）** = oracle **1 轮 rev.1（APPROVE 附阻断条件）** + critic **5 轮 rev.1（B1–B12 闭合）**
+  + oracle **1 轮 rev.3（独立审查 · REJECT）** + critic **1 轮 rev.3（APPROVE_WITH_CONDITIONS · mergeable: yes · 无 BLOCKER）**；
+  **轮次流水与逐条处置见 `.rddf/reviews/ADR-087-stream-bus-composition.md`**（不在本行承载）。
+  - **rev.2（2026-12-08）· 已并入 rev.4**：新增 **D8**（读侧轮转的规范载体裁定）+ D7 增第 4 条 MODIFIED 义务（3→4 条）。
+  - **rev.3（2026-12-08 · oracle 独立审查 REJECT 后修订）**：用户裁决 **⑰ 提升为第 5 条 MODIFIED** + **⑭ 提级**
+    ⇒ MODIFIED 义务 4→**5 条**；**订正** rev.2 的第 3 层论证（`:152` 推导不成立）、**补齐** V13 的指针表示前提
+    （one-hot 形态下变异恒绿）、**消解** `:136` 第 3 点与 `:369` 的冲突。
+  - **rev.4（2026-12-08 · critic 第 1 轮 APPROVE_WITH_CONDITIONS 后修订 · 本版转正）**：critic 第 1 轮判
+    **APPROVE_WITH_CONDITIONS · mergeable: yes · 无 BLOCKER**（6 SHOULD_FIX + 4 NITS）⇒ rev.4 **全量处置**
+    （**不改裁定面**：第 4/5 条 MODIFIED 的条款文本逐字未动，只改台账 / 措辞 / 护栏 / AC 载体）。
+    ⚠️ **转正依据**：critic **无 BLOCKER** ⇒ 按评审规则「无 BLOCKERS + 有 SHOULD_FIX → 记录后放行」；
+    ADR 完成标志的「BLOCKER 复审闭合」条**不触发**。⚠️ **rev.4 的 6 SF 处置经用户人工审阅接受**（未再开 critic 复审 —— SHOULD_FIX 不要求复审）。
+- **Date**: 2026-12-07（**rev.2 / rev.3 / rev.4**: 2026-12-08）
 - **Author**: architect 角色（build agent）
 - **Parent**: capability `chlib-stream-semantics`（ADR-045）· `chlib-stream-ready-ownership`（ADR-054/055/056/057）·
   `axi-interconnect-routing`（互连 8 条不变量）· `axi4-full-slave-burst` · ADR-042 D5（顶层不用 bundle 承载 TB 接口）
@@ -652,9 +654,8 @@
   SF-2（点 5 口径）· SF-3（3 处论证残留）· SF-4（新增内容无护栏 ⇒ 逐字钉住 + 禁非规范内容）·
   SF-5（V13 的「MUST 位置型」与 D4 冲突 ⇒ 改为「判据与表示相容」）· SF-6（AC 载体补判据）+
   N1（`:153`→`:152`）· N2（本节）· N3（design 口径）· N4（记录：删除计数对归档顺序敏感）。
-  ⇒ ⇒ **rev.4 仍为 Draft** —— critic 判 mergeable: yes 但**未复审 rev.4 的处置**（预算耗尽）；
-  ⚠️ **签字建议**：rev.4 的 6 条 SF 处置均属「改台账/改措辞/补护栏」，**不改 D8 的裁定面**
-  ⇒ ⇒ 可签字，但须以人工审阅确认这 6 条处置为准。
+  ⇒ ⇒ **rev.4 = Accepted**（2026-12-08）—— critic **无 BLOCKER** ⇒ 按「无 BLOCKERS + 有 SHOULD_FIX → 记录后放行」
+  转正；rev.4 的 6 SF 处置经**用户人工审阅接受**（SHOULD_FIX 不要求复审，未再开 critic）。
 - **收口后残留（交下游，不返工本 ADR）**：
   - §6 残留⑫（live-until-locked 未实测）→ 立项首批 spike；
   - §6 残留⑭（既有 `AxiInterconnect4x4` 全局 grant-hold 过阻塞，违反 `spec.md:369`）→ **rev.3 已提级** = 紧邻 change，

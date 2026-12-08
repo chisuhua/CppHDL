@@ -467,3 +467,18 @@ D8 **不是**"为让新引擎合法化而改契约" ⇒ 阻断依据 = **五条�
 - **改动面**：台账（§2.8.4 / §6 / backlog / D4 行）· 论证残留（3 处）· 护栏（tasks/handoff 断言）·
   AC 载体（improvement/design）· 引用行号（`:153`→`:152`）· 审查状态。
 ⇒ ⇒ 因此 rev.4 **不需要**新的裁定级复审；但 **rev.4 的处置本身未经 critic 复审**（预算耗尽）⇒ **以人工审阅为准**。
+
+### rev.4 · 转正裁决（2026-12-08 · **Accepted**）
+
+- **转正动作**：ADR-087 文首 `Status` 由「Accepted（rev.1）」+ rev.2/3/4 Draft ⇒ **「Accepted（rev.4）」**（覆盖 D1–D8）。
+- **转正依据**：
+  1. **critic 第 1 轮（rev.3）无 BLOCKER**（判 APPROVE_WITH_CONDITIONS · mergeable: yes）⇒ 按 `build.md` 评审规则
+     「无 BLOCKERS + 有 SHOULD_FIX → **记录后放行**」；
+  2. **ADR 完成标志第 2 条**（「若 critic 报过 BLOCKER，则 BLOCKER 全部闭合并经 1 次复审确认闭合」）**不触发**
+     —— rev.3 的 critic **无 BLOCKER**；rev.2 的 critic 报过 BLOCKER（B2′）但已在**上一轮复审中确认闭合**。
+  3. **四要素齐**（元数据 / 选项对比表 ≥3 行 / 独立「后果·代价」章 / Verification 前瞻章）· **关联 change 已落库**
+     （change A + change B）· **审稿报告已落本文件** ⇒ 完成标志第 1/4/5 条满足。
+- **用户裁决**：用户明确要求「按 QC 结论把 ADR Status 转正（Accepted，rev.4）并提交」⇒ rev.4 的 6 SF 处置
+  **经用户人工审阅接受**（SHOULD_FIX 不要求复审 ⇒ 未再开 critic）。
+- ⚠️ **残留的诚实边界**：rev.4 的 6 SF 处置**未经 critic 复审**——这**合规**（SHOULD_FIX 非 BLOCKER），
+  但记录在此，避免未来把「rev.4 已 Accepted」误读为「6 SF 经 critic 复核」。
