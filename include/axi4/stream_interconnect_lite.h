@@ -20,6 +20,27 @@ namespace axi4 {
 
 using namespace ch::core;
 
+// ── Lite 窗口描述符（AxiLiteMapWindow：带 `target` 字段 ⇒ 与 Full 的「下标==从口」不同 · design.md §4）──
+// decode(addr) ⇒ 命中窗口的 target（slave 索引或 kErr）；未命中任何窗口 ⇒ N（= ERR 档）。
+// ⚠️ target 可指向 ERR（kErr）⇒ 引擎侧应视作「不路由 / 自应答」；本描述符把「target >= S」统一归为 ERR 档。
+template <typename LiteMap, unsigned S>
+struct LiteWindowDesc {
+    ch_uint<32> decode(ch_uint<32> addr) const {
+        ch_uint<32> hit = ch_uint<32>(S);  // 默认 ERR
+        constexpr unsigned N = sizeof(LiteMap::windows) / sizeof(LiteMap::windows[0]);
+        for (int i = static_cast<int>(N) - 1; i >= 0; --i) {
+            const auto &w = LiteMap::windows[i];
+            const uint32_t mask = static_cast<uint32_t>(~(w.size - 1));
+            const uint32_t base = static_cast<uint32_t>(w.base);
+            ch_bool in = ((addr & ch_uint<32>(mask)) == ch_uint<32>(base));
+            // target >= S（含 kErr）⇒ 用 S 表示 ERR 档（引擎按未映射处理）
+            ch_uint<32> tgt = (w.target >= S) ? ch_uint<32>(S) : ch_uint<32>(static_cast<uint64_t>(w.target));
+            hit = select(in, tgt, hit);
+        }
+        return hit;
+    }
+};
+
 // ── Lite 端口结构体（19 根/face）──
 template <unsigned AW, unsigned DW, unsigned NB>
 struct LiteMasterPorts {
