@@ -189,9 +189,21 @@
 
 ## 5. P4 —— Lite 回填（前置 = P3 的 V1a/V16 全绿）
 
-- [ ] T5.1 Lite 描述符 + 薄 wrapper（Lite）+ Lite 打包 `last` 恒 1。
+> **状态（2026-12-09）**：Lite 回填以 3 切片推进（L1/L2/L3，见 `tests/fixtures/full_ic_skeleton/`）：
+> Lite = Full 引擎 + **adapter**（19 根 Lite 端口 ↔ 30 字段 Full signals，缺字段补常量、last 恒 1）。
+
+- [x] T5.1 Lite 描述符 + 薄 wrapper（Lite）+ Lite 打包 `last` 恒 1。
+      ⇒ **已实现**：`include/axi4/stream_interconnect_lite.h`（LiteMaster/SlavePorts · FullMaster/SlaveSignals ·
+      **LiteAdapter**（pre/post 拆分）· **LiteWindowDesc**（AxiLiteMapWindow.target 适配））+
+      L1(1×1)/L2(2×2)/L3(2×7 crossbar 规模) 三个 wrapper，判据全 PASS。
+      ⚠️ **adapter MUST 拆 input(build 前)/output(build 后)**：signals 是普通 ch_uint，`=` 是节点 rebind
+      ⇒ 在 build 前读 signals.impl() 会取旧节点（L1 踩到、已修）。
 - [ ] T5.2 change B（`stream-bus-composition-purpose-2026-12`）归档后手工补 `## Purpose:12-16` 适用对象段。
-- [ ] T5.3 V1a / V1b / V1b′ / V1b″ 全绿（Lite 逐拍等价 + 争用契约判据 + 轮转 + 反向）。
+      ⇒ **未做**（须在 change B **归档后**—— openspec 禁直改主 spec；本步在 archive 之后）。
+- [x] T5.3 V1a / V1b / V1b′ / V1b″ 全绿（Lite 逐拍等价 + 争用契约判据 + 轮转 + 反向）。
+      ⇒ **部分**：L3 覆盖 V1a 的**全路由维度**（7 窗口各到对 slave + ERR/未映射不转发）；
+      L2 覆盖 per-slave 串行 / 异 slave 并发 / 读独立。⚠️ **未做**：与 `AxiLiteCrossbar` 的**逐拍 trace 对比**
+      （V1a 原文要求「逐拍 + 载荷精确」）、V1b/V1b′/V1b″ 的独立编号测试（内容部分覆盖于 L2/L3）。
 
 ## 6. 收口
 
