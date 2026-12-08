@@ -222,6 +222,31 @@ PY
     fi
     ok "自检 M4：登记表少一行 ⇒ 反向转红 ✓"
 
+    # M5（**结构体形态识别** · ADR-087 D3 / T2.1）：端口结构体形态 MUST 被扫到（不再判 0）
+    #     ——用真实 fixture（tests/fixtures/struct_ports）建独立临时 root，**不污染真实树**。
+    TROOT="$WORK/struct_root"
+    mkdir -p "$TROOT/include"
+    cp "$REPO_ROOT/tests/fixtures/struct_ports/lite_ports.h" "$TROOT/include/"
+    cp "$REPO_ROOT/tests/fixtures/struct_ports/struct_port_dut.h" "$TROOT/include/"
+    struct_count() {
+        python3 "$ANALYZER" --root "$TROOT" --registry /dev/null 2>&1 \
+            | grep -oE '端口总数 = [0-9]+' | grep -oE '[0-9]+' | head -1
+    }
+    n5="$(struct_count)"
+    if [ "${n5:-0}" -le 0 ]; then
+        fail "自检 M5：结构体形态端口总数=${n5:-0}（应 > 0）⇒ ⇒ **仍失明**"
+        exit 1
+    fi
+    # 反向对照：删掉 struct 定义 ⇒ 实例无法展开 ⇒ 端口总数 MUST 回 0（证明识别依赖 struct 索引）
+    mv "$TROOT/include/lite_ports.h" "$TROOT/include/lite_ports.h.hidden"
+    n5b="$(struct_count)"
+    mv "$TROOT/include/lite_ports.h.hidden" "$TROOT/include/lite_ports.h"
+    if [ "${n5b:-1}" != "0" ]; then
+        fail "自检 M5 反向：删 struct 定义后端口总数=${n5b:-?}（应回 0）⇒ ⇒ 识别未依赖索引"
+        exit 1
+    fi
+    ok "自检 M5：结构体形态扫到 ${n5} 端口（删 struct 定义⇒回 0）⇒ 识别有判别力 ✓"
+
     # 还原 + 复绿
     restore
     rc=$(run_guard)
@@ -230,7 +255,7 @@ PY
         exit 1
     fi
     ok "自检：还原后复绿 ✓"
-    echo "✅ self-test: 每条规则都有判别力（M1 正向对照 / M2 P1 / M3 正向 / M4 反向）"
+    echo "✅ self-test: 每条规则都有判别力（M1 正向对照 / M2 P1 / M3 正向 / M4 反向 / M5 结构体形态）"
 fi
 
 # ────────────────────────────────────────────────────────────────

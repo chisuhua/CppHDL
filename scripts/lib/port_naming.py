@@ -150,12 +150,29 @@ def _match_angle(s: str, open_idx: int) -> int:
     return -1
 
 
+def _match_brace(s: str, open_idx: int) -> int:
+    """返回与 `s[open_idx] == '{'` 匹配的 `}` 下标；找不到返回 -1。"""
+    depth = 0
+    i = open_idx
+    n = len(s)
+    while i < n:
+        if s[i] == "{":
+            depth += 1
+        elif s[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return -1
+
+
 def _normalize(decl: str) -> str:
     """声明文本归一：压空白 + 去尾分号。"""
     return re.sub(r"\s+", " ", decl).strip().rstrip(";").strip()
 
 
-def extract_ports(text: str) -> list[dict]:
+def extract_ports(text: str, structs: dict | None = None,
+                  aliases: dict | None = None) -> list[dict]:
     """抽出 `__io(...)` 块内的全部端口声明。
 
     返回的每项：`{block, decl, ident, name}`（`name` = 显式名字串或 None）。
@@ -163,6 +180,12 @@ def extract_ports(text: str) -> list[dict]:
     ⚠️ **全程用掩码文本**（注释→空格 · **字符串保留** · 长度不变）：
     ① 块定位与声明切分都在掩码上做（注释里的 `;` 不会误切）；
     ② 名字串（`"name"`）**原样保留** ⇒ ⇒ 不会把具名端口误判成「未具名」。
+
+    ⚠️ **结构体形态（ADR-087 D3）**：当 `structs` 非空时，`__io` 里的
+    `<Type> <inst>{"<prefix>"}`（端口结构体实例）会被**展开**为它的全部成员端口
+    ⇒ ⇒ 端口名 = `prefix + member`（D3.2 义务 3）；每项带 `struct_member=True`。
+    `structs` / `aliases` 由 `build_struct_index()` 提供；缺省（None）⇒ 只处理平铺形态
+    （`list_new_ports` 的逐行增量路径即走缺省 ⇒ 行为不变）。
     """
     s = strip_comments_keep_len(text)
     out: list[dict] = []
@@ -178,6 +201,24 @@ def extract_ports(text: str) -> list[dict]:
             piece = piece.strip()
             if not piece:
                 continue
+            # ── 结构体实例形态：<Type> <inst>{"<prefix>"}（优先于平铺匹配）──
+            if structs is not None:
+                sm = re.match(
+                    r'([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*\{\s*"([^"]*)"\s*\}', piece)
+                if sm:
+                    type_name, inst, prefix = sm.group(1), sm.group(2), sm.group(3)
+                    base = aliases.get(type_name, type_name) if aliases else type_name
+                    members = structs.get(base) or structs.get(type_name)
+                    if members:
+                        for mem in members:
+                            out.append({
+                                "block": block_ord,
+                                "decl": f'{type_name} {inst} {{"{prefix}"}} :: {mem}',
+                                "ident": f"{inst}.{mem}",
+                                "name": prefix + mem,
+                                "struct_member": True,
+                            })
+                        continue
             pm = re.match(r"(ch_in|ch_out)\s*<", piece)
             if not pm:
                 continue
@@ -215,8 +256,54 @@ def iter_product_files(root: pathlib.Path):
                 yield p
 
 
+def _extract_struct_members(body: str) -> list[str]:
+    """从 struct 体内抽出 ch_in / ch_out 成员的**标识符**（不含名字串；名字串在构造期加前缀）。"""
+    members: list[str] = []
+    for m in re.finditer(r"(ch_in|ch_out)\s*<", body):
+        lt = body.index("<", m.start())
+        gt = _match_angle(body, lt)
+        if gt < 0:
+            continue
+        idm = re.match(r"\s*([A-Za-z_]\w*)", body[gt + 1:])
+        if idm:
+            members.append(idm.group(1))
+    return members
+
+
+def build_struct_index(root: pathlib.Path) -> tuple[dict[str, list[str]], dict[str, str]]:
+    """索引全 product faces 的**端口结构体成员**与 `using` 别名（ADR-087 D3）。
+
+    返回 `(structs, aliases)`：`structs[name] = [member ident …]`；`aliases[alias] = base name`。
+    ⚠️ **两趟扫描的必要性**：结构体定义与 `__io` 使用可能在**不同文件**（含 include 链）
+    ⇒ ⇒ `scan()` 先全树建索引、再逐个 `__io` 展开。
+    """
+    structs: dict[str, list[str]] = {}
+    aliases: dict[str, str] = {}
+    for p in iter_product_files(root):
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        s = strip_comments_keep_len(text)
+        # struct Name { ... }（允许前置 template<...> 与冒号继承）
+        for m in re.finditer(r"\bstruct\s+([A-Za-z_]\w*)\s*(?::[^{;]*)?\{", s):
+            name = m.group(1)
+            ob = m.end() - 1
+            cb = _match_brace(s, ob)
+            if cb < 0:
+                continue
+            members = _extract_struct_members(s[ob + 1:cb])
+            if members:
+                structs.setdefault(name, members)
+        # using Alias = Base<...>;  或  using Alias = Base;
+        for m in re.finditer(r"\busing\s+([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)", s):
+            aliases.setdefault(m.group(1), m.group(2))
+    return structs, aliases
+
+
 def scan(root: pathlib.Path) -> list[dict]:
     """扫全树 ⇒ 返回全部端口条目（附**不合规**标记）。"""
+    structs, aliases = build_struct_index(root)
     entries: list[dict] = []
     for p in iter_product_files(root):
         try:
@@ -224,8 +311,16 @@ def scan(root: pathlib.Path) -> list[dict]:
         except OSError:
             continue
         rel = p.relative_to(root).as_posix()
-        for port in extract_ports(text):
-            compliant = port["name"] is not None and port["name"] == port["ident"]
+        for port in extract_ports(text, structs, aliases):
+            if port.get("struct_member"):
+                # 结构体形态：端口名 = prefix + member（D3.2 规则）⇒ 静态恒合规；
+                # 构造期是否真按该规则命名由运行时保证（静态护栏到此为止）。
+                compliant = True
+                kind = "struct-member-ok"
+            else:
+                compliant = port["name"] is not None and port["name"] == port["ident"]
+                kind = "unnamed" if port["name"] is None else (
+                    "named-ok" if compliant else "named-mismatch")
             entries.append({
                 "path": rel,
                 "block": port["block"],
@@ -233,8 +328,7 @@ def scan(root: pathlib.Path) -> list[dict]:
                 "ident": port["ident"],
                 "name": port["name"],
                 "compliant": compliant,
-                "kind": "unnamed" if port["name"] is None else (
-                    "named-ok" if compliant else "named-mismatch"),
+                "kind": kind,
             })
     return entries
 
