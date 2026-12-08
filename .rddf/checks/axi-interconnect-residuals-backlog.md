@@ -27,24 +27,26 @@ contract: docs/adr/ADR-087-stream-bus-composition.md §6
 
 > ⚠️ **D8 不豁免本偏差**：第 4 条 MODIFIED 只修条款的多拍表述，不改 Lite 实现 ⇒ 闭环条件 = 本登记或 follow-up change。
 
-## 残留⑭ —— `AxiInterconnect4x4` 的全局 grant-hold 过阻塞（**rev.3 提级 · 用户裁决 2026-12-08**）
+## 残留⑭ —— `AxiInterconnect4x4` + `AxiLiteMatrix2x2` 的全局 grant-hold 过阻塞（**rev.3 提级 · rev.4 扩范围 · 用户裁决 2026-12-08 + critic SF-1**）
 
 | 字段 | 内容 |
 |---|---|
-| **slug** | `axi-interconnect-4x4-global-grant-hold` |
-| **component** | `AxiInterconnect4x4`（`include/axi4/axi_interconnect_4x4.h:333-337` 的 `any_act` · `:361-369` 的每方向 act 集合） |
-| **requirement** | 主 spec `openspec/specs/axi-interconnect-routing/spec.md:369`「该限制 MUST 只影响**同一 slave**；不同 slave 的并发事务 MUST NOT 被阻塞」 |
-| **当前行为** | `any_act = act0 \| act1 \| act2 \| act3` ⇒ 任一方向有在途时**该方向所有** master 的 grant 被 `select(any_act, act, rr)` 压成「只授予在途 master」⇒ **读、写各自全互连同时只允许 1 笔在途**（异 slave 也不许并发）⇒ 吞吐塌到 **1 txn/方向** |
-| **为何本 change 不修** | D5 —— 本 change 不重写产品互连（`AxiInterconnect4x4` 是 **golden baseline**） |
-| **建议修法** | per-master + per-slave 门控（D4「同一 slave 串行」行）：`grant` 的 act 项 MUST 按 **(master, slave, 方向)** 粒度求「同一 slave 是否已有在途」，而非全局 `any_act` |
-| **trigger** | 下一次触及 4×4，**或** full SoC 出现异 slave 并发需求时（**已提级 = 紧邻 change，不再是无载体的远期 backlog**） |
+| **slug** | `axi-interconnect-4x4-global-grant-hold`（⚠️ rev.4：条目**已扩到** `AxiLiteMatrix2x2` —— 两者是**同族**缺陷，slug 保留原值以免断链） |
+| **component** | `AxiInterconnect4x4`（`include/axi4/axi_interconnect_4x4.h:333-337` 的 `any_act` · `:361-369` 的每方向 act 集合）**+** `AxiLiteMatrix2x2`（`include/axi4/axi4_lite_matrix.h:292-294` 的 `any_act = act0 \| act1` · `:387-391` 的 `m1_awready` 门控）<br>⚠️ **NOT** `AxiLiteCrossbar` —— 后者靠 `wr_busy[j]`（**per-slave，合规**，`axi_lite_crossbar.h:552-559`） |
+| **requirement** | 主 spec `openspec/specs/axi-interconnect-routing/spec.md:369`「该限制 MUST 只影响**同一 slave**；不同 slave 的并发事务 MUST NOT 被阻塞」<br>+ ADR-087 rev.3 第 5 条 MODIFIED 新增的 Scenario（「指向不同 slave 的并发事务 MUST NOT 互相阻塞」） |
+| **当前行为** | `any_act = act0 \| act1 \| …` ⇒ 任一方向有在途时**该方向所有** master 的 grant 被 `select(any_act, act, rr)` 压成「只授予在途 master」⇒ **m0 在途 ⇒ m1 的 `awready` 恒 0（无论目标哪个 slave）** ⇒ **读、写各自全互连同时只允许 1 笔在途**（异 slave 也不许并发）⇒ 吞吐塌到 **1 txn/方向** |
+| **为何本 change 不修** | D5 —— 本 change 不重写产品互连（两者是 **golden baseline**） |
+| **建议修法** | per-master + per-slave 门控（D4「同一 slave 串行」行）：`grant` 的 act 项 MUST 按 **(master, slave, 方向)** 粒度求「同一 slave 是否已有在途」，而非全局 `any_act`；matrix 侧还要同步 `:387-391` 的 `m*_awready` 门控 |
+| **trigger** | 下一次触及 4×4 或 2×2 matrix，**或** full SoC 出现异 slave 并发需求时（**已提级 = 紧邻 change，不再是无载体的远期 backlog**） |
 | **owner** | 该 change 的 builder |
 
 > ⚠️ **影响面（oracle 评估 · 已独立复核）**：**不是死锁** —— 在途事务终会完成（`any_act` 随 B / `rlast` 握手清）
 > ⇒ ⇒ 真实后果 = **① 全局串行化**（吞吐塌到 1 txn/方向）+ **② 单点故障放大**
 > （某 slave 永不响应 ⇒ 该方向**所有** master 全部挂住 —— 主 spec `:500` 明说无 watchdog ⇒ 单 slave 故障升级为**方向级停摆**）。
 > ⚠️ **规范面已在 2026-12-08 补齐**（ADR-087 rev.3 第 5 条 MODIFIED 改 `:364` + 新增「异 slave 并发不被阻塞」Scenario）
-> ⇒ ⇒ **缺的只是 4×4 的实现** ⇒ ⇒ 本登记与那条 delta 合起来构成完整的修复路径。
+> ⇒ ⇒ **缺的只是这两个实现的门控** ⇒ ⇒ 本登记与那条 delta 合起来构成完整的修复路径。
+> ⚠️ **rev.4 订正（critic SF-1）**：rev.3 此处只登记 4×4，且在 ADR §2.8.4 断言「matrix/crossbar 的 per-slave 行为本已合规」
+> —— **该断言是事实错误**（`wr_busy[j]` 只存在于 crossbar）⇒ ⇒ **matrix 也是违规者** ⇒ 本条目已扩范围。
 
 ## 残留⑯ — 主 spec `:148` 写侧半句的归属措辞（`grant` 指向 slave）范畴错误
 

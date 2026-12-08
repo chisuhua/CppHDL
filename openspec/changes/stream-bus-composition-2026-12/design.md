@@ -66,7 +66,7 @@
 V13 把读侧指针轮转从 `spec.md:149` 字面 `rvalid && rready` 收紧的问题，**裁定 = 第 4 条 MODIFIED**：
 - **选 (i) 升为第 4 条 MODIFIED**（`spec.md:136` 第 4 点）：字面 `rvalid && rready` 在**多拍**下是**电平**
   （每个响应握手拍都成立）⇒ 指针反复推进 ⇒ **仲裁顺序 / 公平性偏差**
-  （⚠️ **rev.3 订正**：原理由「违反 `:153`」**不成立** —— `:153` 约束 **grant** 非指针；既有实现用
+  （⚠️ **rev.3 订正**：原理由「违反 `:152`」**不成立** —— `:152` 约束 **grant** 非指针；既有实现用
   `select(any_act, act, rr)`（`axi_interconnect_4x4.h:333-337`）保住 grant ⇒ 指针推进**不吊销**授权。
   ⇒ **论证支点 = 条款自相矛盾（`:147` 总则 vs `:149` 展开式）+ 与同 spec `:492-493` 冲突**，
   **不是**「行为危险」⇒ ⇒ 后果仅**仲裁顺序 / 公平性偏差**，**不含**数据损坏 / 错路由 / 挂死
@@ -88,13 +88,18 @@ V13 把读侧指针轮转从 `spec.md:149` 字面 `rvalid && rready` 收紧的�
 - **兄弟条款 `:350-362` 同批收紧**：其第 2 个 bullet「指针只在握手后推进」改为「只在该方向事务完成后推进
   （MUST NOT 每拍自转，MUST NOT 在每个响应握手拍都推进）」。
 
-⚠️ **V13 判别力（rev.2 订正 + rev.3 补前提）**：指针**不是端口** ⇒ MUST NOT 靠「中途路由」观测（锁存路由保证，与指针无关）
+⚠️ **V13 判别力（rev.2 订正 + rev.3 补前提 + rev.4 订正/补）**：指针**不是端口** ⇒ MUST NOT 靠「中途路由」观测（锁存路由保证，与指针无关）
 ⇒ MUST 观测「完成后的下一笔授权顺序」。⚠️ **模数盲区**：beat 数 ≡ 1 (mod M) 时两种实现的指针终态相同 ⇒ 变异恒绿
 ⇒ 判别激励 = `M = 4` · `len = 1`（2 beat）· 复位后 `start = 0` ⇒ 合规下一授权 = m1、每拍推进 = m2。
 ⚠️ **rev.3 补三条前提**：① **其余全部 master 的请求 MUST 均指向 m0 本次读的同一 slave**（否则 per-slave 并发引擎
 会在在途期间即授权它们 ⇒「下一笔授权」无定义）；② **m0 在完成后 MUST 亦对同一 slave 重新提出请求**
 （否则 `M = 2` 形态下合规与每拍推进**都授权 m1** ⇒ 恒绿）；③ **被测实现的指针表示 MUST 先钉死**
 （位置型 vs one-hot —— `round_robin_selector` 的 one-hot `last_grant` 形态下「每拍推进」**幂等** ⇒ 变异恒绿）。
+⚠️ **rev.4 订正（critic SF-5）**：③ 的正确表述是「**判据 MUST 与表示相容**」——**MUST NOT** 要求「指针 MUST 为位置型」
+（与 D4 冲突：D4 规定新引擎走 `round_robin_selector` = **one-hot**）⇒ ⇒ one-hot 形态 MUST 改用**源码级判据**
+（断言 `ch_reg->next` 的更新条件只含完成事件 + `--self-test` 投毒）。
+⚠️ **rev.4 补（critic SF-6）**：MUST **另加一条判据观测「在途期间对另一 slave 的新授权顺序」** ——
+抓「在**首拍**（非末拍）推进」这一最可能的 Full 误移植（终态相同、只在 burst 途中的授权决策上可观测）。
 
 逐字 delta + **真断言**见 `docs/architecture/2026-12-08-adr-087-rev2-d8-delta-handoff.md`。完整论证见 ADR-087 §2.8。
 
@@ -105,5 +110,9 @@ V13 把读侧指针轮转从 `spec.md:149` 字面 `rvalid && rready` 收紧的�
 
 ## 8. 正交 BACKLOG
 
-既有 `AxiInterconnect4x4` 全局 grant-hold 过阻塞（`axi_interconnect_4x4.h` 的 `any_act`）违反
-`spec.md:369`「不同 slave 的并发 MUST NOT 被阻塞」⇒ 另立 change 修；本 change 的 V1b″ 提供其反向判据。
+既有 `AxiInterconnect4x4` **与** `AxiLiteMatrix2x2` 的**全局** grant-hold 过阻塞
+（`axi_interconnect_4x4.h:333-337` / `axi4_lite_matrix.h:292-294` 的 `any_act`）违反
+`spec.md:369`「不同 slave 的并发 MUST NOT 被阻塞」⇒ 另立 change 修（**已提级** = 紧邻 change；
+载体 = `.rddf/checks/axi-interconnect-residuals-backlog.md` 的 `axi-interconnect-4x4-global-grant-hold`）；
+本 change 的 V1b″ + 第 5 条 MODIFIED 新增的 Scenario 提供其反向判据。
+⚠️ **`AxiLiteCrossbar` 不在此列** —— 它靠 `wr_busy[j]`（per-slave）本就合规。

@@ -5,9 +5,13 @@
     **rev.1 的「Accepted」只覆盖 rev.1 的决策面（D1–D7）**；rev.2 的 D8 在其审稿链闭合前 **MUST NOT** 被当作已决。
     审稿链待补（轮次流水同落 `.rddf/reviews/ADR-087-stream-bus-composition.md`）。
   - ⚠️ **rev.3（2026-12-08 · oracle 独立审查 REJECT 后修订）**：**仍为 Draft** —— 用户裁决 **⑰ 提升为第 5 条 MODIFIED**
-    + **⑭ 提级** ⇒ ⇒ MODIFIED 义务 **4 条 → 5 条**；并**订正** rev.2 的第 3 层论证（`:153` 推导不成立）、
+    + **⑭ 提级** ⇒ ⇒ MODIFIED 义务 **4 条 → 5 条**；并**订正** rev.2 的第 3 层论证（`:152` 推导不成立）、
     **补齐** V13 的指针表示前提（one-hot 形态下变异恒绿）、**消解** `:136` 第 3 点与 `:369` 的冲突。
     ⇒ ⇒ **rev.3 的 D8 扩展面在签字前 MUST NOT 被当作已决**。
+  - ⚠️ **rev.4（2026-12-08 · critic 第 1 轮 APPROVE_WITH_CONDITIONS 后修订）**：**仍为 Draft** ——
+    critic 第 1 轮判 **APPROVE_WITH_CONDITIONS · mergeable: yes · 无 BLOCKER**（6 SHOULD_FIX + 4 NITS）
+    ⇒ ⇒ rev.4 **全量处置** 6 SF + 4 NITS（**不改裁定面**：第 4/5 条 MODIFIED 的条款文本逐字未动，
+    只改台账 / 措辞 / 护栏 / AC 载体）⇒ ⇒ ⚠️ **rev.4 的处置未经 critic 复审**（预算耗尽）⇒ 签字以**人工审阅**为准。
 - **Date**: 2026-12-07（**rev.2 / rev.3**: 2026-12-08）
 - **Author**: architect 角色（build agent）
 - **Parent**: capability `chlib-stream-semantics`（ADR-045）· `chlib-stream-ready-ownership`（ADR-054/055/056/057）·
@@ -210,7 +214,7 @@
 | ⚠️ **上行的平面限定（rev.3 补 · oracle Q5）** | 该行的失效形态（select 在 stall 中变化）发生在**命令平面**（AW / AR 的多路选择尚未锁存）⇒ **响应平面**的指针推进**不会**改路由（`:99-100` 的 W / B / R 锁存路由保证）⇒ ⇒ 本行 MUST NOT 被读成「与 D8 的响应平面结论冲突」⇒ ⇒ D8 的第 4 点（读侧 = 事务完成拍）与本行**同向**，二者不矛盾 | `spec.md:99-100`（锁存路由）· §2.8.1 结论第 3 层的 rev.3 订正 |
 | **响应载荷在途门控**（无在途时 `bresp`/`bid`/`rdata`/`rresp`/`rlast` = 0） | 漏门控 ⇒ 镜像别的 master 的响应（"响应串线"表象） | `axi_interconnect_4x4.h:683-703,744-760` · `axi_lite_crossbar.h:662-666` |
 | **未映射写的 W beat 全收 + `bvalid` 寄存器保持 + ID 回显** | 只回 1 拍 B ⇒ 早于 W 结束 ⇒ 双方状态失配（`bvalid` 必须在**最后一个 W beat 被接受后**才置位） | `axi_interconnect_4x4.h:219-222`（`err_w_busy/err_w_valid/err_w_remaining/err_w_id`）· `:604-644` |
-| **同一 slave 串行**（同方向另一笔 MUST 不被接受：master 侧 `ready=0` 且 slave MUST NOT 看到第二次 `valid`） | 新引擎走 `round_robin_selector`（**无 active 入参**）⇒ 若不同时门控 "在途 master" 与 "同一 slave 在途"，会静默并发到同一 slave | `spec.md:364-369`；Lite 靠 `wr_busy[j]`（`axi_lite_crossbar.h:552-559`）、4×4 靠 `arbitrate` 的 `any_act` 全局 grant-hold（`axi_interconnect_4x4.h:332-337`） |
+| **同一 slave 串行**（同方向另一笔 MUST 不被接受：master 侧 `ready=0` 且 slave MUST NOT 看到第二次 `valid`） | 新引擎走 `round_robin_selector`（**无 active 入参**）⇒ 若不同时门控 "在途 master" 与 "同一 slave 在途"，会静默并发到同一 slave | `spec.md:364-369`；⚠️ **rev.4 订正**：既有组件**三选一** —— `AxiLiteCrossbar` 靠 `wr_busy[j]`（**per-slave，合规**，`axi_lite_crossbar.h:552-559`）· `AxiInterconnect4x4` 与 `AxiLiteMatrix2x2` 靠 `any_act` **全局** grant-hold（**二者都违反** `:369`，`axi_interconnect_4x4.h:332-337` / `axi4_lite_matrix.h:292-294`）⇒ ⇒ 新引擎 MUST 走 per-slave 门控（不得复制 `any_act` 形态） |
 | 复位窗口义务（互连与下游 slave 同窗口） | 跨协议一致的**义务**，但落点在各协议状态机里；不同步 ⇒ 陈旧路由 ⇒ 永久死锁 | `include/axi4/AGENTS.md` 互连层第 7 条 |
 
 ⇒ ⇒ 「能泛化」的判据 = **该差异是数量/类型参数**；「不能泛化」的判据 = **该差异改变可观测协议行为**
@@ -296,9 +300,9 @@
      ⇒ ⇒ 该 Requirement **同时管辖 Full**（`## Purpose:12-16` 的适用对象含 `AxiInterconnect4x4`）⇒ ⇒ 对**多拍**读，
      字面 `rvalid && rready` 是**电平** ⇒ ⇒ 每个**响应握手拍**都成立（`rready` 常高时**每个时钟沿**都推进）
      ⇒ ⇒ 字面读法 = 指针**反复推进** ⇒ ⇒ **仲裁顺序 / 公平性偏差**（某 master 可能被跳过 ⇒ 饿死风险）。
-     ⚠️ **rev.3 订正（oracle M1）**：**"违反 `:153`"的推导不成立** —— `:153` 约束的是 **grant**（在途 master 保持授权），
+     ⚠️ **rev.3 订正（oracle M1）**：**"违反 `:152`"的推导不成立** —— `:152` 约束的是 **grant**（在途 master 保持授权），
      **不是**指针；既有实现用**在途标志**保住 grant、指针与之解耦（`axi_interconnect_4x4.h:333-337` 的
-     `grant = select(any_act, act, rr)`）⇒ ⇒ 指针推进**不吊销**授权 ⇒ ⇒ 本条 MUST NOT 以"违反 `:153`"作论据。
+     `grant = select(any_act, act, rr)`）⇒ ⇒ 指针推进**不吊销**授权 ⇒ ⇒ 本条 MUST NOT 以"违反 `:152`"作论据。
      ⚠️ **"中途换路由"不是必然后果**（`:99-100` 要求 W/B/R 用锁存路由 ⇒ 后续 beat 仍回到原 master）——
      三层论证见 §2.8.1。
      ⇒ ⇒ **MUST** 走**第 4 条 MODIFIED delta**（改写为协议无关的「事务完成拍」措辞）——
@@ -322,7 +326,7 @@
 
 > **本条是 rev.2 新增**（2026-12-08）。触发 = metis gap 分析发现 **V13 的读侧口径无规范承载**。
 > ⚠️ **rev.3 扩充**（2026-12-08 · oracle 独立审查 REJECT 后 · 用户裁决）：新增第 5 条 MODIFIED（事实⑩），
-> 并**订正** rev.2 的第 3 层论证（`:153` 推导不成立）、**补齐** V13 的指针表示前提（事实⑪）。
+> 并**订正** rev.2 的第 3 层论证（`:152` 推导不成立）、**补齐** V13 的指针表示前提（事实⑪）。
 
 #### 2.8.1 缺口事实（可复核）
 
@@ -335,7 +339,7 @@
 | ⑤ | **Lite matrix 2×2 的读侧按 `rd_active & r_hs` 推进** ⇒ Lite 单拍 ⇒ 与字面一致（无分叉） | `include/axi4/axi4_lite_matrix.h:530-532` |
 | ⑥ | **Lite crossbar 的读侧在 `ar_fire` 推进** ⇒ 偏离"事务完成"（≠ `r_hs`）⇒ 已登记为残留⑪ | `include/axi4/axi_lite_crossbar.h:823-824` |
 | ⑦ | ⚠️ **同一 spec 内已有正确的多拍完成判据**：Requirement `:487`「共享 AXI4 从口的 2:1 单事务串行 mux」明文「**读方向的完成握手 = `r_valid & r_ready & r_last`**；写方向的完成握手 = `bvalid & bready`」⇒ ⇒ `:149` 的字面与**本 spec 自己的既有定义**冲突 | `spec.md:492-493` |
-| ⑧ | ⚠️ **同一 Requirement 内自相矛盾**：第 4 点总则写「轮转指针 MUST 在**事务真正完成**时轮转」，第 5 点写「在途事务的 master MUST 保持授权，**直到其事务完成**」⇒ ⇒ 两句都要求"事务完成"，而字面展开式在多拍下**不等于**事务完成 ⇒ ⇒ **条款内部冲突** | `spec.md:147`、`:153` |
+| ⑧ | ⚠️ **同一 Requirement 内自相矛盾**：第 4 点总则写「轮转指针 MUST 在**事务真正完成**时轮转」，而**同一第 4 点**的字面展开式在多拍下**不等于**事务完成 ⇒ ⇒ **条款内部冲突** | `spec.md:147`、`:148-150`<br>⚠️ **rev.4 订正（critic SF-3）**：rev.3 此处**并引**了第 5 点（`:152`「在途事务的 master MUST 保持授权」）作共同论据 ⇒ ⇒ **该引用与 rev.3 自身的订正冲突**（`:152` 约束 **grant**、不是指针 ⇒ 与字面展开式**不矛盾**）⇒ ⇒ 第 5 点**已从本条论据中移除** ⇒ 本条**仅凭第 4 点自身**（总则 vs 同点的字面展开式）即成立 |
 | ⑨ | ⚠️ **兄弟条款 `:350-362` 的推进时机**：`:353` 写「指针 MUST **只在握手后**推进（MUST NOT 每拍自转）」⇒ ⇒ "只在握手后"是**必要条件**，"每拍自转"**不覆盖**"每个 beat 握手都推进" ⇒ ⇒ 只改 `:136` 后**仍留一条可字面满足而行为错的条款** ⇒ ⇒ MUST 在**同一 change** 内同批收紧 | `spec.md:350-362`、`:353` |
 | ⑩ | ⚠️ **同一 capability 内另一处条款冲突**：Requirement `:136` 第 3 点写「**无在途事务**」限定 +「在途期间 grant MUST 保持给在途 master，此时其他 master 的 grant 为 0 是**正确**行为」⇒ ⇒ 该句**未限定「在途」的粒度**，字面读作**全局**在途 ⇒ ⇒ 与 Requirement `:364`「同一 slave MUST 串行」的第 3 bullet「该限制 MUST 只影响**同一 slave**；**不同 slave 的并发事务 MUST NOT 被阻塞**」（`:369`）**冲突** ⇒ ⇒ 两句并存 ⇒ ⇒ 读者按 `:136` 第 3 点实现即得**全局串行化**（= `AxiInterconnect4x4` 的 `any_act` 行为）⇒ ⇒ 该冲突 MUST 同批消解 | `spec.md:142-146`、`:364-369`、`:369` |
 | ⑪ | ⚠️ **判别力依赖未固定的实现细节**：D4 指定新引擎走 `round_robin_selector`（`include/chlib/selector_arbiter.h:186-210`），而该形态的指针是 **one-hot `last_grant`**（`start_pos = last_grant_idx + 1`）⇒ ⇒ 在此形态下 `last_grant := 完成该事务的 master` 对每次 `r_hs` 的重写是**同一个值** ⇒ ⇒ 「每拍推进」与合规实现**逐位相同** ⇒ ⇒ **变异恒绿**，且该形态下「指针反复推进」**本身也没有可观测后果** ⇒ ⇒ V13 的「必红」**必须**先钉死被测实现的指针表示（位置型 vs one-hot） | `include/chlib/selector_arbiter.h:194-197`、`:204` · `include/axi4/axi_lite_crossbar.h:823-824` · `include/axi4/axi_interconnect_4x4.h:1007-1010` |
@@ -345,18 +349,18 @@
 2. **与同 spec 既有定义冲突**（事实⑦）：`:492-493` 已把读方向的完成握手定义为 `r_valid & r_ready & r_last` ⇒ ⇒ `:149` 是**同一 capability 内的两个不同答案**。
 3. **行为后果**（事实③）：照字面实现 ⇒ 指针在响应握手拍**反复推进** ⇒ ⇒ **仲裁顺序 / 公平性偏差**
    （某 master 可能被跳过 ⇒ 饿死风险）。
-   ⚠️ **rev.3 订正（oracle M1 · 独立复核）**：**原第 3 层论证（"违反 `:153`"）不成立** ——
-   `:153`「在途事务的 master MUST 保持授权，直到其事务完成」约束的是 **grant**，**不是**指针；
+   ⚠️ **rev.3 订正（oracle M1 · 独立复核）**：**原第 3 层论证（"违反 `:152`"）不成立** ——
+   `:152`「在途事务的 master MUST 保持授权，直到其事务完成」约束的是 **grant**，**不是**指针；
    既有参考实现正是用**在途标志**保住 grant、指针与之解耦：
    `grant = select(any_act, act, rr)`（`include/axi4/axi_interconnect_4x4.h:333-337`）
-   ⇒ ⇒ 指针在 burst 中途推进**不会**吊销授权 ⇒ ⇒ "违反 `:153`"只在「实现同时没有在途保持」时成立，
-   而那种实现**本来就违反 `:153`** ⇒ ⇒ **论证循环**，MUST NOT 再作论据。
+   ⇒ ⇒ 指针在 burst 中途推进**不会**吊销授权 ⇒ ⇒ "违反 `:152`"只在「实现同时没有在途保持」时成立，
+   而那种实现**本来就违反 `:152`** ⇒ ⇒ **论证循环**，MUST NOT 再作论据。
    ⇒ ⇒ **可观测后果的范围**（因 `:99-100` 要求 W / B / R 用**锁存路由**转发 ⇒ 后续 beat 仍回到原 master）：
    **仅**仲裁顺序 / 公平性偏差 —— **不含**数据损坏、错路由或挂死。
    ⚠️ **"中途换路由"不是必然后果**（**rev.2 订正**）：**错路由只在实现同时违反 `:99-100`（用活 grant 转发 R）时出现**
    ⇒ ⇒ 本条 MUST NOT 把"中途换路由"当必然后果来论证。
    ⚠️ **rev.3 新增**：上述两层论证（冲突）**已足够支撑**「条款缺陷」这一结论 ——
-   论证支点是**条款自相矛盾 + 不可实施**，**不是**"行为危险" ⇒ ⇒ MUST NOT 用"违反 `:153`"或"会挂死"来加强说服力。
+   论证支点是**条款自相矛盾 + 不可实施**，**不是**"行为危险" ⇒ ⇒ MUST NOT 用"违反 `:152`"或"会挂死"来加强说服力。
 
 ⇒ ⇒ **因此 V13 的 `&& rlast` 不是"收紧解释"，而是修复一处与同 spec 自身冲突的条款缺陷**，
 且该修复**与既有 4×4 的实现方向一致**（事实④ ⇒ 既有实现才是对的，字面是错的）。
@@ -366,8 +370,8 @@
 | 选项 | 形态 | 结论 | 理由 |
 |---|---|---|---|
 | **(i)** | **第 4 条 MODIFIED delta**（改 `:136` 第 4 点读侧 + 同批收紧 `:350-362` 的推进时机句） | ✅ **采用** | ① 字面与同 spec 自身冲突（事实⑦⑧）⇒ 不是"解释"能覆盖的，是**条款缺陷** ⇒ 缺陷只能由 delta 修；② `:136` 是**唯一逐字承载读侧完成判据**的 Requirement（②）⇒ 载体唯一；③ MODIFIED 按标题合并 ⇒ 新增第 4 条**不覆盖**既有 3 条 ⇒ **既有组件行为零变化**；④ 修正后 spec 与既有 4×4（④）**同向** ⇒ 新引擎按 spec 实现即合规；⑤ 兄弟条款 `:353` 的漏洞（事实⑨）同批堵上 ⇒ 不留"可字面满足而行为错"的条款。 |
-| (ii) | **契约解释**：不改 spec，把「`rvalid && rready`」解释为「事务完成拍」 | ❌ 未取 | ⚠️ 字面与同 spec 自身冲突（事实⑦⑧）⇒ "解释"只能靠**读者自觉替换字面** ⇒ 下一个实现者照字面写即**指针反复推进**（事实③）⇒ **公平性 / 仲裁顺序偏差**（⚠️ rev.3 订正：原理由中的"违反 `:153`"**不成立** —— `:153` 约束 grant 非指针，见 §2.8.1 结论第 3 层的订正）；且既有 4×4（④）会一直是"**已知但保留**的偏离"（⇒ 非"未登记分叉"，本 ADR 的 D7 义务将落空）。 |
-| (iii) | **ADDED 新 Requirement**（另立一条讲多拍轮转） | ❌ 未取 | ADDED **只增不替** ⇒ 字面（②）**仍在主 spec 里** ⇒ 两条规范并存且字面仍与 `:147`/`:153` 冲突 ⇒ 读者仍会照字面写 ⇒ **缺陷未消**；且与 `:136` 第 4 点**并存冲突**。 |
+| (ii) | **契约解释**：不改 spec，把「`rvalid && rready`」解释为「事务完成拍」 | ❌ 未取 | ⚠️ 字面与同 spec 自身冲突（事实⑦⑧）⇒ "解释"只能靠**读者自觉替换字面** ⇒ 下一个实现者照字面写即**指针反复推进**（事实③）⇒ **公平性 / 仲裁顺序偏差**（⚠️ rev.3 订正：原理由中的"违反 `:152`"**不成立** —— `:152` 约束 grant 非指针，见 §2.8.1 结论第 3 层的订正）；且既有 4×4（④）会一直是"**已知但保留**的偏离"（⇒ 非"未登记分叉"，本 ADR 的 D7 义务将落空）。 |
+| (iii) | **ADDED 新 Requirement**（另立一条讲多拍轮转） | ❌ 未取 | ADDED **只增不替** ⇒ 字面（②）**仍在主 spec 里** ⇒ 两条规范并存且字面仍与**第 4 点自身**（`:147` 总则 vs `:148-150` 字面展开式）冲突 ⇒ 读者仍会照字面写 ⇒ **缺陷未消**；且与 `:136` 第 4 点**并存冲突**。<br>⚠️ **rev.4 订正（critic SF-3）**：rev.3 此处写「字面仍与 `:147`/`:152` 冲突」⇒ ⇒ `:152`（第 5 点）**约束 grant、非指针** ⇒ 与字面展开式**不矛盾** ⇒ ⇒ 已从本条论据中移除 |
 | (iv) | **第 5 条 MODIFIED delta**（改 Requirement `:364`「同一 slave MUST 串行」⇒ 明确异 slave 并发的粒度与判据）+ 第 4 条块内给 `:136` 第 3 点补「在途」粒度限定（消解事实⑩） | ✅ **采用**（**rev.3 · 用户裁决 2026-12-08**） | 事实⑩ 是**独立于读侧缺陷**的同 capability 冲突：`:136` 第 3 点的「在途」未限定粒度（字面=全局）⇒ 与 `:369`（异 slave 不得被阻塞）冲突 ⇒ ⇒ 按 `:136` 第 3 点实现即得**全局串行化**（= `AxiInterconnect4x4` 的 `any_act` 行为）⇒ ⇒ 该冲突 MUST 在**同一 change** 内消解。<br>⚠️ **载体约束（实测）**：`:136` 与 `:364` 是**两条不同 Requirement** ⇒ ⑰ 的修法 MUST 落在**两条不同的 MODIFIED 块** ⇒ 本 change 的 MODIFIED 由 4 条增至 **5 条**；`:136` 的第 3 点口径限定**并入第 4 条块**（同标题 **MUST NOT** 出现两条 MODIFIED —— 实测 `openspec validate --strict` 直接报 `Duplicate requirement in MODIFIED`）。 |
 
 #### 2.8.3 裁定内容（**具体到条款文本**）
@@ -444,11 +448,11 @@
 | ⚠️ **原 Requirement 的编号点 1/2/3/5 无护栏**（oracle M1） | `verify_openspec_delta.sh` R3 **只比标题存在性**；`openspec validate` **只保护 Scenario**（漏编号点**不会**被拒）⇒ ⇒ **编号点漏失无机械门** ⇒ ⇒ 由 change A `tasks.md` 的 **body-diff 断言**承担（MUST 逐条核对 delta 正文与主 spec 的 diff **只允许读侧那半句**） |
 | 既有 3 组件的行为 | **零变化**（逐条见 §2.8.3）⇒ 既有测试全绿预期不变（⚠️ 合规状态分列：crossbar 仍违规） |
 | 兄弟条款 `:350-362` 的推进时机句 | ⚠️ **同批收紧**（事实⑨ / H1）⇒ 该 MODIFIED 的第 2 条 bullet 改写。⚠️ **不影响 4×4 / matrix 的行为**（它们本就不在该句字面内推进 = 按完成握手推进）；⚠️ **但 `AxiLiteCrossbar` 仍违规**（在 `aw_fire`/`ar_fire` 推进）⇒ ⇒ 残留⑪ 的闭环登记 MUST **同时点名两条**（`:136` 第 4 点 **与** 收紧后的 `:350-362` 第 2 bullet）|
-| ⚠️ **第 5 条 MODIFIED（`:364`）的副作用（rev.3 新增）** | 改写的是**另一条** Requirement ⇒ ⇒ `:369` 的既有文字**逐字保留**（它是对的）；新增的是**粒度限定 + 1 个 Scenario** ⇒ ⇒ **既有 3 组件的合规状态不变**：4×4 仍违反 `:369`（残留⑭）· matrix/crossbar 的 per-slave 行为本已合规（`wr_busy[j]`）；⇒ ⇒ **行为零变化**，但**规范面**首次为「异 slave 并发」给出可判据 ⇒ ⇒ 新引擎的 per-slave 门控（ADR D4）从此**有规范承重**（此前只有 ADR 内部推导） |
-| ⚠️ **`:136` 第 3 点「在途」粒度限定的副作用（rev.3 新增）** | 该 bullet 是**追加**（原 5 行逐字保留 + 3 行新增）⇒ ⇒ 对既有实现的**可实施性**不变（4×4 的 `any_act` 本就是全局口径 ⇒ 仍违反，见残留⑭）；⇒ ⇒ **但它把「全局串行化」从「合法选择」降级为「违反」** ⇒ ⇒ 新引擎 MUST NOT 复制 `any_act` 形态 |
-| ⚠️ **one-hot 指针形态下的判别力（rev.3 新增 · 事实⑪）** | 「每拍推进」变异在 `round_robin_selector`（one-hot `last_grant`）形态下**恒绿** ⇒ ⇒ V13 MUST **先钉死被测实现的指针表示**；若为 one-hot ⇒ MUST 改用**源码级判据**（断言该 `ch_reg->next` 表达式的更新条件**只含完成事件** + `--self-test` 投毒）⇒ ⇒ 否则「改了条款但没有判据」 |
+| ⚠️ **第 5 条 MODIFIED（`:364`）的副作用（rev.3 新增 · rev.4 订正）** | 改写的是**另一条** Requirement ⇒ ⇒ `:369` 的既有文字**逐字保留**（它是对的）；新增的是**粒度限定 + 1 个 Scenario** ⇒ ⇒ **既有实现的合规状态**：`AxiInterconnect4x4`（**Full**）与 `AxiLiteMatrix2x2`（**Lite 2×2**）**都违反** `:369`（二者是**同族**的全局 grant-hold —— `axi_interconnect_4x4.h:333-337` 与 `axi4_lite_matrix.h:292-294` 的 `any_act`）；`AxiLiteCrossbar`（2×7）**合规**（`wr_busy[j]` 是 **per-slave**，见 `axi_lite_crossbar.h:552-559`）⇒ ⇒ ⚠️ **rev.4 订正**：rev.3 此处写「matrix/crossbar 的 per-slave 行为本已合规」是**事实错误**（`wr_busy[j]` 只在 crossbar）⇒ ⇒ 合规状态**未变**（两者本来就违反 `:369`），但**新增 Scenario 使它们的违规从「违反一条模糊条款」变为「违反一条有判据的条款」** ⇒ ⇒ **两者的修复 MUST 登记**（残留⑭ 已扩范围） |
+| ⚠️ **`:136` 第 3 点「在途」粒度限定的副作用（rev.3 新增 · rev.4 补）** | 该 bullet 是**追加**（原 5 行逐字保留 + 3 行新增）⇒ ⇒ 对既有实现的**可实施性**不变（4×4 / matrix 的 `any_act` 本就是全局口径 ⇒ 仍违反，见残留⑭）；⇒ ⇒ **但它把「全局串行化」从「合法选择」降级为「违反」** ⇒ ⇒ 新引擎 MUST NOT 复制 `any_act` 形态。<br>⚠️ **rev.4 补（critic SF-2）**：**编号点 5**（`:152`「在途事务的 master MUST 保持授权」）**逐字保留、未加粒度限定**（授权边界要求它逐字不变）⇒ ⇒ 归档后主 spec 内，点 3（已限定 `(master, slave, 方向)`）与点 5（无限定）**并列** ⇒ ⇒ **点 5 MUST 按点 3 的粒度理解**（二者是「同一约束的两个侧面」：点 3 管**饿死/让位**、点 5 管**在途保持**）⇒ ⇒ 否则点 5 可被字面误读为「全局 grant-hold」（= rev.3 自己消除的那类误读）|
+| ⚠️ **one-hot 指针形态下的判别力（rev.3 新增 · 事实⑪ · rev.4 订正）** | 「每拍推进」变异在 `round_robin_selector`（one-hot `last_grant`）形态下**恒绿** ⇒ ⇒ V13 MUST **先钉死被测实现的指针表示**，且判据 MUST **与之相容**（位置型 ⇒ 观测「下一笔授权」；one-hot ⇒ **源码级判据** + `--self-test` 投毒）⇒ ⇒ **MUST NOT** 单方面要求「位置型」（与 D4 冲突）⇒ ⇒ **D4 选了 one-hot ⇒ 新引擎默认走源码级判据** ⇒ ⇒ ⚠️ §2.8.4 原写「V13 的判别力与可机判性同时改善」对 one-hot 形态**不成立**（恰恰要**换**判据），此处已订正 |
 | 残留⑪（Lite crossbar 偏差） | **不豁免** ⇒ **闭环条件见 §6 残留⑪**（backlog **或** follow-up change，择一 MUST 落地） |
-| 新引擎的 V13 判据 | 从"无规范承载的收紧解释"变为"**规范明确要求的协议无关条款**" ⇒ V13 的判别力与可机判性同时改善（⚠️ 读侧变异 MUST 观测「下一笔授权顺序」，MUST NOT 靠中途路由） |
+| 新引擎的 V13 判据 | 从"无规范承载的收紧解释"变为"**规范明确要求的协议无关条款**" ⇒ V13 的判别力与可机判性同时改善（⚠️ 读侧变异 MUST 观测「下一笔授权顺序」，MUST NOT 靠中途路由）—— ⚠️ **rev.4 订正（critic SF-5）**：「判别力同时改善」**仅对位置型指针成立**；D4 指定的新引擎走 one-hot `round_robin_selector` ⇒ 该形态下 MUST **换用源码级判据**（见上一行）⇒ ⇒ **不得**据此宣称新引擎的 V13 变异天然「必红」 |
 | ADR-087 正文体量 | §2.8 为**新增决策面**（D8）⇒ 正文超 250 建议线 ⇒ 按既有超长自检口径，**推导与逐条证据留在 `docs/architecture/` 与审稿记录**，正文只留决策 + 判据 |
 
 > ⚠️ **D8 与 D7 的关系**：D8 **不推翻** D7 ⇒ D7 的双 change 拆分、3+1 条 MODIFIED 的归属
@@ -556,19 +560,23 @@
       变异「用 `wlast` 代替 B 握手 / 用 `aw_fire` 推进」⇒ **必红**。
       ⚠️ **读侧口径（rev.2 订正）**：此前称「`&& rlast` 是收紧解释」**不准确** ⇒ ⇒ 字面 `rvalid && rready` 在**多拍**下
       **每个响应握手拍**都成立 ⇒ ⇒ 字面读法 = 指针**反复推进** ⇒ ⇒ **仲裁顺序 / 公平性偏差**
-      （⚠️ **rev.3 订正 · oracle M1**：原写「违反 `:153` 的推进语义」**不成立** —— `:153` 约束 **grant** 非指针，
+      （⚠️ **rev.3 订正 · oracle M1**：原写「违反 `:152` 的推进语义」**不成立** —— `:152` 约束 **grant** 非指针，
       既有实现用 `select(any_act, act, rr)`（`axi_interconnect_4x4.h:333-337`）保住 grant ⇒ 指针推进**不吊销**授权）；
       ⚠️ **"中途换路由"不是必然后果**（`:99-100` 要求 W/B/R 用锁存路由）⇒ ⇒ 该条款是**缺陷**（不是可两解的措辞）⇒
       ⇒ 由 **D8** 走第 4 条 MODIFIED delta 修正 ⇒ ⇒ V13 与**修订后**的 spec 一致。
-      - ⚠️ **指针表示 MUST 先钉死（rev.3 新增 · oracle H2 · 事实⑪ · 签字前 MUST）**：
-        被测实现的仲裁指针 MUST 为**位置型**（语义 =「下一个优先 master 索引」，
-        参照 `axi_interconnect_4x4.h:969-972` / `:1007-1010` 的 `(ptr + 1) & 3`）。
-        ⚠️ **若实现采用 one-hot `last_grant`**（`round_robin_selector` 形态，`selector_arbiter.h:194-197` 的
+      - ⚠️ **指针表示 MUST 先钉死 · 判据 MUST 与之相容（rev.3 新增 · oracle H2 · 事实⑪ · rev.4 订正 · critic SF-5）**：
+        **MUST NOT** 单方面要求被测实现采用某一种指针表示 —— ⚠️ **rev.4 订正**：rev.3 此处写「被测实现的仲裁指针
+        **MUST 为位置型**」⇒ ⇒ **与 D4 冲突**（D4 规定新引擎走 `round_robin_selector`，而该形态是 **one-hot**
+        `last_grant`）⇒ ⇒ 该要求**对 D4 指定的形态不可满足** ⇒ ⇒ 正确要求是：
+        **判据 MUST 与被测实现的指针表示相容**，二选一 —— **(a) 位置型**（语义 =「下一个优先 master 索引」，
+        参照 `axi_interconnect_4x4.h:969-972` / `:1007-1010` 的 `(ptr + 1) & 3`）⇒ 用「**完成后的下一笔授权顺序**」观测；
+        **(b) one-hot `last_grant`**（`round_robin_selector` 形态，`selector_arbiter.h:194-197` 的
         `start_pos = last_grant_idx + 1`；`axi_lite_crossbar.h:823-824` 形态）⇒ ⇒ `last_grant := 完成该事务的 master`
         对每次 `r_hs` 的重写是**同一个值** ⇒ ⇒ 「每拍推进」与合规实现**逐位相同** ⇒ ⇒ **变异恒绿**，
-        且该形态下「指针反复推进」**本身也无可观测后果** ⇒ ⇒ 此时 V13 MUST 改用**源码级判据**：
-        断言该 `ch_reg->next` 表达式的更新条件**只含完成事件**（并配 `--self-test` 投毒）⇒ ⇒
-        **MUST NOT** 在未钉死表示的情况下宣称本 V13 的变异「必红」。
+        且该形态下「指针反复推进」**本身也无可观测后果** ⇒ ⇒ 此时 **MUST** 改用**源码级判据**：
+        断言该 `ch_reg->next` 表达式的更新条件**只含完成事件**（并配 `--self-test` 投毒）。
+        ⇒ ⇒ **MUST NOT** 在未钉死表示的情况下宣称本 V13 的变异「必红」；
+        ⇒ ⇒ ⚠️ **D4 选定了 one-hot 形态 ⇒ 新引擎默认落 (b)** ⇒ ⇒ 本 V13 对新引擎**默认走源码级判据**。
       - **读侧变异（rev.2 新增 · oracle B4）**：变异「读指针在**每个响应握手拍**推进」⇒ **必红**。
         ⚠️ **观测面（关键）**：指针**不是端口** ⇒ MUST NOT 靠「中途路由」观测（那是锁存路由保证的，与指针无关）⇒
         **MUST 观测「完成后的下一笔授权顺序」**。
@@ -616,7 +624,7 @@
 | ⑪ | **`AxiLiteCrossbar` 的仲裁指针在 `aw_fire`/`ar_fire` 推进，与主 spec `:136` 第 4 点的"事务完成才轮转"不一致**（Lite 现实现的偏差；`AxiInterconnect4x4` 对本条合规）| 新引擎 MUST 按 spec（完成时轮转）；⚠️ **rev.2 订正（oracle M4）**：该偏差**不被** V1a 的等价判据覆盖（V1a 是**单请求者**、指针时机本就不可观测；V1b 不判 grant 序列）⇒ ⇒ **由 V13 单独判**；旧 Lite 的该偏差**另立 change** 修（不在本篇范围），且 MUST NOT 被固化进新引擎。⚠️ **rev.2**：D8 的第 4 条 MODIFIED **不豁免**本偏差（它只修条款的多拍表述，不改 Lite 的实现）⇒ ⇒ **闭环条件（oracle H4）**：**必须**在下列二者中择一落地 —— **(a) backlog**：在 `.rddf/checks/` 建一条登记（component = `AxiLiteCrossbar` · requirement = **`:136` 第 4 点 与 收紧后的 `:350-362` 第 2 bullet 两条** · 当前行为 = `aw_fire`/`ar_fire` 推进 · 为何本 change 不修 = D5 的 golden baseline · 建议修法 = 把 `s.aw_last_grant` / `s.ar_last_grant` 的推进改到完成握手（`r_fire` / `b_fire` 且 `rd_active`/`wr_active`）· **trigger** = 新引擎 Lite 回填（P4）之前或下一次触及 crossbar 时）；**(b) follow-up change**：直接改该实现 + 补双后端用例。⚠️ **MUST NOT** 再用「契约解释」含糊带过 |
 | ⑫ | **live-until-locked 未实测**（D2 的命令平面形态：`select = locked ? grant_lat : live_grant`）| 立项首批任务 MUST 起一个 spike 验证三件事：① 空闲态 0 拍等价（AW/AR 转发与 golden 同拍）；② `valid && !ready` 窗口用 `grant_lat` 后从口 payload 稳定；③ `last_grant=0` 复位争用下变异（全程 `live_grant`）必红。未验前 MUST NOT 宣称该形态成立 |
 | ⑬ | **live-until-locked 的 `locked`/`grant_lat` 在 `valid` 抬起那拍写入，偏离主 spec `:355`「状态只在握手当拍更新」** | D7 已登记 `:350-362` 的 MODIFIED delta；该偏离**不能消除**（挪到握手当拍 = 退化为 +1 拍或 Spike C 失败形态）⇒ 属**设计接受的偏离**，由 change A 的 delta 承载 |
-| ⑭ | ⚠️ **rev.3 提级（用户裁决 2026-12-08 · oracle Q4）**：**既有 `AxiInterconnect4x4` 的全局 grant-hold 过阻塞**（`axi_interconnect_4x4.h:333-337` 的 `any_act` 让任一方向有在途时**所有** master 的 AW 被门 0）⇒ 违反 `spec.md:369`「不同 slave 的并发事务 MUST NOT 被阻塞」（Lite 的 `wr_busy[j]` 是 per-slave，合规）| **已提级 = 紧邻 change（不再是无载体的远期 BACKLOG）**；载体 = `.rddf/checks/axi-interconnect-residuals-backlog.md` 的 `slug = axi-interconnect-4x4-global-grant-hold` 条目（与⑪/⑯ 同口径）。<br>⚠️ **影响面（oracle 评估 · 已独立复核）**：**不是死锁**（在途事务终会完成，`any_act` 随 B / `rlast` 握手清）⇒ 而是 **① 全局串行化**（`arbitrate` 的 act 集合**每方向独立** ⇒ 读、写各自全互连同时只允许 **1 笔**在途 ⇒ 异 slave 也不许并发 ⇒ 吞吐塌到 1 txn/方向）+ **② 单点故障放大**（某 slave 永不响应 ⇒ 该方向**所有** master 全部挂住 —— spec `:500` 明说无 watchdog ⇒ 单 slave 故障升级为**方向级停摆**）。<br>⇒ **修法** = per-master + per-slave 门控（D4「同一 slave 串行」行）· **为何不修** = D5 禁在本 change 重写产品互连 · **trigger** = 下一次触及 4×4、或 full SoC 出现异 slave 并发需求时。⚠️ **本 change 已把规范面补齐**（第 5 条 MODIFIED 改 `:364` + 新增「异 slave 并发不被阻塞」Scenario）⇒ ⇒ **规范的载体已在，缺的只是 4×4 的实现** |
+| ⑭ | ⚠️ **rev.3 提级（用户裁决 2026-12-08）· rev.4 扩范围（critic SF-1）**：**既有 `AxiInterconnect4x4` 与 `AxiLiteMatrix2x2` 的全局 grant-hold 过阻塞** —— 二者是**同族**：`any_act = act0 \| act1 \| …` ⇒ 任一方向有在途时**该方向所有** master 的 grant 被压成「只授予在途 master」⇒ ⇒ **m0 在途时 m1 的 `awready` 恒 0（无论目标 slave）** ⇒ 违反 `spec.md:369`「不同 slave 的并发事务 MUST NOT 被阻塞」（`AxiLiteCrossbar` 靠 `wr_busy[j]` 是 per-slave，**合规**）| **已提级 = 紧邻 change（不再是无载体的远期 BACKLOG）**；载体 = `.rddf/checks/axi-interconnect-residuals-backlog.md` 的 `axi-interconnect-4x4-global-grant-hold` 条目（⚠️ **rev.4：该条目已扩到 `AxiLiteMatrix2x2`**）。<br>⚠️ **影响面（oracle 评估 · 已独立复核）**：**不是死锁**（在途事务终会完成，`any_act` 随 B / `rlast` 握手清）⇒ 而是 **① 全局串行化**（act 集合**每方向独立** ⇒ 读、写各自全互连同时只允许 **1 笔**在途 ⇒ 异 slave 也不许并发 ⇒ 吞吐塌到 1 txn/方向）+ **② 单点故障放大**（某 slave 永不响应 ⇒ 该方向**所有** master 全部挂住 —— spec `:500` 明说无 watchdog ⇒ 单 slave 故障升级为**方向级停摆**）。<br>⇒ **修法** = per-master + per-slave 门控（D4「同一 slave 串行」行）· **为何不修** = D5 禁在本 change 重写产品互连（两者是 golden baseline）· **trigger** = 下一次触及 4×4 / 2×2 matrix、或 full SoC 出现异 slave 并发需求时。⚠️ **本 change 已把规范面补齐**（第 5 条 MODIFIED 改 `:364` + 新增「异 slave 并发不被阻塞」Scenario）⇒ ⇒ **规范的载体已在，缺的只是这两个实现的门控** |
 | ⑯ | ⚠️ **rev.2 新增（critic B2）**：主 spec `:148` 的**写侧半句**「写侧 = **当前 grant 指向的**那个 slave 的 `bvalid && bready`」也含「grant 指向 slave」的**范畴错误**（仲裁器选 master）。D8 **不**在本 delta 内改它 —— 因为把写侧改为「当前获授权 master 的完成握手」是**契约收紧**（`AxiInterconnect4x4` 的 `wr_done = b_hs_m0\|…\|b_hs_m3` 是「**任一在途** master 的 B 握手」，在异 slave 并发〔残留⑭〕下与「当前获授权 master」**不等价**）⇒ 改写侧须补足 3 组件 + 新引擎在异 slave 并发下的合规分析 ⇒ 超出 D8 范围 | **闭环登记（与⑪ 同口径 · critic SF）**：**(a) backlog** —— `slug = axi-write-side-arbitration-attribution`（建议值）· **requirement** = 主 spec `:148` 写侧半句 · **当前行为** = 3 组件均按「已登记/已实现的完成判据」轮转（`AxiInterconnect4x4` = 任一在途 master 的 `b_hs_m0\|…\|b_hs_m3`；`AxiLiteMatrix2x2` / `AxiLiteCrossbar` = `b_fire`）· **为何不修** = 改写侧是契约收紧且未做异 slave 并发分析（见左栏）· **建议修法** = 补足 3 组件 + 新引擎在异 slave 并发下的合规分析后再「master 化」归属措辞 · **trigger** = **第 5 条 MODIFIED 合入后**（异 slave 并发的规范面已具备）+ 残留⑭ 的异 slave 并发能力落地时，或下一次触及写侧仲裁时 · **owner** = 该 change 的 builder；**(b) follow-up change**：直接改该条款 + 补三组件与新引擎的异 slave 并发用例。⚠️ 写作时 MUST 同时处置「与残留⑭ 的交互」 |
 | ⑱ | ⚠️ **rev.3 新增（oracle (C) 的未覆盖部分）**：**同拍多笔事务完成时，轮转指针 MUST 推进几次** —— 规范面**空白**。第 5 条 MODIFIED 引入「异 slave 并发 MUST NOT 被阻塞」⇒ ⇒ 两笔**不同 slave** 的事务可**同拍**完成 ⇒ ⇒ 位置型指针该 +1（跳过中间 master）还是 +2（不跳过）？**两种都是合理设计** ⇒ ⇒ 这是**需要决策**的规范空白（不是措辞修正）⇒ ⇒ 故 **MUST NOT** 顺手塞进本次 delta | **另立 change 决策**（触发 = 新引擎 P2 实现 per-slave 门控**之前** —— 届时 MUST 先定「同拍多完成」的指针推进语义）；决策时 MUST 同时明确 ① 指针是位置型还是 one-hot ② 推进次数 ③ 对公平性的影响；**本 delta 只保证「读侧推进条件 = 事务完成拍」，不定义「同拍多完成」的推进次数** ⇒ ⇒ 新引擎在 P2 前 MUST NOT 自选一种并固化 |
 
@@ -638,8 +646,15 @@
   ⚠️ **rev.3 订正**：oracle 独立审查（REJECT）后，用户裁决 **⑰ 提升为第 5 条 MODIFIED**（改 `:364`）
   ⇒ ⇒ rev.3 的 delta 义务 = **5 条 MODIFIED**（`:83-100` / `:350-362` / `:305` / `:136` / `:364`）+ **`## Purpose` 手工写**（change B）。
   ⚠️ **rev.3 的审查链**：oracle **独立审查 1 轮**（判定 **REJECT** · 1 BLOCKER + 1 SHOULD_FIX + 6 类 NITS/缺口）
-  ⇒ ⇒ 已逐条处置（H1/H2/H3 + M1–M4 + L1）；**critic 未再开轮**（评审预算已用满 2 轮 + 用户选择 **(A)** 不再开 critic）
-  ⇒ ⇒ **rev.3 仍为 Draft**（用户明示「不再开 critic，直接交审阅」⇒ 本轮**无独立通过信号**，请以人工审阅为准）。
+  ⇒ ⇒ 已逐条处置（H1/H2/H3 + M1–M4 + L1）；critic **第 1 轮**（rev.3，**经用户明确批准**突破「每 change 2 轮」预算）
+  ⇒ 判定 **APPROVE_WITH_CONDITIONS · mergeable: yes · 无 BLOCKER**（6 SHOULD_FIX + 4 NITS）
+  ⇒ ⇒ **rev.4 已全部处置**：SF-1（matrix 也是全局 grant-hold —— rev.3 的「per-slave 合规」是**事实错误**）·
+  SF-2（点 5 口径）· SF-3（3 处论证残留）· SF-4（新增内容无护栏 ⇒ 逐字钉住 + 禁非规范内容）·
+  SF-5（V13 的「MUST 位置型」与 D4 冲突 ⇒ 改为「判据与表示相容」）· SF-6（AC 载体补判据）+
+  N1（`:153`→`:152`）· N2（本节）· N3（design 口径）· N4（记录：删除计数对归档顺序敏感）。
+  ⇒ ⇒ **rev.4 仍为 Draft** —— critic 判 mergeable: yes 但**未复审 rev.4 的处置**（预算耗尽）；
+  ⚠️ **签字建议**：rev.4 的 6 条 SF 处置均属「改台账/改措辞/补护栏」，**不改 D8 的裁定面**
+  ⇒ ⇒ 可签字，但须以人工审阅确认这 6 条处置为准。
 - **收口后残留（交下游，不返工本 ADR）**：
   - §6 残留⑫（live-until-locked 未实测）→ 立项首批 spike；
   - §6 残留⑭（既有 `AxiInterconnect4x4` 全局 grant-hold 过阻塞，违反 `spec.md:369`）→ **rev.3 已提级** = 紧邻 change，

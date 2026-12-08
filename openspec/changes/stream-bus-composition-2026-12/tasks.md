@@ -51,6 +51,29 @@
       grep -qxF -e '3. **仲裁 MUST NOT 出现「所有 grant 恒为 0」的饿死状态**：' "$D" || fail "第4条：编号点3 缺失"
       grep -qxF -e '5. **在途事务的 master MUST 保持授权**，直到其事务完成。' "$D" || fail "第4条：编号点5 缺失"
 
+      # ③b 第 4 条：**实质新增内容** MUST 逐字存在（rev.4 · critic SF-4：删除计数只钉 `<`，
+      #     delta 独有行的删除不产生 `<` ⇒ 增补内容原本无护栏 ⇒ 此处逐字钉住）
+      #     ⚠️ 钉「逐字存在」而非「新增行数」⇒ 未来的**合法增补**不会误红（行数钉死会）。
+      grep -qxF -e '   ⚠️ **「在途」的粒度 MUST 是 `(master, slave, 方向)`** —— MUST NOT 把「某 slave 有在途」' "$D" || fail "第4条：点3 粒度限定首行缺失"
+      grep -qxF -e '   扩大为「互连层有在途」⇒ **不同 slave 的在途事务 MUST NOT 使其它 master 对其它 slave 的 grant 为 0**' "$D" || fail "第4条：点3 粒度限定续行缺失"
+      grep -qxF -e '   （与「同一 slave MUST 串行（写与读各自一套）」同口径）。' "$D" || fail "第4条：点3 粒度限定末行缺失"
+      grep -qxF -e '   读侧 = **当前获授权 master** 的读事务在响应通道上的**事务完成拍**握手' "$D" || fail "第4条：读侧改写首行缺失"
+      grep -qxF -e '   （其锁存路由目标 slave 的最后一个响应 beat；' "$D" || fail "第4条：读侧改写续行1缺失"
+      grep -qxF -e '   **AXI4 Full** = 末拍；**AXI4-Lite** = 唯一响应拍；' "$D" || fail "第4条：读侧改写续行2缺失"
+      grep -qxF -e '   **其它协议 MUST 提供等价的事务结束判据（否则本点对其不适用）并在本 capability 另行登记其完成判据**）。' "$D" || fail "第4条：读侧改写续行3缺失"
+      grep -qxF -e '#### Scenario: 多拍读的指针 MUST 只在事务完成拍推进' "$D" || fail "第4条：读侧 Scenario 标题缺失"
+      grep -qxF -e '- **AND** 其余**全部** master 在该事务**完成前**即同时提出请求，且**均指向 m0 本次读的同一 slave**' "$D" || fail "第4条：Scenario 前提1缺失"
+      grep -qxF -e '- **AND** m0 在该事务完成后 MUST 亦对同一 slave 重新提出请求' "$D" || fail "第4条：Scenario 前提2缺失"
+      grep -qxF -e '- **THEN** 该读事务**完成拍**之后的那一笔授权 MUST 是 round-robin 中**紧随 m0 的 master**' "$D" || fail "第4条：Scenario THEN 缺失"
+      grep -qxF -e '- **AND** MUST NOT 是跳过 m0 之后的下一个 master' "$D" || fail "第4条：Scenario AND 缺失"
+
+      # ③c 第 4 条：块内 MUST NOT 含**非规范内容**（rev.4 · critic SF-4 缺口②）
+      #     MODIFIED 是整块替换 ⇒ 块内每一行都会逐字进主 spec ⇒ HTML 注释 / **MODIFIED** 标记 /
+      #     TODO 等过程性文字 MUST NOT 出现（ADR-087 §2.8.3 的授权边界明文禁止）。
+      if block_of "$D" "$H_ARB" | grep -qE '^[[:space:]]*(<!--|\*\*MODIFIED\*\*|TODO|FIXME|XXX)'; then
+        fail "第4条：块内含非规范内容（HTML 注释 / MODIFIED 标记 / TODO）"
+      fi
+
       # ④ 兄弟条款：删除行 MUST 恰好 1 行，且逐字 == 被替换的那条 bullet
       ds=$(diff <(block_of "$M" "$H_ROT") <(block_of "$D" "$H_ROT") || true)
       test "$(printf '%s\n' "$ds" | grep -c '^<')" = 1 || fail "兄弟条款：删除行数 != 1"
@@ -65,6 +88,20 @@
       grep -qxF -e '- 某个 slave 已有在途写时，同方向的**另一笔**请求 MUST 不被接受：' "$D" || fail "第5条：原 bullet1 缺失"
       grep -qxF -e '- 读方向同型，且读写各自独立（一读一写到同一 slave 可并存）。' "$D" || fail "第5条：原 bullet2 缺失"
       grep -qxF -e '- 该限制 MUST 只影响**同一 slave**；不同 slave 的并发事务 MUST NOT 被阻塞。' "$D" || fail "第5条：原 bullet3 缺失"
+
+      # ⑤b 第 5 条：**实质新增内容** MUST 逐字存在（rev.4 · critic SF-4）
+      grep -qxF -e '- **该限制的粒度 MUST 是 `(master, slave, 方向)`**：MUST NOT 把「某 slave 有在途」' "$D" || fail "第5条：粒度 bullet 首行缺失"
+      grep -qxF -e '  扩大为「互连层有在途」⇒ **不同 slave 的在途事务 MUST NOT 阻塞其它 master 对其它 slave 的授权**' "$D" || fail "第5条：粒度 bullet 续行缺失"
+      grep -qxF -e '  （与「AXI 互连层 MUST 为写通道与读通道提供独立的仲裁器」第 3 点同口径）。' "$D" || fail "第5条：粒度 bullet 末行缺失"
+      grep -qxF -e '#### Scenario: 指向不同 slave 的并发事务 MUST NOT 互相阻塞' "$D" || fail "第5条：新 Scenario 标题缺失"
+      grep -qxF -e '- **WHEN** master 0 指向 slave 0 且 master 1 指向 slave 1，两笔请求同时提出' "$D" || fail "第5条：新 Scenario WHEN 缺失"
+      grep -qxF -e '- **THEN** 两笔 MUST 都能被接受（各自的目标 slave MUST 看到对应的 `valid`）' "$D" || fail "第5条：新 Scenario THEN 缺失"
+      grep -qxF -e '- **AND** 任一笔的在途 MUST NOT 使另一笔的 `ready` 为 0' "$D" || fail "第5条：新 Scenario AND 缺失"
+
+      # ⑤c 第 5 条：块内 MUST NOT 含非规范内容（rev.4 · critic SF-4 缺口②）
+      if block_of "$D" "$H_SER" | grep -qE '^[[:space:]]*(<!--|\*\*MODIFIED\*\*|TODO|FIXME|XXX)'; then
+        fail "第5条：块内含非规范内容"
+      fi
 
       echo "PASS: 5 条 MODIFIED 结构 + 第4条/兄弟条款/第5条 的 diff 断言全绿"
       ```
