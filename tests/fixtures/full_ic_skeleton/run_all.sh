@@ -17,7 +17,7 @@ cd "$REPO_ROOT"
 CXX="${CXX:-g++-14}"
 OUT="$(mktemp -d "${TMPDIR:-/tmp/opencode}/p3slices.XXXXXX")" || { echo "mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$OUT"' EXIT INT TERM
-INC=(-I include -I include/core -I include/ast -I include/abstract -I include/utils -I external/inipp)
+INC=(-I include -I include/core -I include/ast -I include/abstract -I include/utils -I external/inipp -I tests/fixtures/full_ic_skeleton)
 LIBS=(build/libcpphdl.a -L/usr/lib/llvm-18/lib -lLLVM-18 -lpthread -ldl)
 
 FAIL=0

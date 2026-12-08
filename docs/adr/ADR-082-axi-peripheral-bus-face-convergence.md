@@ -242,6 +242,21 @@ Requirement（`:560`）**及其适用对象段**（事实 ④）；② 同 capab
 - [ ] **V4（不得静默复活）**：若将来重开 G-6 ② ⇒ **MUST** 先在 G-6 裁决文件里留**显式的重开记录**
       ⇒ ⇒ 判据 = 该文件存在对应条目（**MUST NOT** 只改本篇）。
 
+### V1③ 的修订记录（**可 grep**）—— 第 4 个互连（2026-12-09）
+
+> **触发**：V1③ 明文「新增第 4 个互连 ⇒ MUST 触发本篇的修订（或 G-6 的重开记录）」。
+> `stream-bus-composition-2026-12`（ADR-087）新增了通用 stream 互连引擎 ⇒ 仓内互连组件 **3 → 4**。
+
+| 项 | 修订前 | 修订后 |
+|---|---|---|
+| **互连组件清单**（V1③ 载体：`include/axi4/**` 发现式扫描）| 3 个：`axi_lite_crossbar.h` / `axi_interconnect_4x4.h` / `axi4_lite_matrix.h` | **4 组**：上述 3 个 + **`stream_interconnect*.h`**（`stream_interconnect.h` 端口结构体/描述符/骨架 · `_s1`..`_s6` 切片 · `_lite` Lite adapter）|
+| **是否「二级译码 / decoder」形态**（V1③ 的关切）| 不存在 | **仍不存在** —— 新引擎是 **stream 组合式交叉开关**（`EngineMS<M,S>` + per-slave 仲裁），**不是** decoder / 二级译码 ⇒ ⇒ **V1③ 的否决关切未被触发** |
+| **是否引入第二张窗口表**（§6.2 的隐患）| — | **否**：新引擎由**描述符**给窗口表（`FullWindowDesc` / `LiteWindowDesc`），**复用** `interconnect_common.h` 的 `AxiAddrWindow` / `AxiLiteMapWindow` 与 `axi_windows_non_overlapping` 守卫 ⇒ ⇒ **未造出第二张语义独立的窗口表** |
+| **对本篇 D1/D2/D3 的影响** | — | **无**：新引擎不改变「级联 / 单窗口+二级译码」（D1 已否决）与「窄总线」（D2 不采纳）两个决策面 ⇒ ⇒ 本篇的**不采纳**结论不变 |
+
+⇒ ⇒ **结论：V1③ 的修订已落**（互连组件清单 3 → 4），且**不触发** D1/D2/D3 的任何重开。
+⚠️ 新引擎**不是**「decoder 形态」⇒ ⇒ §6.2 的「第二张窗口表」隐患**未**发生（它用同一套窗口类型 + 同一守卫）。
+
 ---
 
 ## 6. 已知边界与未决项

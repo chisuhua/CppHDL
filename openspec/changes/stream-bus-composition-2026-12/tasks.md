@@ -207,8 +207,22 @@
 
 ## 6. 收口
 
-- [ ] T6.1 既有 3 个互连测试全绿 + 护栏基线零重写（V9）。
-- [ ] T6.2 计数锚点按实测更新并写期望值：`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` /
+- [x] T6.1 既有 3 个互连测试全绿 + 护栏基线零重写（V9）。
+      ⇒ **已验证**（2026-12-09）：`test_axi_lite_crossbar` 560 断言/20 用例 ·
+      `test_axi_lite_matrix_2x2` 340/34 · `test_axi_interconnect_4x4` 948/46 —— 全 PASS。
+      护栏变更为**增量扩展**（struct 识别 + 新护栏），未重写既有基线。
+- [x] T6.2 计数锚点按实测更新并写期望值：`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` /
       `DUAL_BACKEND_PARITY_TOTAL` / `DUAL_BACKEND_PARITY_PAIRS`（examples 下新增测试源才动 `EXAMPLES_TEST_SOURCES`）。
-- [ ] T6.3 ADR-082 留可 grep 修订记录（第 4 个互连）。
-- [ ] T6.4 头文件卫生：self-contained / ODR / 无 orphan header / 公开符号面登记（V21）。
+      ⇒ **无需更新**：P3/P4 切片是**手工 fixture**（`tests/fixtures/full_ic_skeleton/`，不进 ctest）
+      ⇒ 4 个锚点均未变（`verify_test_counts` / `verify_dual_backend_parity` 均绿）。
+      ⚠️ T3.2b 的 `test_struct_73_dual` 已在前一轮同步过（lib 290 / e2e 87 / parity 74 / pairs 340）。
+- [x] T6.3 ADR-082 留可 grep 修订记录（第 4 个互连）。
+      ⇒ **已完成**：`docs/adr/ADR-082-...md` §5 新增「V1③ 的修订记录」—— 互连组件 3 → 4
+      （新增 `stream_interconnect*.h`），并注明**不是 decoder 形态**、**未引入第二张窗口表**、
+      **不触发** D1/D2/D3 重开。
+- [x] T6.4 头文件卫生：self-contained / ODR / 无 orphan header / 公开符号面登记（V21）。
+      ⇒ **已完成**：把过程切片头 `stream_interconnect_s1..s5.h` 从 `include/axi4/` **搬去
+      `tests/fixtures/full_ic_skeleton/`**（它们是测试夹具、非库公共面）⇒ `include/` 只留 3 个交付物
+      （`stream_interconnect.h` 端口/描述符 · `_s6` 通用引擎 · `_lite` Lite adapter）；
+      `_lite` 登记进 `example-only-headers.tsv`（库侧零消费者 · 锚点 42→43）；
+      self-contained / ODR / public-api-visibility / example-only-headers(+self-test) 全绿。

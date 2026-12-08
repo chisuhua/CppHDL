@@ -11,7 +11,7 @@
 #include "core/context.h"
 #include "device.h"
 #include "simulator.h"
-#include "axi4/stream_interconnect_s4.h"
+#include "stream_interconnect_s4.h"
 #include <cstdio>
 #include <cstdint>
 

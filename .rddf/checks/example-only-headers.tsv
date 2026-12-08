@@ -54,3 +54,4 @@ include/cpu/riscv/rv32i_asm_encode.h	库组件的 tests 用法（库侧零消费
 include/rtl_emit/product_check.h	公开 API（src 实现 TU + tests 用法）⇒ R2：实现 ≠ 使用
 include/utils/format_utils.h	库组件的 tests 用法（库侧零消费者）
 include/utils/source_info.h	库组件的 tests 用法（库侧零消费者）
+include/axi4/stream_interconnect_lite.h	库组件的 tests 用法（库侧零消费者：Lite adapter · fixture 使用）
