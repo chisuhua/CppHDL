@@ -121,13 +121,16 @@ template <unsigned N>
 struct FullWindowDesc {
     AxiAddrWindow windows[N];
     // 命中判据（编译期窗口，运行期地址）：返回命中的从口下标，未命中 ⇒ N（= ERR 档）
+    // ⚠️ addr 是 32 位 ⇒ 掩码/base MUST 也在 32 位域内比较（否则 32 vs 64 位宽不匹配）
     ch_uint<32> decode(ch_uint<32> addr) const {
         static_assert(N >= 1, "至少一个窗口");
         ch_uint<32> hit = ch_uint<32>(N);  // 默认 ERR
         // 从后往前覆盖（先命中者生效由调用方保证窗口不重叠，ADR-081 守卫）
         for (int i = static_cast<int>(N) - 1; i >= 0; --i) {
             const auto &w = windows[i];
-            ch_bool in = ((addr & ch_uint<64>(~(w.size - 1))) == ch_uint<64>(w.base));
+            const uint32_t mask = static_cast<uint32_t>(~(w.size - 1));
+            const uint32_t base = static_cast<uint32_t>(w.base);
+            ch_bool in = ((addr & ch_uint<32>(mask)) == ch_uint<32>(base));
             hit = select(in, ch_uint<32>(static_cast<uint64_t>(i)), hit);
         }
         return hit;
