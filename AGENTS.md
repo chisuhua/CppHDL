@@ -484,7 +484,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      3 → 5 用例** · `test_full_soc_dual_parity` **620 → 930 断言 / 2 → 3 用例**
      （新增 store 方向 TEST_CASE）⇒ ⇒ **无新增 ctest target / 无新增测试源文件**
      ⇒ ⇒ 其余锚点（含 `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*`）**逐字不变**。 -->
-- CTEST_TOTAL: lib=289, riscv-mini=2, riscv-full=8
+- CTEST_TOTAL: lib=290, riscv-mini=2, riscv-full=8
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -496,7 +496,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2026-12-05（change `rv32i-full-interconnect-parity-2026-12` p2 批）
      riscv-full 0 → **1**：`test_full_soc_dual_parity` 首次给 full 线带上
      `verilator_e2e` 标签（此前 full 线零 verilator 覆盖）。 -->
-- VERILATOR_E2E_TOTAL: lib=86, riscv-mini=1, riscv-full=1
+- VERILATOR_E2E_TOTAL: lib=87, riscv-mini=1, riscv-full=1
 <!-- CI anchor: 「**双后端 parity 源文件数**」。
      scripts/verify_dual_backend_parity.sh 的第 2 条检查与之比对；
      口径定义见 .rddf/roadmap/objectives/objective-test-coverage-100pct.md §2。
@@ -513,7 +513,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `VerilatorBackend` ⇒ 逐拍比对根端口可变量）⇒ ⇒ `PAIRS` **不变**
      （它不含 `DUAL_BACKEND_TEST_PAIR(` 调用）。
 -->
-- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=73, riscv-full=1
+- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=74, riscv-full=1
 <!-- CI anchor: 「**双后端 parity macro 调用数**」= 上一个锚点的**深度**维度。
      ⚠️ 为什么两个锚点都要：只钉「文件数」的话，**从有多个 dual pair 的文件里
      删掉 1 个 pair** ⇒ 该文件仍被计数 ⇒ 护栏**看不见**（实测：变异 M1 恒绿）
@@ -528,7 +528,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      = C2 批 `tests/test_full_fetch_backpressure.cpp` 新增 **4** 个 dual pair（A4-1/2/3-4-5/6）。
      ⚠️ 2026-12-01（同 change 的 C3 批）315 → 320：
      = C3 批 `tests/test_full_fetch_golden.cpp` 新增 **5** 个 dual pair（A5-1..A5-7）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=339, riscv-full=0
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=340, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`

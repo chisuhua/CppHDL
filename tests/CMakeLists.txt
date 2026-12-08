@@ -1063,6 +1063,11 @@ add_dual_backend_test(test_axi_rst_n_guard
     SOURCES test_axi_rst_n_guard.cpp
     TIMEOUT 300
 )
+# ADR-087 T3.2b：73 位内部 payload + 端口结构体形态的双后端往返（interpreter vs verilator）。
+add_dual_backend_test(test_struct_73_dual
+    SOURCES test_struct_73_dual.cpp
+    TIMEOUT 300
+)
 # 4x4 AXI 互连的 16 对全路由 / 路由锁存 / 独立仲裁 / DECERR error responder / rst_n
 # ——双后端。TB 同时扮演 master 与 slave（MUST NOT 实例化 Axi4Slave 当 fixture）。
 add_dual_backend_test(test_axi_interconnect_4x4

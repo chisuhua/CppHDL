@@ -15,61 +15,13 @@
 #include "core/context.h"
 #include "codegen_verilog.h"
 #include "hierarchy_verilog.h"
+#include "hier_struct_73_dut.h"  // 组件定义（与 tests/test_struct_73_dual.cpp 共用）
 #include <cstdio>
 #include <string>
 
-namespace {
 using namespace ch::core;
+using struct73::WideTop;
 
-// 端口结构体（D3 形态）：下侧 64 位数据 + 9 位控制（last+strb 示意）
-template <unsigned DW>
-struct WidePorts {
-    ch_in<ch_uint<DW>> data;
-    ch_in<ch_uint<9>> ctrl;
-    ch_out<ch_uint<DW>> o_data;
-    ch_out<ch_uint<9>> o_ctrl;
-    explicit WidePorts(const std::string &p)
-        : data{p + "data"}, ctrl{p + "ctrl"}, o_data{p + "o_data"}, o_ctrl{p + "o_ctrl"} {}
-};
-using WideM = WidePorts<64>;
-
-// 叶子：内部把 73 位打包再拆开（证明 73 位在内部线上可发射）
-class WideLeaf : public ch::Component {
-public:
-    __io(WideM s{"s_"};)
-    WideLeaf(ch::Component *p = nullptr, const std::string &n = "wide_leaf")
-        : ch::Component(p, n) {}
-    void create_ports() override { new (io_storage_) io_type; }
-    void describe() override {
-        // 73 位打包在**内部**线上（不上端口）
-        ch_uint<73> packed = concat(ch_uint<9>(io().s.ctrl.impl()),
-                                    ch_uint<64>(io().s.data.impl()));
-        // **73 位寄存器旁路**（时序 ⇒ 让 leaf 成层，覆盖层次化发射路径；
-        // 同时证明 73 位能进 ch_reg 而不只是组合线）
-        ch_reg<ch_uint<73>> packed_r(0_d);
-        packed_r->next = packed;
-        // 拆回（证明位宽正确、可往返）
-        io().s.o_data = ch_uint<64>(packed_r);                    // 低 64 位
-        io().s.o_ctrl = ch_uint<9>(packed_r >> ch_uint<7>(64_d)); // 高 9 位
-    }
-};
-
-// 顶层：包一层（层次化发射有 ≥2 module）
-class WideTop : public ch::Component {
-public:
-    __io(WideM m{"m_"};)
-    WideTop(ch::Component *p = nullptr, const std::string &n = "top")
-        : ch::Component(p, n) {}
-    void create_ports() override { new (io_storage_) io_type; }
-    void describe() override {
-        auto leaf = ch::ch_module<WideLeaf>{"leaf"};
-        leaf.io().s.data <<= io().m.data;
-        leaf.io().s.ctrl <<= io().m.ctrl;
-        io().m.o_data <<= leaf.io().s.o_data;
-        io().m.o_ctrl <<= leaf.io().s.o_ctrl;
-    }
-};
-}  // namespace
 
 int main(int argc, char **argv) {
     if (argc < 2) {
