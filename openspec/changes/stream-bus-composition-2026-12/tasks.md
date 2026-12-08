@@ -111,11 +111,14 @@
 
 ## 1. P0 —— live-until-locked spike（机判 · 未过不得宣称 D2 成立）
 
-- [ ] T1.1 可执行自检（显式 PASS/FAIL + 非 0 退码）：① 空闲态 0 拍等价（AW/AR 转发与 golden 同拍）；
+- [x] T1.1 可执行自检（显式 PASS/FAIL + 非 0 退码）：① 空闲态 0 拍等价（AW/AR 转发与 golden 同拍）；
       ② `valid && !ready` 窗口用 `grant_lat` 后从口 payload 逐拍不变；
       ③ `last_grant=0` 复位争用下「全程 live_grant」变异必红。
       观察协议写死（哪根端口 / 第几拍 / 期望值）。
-- [ ] T1.2 spike 源码落 `docs/architecture/spikes/`（不进构建）。
+      ⇒ **已验证**（2026-12-08）：`docs/architecture/spikes/live_until_locked_spike.cpp` · **6/6 PASS · 退出码 0**
+      （合规 DUT 与变异 DUT 对照 ⇒ 判别力自证：合规 C2 保持 `0xA5`、变异 C3 跳到 `0x13`）。
+- [x] T1.2 spike 源码落 `docs/architecture/spikes/`（不进构建）。
+      ⇒ **已落盘**：`docs/architecture/spikes/live_until_locked_spike.cpp` + `README.md`（复现命令 + 判据表）。
 
 ## 2. P1 —— 文本护栏扩展（先于引入端口结构体到 product 面）
 

@@ -189,6 +189,12 @@ critic 指出其证据只覆盖 `std::array<LiteM,N>` 一种写法 ⇒ 需实测
 ⇒ ⇒ 若要让复现真正可执行，MUST 把 spike 源落到 `docs/architecture/spikes/`（只读、不进构建）——
 本 ADR 的立项 change SHOULD 把这一步纳入首批任务。
 
+> **2026-12-08 更新**：change A 的 **P0（T1.1/T1.2）** 已完成这一步 —— **live-until-locked 的 spike 源码已入库**：
+> `docs/architecture/spikes/live_until_locked_spike.cpp`（+ `README.md` 复现命令），**6/6 PASS · 退出码 0**。
+> ⚠️ 注意：它验的是 **D2 的命令平面形态**（`select = locked ? grant_lat : live_grant`），
+> **不是**上面 Spike A/B/B2/C/D 的复现 —— 那四个 spike 的源码**仍**未入库（本节的历史登记对它们仍有效）。
+> 后续若要让那四个也可执行，同样落 `docs/architecture/spikes/`。
+
 ---
 
 ## 对 ADR 的两条直接输入
