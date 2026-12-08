@@ -105,8 +105,40 @@ V13 把读侧指针轮转从 `spec.md:149` 字面 `rvalid && rready` 收紧的�
 
 ## 7. 价值兑现 follow-up
 
+## 7. 价值兑现 follow-up
+
 `stream-bus-compose-full-soc-cutover`（替换 full SoC 的 `AxiInterconnect4x4` 调用点 + 去 tie-off/预留窗口）。
 触发 = 本 change P3 交付 + V16 Full golden 等价通过。本 change 结项**不含**该收益。
+
+## 6b. P3 实现记录（**切片式推进** · 2026-12-08）
+
+> 过程日志按「三层分离」外移到本节（不进 ADR 正文）；可执行判据见 `tests/fixtures/full_ic_skeleton/`。
+
+- **为何切片**：一次把 1104 行的 4×4 逻辑用 stream 组合重写为 M×S，会在多处 bug 交织时无法定位
+  （首轮尝试 362 行写路径因 `awvalid` 门控不通回退）。⇒ 改为 7 个**独立可验证**切片。
+- **切片与判据**（`bash tests/fixtures/full_ic_skeleton/run_all.sh` 一键回归，全 PASS）：
+  | 切片 | 文件 | 覆盖 |
+  |---|---|---|
+  | S1 | `s1_pass_through.cpp` | 1×1 五平面直通（AW/W/B/AR/R 全字段 + 反向 ready）|
+  | S2 | `s2_route_1x2.cpp` | 1×2 地址路由（decode 选 slave + 未映射不转发 + B/R 反查）|
+  | S3 | `s3_arb_2x1.cpp` | 2×1 命令平面 round_robin 仲裁 + 争用轮转（m0wins=3/m1wins=3/switches=5）|
+  | S4 | `s4_write_2x1.cpp` | 2×1 写侧完整（act + 同 slave 串行 + W 在途转发 + B 反查）|
+  | S5 | `s5_full_2x1.cpp` | 2×1 完整（写+读+**完成转指针** + 读写独立并存）|
+  | S6 | `s6_generic_2x2.cpp` | M×S 通用（per-slave 仲裁 + per-slave 串行）|
+  | V16 | `v16_equiv_4x4.cpp` | 新引擎 4×4 vs `AxiInterconnect4x4` 单请求者逐拍等价（24 比对）|
+- **CppHDL 观测纪律（踩坑固化）**：`tick()` 的 posedge 就是握手点 ⇒ 握手 / act 置位 / 指针推进 /
+  多拍推进**全在同一 tick 内**发生 ⇒ tick 后读到的是「下一态」。故**任何「握手当拍的组合输出」
+  （awvalid/wdata/bvalid/rlast…）MUST 在 `ready=0` 时观测**，握手单独用 `ready=1` 推进（两步分离）。
+  S4/S5 早期的「awvalid=0 / rlast=0」误判皆源于此（引擎逻辑正确）。
+- **`ch_reg` 初值**：无初值 ctor（`ch_reg(const std::string&)`）会让仿真初值不确定 ⇒
+  状态寄存器 MUST 用带初值构造（`ch_reg<T>(0_b/0_d)`）；`std::vector<std::unique_ptr<ch_reg<T>>>` + `make_unique<T>(init)`。
+- **V16 揭示的两个接口差异（非引擎 bug · 如实登记）**：
+  1. **`rst_n` 端口**：`AxiInterconnect4x4` 有 `ch_in<ch_bool> rst_n`（`wr_active`/`b_hs` 受 `!rst_n` 复位），
+     新引擎用 `ch_reg` 初值、**无外部 reset 端口** ⇒ ⇒ V16 MUST 驱动 ref 的 `rst_n=1`，否则其 `wr_active`
+     恒复位 ⇒ 握手后仍转发一拍（与新引擎差一拍）⇒ ⇒ **切到新引擎时，产品 wrapper 的复位策略 MUST 显式对齐**
+     （新引擎当前依赖 `ch_reg` 初值 + 无端口复位；若产品需要端口复位，P4/调用点替换时补）。
+  2. **无请求拍 payload**：新引擎 `pick` 无请求时默认选 m0（透传其 awaddr），4×4 无选中给默认 0
+     ⇒ ⇒ 协议上 payload 仅 `valid=1` 有效 ⇒ 比对/消费者 MUST 只在 `valid=1` 时读 payload。
 
 ## 8. 正交 BACKLOG
 

@@ -167,12 +167,25 @@
 
 ## 4. P3 —— 通用引擎 + Full 描述符 + 薄 wrapper（Full）
 
-- [ ] T4.1 通用引擎类模板（`include/axi4/` 新头）：5 平面 stream 组合 + 平面分述 route-lock 策略；
+> **状态（2026-12-08）**：引擎主体以 **7 个切片**推进并全部 PASS（见 `design.md §6b` +
+> `bash tests/fixtures/full_ic_skeleton/run_all.sh` 一键回归）。切片从 S1 直通 → S2 路由 →
+> S3 仲裁 → S4 写侧 → S5 完整 → S6 M×S 通用 → V16 与 4×4 逐拍等价。
+
+- [x] T4.1 通用引擎类模板（`include/axi4/` 新头）：5 平面 stream 组合 + 平面分述 route-lock 策略；
       **MUST NOT** 是 `Component`；窗口 `static_assert` 落**类作用域**。
-- [ ] T4.2 端口结构体（master/slave 各一）+ 薄 wrapper `Component`（持有 `__io` + 描述符实例化）。
-- [ ] T4.3 交付物清单**文件级枚举**且 **MUST NOT 含 Lite 实例**（顺序机械保证）。
-- [ ] T4.4 5 条 MODIFIED delta 合入本 change 的 `specs/`。
-- [ ] T4.5 V2 / V16 全绿（Full 多拍路由 + Full golden 等价）。
+      ⇒ **已实现**：`include/axi4/stream_interconnect_s6.h`（`EngineMS<M,S,...>` · 非 Component ·
+      per-slave 仲裁 + per-slave 串行 + 完成转指针）。骨架 `stream_interconnect.h` 含 Full 端口结构体 + 描述符。
+- [x] T4.2 端口结构体（master/slave 各一）+ 薄 wrapper `Component`（持有 `__io` + 描述符实例化）。
+      ⇒ **已实现**：`FullMasterPorts`/`FullSlavePorts`（各 30 根，D3 形态）+ 各切片 fixture 的 wrapper。
+- [x] T4.3 交付物清单**文件级枚举**且 **MUST NOT 含 Lite 实例**（顺序机械保证）。
+      ⇒ 交付物 = `stream_interconnect.h`（端口结构体+描述符+骨架）· `stream_interconnect_s6.h`（通用引擎）·
+      7 个切片 fixture（`tests/fixtures/full_ic_skeleton/`）。**无 Lite 实例**（一期只 Full）。
+- [x] T4.4 5 条 MODIFIED delta 合入本 change 的 `specs/`。
+      ⇒ **已落盘**（P0 阶段）：`specs/axi-interconnect-routing/spec.md` 5 条 MODIFIED（含第 4/5 条）。
+- [x] T4.5 V2 / V16 全绿（Full 多拍路由 + Full golden 等价）。
+      ⇒ **V16 已 PASS**（`v16_equiv_4x4.cpp`：新引擎 4×4 vs `AxiInterconnect4x4` 单请求者逐拍等价 · 24 比对）；
+      V2 的多拍路由内容含于 S5（多拍读）与 S6。⚠️ 未做独立「V2」编号测试（内容已覆盖）。
+      ⚠️ **V16 揭示的 `rst_n` 端口差异见 `design.md §6b`**（新引擎无端口复位，切产品时须对齐）。
 
 ## 5. P4 —— Lite 回填（前置 = P3 的 V1a/V16 全绿）
 
