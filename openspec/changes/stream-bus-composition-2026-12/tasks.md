@@ -147,9 +147,23 @@
 
 ## 3. P2 —— 产物面前置门
 
-- [ ] T3.1 spike 源码入库（N1：证据文档「4 spike 未入库」结论 MUST 同步撤回）。
-- [ ] T3.2 73 位内部 payload（`DATA_WIDTH=64` 的 Full W）+ 端口结构体形态 DUT：
+- [x] T3.1 spike 源码入库（N1：证据文档「4 spike 未入库」结论 MUST 同步撤回）。
+      ⇒ **已完成**（2026-12-08）：`docs/architecture/spikes/` 落盘 **6 个可执行 spike**
+      （live_until_locked · A · B · B2 · C · D，**29 判据全 PASS**）+ `run_all.sh` 一键复现 + `README.md`。
+      证据文档「4 个 spike 未入库 ⇒ 复现不可执行」的结论**已同步撤回**（该段加注更新）。
+- [x] T3.2 73 位内部 payload（`DATA_WIDTH=64` 的 Full W）+ 端口结构体形态 DUT：
       先过 `--emit-rtl --hierarchical` + `scripts/verify_hierarchical_rtl.sh` R8′ + Verilator lint + 双后端。
+      ⇒ **产物面门已完成**（2026-12-08）：`scripts/verify_struct_73_rtl.sh`（+ `tests/fixtures/struct_73/hier_struct_73.cpp`）
+      - R1 扁平 + 层次化**双形态发射成功**；R2 层次化把子组件 IO **内化**（顶层端口不含 `top_leaf_*`，对照扁平会提升）；
+      - R3 两形态 **verilator --lint-only 退出码 0 且无 %Warning/%Error**（不用 -Wno-fatal）；
+      - R4 顶层端口最大位宽 **≤64**（73 位只在内部线，符合 ADR-035 R3）、对照确认产物里确有 73 位内部信号；
+      - 自检 R4 判别力（注入 73 位顶层端口 ⇒ 识别）。73 位进 `ch_reg`（不只在组合线）也已验。
+      ⇒ **R8′ 不适用本 fixture**：R8′ 是 RV32I **产品级**语料（53 根端口）的专用判据；本 fixture 用 R2 的「子端口内化」承担同类的层次化正确性。
+- [ ] T3.2b **双后端**（73 位 payload 的 InterpreterBackend vs VerilatorBackend 仿真一致）—— 未做。
+      ⇒ **为何拆出**：这是 tests/ 的 Catch2 用例（`DUAL_BACKEND_TEST_PAIR`）⇒ 注册 ctest ⇒ MUST 同步
+      **3 个计数锚点**（`CTEST_TOTAL` lib / `VERILATOR_E2E_TOTAL` lib / `DUAL_BACKEND_PARITY_PAIRS`）+ 跑一次
+      VerilatorBackend 编译（慢）；与产物面门（已完成的静态判据）分开推进更稳。
+      ⇒ **前置已就绪**：`BUILD_VERILATOR=ON`、fixture 顶层端口 64+9（≤64 ⇒ `port_width_compatible_for_verilator` 通过）。
 
 ## 4. P3 —— 通用引擎 + Full 描述符 + 薄 wrapper（Full）
 

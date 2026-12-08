@@ -1,64 +1,49 @@
-# P0 spike —— live-until-locked（命令平面仲裁前进锁存）
+# ADR-087 spike 语料（可执行 · 不进构建）
 
-**归属**：ADR-087 D2 的「AW / AR 命令平面」形态 · change A 的 tasks `T1.1` / `T1.2`
-**状态**：**PASS**（2026-12-08）· 解释器后端（非 Verilator）
-**性质**：**不进构建**（不入 CMake）—— 手工编译验证 D2 形态可用
+**归属**：ADR-087（stream 组合式总线）的**决策证据** + change A 的 `T1.2` / `T3.1`
+**性质**：**不进构建**（不入 CMake）；手工编译运行。解释器后端（除非另注）
+**状态**：2026-12-08 **全部 PASS**（6 个程序 · 29 条判据）
 
-## 这个 spike 证明什么
-
-D2 规定命令平面（AW / AR）的选择信号 MUST 用 **live-until-locked**：
-
-```
-select = locked ? grant_lat : live_grant
-```
-
-- `live_grant` = `round_robin_selector(request, last_grant).grant`（**组合当拍仲裁**）
-- `grant_lat` = 首次 `valid` 抬起那拍锁存的 `live_grant` 寄存器
-- `locked` = 在途标志（`valid` 抬起置位，`fire` 后清）
-
-它要同时满足三条约束（trilemma 的解）：
-
-| 约束 | 判据 | 本 spike |
-|---|---|---|
-| **保 0 拍等价** | 空闲（未 `valid` / 未 `locked`）时用组合 `live_grant` ⇒ 不引入 +1 拍 | **C1** |
-| **保 stall 稳定** | `valid && !ready` 窗口用 `grant_lat` ⇒ 另一 master 加入也改不了从口可见 payload | **C2** |
-| **变异必红** | 「全程 `live_grant`」（无锁）在 stall 中会随请求集切换 payload | **C3** |
-
-## 复现
-
-前提：`build/libcpphdl.a` 已构建（`cmake --build build -j`）；解释器后端。
+## 一键复现
 
 ```bash
-cd <repo-root>
-g++-14 -std=c++23 -O1 \
-  -I include -I include/core -I include/ast -I include/abstract -I include/utils -I external/inipp \
-  docs/architecture/spikes/live_until_locked_spike.cpp build/libcpphdl.a \
-  -L/usr/lib/llvm-18/lib -lLLVM-18 -lpthread -ldl -o /tmp/opencode/lul_spike
-/tmp/opencode/lul_spike    # 期望：RESULT: PASS · 退出码 0
+cmake --build build -j$(nproc)          # 前提：build/libcpphdl.a
+bash docs/architecture/spikes/run_all.sh
+# ⇒ ALL SPIKES PASS ✓（6 个程序）
 ```
 
-> ⚠️ 编译器路径 `g++-14` 因机而异；若不可用，用任意支持 C++23 的 `g++` / `clang++`（需与 `build/libcpphdl.a` 的
-> 构建工具链 ABI 一致）。
-> ⚠️ CppHDL 建图期的 INFO 日志写 `std::cout`，spike 在 `main` 开头把它重定向到一个 sink（判据用 `std::printf`，不受影响）
-> ⇒ ⇒ 输出只留判据。若要看建图日志，去掉 `main` 里的 `std::cout.rdbuf(...)` 两行即可。
+> 编译器默认 `g++-14`；可用 `CXX=/path/to/g++ bash docs/architecture/spikes/run_all.sh` 覆盖。
+> MUST 与 `build/libcpphdl.a` 的构建工具链 **ABI 一致**。
 
-## 判据（6 条 · 全绿）
+## 各个 spike 验什么
 
-| # | 判据 | 期望 |
-|---|---|---|
-| C1 | 空闲 0 拍：`m0_valid` 抬起后 `tick(1)`，`out_valid==1` | 1（若 +1 拍则 0） |
-| C1 | 空闲 0 拍：`out_payload == m0_payload`（`0xA5`） | `0xA5` |
-| C2 | stall 稳定：仍 `s_ready=0` 时 `m1` 加入，`out_payload` 仍 `==0xA5` | `0xA5`（用 `grant_lat`） |
-| C2 | stall 稳定：`out_valid` 仍 `==1` | 1 |
-| C3 | 变异首拍：`RawLiveGrantDut` 首拍 `out_payload==0xA5`（空闲态与合规一致） | `0xA5` |
-| C3 | **判别力**：变异（全程 `live_grant`）在 stall 中跳到 `m1`（`0x13`） | `0x13` ⇒ 必红 |
+| 文件 | 对应 ADR 决策 | 判据数 | 证明 |
+|---|---|---|---|
+| `live_until_locked_spike.cpp` | **D2** 命令平面 live-until-locked | 6 | 空闲 0 拍等价 + stall 稳定 + 变异（全程 live_grant）必红 |
+| `spike_a_packed_payload.cpp` | **D2** 多拍运输 = 打包宽 `ch_uint` | 11 | `{last,data}` 打包进 `ch_uint<9>` 走 demux→mux 原样承载；反压稳定；**bit8(last) 保住** |
+| `spike_b_struct_ports.cpp` | **D3** 端口结构体 + 实例前缀 | 4 | struct-of-ports 成顶层端口；**多实例不串扰**（m0/m1 数据与握手各自正确） |
+| `spike_b2_manifest.cpp` | **D3.2** manifest 解析链 | 2 | `cpp_member == m0_awaddr`（名字串去 owner 前缀），**不是** C++ 路径 `io().m0.awaddr` |
+| `spike_c_route_lock_necessity.cpp` | **D2** burst route-lock 必需性 | 6 | 裸 mux 在 stall 中改 select ⇒ payload 变值（`0xA5→0x13C`）；`sel_lat` 仅 fire 更新 ⇒ 稳定 |
+| `spike_d_param_port_set.cpp` | **D3.1** 端口集合随 N 变（订正） | 6 | `vector<unique_ptr<port>>` + 循环命名 ⇒ 端口名 `p_in0/1/2` 随 N；仿真 `out[i]==in[i]` |
 
-**判别力自证**：合规 DUT（`LiveUntilLockedDut`）在 C2 保持 `0xA5`；变异 DUT（`RawLiveGrantDut`，`select = live_grant`）
-在同样激励下跳到 `0x13` ⇒ ⇒ 两个 DUT 输出不同 ⇒ C2/C3 具备判别力（不是「恒绿」判据）。
+**判别力形态**：多数 spike 用「合规 DUT vs 变异 DUT」对照（live_until_locked / spike_c），
+或「有/无该构造」对照（spike_d 的 `不含 p_in3`）⇒ 不是「恒绿」判据。
+
+## 与证据文档的关系
+
+`docs/architecture/2026-12-07-stream-bus-compiler-spike-evidence.md` 记录的是**原始 spike**
+（Spike A/B/B2/C/D，当时**未入库**）。本目录是**可执行复现**：
+
+- `spike_a` / `spike_b` / `spike_b2` / `spike_c` / `spike_d` = 那 5 个 spike 的**源码落盘版**；
+- `live_until_locked_spike` = change A 的 **P0**（D2 形态的机判自检），证据文档里没有对应项。
+
+⚠️ 两者**判据数可能略多于**证据文档（例如 spike_a 加了「反压续拍稳定」、spike_c 加了逐拍稳定性），
+因为落盘时补了变异对照 —— **以本目录的可执行结果为准**。
 
 ## 未覆盖（如实登记）
 
-- **Verilator 后端**：本 spike 只跑解释器后端；双后端要等 P2 的产物面前置门。
-- **多拍 W / B / R 平面的 route-lock**：本 spike 只验**命令平面**（单拍 AW/AR 的选择稳定性）。
-  W/B/R 的「握手锁存路由」是另一套机制（D2 表格），由后续批次覆盖。
-- **`stream_fifo`**：一期不使用（D2）。本 spike 不涉及。
+- **Verilator 后端**：全部 spike 只跑解释器后端。
+- **73 位 payload**（`DATA_WIDTH=64` 的 Full W 通道）：spike_a 用 9 位验证打包机制本身，
+  73 位的**产物面前置门**在 change A 的 `T3.2`（另跑 Verilator lint + 层次化）。
+- **完整 AXI face**（19 字段 × 2 方向 × M 实例）：spike_d 用 1 字段 × 双向 × N 验证机制，
+  完整 face 未实测（ADR §6⑨）。

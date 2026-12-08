@@ -190,11 +190,12 @@ critic 指出其证据只覆盖 `std::array<LiteM,N>` 一种写法 ⇒ 需实测
 ⇒ ⇒ 若要让复现真正可执行，MUST 把 spike 源落到 `docs/architecture/spikes/`（只读、不进构建）——
 本 ADR 的立项 change SHOULD 把这一步纳入首批任务。
 
-> **2026-12-08 更新**：change A 的 **P0（T1.1/T1.2）** 已完成这一步 —— **live-until-locked 的 spike 源码已入库**：
-> `docs/architecture/spikes/live_until_locked_spike.cpp`（+ `README.md` 复现命令），**6/6 PASS · 退出码 0**。
-> ⚠️ 注意：它验的是 **D2 的命令平面形态**（`select = locked ? grant_lat : live_grant`），
-> **不是**上面 Spike A/B/B2/C/D 的复现 —— 那四个 spike 的源码**仍**未入库（本节的历史登记对它们仍有效）。
-> 后续若要让那四个也可执行，同样落 `docs/architecture/spikes/`。
+> **2026-12-08 更新（结论撤回）**：change A 的 **P0（T1.1/T1.2）+ P2（T3.1）** 已完成源码入库 ——
+> **`docs/architecture/spikes/` 现有 6 个可执行 spike**（`run_all.sh` 一键复现，**29 判据全 PASS**）：
+> `live_until_locked_spike`（P0，D2 形态机判）· `spike_a_packed_payload` · `spike_b_struct_ports` ·
+> `spike_b2_manifest` · `spike_c_route_lock_necessity` · `spike_d_param_port_set`。
+> ⇒ ⇒ **本文档上面「四个 spike 源码未入库 ⇒ 复现不可执行」的结论已失效**（保留原文作历史记录）。
+> ⚠️ 本文件的**判据表**是当时的手工记录；**可执行口径以 `docs/architecture/spikes/README.md` 为准**。
 
 ---
 

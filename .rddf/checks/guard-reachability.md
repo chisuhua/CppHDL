@@ -46,8 +46,6 @@ evidence: probe:scripts/verify_guard_reachability.sh
 
 ## 护栏清单（**由 `scripts/verify_guard_reachability.sh --render` 生成** ⇒ ⇒ 禁手改）
 
-── R0：必需文件齐备（fail-closed）
-  [0;32m✅ R0 派生器 + CI 配置 + 登记表 齐备[0m
 | 脚本 | 调用入口 | 排除类型 | 最近一次 executed+绿 |
 |---|---|---|---|
 | `run_all_ported_tests.sh` | `examples-runtime:Run examples runtime guard (self-test)`, `examples-runtime:Run examples runtime guard` | `none` | — |
@@ -101,7 +99,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_port_naming.sh` | `build-and-test:Verify port naming ratchet`, `build-and-test:Verify port naming ratchet (self-test)` | `none` | — |
 | `scripts/verify_product_lines.sh` | `build-and-test:Verify product lines registry (ADR-078 · S4c-0)`, `build-and-test:Verify product lines registry guard self-test` | `none` | — |
 | `scripts/verify_public_api_visibility.sh` | `build-and-test:Verify public API removal visibility (issue`, `build-and-test:Verify public API removal visibility (self-test)` | `none` | — |
-| `scripts/verify_riscv_soc_core_ports.sh` | `pr-verilator-fast:Verify RV32I core-complex port contract (ADR-077 V5 · ADR-078 AC4 · both product lines)`, `pr-verilator-fast:Verify RV32I core-complex port contract self-test` | `gate-event-only` | — |
+| `scripts/verify_riscv_soc_core_ports.sh` | `pr-verilator-fast:Verify RV32I core-complex port contract (ADR-077 V5 · ADR-078 AC4 · both product lines)`, `pr-verilator-fast:Verify RV32I core-complex port contract (ADR-077 V5 · ADR-078 AC4 · both product lines)`, `pr-verilator-fast:Verify RV32I core-complex port contract self-test` | `gate-event-only` | — |
 | `scripts/verify_roadmap_fragments.sh` | `build-and-test:Verify roadmap fragments consistency`, `build-and-test:Verify roadmap fragments consistency (self-test)`, `pr-verilator-fast:Verify roadmap fragments consistency`, `pr-verilator-fast:Verify roadmap fragments consistency (self-test)` | `none` | — |
 | `scripts/verify_rst_n_wiring.sh` | `build-and-test:Verify rst_n wiring`, `pr-verilator-fast:Verify rst_n wiring` | `none` | — |
 | `scripts/verify_runtime_budget_registry.sh` | `build-and-test:Verify runtime budget registry`, `build-and-test:Verify runtime budget registry (self-test)` | `none` | — |
@@ -111,6 +109,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_rv32i_official_rtl.sh` | `pr-verilator-fast:Verify official riscv-tests on RTL products (subset)`, `nightly-verilator:Verify official riscv-tests on RTL products (full)` | `gate-event-only` | — |
 | `scripts/verify_stream_domain_closure.sh` | `build-and-test:Verify stream domain closure checklist`, `build-and-test:Verify stream domain closure checklist (self-test)` | `none` | — |
 | `scripts/verify_stream_ready_ownership.sh` | `build-and-test:Verify stream ready ownership`, `build-and-test:Verify stream ready ownership (self-test)` | `none` | — |
+| `scripts/verify_struct_73_rtl.sh` | `pr-verilator-fast:Verify struct-73 RTL product gate`, `pr-verilator-fast:Verify struct-73 RTL gate self-test` | `gate-event-only` | — |
 | `scripts/verify_tcm_axi_slave_bvalid.sh` | `build-and-test:Verify TcmAxiSlave B-response hold (AXI4 guard)`, `build-and-test:Verify TcmAxiSlave B-response hold (self-test)` | `none` | — |
 | `scripts/verify_tcm_axi_slave_rst_n.sh` | `build-and-test:Verify TcmAxiSlave active-low reset (rst_n)`, `build-and-test:Verify TcmAxiSlave active-low reset (self-test)` | `none` | — |
 | `scripts/verify_test_counts.sh` | `build-and-test:Verify AGENTS.md test counts`, `pr-verilator-fast:Verify AGENTS.md test counts` | `none` | — |

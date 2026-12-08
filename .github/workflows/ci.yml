@@ -2189,6 +2189,19 @@ jobs:
       shell: bash
       run: bash scripts/verify_hierarchical_rtl.sh --self-test
 
+    # ---- ADR-087 T3.2：73 位内部 payload + 端口结构体形态的产物面前置门 --------
+    # ⚠️ 为什么挂在这个 job：需要**真实的 verilator**（--lint-only）⇒ 只在有 verilator 的 job 里跑。
+    # ⚠️ fail-closed：验 73 位 payload 不进顶层端口（≤64）+ 两形态发射 + lint 干净。
+    - name: Verify struct-73 RTL product gate
+      if: matrix.shard == 1
+      shell: bash
+      run: bash scripts/verify_struct_73_rtl.sh
+
+    - name: Verify struct-73 RTL gate self-test
+      if: matrix.shard == 1
+      shell: bash
+      run: bash scripts/verify_struct_73_rtl.sh --self-test
+
     # ---- 端口命名契约的静态护栏（残留 5 · N0–N3）------------------------
     # ⚠️ 为什么挂在这个 job：它需要**真实的 verilator**（`--json-only`）⇒
     #    而 verilator 只在 `pr-verilator-fast` / `nightly-verilator` 里构建。
