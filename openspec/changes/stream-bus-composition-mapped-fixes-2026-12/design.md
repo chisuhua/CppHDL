@@ -25,13 +25,17 @@
   **MUST NOT** 手写 `base + size` 判重叠（`addr_width==64` 会回绕 ⇒ 判据不可靠）。
 - **迁移**：6 个 fixture（`dut_only_4x4` / `l1_lite_1x1` / `main` / `s2_route_1x2` / `s6_generic_2x2` / `v16_equiv_4x4`）由 `Desc{{win,...}}` 改为各自 `struct Map { static constexpr windows[] }` + `Desc<Map>`。
 - `verify_axi_window_overlap_guard.sh`：登记 `FullWindowDesc` + `LiteWindowDesc` 的窗口表消费（使 `LiteMap::windows`/`FullMap::windows` 静态可判），并加正反 TU + `--self-test`（不只是 grep 登记）。
+  ⚠ 给 `LiteWindowDesc` 接单窗口守卫时，`AxiLiteMapWindow` MUST 转换为 `AxiAddrWindow{w.base,w.size}`（既有 golden 同做法）；
+  ⚠ 守卫的投毒替换（`:213-219`）目前只认字面 `Map::windows` ⇒ 引入 `FullMap/LiteMap` 后 MUST 同步泛化，否则 `--self-test` 会因「投毒未生效」正确转红。
 
 ## 4. B4 Lite PROT 透传（Option X · 架构一致）
 
 - **内部信号建模 AXI sideband**：`FullMasterSignals`/`FullSlaveSignals` 新增 `ch_uint<3> awprot/arprot`。
-- **引擎转发**：AW/AR 命令选择的 payload **一并转发 prot**（选中 master 的 prot → 选中 slave 的 prot，随 `route` 锁存）。
+- **引擎转发**：AW/AR 命令选择的 payload **一并转发 prot**（选中 master 的 prot → 选中 slave 的 prot，**随 effective command grant**
+  （`valid_held ? grant_lat : live_grant`）选择并在 stall 锁存 —— **不是** per-master `route`，后者是握手后 W/B/R 路由状态）。
 - **Lite adapter 端到端**：`master_in` 采集 `fs.awprot=lp.awprot`（3 位）/`fs.arprot=lp.arprot`；`slave_out` `lp.awprot<<=fs.awprot` / `lp.arprot<<=fs.arprot`（取代现 `<<= ch_uint<3>(0_d)`）。
-- **Full 端口面保持不暴露 PROT**（golden 4x4 无 PROT，与现状一致）⇒ Full wrapper 经 signals 中间层接入（ports→signals，prot 恒 0）或 EngineMS 以 trait 区分 prot 存在性；**Full 不做 PROT differential**。
+- **Full 端口面保持不暴露 PROT**：Full 端口结构体无 `awprot/arprot`（V16 直接传 ports）⇒ 引擎用 **编译期 `if constexpr`/`requires`** 检测成员：
+   master 缺失 prot ⇒ 输入置 0；slave 缺失 ⇒ **不发射**赋值（V16 全量编译即抓误写成的无条件成员访问）。**无需 signals 中间层、不改 Full 端口面**。**Full 不做 PROT differential**。
 - **Lite differential 边界**：golden `AxiLiteCrossbar` 是 **2 位** PROT ⇒ 只比**低 2 位**；AC4 增 `0x5`（3 位）手推期望；golden 比对激励限 `0..3` 并显式登记 golden 2 位边界。
 
 ## 5. 回归与判别力

@@ -66,6 +66,7 @@ oracle 审查 change A 时发现 `EngineMS` 的 **mapped/命令面**有 4 项实
       （含 `0x5` 第三位）手推透传；golden crossbar 2 位 ⇒ differential 只比低 2 位并登记该边界。
 - [ ] **AC5 回归**：V16（Full vs 4×4）/ V1a（Lite vs crossbar）mapped 全绿；既有 3 互连测试零回归（含 `rst_n` 分支）。
 - [ ] **AC6 判别性**：每条变异在有限 tick 内以**断言失败**收场（非超时）；给出与 golden 的 mapped 逐拍对照记录。
+      判据走 `tests/fixtures/full_ic_skeleton/`（`run_all.sh` · **不进 ctest**）⇒ **4 锚点 Δ=0**（同 compliance AC15 口径）。
 
 ## 4. Capabilities
 

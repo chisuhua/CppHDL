@@ -26,6 +26,7 @@
 - [ ] b3.1 AC10：V16/V1a（mapped）原样复跑全绿；空闲 0 拍；mapped awready 不变。
 - [ ] b3.2 L2/L3 未映射探针：**逐地址独立**确认 AW 握手并完成 W/B（或复位清理）后再发下一地址（L3 连发 `0x7100`+`0x8000`，
       末尾清理不够 —— 第一笔 ERR 在途会阻第二笔 ⇒ 假绿）。s2（Route1x2）不改。
-- [ ] b3.3 AC15 **启动前定形**：在 tasks.md 写明测试归属（ctest: target 名 + 4 锚点增量 / fixtures: 4 锚点不变的声明与理由）；
+- [ ] b3.3 AC15 **已定形**：行为判据走 `tests/fixtures/full_ic_skeleton/`（`run_all.sh` · 不进 ctest）⇒ **4 锚点 Δ=0**
+      （`CTEST_TOTAL`/`VERILATOR_E2E_TOTAL`/`DUAL_BACKEND_PARITY_TOTAL`/`DUAL_BACKEND_PARITY_PAIRS` 均不变；不新增 Catch2 target/dual-pair/e2e 标签）；
       AC16 恢复 Full/Lite 的 mapped+unmapped+rst_n single-requester golden differential；`run_all.sh` 纳入新判据；
       `verify_openspec_delta.sh`（skip_specs）/ docs-links / registry / rst_n-wiring / 头文件卫生全绿。

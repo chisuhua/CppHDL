@@ -104,9 +104,9 @@ evidence: >-
 - [ ] **AC13 负向失败形态**：必红变异——「提前清 `act`」「任一 R 拍即清读 `act`」「误用下游 `rlast`」「无握手也递减
       `remaining`」「握手后改用活 `awid/arid/awlen/arlen`」——均在有限 tick 内断言失败。
 - [ ] **AC14 边界**：`len=0/1/15`；同 master 连续第二笔事务；B/R stall 下载荷与 `rlast` 稳定。
-- [ ] **AC15 计数锚点（启动前必须定形，不留到 b3）**：先在 tasks.md 写明测试归属 ——
-      **走 `tests/` ctest** ⇒ 点名 target 名 + `CTEST_TOTAL`/`VERILATOR_E2E_TOTAL`/`DUAL_BACKEND_PARITY_TOTAL`/`DUAL_BACKEND_PARITY_PAIRS` 的**预期增量**；
-      **走 fixtures（不进 ctest，如 change A 切片）⇒ 明确声明 4 锚点不变 + 理由**。**不得**到实施期再「按实测决定」。
+- [ ] **AC15 计数锚点（已定形）**：本 change 的行为判据走 `tests/fixtures/full_ic_skeleton/`（`run_all.sh` · **不进 ctest**，
+      与 change A 切片一致的手写 trace 对比）⇒ **4 锚点 Δ=0**：`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` /
+      `DUAL_BACKEND_PARITY_TOTAL` / `DUAL_BACKEND_PARITY_PAIRS` 均**不变**；**不新增** Catch2 target / dual-pair / `verilator_e2e` 标签。
 - [ ] **AC16 golden differential（恢复 unmapped）**：Full/Lite 各自 **mapped + unmapped + rst_n** 的 single-requester
       逐拍/载荷精确 golden 对照；多 master 用契约判据（不复制 golden 全局阻塞）；手推表（`bvalid` 抬起拍 = 末 W 握手后一拍）。
 
