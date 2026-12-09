@@ -35,3 +35,11 @@ oracle 审查发现 `EngineMS` 的 **mapped/命令面**有 4 项缺陷（V16 单
 
 - AC1–AC6 见 improvement §3；双后端不构成正确性证据 ⇒ 手推 + golden 对照 + 枚举变异。
 - V16/V1a mapped 复跑 + 既有 3 互连零回归；`verify_axi_window_overlap_guard.sh` / `verify_openspec_delta.sh`（skip_specs）全绿。
+
+## 用户可见变更
+
+- **仅 example-only 头（不进库公共面）**：`stream_interconnect_s6.h`（命令面 live-until-locked · 空闲响应载荷回零 · AW/AR PROT 转发）、
+  `stream_interconnect.h`（`FullWindowDesc` 由运行期 `windows[N]` 改为编译期 `Map` 形态，接入窗口重叠守卫）、
+  `stream_interconnect_lite.h`（`LiteWindowDesc` 守卫 + 内部 signals 增 3 位 `awprot/arprot` + adapter 透传）。
+- **无产品调用点改动 / 无新公开库 API**（这些头是 ADR-087 引擎的 example-only 交付物，cutover 另立）。
+- **无既有互连（crossbar/matrix/4x4）行为变更**；ctest 不含 EngineMS ⇒ 计数锚点不变。

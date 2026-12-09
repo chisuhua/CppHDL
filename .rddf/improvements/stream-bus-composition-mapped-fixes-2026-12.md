@@ -8,7 +8,7 @@ source: >-
 phase: phase-5
 category: axi4
 type: refactor
-状态: draft
+状态: "✅ **已完成并归档**（2026-12-09 归档） · 原记录：draft"
 状态依据: >-
   2026-12-09 由 builder 代登记（oracle 1 轮审查 change A 时挖出）。**硬前置**：本 change 先于
   `stream-bus-composition-compliance-2026-12` 与 `stream-bus-compose-full-soc-cutover`（否则 compliance 的「已映射零扰动」
