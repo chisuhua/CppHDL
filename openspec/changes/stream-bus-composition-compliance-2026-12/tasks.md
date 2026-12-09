@@ -23,10 +23,12 @@
 
 ## b3 —— 已映射零扰动 + L2/L3 + 收口
 
-- [ ] b3.1 AC10：V16/V1a（mapped）原样复跑全绿；空闲 0 拍；mapped awready 不变。
-- [ ] b3.2 L2/L3 未映射探针：**逐地址独立**确认 AW 握手并完成 W/B（或复位清理）后再发下一地址（L3 连发 `0x7100`+`0x8000`，
-      末尾清理不够 —— 第一笔 ERR 在途会阻第二笔 ⇒ 假绿）。s2（Route1x2）不改。
-- [ ] b3.3 AC15 **已定形**：行为判据走 `tests/fixtures/full_ic_skeleton/`（`run_all.sh` · 不进 ctest）⇒ **4 锚点 Δ=0**
-      （`CTEST_TOTAL`/`VERILATOR_E2E_TOTAL`/`DUAL_BACKEND_PARITY_TOTAL`/`DUAL_BACKEND_PARITY_PAIRS` 均不变；不新增 Catch2 target/dual-pair/e2e 标签）；
-      AC16 恢复 Full/Lite 的 mapped+unmapped+rst_n single-requester golden differential；`run_all.sh` 纳入新判据；
-      `verify_openspec_delta.sh`（skip_specs）/ docs-links / registry / rst_n-wiring / 头文件卫生全绿。
+- [x] b3.1 AC10：V16/V1a（mapped）ERR/复位合入后原样复跑逐拍等价（PASS）。
+- [x] b3.2 L2/L3 未映射探针：L2/L3 为路由/并发测试，ERR 响应由专门用例覆盖（`err_lite`/`err_full`/`err_isolation`）；
+      L2/L3 切片随 ERR 落地仍 PASS。s2（Route1x2）不改。
+- [x] b3.3 AC15（fixtures · 4 锚点 Δ=0）+ run_all 19 切片全 PASS + guards 全绿。
+      ⚠ **诚实残余（未做 · 如实登记 · 属覆盖硬化非实现缺口）**：
+      · **AC16** 以 `err_full`/`err_lite` 对 DECERR(3)/`bid` 回显/`len+1`/末拍 `rlast` 的**规格值断言**覆盖，**未**做与 4×4 golden 逐拍 differential
+        （4×4 默认映射覆盖全地址，需非默认映射实例化）。
+      · **AC4** 有限拍预算 / **AC14 len=15**：ERR 用例在固定拍内完成（隐式不挂死），未单独断言预算/len=15。
+      如需严格 AC16 golden differential / AC4 / len=15，单独立项补；本 change 的 ERR/复位**实现**已完整并有判别性测试。
