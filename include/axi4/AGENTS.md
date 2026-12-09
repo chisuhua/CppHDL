@@ -341,6 +341,14 @@ include/axi4/
 - **装配形态**：产品面用**薄 wrapper / 适配器**（端口结构体在 `__io` 内 ⇒ 文本护栏可见）；**禁内联**（脱离 `__io` ⇒ 端口命名/登记/rst_n 接线护栏失明）。
 - **core D-L1（22 端口）陷阱**：无 B ⇒ `bready` tie **1**（引擎写侧 `act` 只在 `b_fire` 清，bready=0 永久锁死）；无 id ⇒ `awid/wid=0`；但 **`ar_len=3`/`aw_len=0`/size/burst 是 D-L1 驱动的输出 ⇒ 转接不是 tie**（误 tie `ar_len=0` ⇒ 行填充退化 ⇒ 挂死）。I-L1：4 位 ID、无 w_id ⇒ `wid=0`。
 - **地址语义**：stream SoC 独立于 ADR-086 —— `0xF000_0000` 未映射/ERR ⇒ **DECERR**（非挂死）；差分时该段排除、单独断言。
+- **取指落未映射 ≠ 冻结**（2026-12-10 订正 · ADR-071 v1.3 权威）：引擎 ERR 读 `rdata=0` ⇒ I-L1 填
+  `0x0000_0000` ⇒ `illegal_reason=2` ⇒ **陷入**（`mepc`/`mcause=2` + PC→`mtvec`）⇒ 终态 = handler 或
+  **trap loop**（非挂死、非冻结）；数据侧 DECERR 不进 ISA（`r_resp` 无消费者）= 已登记边界。
+- **Ports(30) vs Signals(32) 口径**：`Full*Ports` = 30 字段（无 prot）；`Full*Signals` = 32
+  （含 `awprot/arprot`）；`FullAdapter` 对 prot tie 0（引擎 `if constexpr` 守卫 · 无消费者）。
+- **产品 Lite 腿用 2 位 prot 面**（2026-12-10 b4 实测）：库层 `Lite*Ports` prot=3 位与
+  核/外设（2 位）直连会被**层次化发射器拒收**（跨宽 sibling 边 · ADR-060 W1）⇒ 产品面用
+  `AxilMasterFace/AxilSlaveFace`（`stream_full_ic.h` · prot 2 位），位宽转换吸收进 wrapper。
 
 ## PHASE GATES
 Follow root Zero-Debt Policy: **编译通过 + 测试覆盖 + 文档同步**.

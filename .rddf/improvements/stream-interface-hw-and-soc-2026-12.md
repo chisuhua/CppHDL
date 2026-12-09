@@ -32,7 +32,7 @@ created_at: 2026-12-10
 反例 harness（新脚本）· 归线/锚点登记链 · `StreamRiscvMini`（**同 change 后置批** · 按批判）· 文档同步 ×9。
 **在外**（机械判据化 · metis P2-17）：
 - `examples/riscv-full-soc/**` 的 diff 为空（唯一例外 = manifest 允许并登记的 bugfix）；
-- `include/cpu/**` 的 diff 为空（唯一例外 = A10 的注释类订正 ⑥⑦）；
+- `include/cpu/**` 的 diff 为空（唯一例外 = 设计 §8② `rv32i_mem_map.h` 的 **注释** dated 限定；数值行零变动）；
 - 引擎行为面 / `LiteAdapter` / IP 内部重写 / DMA 腿上引擎 / 数据侧 DECERR→ISA / `decode` 类型级重构 /
   第三条产品线叙事（归线 = 既有线 members 追加）。
 

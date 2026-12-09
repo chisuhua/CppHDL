@@ -35,7 +35,7 @@ legacy 冻结为 golden reference，新建 stream-native SoC（独立地址语�
 **目标**：ADR-088 V1–V9 全量落地（映射 A1–A11）。
 **非目标（机械判据化）**：
 - `examples/riscv-full-soc/**` diff 为空（唯一例外 = manifest 允许并登记的 bugfix）；
-- `include/cpu/**` diff 为空（唯一例外 = A10 注释类订正 ⑥⑦）；
+- `include/cpu/**` diff 为空（唯一例外 = 设计 §8② `rv32i_mem_map.h` 的 **注释** dated 限定；数值行零变动）；
 - 引擎行为面 / `LiteAdapter` / IP 内部重写 / DMA 腿上引擎 / 数据侧 DECERR→ISA / `decode` 类型级重构 /
   第三条产品线叙事（归线 = 既有线 members 追加）。
 

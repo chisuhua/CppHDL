@@ -1975,3 +1975,56 @@ b 批的 L2 / DRAM 预留窗口 ⇒ 会挂死而非 DECERR）⇒ ⇒ 取 `0x9000
   **经** MMIO 窗口（不再全走 D-L1 → D-TCM）⇒ ⇒ **本节的「无 MMIO」边界已随 C-B4 失效**，
   MMIO / DMA 的行为判据由 `examples/riscv-full-soc/tests/test_dma_boot.cpp` 承担；
   ⚠️ **仍无**：**AXI4-full 互连 + L2 / DRAM**（C-B5 / S4c-3）⇒ ⇒ 本节产物**仍不含** full 互连面。
+
+## stream-full-rv32i-soc {#stream-full-rv32i-soc}
+
+> `kind=target`（自发行）+ `kind=hier`（同一份 TB）—— 发射入口 = `tb_stream_full_soc` 自身
+> （`--emit-rtl` / `--emit-rtl --hierarchical`）⇒ change `stream-interface-hw-and-soc-2026-12` **b4 批**
+> （ADR-088 并行轨 · stream-bus 产品线）。
+>
+> ⚠️ **期望值 = 手推**（两侧各自独立写死同一组字面量；「两后端一致」不是正确性证据）。
+
+### 顶层端口表（**手推期望集 = 9** · 与 legacy R8′ 同构）
+
+| 端口 | 方向 | 位宽 |
+|---|---|---|
+| `default_clock` / `default_reset` | input | 1 / 1 |
+| `top_ext_rst` | input | 1 |
+| `top_prog_we` | input | 1 |
+| `top_prog_addr` / `top_prog_data` | input | 32 / 32 |
+| `top_store_count` / `top_writeback_count` | output | 16 / 16 |
+| `top_line_id` | output | 32 |
+
+⇒ 与 legacy `rv32i_full_soc_top` 端口面**逐字同集**（差分 harness 共享 · ADR-088 D5）。
+
+### 判据（**8** 条 · 与 legacy 侧协议逐条同构 · 期望手推）
+
+固件 = **共享语料 P0**（`examples/riscv-full-soc/tests/full_soc_program.h` · 13 字 · 只 include 不复制）。
+
+| # | 判据 | 手推依据 |
+|---|---|---|
+| C1/C2 | 复位后两计数 == 0 | 核被 `ext_rst` 复位 ⇒ 无提交事件 |
+| C3 | 装载 64 字全程两计数保持 0 | 装载走 TCM 写口 mux（`prog_active`），核仍在复位（I4 契约：装载 MUST 在释放前） |
+| C4 | `store_count == 2` | P0 字 3 + 字 11；字 11 只能由「跨过 0x9000_0000 DECERR 读后继续执行」产生 ⇒ 活性面（**未映射读在 stream 线 = DECERR 非挂死** · 与 legacy 同值不同形：legacy 走 4×4 error responder，stream 走引擎 ERR 档） |
+| C5 | `writeback_count == 9` | 字 0/1/2/4/5/7/8/9/10（读回哨兵命中 ⇒ bne 不跳）；读回坏 ⇒ 8（失败形态可区分） |
+| C6 | 两计数单调不减 | 饱和计数器语义 |
+| C7 | 尾段（240 拍采样 vs 300 拍终值）不再增长 | `jal x0,0` 自环 |
+| C8 | `line_id == 3` | **本线身份**（`rv32i_full_soc_top.h:86-88`：新增产品取未用序号；legacy==2 逐字不动 ⇒ 两线故意差异 · golden manifest §2 登记） |
+
+### 产物形态（实测 2026-12-10）
+
+- 扁平：单 `module top`（889 端口 · 含后代冒泡）· Verilator lint rc=0
+- 层次化：**17 module**（含 `StreamFullIc` —— D3.1 端口结构体腿经 ADR-072 D1-f 全 tie 后成功发射；
+  不含 `AxiInterconnect4x4`/`AxiLiteCrossbar` = 单引擎形态的直接产物特征）· lint rc=0
+- 双形态同一份 `tb_stream_full_soc.sv`：各 `RESULT: checks=8 fails=0`
+
+### 变异自证（b4 批）
+
+- **M5**（SV 期望改错 `EXP_WB 9→10` · TMP 副本）⇒ `fails=1` + 非零退出 ✓ 还原复绿
+- M1/M2/M3（bready/arlen 类 tie 变异）打在**引擎/适配器层**，判据面 = `test_stream_full_diff`/`test_stream_full_decerr`（ctest 侧）
+
+### 诚实边界
+
+- TB 侧只跑 P0（协议等式面）；P2（末 store 读回）/P3（DECERR 边界集）判据在 ctest 侧登记 ⇒
+  **产物面暂不覆盖** P2/P3（登记为已知覆盖面差 · b5 若扩 TB 需同步本表两侧计数）
+- `.verif` 迁移未做（同 legacy 行理由：3 个跨拍不变量形态超出封闭原语集）

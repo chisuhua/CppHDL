@@ -1,5 +1,12 @@
 # 新一轮会话提示词 —— stream 产品线（并行轨）硬件模块 + stream 接口版 IP/SoC 设计
 
+> ⚠️ **勘误（2026-12-10 · ADR-088 双审后）**：本文件 §2「未映射取指 ⇒ 译成未知 opcode **冻结**」
+> 的表述**过时** —— 权威 = **ADR-071 v1.3（Accepted）**：`illegal_reason ∈ {2,3}` ⇒ **陷入**
+> （写 `mepc`/`mcause=2` + PC→`mtvec`）⇒ 终态 = handler 执行或 **trap loop**（非挂死、非冻结）。
+> 同文件「IP 级 = 核复合体 · 34 端口」的 mini 口径亦已被 S4a G-9 取代（51 自有 / 产物 53）。
+> 决策与设计权威：`docs/adr/ADR-088-stream-bus-product-line.md`（Accepted）+
+> `docs/architecture/stream-bus-product-line-design.md`（rev b/c）。
+
 > 粘贴给新会话的开场任务。**先读本文件 + `docs/adr/ADR-088-stream-bus-product-line.md`（Draft）+ `include/axi4/AGENTS.md` 的「stream 产品线开发须知」段 + 归档的 change A/mapped-fixes/compliance。**
 
 ## 0. 已定型（勿重新推翻）

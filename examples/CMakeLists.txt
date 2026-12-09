@@ -83,6 +83,8 @@ set(CH_TRACKED_EXAMPLE_TARGETS
     # ⚠️ 该 target **无 RTL 产物** ⇒ ⇒ 落选登记在
     #    `.rddf/checks/examples-rtl-sim-exclusions.tsv`（理由 = 无 RTL 产物 · RTL 从 S4c-1 起）
     tb_riscv_full_soc
+    # stream-bus 产品线（ADR-088 · change stream-interface-hw-and-soc-2026-12 · b4）
+    tb_stream_full_soc
 )
 
 # ---------------------------------------------------------------------------

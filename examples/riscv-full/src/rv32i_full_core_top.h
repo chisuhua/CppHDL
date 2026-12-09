@@ -9,7 +9,7 @@
 // ⚠️ **与 mini 线核顶层的关系**（ADR-078 D14 / ADR-079 D1）：
 //   · **流水线** = `riscv::Rv32iFullPipeline`（fork · 取指组件 = `FullIfStage` · 真反压）
 //     ⇒ ⇒ 共享件 `stages/if_stage.h` / `rv32i_pipeline.h` **一字不改**。
-//   · **I 侧** = `ICacheSync` → `TcmAxiPortMux`(m0) → **核端口 `i_*`（30 根）**
+//   · **I 侧** = `ICacheSync` → `TcmAxiPortMux`(m0) → **核端口 `i_*`（29 根 · 本文件 io 声明实测）**
 //     ⇒ ⇒ 取指走 **AXI4-full 读通道**（mini 线是「TCM 直连」）⇒ ⇒ SoC 级互连把
 //     `i_*` 路由到 SoC 级 I-TCM 从口。
 //   · **共口** = ADR-084 D1 = **B**（2:1 单事务串行 mux）：m0 = 取指（只读）· m1 = DMA。
