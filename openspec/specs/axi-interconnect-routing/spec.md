@@ -14,6 +14,9 @@
 - `include/axi4/axi_interconnect_4x4.h` 的 `AxiInterconnect4x4`（AXI4 Full 5 通道，4×4）
 - `include/axi4/axi4_lite_matrix.h` 的 `AxiLiteMatrix2x2`（AXI4-Lite，2×2）
 - `include/axi4/axi_lite_crossbar.h` 的 `AxiLiteCrossbar`（AXI4-Lite，N×M · 2026-11-30 补登记）
+- **通用 stream 路由引擎** `include/axi4/stream_interconnect_s6.h` 的 `EngineMS<M,S,…>`（+ 端口结构体
+  `stream_interconnect.h` + Lite adapter `stream_interconnect_lite.h` · **ADR-087** · Full + Lite · 2026-12-09 补登记）——
+  管辖口径按其薄 wrapper 的**端口结构体形态**（端口名 == `实例前缀 + 成员名`；`rst_n` 根级、不参与前缀）。
 
 与既有 capability 的分工：
 

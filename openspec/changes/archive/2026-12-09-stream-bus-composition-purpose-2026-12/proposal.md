@@ -38,3 +38,9 @@ change **必须**正常合并 spec ⇒ 两个通道互斥 ⇒ **MUST 拆成两�
 1. 先 `stream-bus-composition-2026-12` 落地并归档（MODIFIED 合并进主 spec）；
 2. 再本 change 归档（skip_specs）；
 3. 归档后手工补 `## Purpose` 适用对象段。
+
+## 用户可见变更
+
+- **主 spec 文档面**：`openspec/specs/axi-interconnect-routing/spec.md` 的 `## Purpose` 适用对象段补第 4 个互连组件
+  （通用 stream 路由引擎 `EngineMS` + 端口结构体 + Lite adapter · ADR-087）；管辖口径 = 端口结构体形态（`前缀 + 成员名`）。
+- **无代码改动 / 无 `## Requirements` 改动**（本 change 零 spec 合并，仅归档后手工补 Purpose）。
