@@ -13,7 +13,8 @@
 
 ## b2 —— B2 空闲响应载荷回零
 
-- [ ] b2.1 `bid/bresp/rdata/rid/rresp/rlast` 按 `(~act)` 回零。判据 AC2：`act=0` 全 0；`act=1` 正确镜像；变异「去门控」必红。
+- [x] b2.1 `bid/bresp/rdata/rid/rresp/rlast` 按 `(~act)` 回零。判据 AC2：`b2_idle_payload.cpp` —— 空闲时从口驱动非零
+      bresp/rdata/rresp，master 侧仍须 0；**变异自证**：去门控 ⇒ 镜像 s0 ⇒ 必红（实测 FAIL）；还原 ⇒ PASS。
 
 ## b3 —— B3 窗口重叠编译守卫（改编译期 Map 形态）
 

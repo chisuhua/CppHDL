@@ -198,8 +198,10 @@ private:
                 br = select(sel, ch_uint<2>(s[j]->bresp.impl()), br);
                 bv = select(sel, ch_bool(s[j]->bvalid.impl()), bv);
             }
-            m[i]->bid = bid; m[i]->bresp = br;
-            m[i]->bvalid = ch_bool((*act[i])) & bv;
+            ch_bool act_i = ch_bool((*act[i]));
+            m[i]->bid = select(act_i, bid, ch_uint<IDW>(0_d));
+            m[i]->bresp = select(act_i, br, ch_uint<2>(0_d));
+            m[i]->bvalid = act_i & bv;
         }
         for (unsigned j = 0; j < S; ++j) {
             ch_bool br = ch_bool(false);
@@ -332,9 +334,12 @@ private:
                 rlast = select(sel, ch_bool(s[j]->rlast.impl()), rlast);
                 rvalid = select(sel, ch_bool(s[j]->rvalid.impl()), rvalid);
             }
-            m[i]->rdata = rdata; m[i]->rid = rid; m[i]->rresp = rresp;
-            m[i]->rlast = ch_bool((*act[i])) & rlast;
-            m[i]->rvalid = ch_bool((*act[i])) & rvalid;
+            ch_bool act_i = ch_bool((*act[i]));
+            m[i]->rdata = select(act_i, rdata, ch_uint<DW>(0_d));
+            m[i]->rid = select(act_i, rid, ch_uint<IDW>(0_d));
+            m[i]->rresp = select(act_i, rresp, ch_uint<2>(0_d));
+            m[i]->rlast = act_i & rlast;
+            m[i]->rvalid = act_i & rvalid;
         }
         for (unsigned j = 0; j < S; ++j) {
             ch_bool rr = ch_bool(false);
