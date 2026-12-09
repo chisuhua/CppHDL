@@ -12,7 +12,13 @@
 
 using Ports = axi4::FullMasterPorts<32, 4, 32, 4>;
 using SPorts = axi4::FullSlavePorts<32, 4, 32, 4>;
-using Desc = axi4::FullWindowDesc<4>;
+struct FullMap4 {
+    static constexpr axi4::AxiAddrWindow windows[4] = {
+        {0x0000'0000ull, 0x4000'0000ull}, {0x4000'0000ull, 0x4000'0000ull},
+        {0x8000'0000ull, 0x4000'0000ull}, {0xC000'0000ull, 0x4000'0000ull},
+    };
+};
+using Desc = axi4::FullWindowDesc<FullMap4>;
 using Eng = axi4::EngineMS<4, 4, 32, 4, 32, 4, Desc>;
 
 class FullIc4x4 : public ch::Component {
@@ -22,10 +28,7 @@ public:
     FullIc4x4(ch::Component *p = nullptr, const std::string &n = "d") : ch::Component(p, n) {}
     void create_ports() override { new (io_storage_) io_type; }
     void describe() override {
-        Desc desc{{axi4::AxiAddrWindow{0x0000'0000ull, 0x4000'0000ull},
-                   axi4::AxiAddrWindow{0x4000'0000ull, 0x4000'0000ull},
-                   axi4::AxiAddrWindow{0x8000'0000ull, 0x4000'0000ull},
-                   axi4::AxiAddrWindow{0xC000'0000ull, 0x4000'0000ull}}};
+        Desc desc{};
         std::array<Ports *, 4> ms = {&io().m0, &io().m1, &io().m2, &io().m3};
         std::array<SPorts *, 4> ss = {&io().s0, &io().s1, &io().s2, &io().s3};
         Eng::build(ms, ss, desc);

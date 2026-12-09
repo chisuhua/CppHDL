@@ -64,12 +64,16 @@ CONSUMER_HEADERS=(
     "include/axi4/axi_lite_crossbar.h"
     "include/axi4/axi_interconnect_4x4.h"
     "include/axi4/axi4_lite_matrix.h"
+    "include/axi4/stream_interconnect.h"
+    "include/axi4/stream_interconnect_lite.h"
 )
 # 与 CONSUMER_HEADERS 逐项对齐的夹具前缀
 CONSUMER_FIXTURES=(
     "crossbar"
     "interconnect_4x4"
     "matrix_2x2"
+    "stream_full"
+    "stream_lite"
 )
 
 SELF_TEST=0
@@ -211,7 +215,7 @@ if [ "$SELF_TEST" -eq 1 ]; then
     mkdir -p "$overlay/include/axi4"
 
     poison_component() { # $1 = 头相对路径 ⇒ 覆盖层里的副本
-        sed 's/axi_windows_non_overlapping(Map::windows)/true/' \
+        sed 's/axi_windows_non_overlapping([A-Za-z0-9_]*Map::windows)/true/' \
             "$REPO_ROOT/$1" > "$overlay/$1"
         if grep -Fq 'axi_windows_non_overlapping(' "$overlay/$1"; then
             return 1   # 投毒未生效 ⇒ fail-closed

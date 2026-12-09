@@ -118,18 +118,35 @@ struct FullSlavePorts {
 
 // ════════════════════════════════════════════════════════════════════════════
 // Full 地址窗口描述符（D4：地址→路由档，下标 == 从口下标）
+//   ⚠ B3：编译期 Map 形态（镜像 LiteWindowDesc<LiteMap,S>）—— 窗口表 = FullMap::windows（static constexpr），
+//     使类作用域 static_assert 能对「运行期不存在的编译期对象」求值。
 // ════════════════════════════════════════════════════════════════════════════
-template <unsigned N>
+template <typename FullMap>
+constexpr bool full_windows_valid() {
+    constexpr unsigned N = sizeof(FullMap::windows) / sizeof(FullMap::windows[0]);
+    for (unsigned i = 0; i < N; ++i) {
+        if (!axi_window_is_valid(FullMap::windows[i])) return false;
+        if (!axi_window_fits(FullMap::windows[i], 32u)) return false;  // 32 位地址域
+    }
+    return true;
+}
+
+template <typename FullMap>
 struct FullWindowDesc {
-    AxiAddrWindow windows[N];
+    static constexpr unsigned N = sizeof(FullMap::windows) / sizeof(FullMap::windows[0]);
+    static_assert(N >= 1, "至少一个窗口");
+    // 编译期守卫（复用 interconnect_common 的溢出安全判据；MUST NOT 手写 base+size）
+    static_assert(axi_windows_non_overlapping(FullMap::windows),
+                  "axi-window-overlap-guard: 地址窗口表两两不重叠");
+    static_assert(full_windows_valid<FullMap>(),
+                  "axi-window-single-guard: 每个窗口合法且落在 32 位地址域");
     // 命中判据（编译期窗口，运行期地址）：返回命中的从口下标，未命中 ⇒ N（= ERR 档）
     // ⚠️ addr 是 32 位 ⇒ 掩码/base MUST 也在 32 位域内比较（否则 32 vs 64 位宽不匹配）
     ch_uint<32> decode(ch_uint<32> addr) const {
-        static_assert(N >= 1, "至少一个窗口");
         ch_uint<32> hit = ch_uint<32>(N);  // 默认 ERR
-        // 从后往前覆盖（先命中者生效由调用方保证窗口不重叠，ADR-081 守卫）
+        // 从后往前覆盖（先命中者生效由类作用域 static_assert 保证窗口不重叠）
         for (int i = static_cast<int>(N) - 1; i >= 0; --i) {
-            const auto &w = windows[i];
+            const auto &w = FullMap::windows[i];
             const uint32_t mask = static_cast<uint32_t>(~(w.size - 1));
             const uint32_t base = static_cast<uint32_t>(w.base);
             ch_bool in = ((addr & ch_uint<32>(mask)) == ch_uint<32>(base));

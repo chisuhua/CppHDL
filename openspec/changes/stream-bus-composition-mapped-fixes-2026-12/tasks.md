@@ -18,12 +18,12 @@
 
 ## b3 —— B3 窗口重叠编译守卫（改编译期 Map 形态）
 
-- [ ] b3.1 `FullWindowDesc<N>` → `template<typename FullMap> FullWindowDesc`（`FullMap::windows` 为 `static constexpr`）；
+- [x] b3.1 `FullWindowDesc<N>` → `template<typename FullMap> FullWindowDesc`（`FullMap::windows` 为 `static constexpr`）；
       类作用域 `static_assert` 复用 `interconnect_common.h` 的 `axi_window_is_valid`/`axi_window_fits`/`axi_windows_non_overlapping`
-      （溢出安全，**禁**手写 `base+size`）。
-- [ ] b3.2 迁移 6 个 fixture（dut_only_4x4 / l1_lite_1x1 / main / s2_route_1x2 / s6_generic_2x2 / v16_equiv_4x4）到 `Map` + `Desc<Map>`。
-- [ ] b3.3 `verify_axi_window_overlap_guard.sh` 登记 `FullWindowDesc`/`LiteWindowDesc` 消费 + 正反 TU + `--self-test`。
-      判据 AC3：重叠 TU 编译失败命中 token；单窗口通过；守卫可见。
+      （溢出安全，**禁**手写 `base+size`）。另给 `LiteWindowDesc` 补同型守卫（`AxiLiteMapWindow`→`AxiAddrWindow` 转换）。
+- [x] b3.2 迁移 6 个 fixture（dut_only_4x4 / l1_lite_1x1 / main / s2_route_1x2 / s6_generic_2x2 / v16_equiv_4x4）到 `Map` + `Desc<Map>`。
+- [x] b3.3 `verify_axi_window_overlap_guard.sh` 登记 `stream_interconnect.h`/`_lite`（→ 5 消费者）；投毒 sed 泛化 `[A-Za-z0-9_]*Map::windows`；
+      新增 6 夹具（ok/bad/single_bad × stream_full/lite）。判据 AC3：**重叠 TU 编译失败命中 token（实测）**；单窗口生效；守卫 `--self-test` PASS。
 
 ## b4 —— B4 Lite PROT 透传（Option X）
 

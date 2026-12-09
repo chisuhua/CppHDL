@@ -23,8 +23,23 @@ using namespace ch::core;
 // ── Lite 窗口描述符（AxiLiteMapWindow：带 `target` 字段 ⇒ 与 Full 的「下标==从口」不同 · design.md §4）──
 // decode(addr) ⇒ 命中窗口的 target（slave 索引或 kErr）；未命中任何窗口 ⇒ N（= ERR 档）。
 // ⚠️ target 可指向 ERR（kErr）⇒ 引擎侧应视作「不路由 / 自应答」；本描述符把「target >= S」统一归为 ERR 档。
+//   ⚠ B3：类作用域接入窗口守卫（复用 interconnect_common 的溢出安全判据；AxiLiteMapWindow → AxiAddrWindow 转换）。
+template <typename LiteMap>
+constexpr bool lite_windows_valid() {
+    constexpr unsigned N = sizeof(LiteMap::windows) / sizeof(LiteMap::windows[0]);
+    for (unsigned i = 0; i < N; ++i) {
+        AxiAddrWindow w{LiteMap::windows[i].base, LiteMap::windows[i].size};
+        if (!axi_window_is_valid(w)) return false;
+        if (!axi_window_fits(w, 32u)) return false;
+    }
+    return true;
+}
 template <typename LiteMap, unsigned S>
 struct LiteWindowDesc {
+    static constexpr unsigned Nw = sizeof(LiteMap::windows) / sizeof(LiteMap::windows[0]);
+    static_assert(Nw >= 1, "至少一个窗口");
+    static_assert(axi_windows_non_overlapping(LiteMap::windows), "axi-window-overlap-guard: 地址窗口表两两不重叠");
+    static_assert(lite_windows_valid<LiteMap>(), "axi-window-single-guard: 每个窗口合法且落在 32 位地址域");
     ch_uint<32> decode(ch_uint<32> addr) const {
         ch_uint<32> hit = ch_uint<32>(S);  // 默认 ERR
         constexpr unsigned N = sizeof(LiteMap::windows) / sizeof(LiteMap::windows[0]);

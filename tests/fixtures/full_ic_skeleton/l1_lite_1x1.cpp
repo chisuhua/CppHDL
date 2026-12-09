@@ -15,7 +15,11 @@ using LMP = axi4::LiteMasterPorts<32, 32, 4>;
 using LSP = axi4::LiteSlavePorts<32, 32, 4>;
 using FMS = axi4::FullMasterSignals<32, 4, 32, 4>;
 using FSS = axi4::FullSlaveSignals<32, 4, 32, 4>;
-using Eng = axi4::EngineMS<1, 1, 32, 4, 32, 4, axi4::FullWindowDesc<1>>;
+struct FullMap1 {
+    static constexpr axi4::AxiAddrWindow windows[1] = {{0x0000'0000ull, 0x8000'0000ull}};
+};
+using Desc = axi4::FullWindowDesc<FullMap1>;
+using Eng = axi4::EngineMS<1, 1, 32, 4, 32, 4, Desc>;
 
 class LiteIc1x1 : public ch::Component {
 public:
@@ -27,7 +31,7 @@ public:
         // 输入侧（build 前）
         axi4::LiteAdapter<32, 4, 32, 4>::master_in(io().m0, ms);
         axi4::LiteAdapter<32, 4, 32, 4>::slave_in(io().s0, ss);
-        axi4::FullWindowDesc<1> desc{{axi4::AxiAddrWindow{0x0000'0000ull, 0x8000'0000ull}}};
+        Desc desc{};
         std::array<FMS *, 1> ma = {&ms}; std::array<FSS *, 1> sa = {&ss};
         Eng::build(ma, sa, desc);
         // 输出侧（build 后）

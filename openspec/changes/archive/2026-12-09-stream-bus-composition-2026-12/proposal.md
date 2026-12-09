@@ -80,3 +80,12 @@ V13 把**读侧指针轮转**从 `spec.md:149` 字面 `rvalid && rready` 收紧�
 
 详见 `docs/adr/ADR-087-stream-bus-composition.md` §2.8 与 `design.md` §6；
 逐字 delta + **真断言**见 `docs/architecture/2026-12-08-adr-087-rev2-d8-delta-handoff.md`。
+
+## 用户可见变更
+
+- **新增头（example-only，不进库公共面）**：`include/axi4/stream_interconnect.h`（Full 端口结构体 + 窗口描述符）、
+  `stream_interconnect_s6.h`（通用引擎 `EngineMS`）、`stream_interconnect_lite.h`（Lite adapter）。均已登记
+  `example-only-headers` + 公开符号面；**无产品调用点改动**（cutover 另立 `stream-bus-compose-full-soc-cutover`）。
+- **主 spec 变更**：归档时把 **5 条 MODIFIED** 合并进 `openspec/specs/axi-interconnect-routing/spec.md`
+  （路由锁存 / 在途门控 / 独立仲裁 / 地址映射 / error responder 等口径按 ADR-087 rev.4 收敛）。
+- **无既有互连行为变更**（D5：只新增引擎 + golden 对照，不重写 `AxiInterconnect4x4` / `AxiLiteCrossbar`）。

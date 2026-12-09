@@ -11,7 +11,10 @@
 namespace {
 using Ports = axi4::FullMasterPorts<32, 2, 64, 8>;
 using SPorts = axi4::FullSlavePorts<32, 2, 64, 8>;
-using Desc = axi4::FullWindowDesc<2>;
+struct FullMap2 {
+    static constexpr axi4::AxiAddrWindow windows[2] = {{0x0000, 0x1000}, {0x1000, 0x1000}};
+};
+using Desc = axi4::FullWindowDesc<FullMap2>;
 using Eng = axi4::EngineMS<2, 2, 32, 2, 64, 8, Desc>;
 
 class Ic22 : public ch::Component {
@@ -20,7 +23,7 @@ public:
     Ic22(ch::Component *p = nullptr, const std::string &n = "ic_2x2") : ch::Component(p, n) {}
     void create_ports() override { new (io_storage_) io_type; }
     void describe() override {
-        Desc desc{{axi4::AxiAddrWindow{0x0000, 0x1000}, axi4::AxiAddrWindow{0x1000, 0x1000}}};
+        Desc desc{};
         std::array<Ports *, 2> ms = {&io().m0, &io().m1};
         std::array<SPorts *, 2> ss = {&io().s0, &io().s1};
         Eng::build(ms, ss, desc);

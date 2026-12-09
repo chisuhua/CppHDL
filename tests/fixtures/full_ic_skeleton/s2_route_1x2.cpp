@@ -12,7 +12,10 @@
 namespace {
 using Ports = axi4::FullMasterPorts<32, 2, 64, 8>;
 using SPorts = axi4::FullSlavePorts<32, 2, 64, 8>;
-using Desc = axi4::FullWindowDesc<2>;
+struct FullMap2 {
+    static constexpr axi4::AxiAddrWindow windows[2] = {{0x0000, 0x1000}, {0x1000, 0x1000}};
+};
+using Desc = axi4::FullWindowDesc<FullMap2>;
 
 class Ic12 : public ch::Component {
 public:
@@ -21,8 +24,7 @@ public:
         : ch::Component(p, n) {}
     void create_ports() override { new (io_storage_) io_type; }
     void describe() override {
-        Desc desc{{axi4::AxiAddrWindow{0x0000, 0x1000},   // window0
-                   axi4::AxiAddrWindow{0x1000, 0x1000}}};  // window1
+        Desc desc{};
         axi4::Route1x2<32, 2, 64, 8, Desc>::build(io().m0, io().s0, io().s1, desc);
     }
 };
