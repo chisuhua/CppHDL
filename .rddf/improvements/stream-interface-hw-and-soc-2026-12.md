@@ -3,27 +3,38 @@ name: stream-interface-hw-and-soc-2026-12
 priority: P1
 source: >-
   ADR-088（Accepted · 2026-12-10 · oracle×2 + critic×2 双审闭合）+
-  设计权威 `docs/architecture/stream-bus-product-line-design.md`。
+  设计权威 docs/architecture/stream-bus-product-line-design.md（rev 2026-12-10b）。
   引擎进产品被 ADR-086 D1 挡住 ⇒ 并行轨：legacy 冻结 golden + 新 stream SoC。
 phase: phase-6
 category: axi4
 type: feature
-状态: "draft"
+状态: "draft · metis 1 轮已处置（P0×8 全采 · P1×7 全采 · P2×4 采 3 拒 1，见 §metis 结论）"
 created_at: 2026-12-10
 ---
 
 # Improvement: stream 接口版硬件模块 + stream 接口版 IP/SoC（并行轨落地）
 
-- **Date drafted**: 2026-12-10
-- **Status**: 📝 draft（待 metis 1 轮）
+- **Date drafted**: 2026-12-10 · **rev**: metis 1 轮（P0 全处置）
+- **Status**: 📝 draft（HARD-GATE ✅ · metis 已闭）
 **主题**: stream-bus 产品线并行轨（ADR-088 · FullAdapter · stream SoC · golden 差分）
-- **关联 ADR**: ADR-088（本线）· ADR-087（引擎）· ADR-086（legacy 边界）· ADR-084（共口 mux 不变）· ADR-071 v1.3（取指侧 ISA 口径）
+- **关联 ADR**: ADR-088（本线）· ADR-087（引擎）· ADR-086（legacy 边界）· ADR-084（共口 mux 不变）· ADR-071 v1.3（取指侧 ISA 口径）· ADR-078 D8（归线 marker）
 
 ## 架构依据
 
-- ADR-088 D1–D6 + Verification V1–V9（`docs/adr/ADR-088-stream-bus-product-line.md`）；
-- 设计形态 = `docs/architecture/stream-bus-product-line-design.md`（逐腿契约表 / 地址表 / wrapper 形态 / 判据-suite 布局）；
-- 引擎与适配层既有件：`EngineMS`（`stream_interconnect_s6.h`）· `FullWindowDesc`/`Full*Ports`（`stream_interconnect.h`）· `LiteAdapter`（`stream_interconnect_lite.h`）· fixture 实证 `tests/fixtures/full_ic_skeleton/b2_reset.cpp`（混合腿 signals 归一 + `build(...,rst_n)`）。
+- ADR-088 D1–D6 + V1–V9（`docs/adr/ADR-088-stream-bus-product-line.md`）；
+- 设计权威 = `docs/architecture/stream-bus-product-line-design.md` **rev b**（§1 拓扑 / §2 地址表 / §2.5 不变量 I1–I7 / §3 逐腿契约 / §4 根面与落点裁定 / §5 mini 51/53 口径 / §6 判据-suite 与锚点表 / §7 T0 spike）；
+- 既有实证：`tests/fixtures/full_ic_skeleton/b2_reset.cpp:29-40`（混合腿 signals 归一 + `build(...,rst_n)` · **仅仿真面**）· `LiteAdapter`（`stream_interconnect_lite.h:115-172`）。
+
+## 范围
+
+**在内**：`FullAdapter` 库层头 + `EngineMS::kM/kS` 编译期纯常量（唯一引擎改动 · 零行为）· stream full SoC
+（wrapper/地址表/顶层/TB 四模式/独立 SV TB）· golden manifest + 差分与 DECERR/复位判据套件 · compile-fail
+反例 harness（新脚本）· 归线/锚点登记链 · `StreamRiscvMini`（**同 change 后置批** · 按批判）· 文档同步 ×9。
+**在外**（机械判据化 · metis P2-17）：
+- `examples/riscv-full-soc/**` 的 diff 为空（唯一例外 = manifest 允许并登记的 bugfix）；
+- `include/cpu/**` 的 diff 为空（唯一例外 = A10 的注释类订正 ⑥⑦）；
+- 引擎行为面 / `LiteAdapter` / IP 内部重写 / DMA 腿上引擎 / 数据侧 DECERR→ISA / `decode` 类型级重构 /
+  第三条产品线叙事（归线 = 既有线 members 追加）。
 
 ## Why
 
@@ -35,58 +46,108 @@ legacy 冻结为 golden reference，新建 stream-native SoC（独立地址语�
 
 ## What Changes
 
-1. **`FullAdapter`（新库层头 `include/axi4/stream_interconnect_full.h`）**：照 `LiteAdapter` 四象限
-   （inputs build 前 rebind / outputs build 后 `<<=`）；30 字段 Ports ↔ 32 字段 Signals；
-   `awprot/arprot` tie 0；D/I 腿逐字段「转接-vs-tie」按设计文档 §3.1/§3.2 表。
-2. **stream full SoC 产品线（`examples/stream-full-soc/`）**：
-   - `StreamFullIc`（D3.1 薄 wrapper：`__io` 端口结构体 + 全腿归一 signals + `build(...,rst_n)`）；
-   - `stream_full_soc_map.h`（4 窗表 `{kItcm,kDtcm,kDram,kDma}` · N==S 断言 + `N<S`/`N>S` 编译反例）；
-   - `StreamFullSocTop`（根面 = legacy 同集 9 根 · DMA 腿不上引擎 · rst_n 单次取反在 SoC 层）；
-   - TB 四模式 + 独立 SV TB（两形态共用）。
-3. **golden manifest + 差分**：`.rddf/checks/stream-golden-manifest.md`（基线 commit/固件哈希/观测矩阵/
-   差异登记/允许变更面）；共享语料补「末 store 读回哨兵」；变异「末次 store W 拍删 ⇒ 红」。
-4. **DECERR/复位判据**：4-beat DECERR 穿透交付 wrapper + ID 回显 + 保持型 B + 未实现 MMIO 段同形态；
-   取指侧联动 = `dbg_illegal_reason=2` + mepc/mcause + PC→mtvec（trap loop，ADR-071 v1.3 口径）；
-   交付 wrapper 在途复位（非 fixture 代验）+ 登记表落点裁定（D6 缺口）。
-5. **`StreamRiscvMini`（IP 级 · 交付后置）**：34 根 drop-in 面 · M=1(D-L1 腿)/S=2(D-TCM+srcmem) ·
-   差分对 mini 既有 golden 终值。
-6. **文档同步（builder 移交 ×5）**：s6/stream_interconnect 头陈旧 ERR 注释；`rv32i_mem_map.h:114-119`
-   s2 描述 dated 限定；`include/axi4/AGENTS.md` 须知的「取指冻结」→「陷入/trap loop」+ Ports(30)/
-   Signals(32) 口径；handoff 勘误指针；example-only 登记表 +1 与锚点同步。
-7. **护栏/锚点**：ctest 锚点（`CTEST_TOTAL`/`VERILATOR_E2E_TOTAL`/`DUAL_BACKEND_PARITY*`/
-   `EXAMPLES_TEST_SOURCES`）按实际增减同步；新 wrapper 的 rst_n 进 `COMPONENTS_W_RST_N`（派生链）。
-
-## 范围
-
-**在内**：`FullAdapter` 库层头 · stream full SoC（wrapper/地址表/顶层/TB）· golden manifest + 差分与
-DECERR/复位判据套件 · `StreamRiscvMini`（后置批次）· 文档同步 ×5 · 锚点/登记表同步。
-**在外**（ADR-088 钉死）：legacy `examples/riscv-full-soc/` 任何语义改动 · IP 内部重写 · DMA 腿上引擎 ·
-数据侧 DECERR→ISA 可见化 · `decode` API 类型级重构（改进 backlog）· 第 3 条产品线叙事（变体≠产线）。
+1. **`FullAdapter`（新库层头 `include/axi4/stream_interconnect_full.h`）**：四象限（inputs build 前 rebind /
+   outputs build 后 `<<=`）；**异构腿**用 `if constexpr (requires { lp.x; })` 逐字段守卫；`awprot/arprot`
+   tie 0；D/I 腿逐字段「转接-vs-tie」= 设计 §3.1/§3.2 表（事实基线：D 腿 22 / I 腿 29 / Tcm·L2 腿 29+rst=30 /
+   Lite 19）。
+2. **`EngineMS` 增 `static constexpr kM/kS`**（纯编译期常量 · 零行为）+ 登记 `public-api-surface.md`
+   ——`N==S` 断言的两个派生源（设计 §2 义务 2）。
+3. **stream full SoC 产品线（`examples/stream-full-soc/`）**：`StreamFullIc` 薄 wrapper（D3.1 · `__io`
+   端口结构体 · build 显式传 rst_n）+ `stream_full_soc_map.h`（4 窗 `{kItcm,kDtcm,kDram,kDma}` ·
+   `static_assert(N == Eng::kS)`）+ `StreamFullSocTop`（根面 = 声明 7 + 框架 2 = 9 · **line_id=3** ·
+   DMA 腿不上引擎）+ TB 四模式 + 独立 SV TB。
+4. **T0 前置 spike（设计 §7）**：`ch_layer` 子件 `__io` 含端口结构体的**层次化发射形态**先验
+   （emit-rtl --hierarchical + 端口表 + flat≡hier）；失败 ⇒ 回退逐根平面端口 + dated 设计订正。
+5. **golden manifest + 差分**：`.rddf/checks/stream-golden-manifest.md`（必填列：基线 commit / 已登记偏差
+   〔类别+理由+过审〕/ 程序清单+固件哈希〔对象+算法〕/ 观测矩阵六列 / 允许变更面 / 回滚清单）；
+   读回判据按设计 I6（**首选 test-only 总线监视**，次选轮询+下界）；「语料新增」单列偏差类别（非 bugfix）。
+6. **DECERR/复位判据**：穿透交付 wrapper 的 4-beat DECERR + I5 边界集 + ID 回显 + 保持型 B +
+   trap 三元组（构造 `csrw mtvec,0xF000_0000` → 跳未映射；C++ 读**子组件** `dbg_illegal_reason==2`/mepc/mcause；
+   活性 = m1 腿 AR 计数续增 + 无 CHFATAL；SV 侧只判总线面）+ I3 复位代际（「复位释放后第一笔写的 B 不得
+   来自旧事务」）+ 对交付 wrapper 在途复位。
+7. **`StreamRiscvMini`（后置批 · 设计 §5）**：端口基线 = **C6 快照 51 条 / 产物 53**（非「34」——S4a G-9
+   前旧值 · dated 订正入 A10⑧）；表 = `{kDtcm}` N=S=1（`kSrc` 废弃 = 库层无常量）；DECERR 判据 = **总线探针
+   形态**（取指 trap 联动在 mini 结构性不可达 · 写明）；语料共享 = 程序/期望头，TB 各写（不改
+   `tb_rv32i_soc.cpp`）+ 守恒判据「legacy mini checks=24 与产物不变」。
+8. **V8 compile-fail harness（设计 §6 行）**：反例 TU 落 `examples/stream-full-soc/compile_fail/`
+   （**不进** `tests/`——`verify_example_test_wiring` C1 计入并编译 ⇒ 先红）；驱动 = 新脚本
+   `scripts/verify_stream_ic_compile_guards.sh`（专属 stderr token + 挂 ci.yml + `guard-reachability.md`
+   双向登记；不进 ctest）。
+9. **归线登记链 + 锚点表（设计 §6）**：两目录进既有线 `members` + `add_subdirectory` +
+   `product-lines.md` 重生成 + 判据 C1/C2/C3；锚点逐项 before→after（含 `EXPECTED_EXEMPT_HEADERS 43→44` ·
+   tsv `16/2/2 → +新行` · 「main() 程序 34→+N」 · `CH_TRACKED 30→+N` · ctest 三类分桶）。
+10. **文档同步 ×9（设计 §8 清单）**：含 mini「34」四处订正、`i_*` 30→29、「Full 30 字段」Ports30/Signals32、
+    root AGENTS 只改数字行（体积已超 WARN）。
 
 ## Acceptance
 
-判据 = ADR-088 V1–V9 的逐条映射（A↔V 编号对齐见各行前缀）。
+判据 = ADR-088 V1–V9 的逐条映射（A↔V 对齐见各行前缀）+ metis 补强项。**每行括号内为可判形态**。
 
-- [ ] **A1=V1** golden manifest 生效；legacy 三面（地址语义/互连装配/U6）对 manifest 基线 diff 为空；行为变更 bugfix 有登记记录。
-- [ ] **A2=V2** 差分：共享语料（同固件/期望/harness）按观测矩阵逐程序成立；写路径全带落点证据；「末次 store W 拍删 ⇒ 红」变异通过；语料无 `kReserved` 访问。
-- [ ] **A3=V3** 未映射 DECERR 穿透交付 wrapper：4-beat/逐拍 DECERR/末拍/ID 回显/保持型 B/`0xF000_0000`+未实现 MMIO 段同形态/总线无挂死；**联动**：取指未映射 ⇒ `dbg_illegal_reason=2` + mepc/mcause + PC→mtvec（trap loop · 非冻结非挂死）。
-- [ ] **A4=V4** 装配形态：wrapper 端口结构体在 `__io`；逐字段契约表交付；每个 tie/len 转接字段带行为反例（`ar_len` 误 tie ⇒ 红；`bready` 误 tie ⇒ 红）。
-- [ ] **A5=V5** rst_n：交付 wrapper 登记完成（落点覆盖 examples 缺口的裁定）+ 对交付 wrapper 在途复位 + R3 变异自证。
-- [ ] **A6=V6** 产物面：扁平+层次化两形态经同一独立 SV TB + 固定判据集 + 顶层端口表==手推期望 + 层次化非退化；台账同步。
-- [ ] **A7=V7** MMIO 迁移面：dma_regs 经引擎（轮询量下界断言）；未实现段 DECERR；跨从口并发证据；口径修改需求出现即 design_drift 交回。
-- [ ] **A8=V8** `static_assert(N==S)` + 两反例 TU 编译必红（判别自证）。
-- [ ] **A9=V9** StreamRiscvMini：复用同一适配器契约（零新形态）；mini golden 程序终值差分 + 34 根面 drop-in（既有 TB 复用）；`Rv32iCoreTop` diff 为空；产物面同 V6。
-- [ ] **A10** 文档同步 ×5 全部落地；各锚点更新可复算；`verify_openspec_delta` 绿。
+- [ ] **A1=V1** golden manifest 生效：必填列齐备；diff 机械对象 = `git diff <基线>..HEAD --
+  examples/riscv-full-soc/src/rv32i_full_soc_top.h …/full_soc_interconnect_map.h …/test_full_interconnect.cpp
+  （U6 所在）+ rv32i_mem_map.h 数值行`；三面为空；「已登记偏差」单列比对（含语料新增类别）。
+- [ ] **A2=V2** 差分：共享语料按观测矩阵逐程序成立（程序|固件哈希|观测量|精确/下界/集合|完成条件|超时|变异
+  七列齐）；写路径落点证据按 I6；「末次 store W 拍删 ⇒ 红」变异通过；语料无 `kReserved` **与**未实现 MMIO
+  访问（排除面扩大 = design_drift）；含 I7 负对照（空语料空洞真堵死）。
+- [ ] **A3=V3** DECERR 穿透交付 wrapper：4-beat/逐拍/末拍/ID 回显/保持型 B/I5 全边界集/未实现 MMIO 段
+  同形态/总线无挂死；**trap 三元组**（构造与观测按 What Changes 6）；per-leg 单 outstanding 声明（I2）
+  随判据写明；A3 的 4 拍判据断言「每腿单 outstanding」前提证据。
+- [ ] **A4=V4** 装配形态：wrapper 端口结构体在 `__io`（或 T0 失败后的逐根回退形态 · 按 spike 结论）；
+  逐字段契约表交付（基线根数 22/29/19/30）；三腿各实例化编译必过 + **删 `requires` 守卫 ⇒ 编译红**；
+  行为反例 = (a) 永久敏感判据 + (b) M 编号变异登记表（变异点/期望红点/实测/无效变异如实登记 +
+  「还原后全量重建再判绿」）；`bready` tie 0 反例 MUST 覆盖 **mapped act 与 ERR ew_bpend 两条路径**；
+  `ar_len` 反例观测点在 **slave 侧 R 拍数**；事实行「`ar_len` 是 D-L1 输出常量非可配输入」入表。
+- [ ] **A5=V5** rst_n：`StreamFullIc` 留 examples + R2 窄幅扩到 `examples/stream-full-soc/src`（裁定
+  = 设计 §4）；已知边界（R1 不识 `ch_layer`；wrapper 级 `ch_device` 测试 MUST 驱动）写进登记表；
+  **投毒自证**：删登记行 ⇒ `verify_input_port_required_registry` R2 + `verify_rst_n_wiring` R1 必红；
+  对交付 wrapper 在途复位 + I3 代际判据。
+- [ ] **A6=V6** 产物面：两形态同一独立 SV TB + 固定判据集（`interp_checks` 自发行 >0 · hier 行 `-` ·
+  `generated=no`+手写理由）+ 顶层端口表 == 手推（声明 7 + 框架 2）+ **line_id==3** 逐值断言 +
+  层次化非退化；tsv/期望表/coverage 守恒三项按设计 §6。
+- [ ] **A7=V7** MMIO 迁移面：dma_regs 经引擎（轮询量下界 = **手推**值，禁「实测最小」）；未实现段 DECERR；
+  跨从口并发 = 确定性触发（构造 D 长 burst + I miss 同拍 · 指定观测拍）；口径变更 ⇒ 改 manifest 该列 +
+  design_drift 交回 architect（落点单列，不散正文）；同判据修复 >3 轮仍红 ⇒ 同左。
+- [ ] **A8=V8** `static_assert(FullWindowDesc<StreamMap>::N == Eng::kS)` 生效（S 从引擎常量派生）；
+  `N<S`/`N>S` 反例 TU 在 `compile_fail/` 且由 `verify_stream_ic_compile_guards.sh` 驱动必红（专属 token）；
+  该脚本进 ci.yml + guard-reachability 双向。
+- [ ] **A9=V9** StreamRiscvMini（**后置批 · verifier 按批判**）：复用同一 `FullAdapter`/`LiteAdapter` 契约
+  （零新形态）；核自有端口集合 == riscv-mini C6 快照（51 · 名+方向+位宽）且产物 == 53；
+  `Rv32iCoreTop` 文件与 C6 快照 diff 为空；表 = `{kDtcm}` N=S=1；DECERR 判据 = 总线探针形态（ISA 联动
+  不适用 · 写明）；mini golden 程序终值差分 + 守恒判据「legacy mini `checks=24` 与产物不变」。
+- [ ] **A10** 文档同步 ×9 全落地（逐条「改哪行/谁判」按设计 §8）+ 归线登记链判据（C1/C2/C3 绿 + C1b 不点名）+
+  锚点表逐项复算一致 + `verify_port_naming`/`verify_hierarchical_port_naming` 过 +
+  「`Rv32iCoreTop`/`Rv32iFullCoreTop` 文件 diff 为空（除注释订正⑥⑦⑧）」+ 根 AGENTS 只改数字行（体积纪律）。
+- [ ] **A11** 回滚机械判据：按 manifest 回滚清单删除 stream 全部新资产（新目录×2 · 新库头 · compile_fail ·
+  判据 · tsv 行 · marker members · 锚点回退 · `kM/kS` 保留或随删）后：legacy 全量测试绿 +
+  `openspec/specs/**` 零 diff + `verify_examples_rtl_sim`/`verify_product_lines` 绿。
 
 ## Capabilities
 
-- **新增（候选）**：`stream-bus-product-line`（FullAdapter 契约 / stream SoC 装配形态 / golden differential / 地址语义独立）——
-  spec delta 载体与是否并档 `axi-interconnect-routing` 由 design 步定（ADR-087 D7 的 5 条 MODIFIED 适用对象需复核是否随本线扩）。
-- **受影响**：`axi-interconnect-routing`（引擎消费面从测试进产品）· `rv32i-product-lines`（stream 变体口径）。
+- **新增（候选）**：`stream-bus-product-line`（FullAdapter 契约 / stream SoC 装配形态 / golden differential /
+  地址语义独立 / I1–I7 不变量）——spec delta 载体与是否并档 `axi-interconnect-routing` 由 design 步定
+  （ADR-087 D7 的 5 条 MODIFIED 适用对象需复核是否随本线扩）。
+- **受影响**：`axi-interconnect-routing`（引擎消费面从测试进产品）· `rv32i-product-lines`（归线 members +
+  变体口径 · 无新线）。
 
 ## Impact
 
-- **代码面**：`include/axi4/`（新头 1）· `examples/stream-full-soc/`（新目录）· `examples/stream-riscv-mini/`（新目录）· `tests/`（FullAdapter 判据）· CMake（新 target 注册）。
-- **不动**：`examples/riscv-full-soc/`（冻结）· IP 内部（core/cache/TCM/外设）· 引擎与 `LiteAdapter`。
-- **护栏/锚点**：example-only 表 +1 · `COMPONENTS_W_RST_N` 派生 · ctest 四类锚点 · roadmap fragment `feat-stream-bus-product-line`。
-- **风险**（继承 ADR-088 §4）：适配器 tie/转接漏（V4 反例对冲）· 并发度改变拍数（D5 超时语义对冲）· MMIO 迁移面失控（V7 design_drift 通道）。
+- **代码面**：`include/axi4/`（新头 1 + `s6.h` 仅加 kM/kS 常量与注释）· `examples/stream-full-soc/`（新）·
+  `examples/stream-riscv-mini/`（新）· `examples/CMakeLists.txt` · `scripts/`（compile-guards 新脚本）·
+  两线 `.rddf-line.yaml` · 登记/锚点面。
+- **不动**：`examples/riscv-full-soc/`（冻结）· IP 内部 · `LiteAdapter` · 引擎行为面。
+- **风险**（继承 ADR-088 §4 + metis slop 面）：适配器 tie/转接漏（A4 反例对冲）· 为绿而登记（投毒自证对冲）·
+  抄仿真当期望（手推义务+I7 对冲）· 复制 TB 各自演化（语料单源+守恒判据对冲）· scope creep（mini 按批判 +
+  范围「在外」机械判据对冲）· __io 结构体发射形态未验先绑（T0 spike 对冲）。
+
+## metis 结论
+
+（1 轮 · 会话 ses_da4294469ffepIGHQm2ycQ0fXz · 2026-12-10）P0×8 全采纳：①34→C6 51/产物 53 机械基线
+（已核实 `examples/riscv-mini/AGENTS.md:353-357`）②文档同步 ×5→×9 ③归线登记链入 A10 ④锚点表 before→after
+入设计 §6 ⑤`N==S` 的 S 来源 = 引擎加 kM/kS 纯常量（`decltype(eng)::S` 原方案经核实**不可编译**：
+s6.h 无 static constexpr M/S）⑥落点裁定 = examples + R2 窄扩 + R1 ch_layer 盲区登记 ⑦读回 = I6 监视首选/
+轮询下界二选一 + 语料新增类别 ⑧T0 spike 前置。P1×7 全采纳（A4 变异表格式与双路径反例 · FullAdapter
+requires 守卫判据 · A3 trap 三元组可观测构造 · A7 下界手推与并发确定性触发 · 差分测试落点/共享 harness 策略 ·
+TB/SV 复用机制与守恒 · A1 diff 机械对象与 manifest 必填列）。P2×4 采 3 拒 1：**采**「在外」机械判据两条 ·
+ar_len 输出常量事实入表 · 排除面不得扩大=design_drift · **拒**「未实现 MMIO 段排除差分」原样照抄——
+设计差异表已改为「值同路径异 ⇒ 差分失明 ⇒ A3 单列探针判据」（比排除更强），仅保留 kReserved 排除。
+隐藏意图核对：可独立退场⇒A11 机械判据 · 外部 TB 可驱动⇒A6 固定判据集禁抄回 · 地址表会长⇒设计 §2 义务 6。
