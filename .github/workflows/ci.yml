@@ -788,6 +788,19 @@ jobs:
       shell: bash
       run: scripts/verify_axi_window_overlap_guard.sh --self-test
 
+    - name: Verify stream interconnect N==S compile guards
+      # ADR-088 D3/V8: the stream product map TU must compile (N == EngineMS::kS)
+      # and the two counterexample TUs (N<S / N>S) must fail WITH their own
+      # tokens (a bare compile error does not count as the guard working).
+      shell: bash
+      run: scripts/verify_stream_ic_compile_guards.sh
+
+    - name: Verify stream N==S compile guards (self-test)
+      # P1 makes a counterexample tautological (compiles => guard MUST go RED);
+      # P2 strips its token (still fails => token assertion MUST go RED).
+      shell: bash
+      run: scripts/verify_stream_ic_compile_guards.sh --self-test
+
     - name: Verify address map single truth (registry guard)
       # Contract: capability `axi-interconnect-routing` + ADR-083 (D1-a / D5).
       # The address-map registry `.rddf/checks/address-map-sites.tsv` lists EVERY

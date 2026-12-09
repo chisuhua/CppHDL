@@ -10,9 +10,10 @@
 //   · 引擎在 wrapper 的 describe() 内被**内联组合**（不产生 module 边界）。
 //
 // 本文件提供：Full 端口结构体（D3）· 地址窗口描述符（FullWindowDesc）。
-//   ⇒ 引擎本体在 `stream_interconnect_s6.h`（EngineMS）；Lite adapter 在 `stream_interconnect_lite.h`。
-//   ⚠️ **ERR 自应答（DECERR）尚未实现**：未映射地址当前**不路由**（无 slave 收到），
-//     但**不产生 DECERR 响应** ⇒ ⇒ 见 tasks.md 的 V3（未映射 burst DECERR）未完成项。
+//   ⇒ 引擎本体在 `stream_interconnect_s6.h`（EngineMS）；Lite adapter 在 `stream_interconnect_lite.h`；
+//     Full 腿 adapter 在 `stream_interconnect_full.h`（ADR-088）。
+//   ✅ ERR 自应答（DECERR）已在引擎实现（compliance change · `err_aw`/`er_ar` 通道）：
+//     未映射 ⇒ 写侧保持型 B / 读侧 `arlen+1` 拍逐拍 DECERR 末拍 rlast（判据 = fixtures err_*）。
 // ────────────────────────────────────────────────────────────────
 #include "ch.hpp"
 #include "component.h"

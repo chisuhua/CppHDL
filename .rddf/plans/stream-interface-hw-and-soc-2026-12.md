@@ -25,36 +25,36 @@ DMA 腿不上引擎（ADR-084 不变）。
 
 **Files:** `include/axi4/stream_interconnect_s6.h` · `include/axi4/stream_interconnect_full.h` · `tests/test_full_adapter_fields.cpp` · `.rddf/checks/public-api-surface.md`
 
-- [ ] Step 1 (Red)：`tests/test_full_adapter_fields.cpp` 断言 `EngineMS::kM/kS` 存在 +
+- [x] Step 1 (Red)：`tests/test_full_adapter_fields.cpp` 断言 `EngineMS::kM/kS` 存在 +
       `FullAdapter::master_in/out` 对 D 型腿（22 根面模拟）逐字段转接/tie 值 → 编译失败
-- [ ] Step 2：`s6.h` 加 `static constexpr unsigned kM = M, kS = S;`（零行为）；写
+- [x] Step 2：`s6.h` 加 `static constexpr unsigned kM = M, kS = S;`（零行为）；写
       `stream_interconnect_full.h`（四象限 + `requires` 守卫 + prot/ids/bready tie 表）
-- [ ] Step 3 (Green)：三腿形态（D 22 / I 29 / Tcm 29+rst）各实例化编译必过；全量重建 + ctest 绿
-- [ ] Step 4：M4 变异（删任一 `requires` 守卫 → 对应用例编译红）+ 还原复绿登记
-- [ ] Step 5：`public-api-surface.md` 登记 kM/kS + FullAdapter；按路径 commit
+- [x] Step 3 (Green)：三腿形态（D 22 / I 29 / Tcm 29+rst）各实例化编译必过；全量重建 + ctest 绿
+- [x] Step 4：M4 变异（删任一 `requires` 守卫 → 对应用例编译红）+ 还原复绿登记
+- [x] Step 5：`public-api-surface.md` 登记 kM/kS + FullAdapter；按路径 commit
 
 ### Task 2 (b2): stream 地址表 + N==S 反例 + compile-guards 脚本 + manifest 初版
 
 **Files:** `examples/stream-full-soc/src/stream_full_soc_map.h` · `examples/stream-full-soc/compile_fail/stream_ic_n_lt_s.cpp` · `examples/stream-full-soc/compile_fail/stream_ic_n_gt_s.cpp` · `scripts/verify_stream_ic_compile_guards.sh` · `.github/workflows/ci.yml` · `.rddf/checks/guard-reachability.md` · `.rddf/checks/stream-golden-manifest.md`
 
-- [ ] Step 1 (Red)：`verify_stream_ic_compile_guards.sh` 首跑（反例文件先写「不该编译过」的期望）→ 红
-- [ ] Step 2：地址表头（逐段派生断言 + `static_assert(N == EngineMS<...>::kS)` + 差异①②注释）；
+- [x] Step 1 (Red)：`verify_stream_ic_compile_guards.sh` 首跑（反例文件先写「不该编译过」的期望）→ 红
+- [x] Step 2：地址表头（逐段派生断言 + `static_assert(N == EngineMS<...>::kS)` + 差异①②注释）；
       反例 ×2（专属 token `stream-ic-n-ne-s`）；守卫脚本（token 匹配 + 编译失败断言 + `--self-test` 投毒）
-- [ ] Step 3 (Green)：守卫脚本绿 + 正常 TU 编译过；挂 ci.yml + guard-reachability 双向登记
-- [ ] Step 4：M7 变异（改 token → 守卫红）还原复绿；manifest 初版落基线 `60e00a6e`
-- [ ] Step 5：全量重建 + 相关 ctest 绿；commit
+- [x] Step 3 (Green)：守卫脚本绿 + 正常 TU 编译过；挂 ci.yml + guard-reachability 双向登记
+- [x] Step 4：M7 变异（改 token → 守卫红）还原复绿；manifest 初版落基线 `60e00a6e`
+- [x] Step 5：全量重建 + 相关 ctest 绿；commit
 
 ### Task 3 (b3): StreamFullIc wrapper + rst_n 登记链 + I3 复位代际判据
 
 **Files:** `examples/stream-full-soc/src/stream_full_ic.h` · `examples/stream-full-soc/tests/test_stream_ic_reset.cpp` · `.rddf/checks/input-port-required-registry.md` · `scripts/verify_input_port_required_registry.sh`
 
-- [ ] Step 1 (Red)：wrapper 级判据（在途复位 + 「复位释放后第一笔写的 B 不得来自旧事务」+ I3）→ 红
-- [ ] Step 2：`StreamFullIc`（`__io` = rst_n + 3×FullMasterPorts? 不——腿含 axil：`FullMasterPorts` m0/m1 +
+- [x] Step 1 (Red)：wrapper 级判据（在途复位 + 「复位释放后第一笔写的 B 不得来自旧事务」+ I3）→ 红
+- [x] Step 2：`StreamFullIc`（`__io` = rst_n + 3×FullMasterPorts? 不——腿含 axil：`FullMasterPorts` m0/m1 +
       `LiteMasterPorts` m2 + `FullSlavePorts` s0/s1/s2 + `LiteSlavePorts` s3；`create_ports` override；
       signals 归一 + build 显式 rst_n）
-- [ ] Step 3 (Green)：判据绿（interpreter）；R2 扫描面窄扩 `examples/stream-full-soc/src` + 登记行
-- [ ] Step 4：M6 变异（删登记行 → R2+R1 红）还原；R3 判别性用例进 `COMPONENTS_W_RST_N` 派生链
-- [ ] Step 5：全量重建 + commit
+- [x] Step 3 (Green)：判据绿（interpreter）；R2 扫描面窄扩 `examples/stream-full-soc/src` + 登记行
+- [x] Step 4：M6 变异（删登记行 → R2+R1 红）还原；R3 判别性用例进 `COMPONENTS_W_RST_N` 派生链
+- [x] Step 5：全量重建 + commit
 
 ### Task 4 (b4): StreamFullSocTop + TB 四模式 + 独立 SV TB + 差分/DECERR/产物面
 

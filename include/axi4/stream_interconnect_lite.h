@@ -4,7 +4,7 @@
 //
 // Lite = AXI4-Lite（19 根/face，无 burst/id/last，单拍）。按 D1.1：
 //   **事务抽象由 Full 定义** ⇒ 复用 EngineMS（Full 5 平面），Lite 通过 adapter 把 19 根端口
-//   映射成 Full 30 字段的**普通信号**（`signals`），缺字段给常量：id=0 · len=0 · size=按数据宽 ·
+//   映射成 Full signals 的**普通信号**（`signals` · Ports 30 字段 + `awprot/arprot` = 32），缺字段给常量：id=0 · len=0 · size=按数据宽 ·
 //   burst=INCR · **last 恒 1**（单拍 ⇒ 引擎「等 last」退化为单拍释放）。
 //
 // EngineMS 接受「有对应成员 + impl() + 可赋值」的对象：FullMasterPorts（端口）与
@@ -89,7 +89,8 @@ struct LiteSlavePorts {
           rdata{p + "rdata"}, rresp{p + "rresp"}, rvalid{p + "rvalid"}, rready{p + "rready"} {}
 };
 
-// ── Full 30 字段的**普通信号**（adapter 与 EngineMS 共用；成员名/类型与 FullMasterPorts 对齐）──
+// ── Full 信号的普通成员（adapter 与 EngineMS 共用；成员名与 `FullMasterPorts` 的 **30 字段**对齐，
+//    另含 `awprot/arprot` ⇒ **共 32 字段**；Ports 结构体无 prot · `FullAdapter` 对 prot tie 0）──
 template <unsigned AW, unsigned IDW, unsigned DW, unsigned NB>
 struct FullMasterSignals {
     ch_uint<AW> awaddr; ch_uint<IDW> awid; ch_uint<4> awlen; ch_uint<3> awsize; ch_uint<2> awburst; ch_uint<3> awprot;

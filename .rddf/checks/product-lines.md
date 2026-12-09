@@ -1,4 +1,5 @@
-# 产品线登记面（**派生物** —— 由 `scripts/gen_product_lines.py` 生成）
+已生成 .rddf/checks/product-lines.md
+— 由 `scripts/gen_product_lines.py` 生成）
 
 > ⚠️ **本文件 MUST NOT 手工编辑** —— 它是每条产品线 marker 的**派生物**
 > （marker = `examples/<line>/.rddf-line.yaml`，是产品线的**唯一真相**）。
@@ -11,18 +12,18 @@
 
 | 产品线 | 锚点目录（IP 级） | 成员目录 | 关联 ADR | 关联 capability |
 |---|---|---|---|---|
-| `riscv-full` | `examples/riscv-full` | `examples/riscv-full`<br>`examples/riscv-full-soc` | ADR-078 | `rv32i-product-lines` `rv32i-data-forwarding` |
+| `riscv-full` | `examples/riscv-full` | `examples/riscv-full`<br>`examples/riscv-full-soc`<br>`examples/stream-full-soc` | ADR-078 | `rv32i-product-lines` `rv32i-data-forwarding` |
 | `riscv-mini` | `examples/riscv-mini` | `examples/riscv-mini`<br>`examples/riscv-soc` | ADR-035 ADR-046 ADR-047 ADR-069 ADR-077 | `rv32i-isa-semantics` `rv32i-data-forwarding` `rv32i-memory-timing` `rv32i-dcache-timing` `cpu-cache-subsystem` `rv32i-mmio-channel` |
 
 ## 2. CI 锚点分组
 
 | 锚点 | 值 | 归组形态 |
 |---|---|---|
-| `CTEST_TOTAL` | `lib=289, riscv-mini=2, riscv-full=8` | 已归组 |
-| `VERILATOR_E2E_TOTAL` | `lib=86, riscv-mini=1, riscv-full=1` | 已归组 |
-| `DUAL_BACKEND_PARITY_TOTAL` | `riscv-mini=73, riscv-full=1` | 已归组 |
-| `DUAL_BACKEND_PARITY_PAIRS` | `riscv-mini=339, riscv-full=0` | 已归组 |
-| `EXAMPLES_TEST_SOURCES` | `riscv-mini=26, riscv-full=8` | 已归组 |
+| `CTEST_TOTAL` | `lib=291, riscv-mini=2, riscv-full=9` | 已归组 |
+| `VERILATOR_E2E_TOTAL` | `lib=87, riscv-mini=1, riscv-full=1` | 已归组 |
+| `DUAL_BACKEND_PARITY_TOTAL` | `riscv-mini=74, riscv-full=1` | 已归组 |
+| `DUAL_BACKEND_PARITY_PAIRS` | `riscv-mini=340, riscv-full=0` | 已归组 |
+| `EXAMPLES_TEST_SOURCES` | `riscv-mini=26, riscv-full=9` | 已归组 |
 
 ## 3. 脚本处置表
 

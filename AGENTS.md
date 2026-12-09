@@ -485,7 +485,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      3 → 5 用例** · `test_full_soc_dual_parity` **620 → 930 断言 / 2 → 3 用例**
      （新增 store 方向 TEST_CASE）⇒ ⇒ **无新增 ctest target / 无新增测试源文件**
      ⇒ ⇒ 其余锚点（含 `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*`）**逐字不变**。 -->
-- CTEST_TOTAL: lib=290, riscv-mini=2, riscv-full=8
+- CTEST_TOTAL: lib=291, riscv-mini=2, riscv-full=9
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -553,7 +553,10 @@ bash scripts/rv32i_rtl_sim_env.sh
      TEMPLATE_TEST_CASE / TEMPLATE_PRODUCT_TEST_CASE / SCENARIO）的
      .cpp/.cc/.cxx/.C ∪ (b) 含 `CATCH_` 的同类文件 ∪ (c) `examples/**/tests/`
      下的任意 .cpp/.cc/.cxx/.C，去重。Do not reformat. -->
-- EXAMPLES_TEST_SOURCES: riscv-mini=26, riscv-full=8
+- EXAMPLES_TEST_SOURCES: riscv-mini=26, riscv-full=9
+     <!-- 2026-12-10（change stream-interface-hw-and-soc-2026-12 b1/b3 批）：
+     lib 290→291（+test_full_adapter_fields）· riscv-full 8→9（+test_stream_ic_reset）
+     · EXAMPLES_TEST_SOURCES riscv-full 8→9（该源在 examples/stream-full-soc/tests/）。 -->
      ⚠️ 2026-12-05（change `rv32i-full-interconnect-parity-2026-12` p2 批）：
      riscv-full 6 → **7**：新增 `examples/riscv-full-soc/tests/test_full_soc_dual_parity.cpp`
      （hand-crafted 双后端 · 根端口面路由判据）。
@@ -573,12 +576,12 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 282 | `cd build && ctest -N -LE perf \| tail -1` |
-  | `tests/test_*.cpp` | 171 | `ls tests/test_*.cpp \| wc -l` |
+  | 其中 non-perf | 284 | `cd build && ctest -N -LE perf \| tail -1` |
+  | `tests/test_*.cpp` | 174 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 51 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 40 | `ls samples/*.cpp \| wc -l`（39 已注册 + 1 已禁用）|
-  | examples 的 main() 程序 | 34 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪）|
+  | examples 的 main() 程序 | 36 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪）|
 
   ⚠️ **本表是**快照**，不是锚点** ⇒ ⇒ **无机械判据**（`scripts/verify_test_counts.sh` 第 3 条
   只**打印**、不判违规）⇒ ⇒ 漂移靠**人工**发现 ⇒ ⇒ 改测试数时 MUST 同步本表。

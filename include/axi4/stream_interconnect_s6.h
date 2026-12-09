@@ -10,11 +10,12 @@
 //
 // 引擎 = 类模板（非 Component · D3.1）；端口面 = 结构体（D3）。
 //
-// ⚠️ **已知未实现（如实登记 · 切产品前 MUST 补）**：
-//   ① **ERR 自应答（DECERR）**：未映射地址当前**不路由**（无 slave 收到）但**不发 DECERR 响应**
-//      ⇒ ⇒ master 会挂死 ⇒ 违反主 spec `:378`「未映射 MUST 由互连自应答 DECERR 且不挂死」。
-//   ② V13 的「同拍多笔事务完成时指针推进几次」= 规范空白（ADR 残留⑱）。
-//   ⇒ ⇒ 见 tasks.md §6 的遗留盘点。
+// ⚠️ **已知残留（如实登记）**：
+//   · V13 的「同拍多笔事务完成时指针推进几次」= 规范空白（ADR-087 残留⑱）。
+//   ✅ ERR 自应答（未映射 ⇒ per-master DECERR：写 = 末 W 后保持型 B；读 = len+1 拍
+//      逐拍 DECERR 末拍 rlast）与 `build(...,rst_n)` 复位入口**均已实现**
+//      （change `stream-bus-composition-compliance-2026-12` · `tests/fixtures/full_ic_skeleton/`
+//      err_*/b2_reset 判别性用例）。
 // ────────────────────────────────────────────────────────────────
 #include "ch.hpp"
 #include "chlib/selector_arbiter.h"
@@ -31,6 +32,11 @@ template <unsigned M, unsigned S, unsigned AW, unsigned IDW, unsigned DW, unsign
 struct EngineMS {
     using MP = FullMasterPorts<AW, IDW, DW, NB>;
     using SP = FullSlavePorts<AW, IDW, DW, NB>;
+
+    // 编译期纯常量（ADR-088 D3 N==S 守卫的 S 派生源 · 零行为；装配 TU 写
+    // `static_assert(FullWindowDesc<Map>::N == EngineMS<...>::kS)`，禁第二份地址真相）
+    static constexpr unsigned kM = M;
+    static constexpr unsigned kS = S;
 
     // M 位 one-hot idx ⇔ 二进制（idx 位宽）
     static ch_uint<M> idx_to_onehot(ch_uint<8> idx, ch_bool valid) {

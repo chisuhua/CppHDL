@@ -131,11 +131,13 @@ TCM 侧（`tcm_addr/write/wdata/strbe/valid/rdata`）+ `ch_mem` 装载/读回逻
   stream SoC 取 **3**；差分/SV TB/期望表逐值断言 `==3`（legacy C8 的 ==2 断言不动）。
 - **`rst_n` 链**：`ext_rst`（高有效根口）→ SoC 层**单次取反** → 各 ch_layer 子件 `rst_n` →
   `StreamFullIc` 根级 `ch_in rst_n` → `EngineMS::build(..., rst_n)`（AC12 义务）。
-- **登记落点裁定（metis 歧义 3 选一）**：`StreamFullIc` **留 `examples/stream-full-soc/src/`**（与 ADR-088 D4 一致）；
-  `verify_input_port_required_registry.sh` 的 R2 扫描面**窄幅扩**到 `examples/stream-full-soc/src` 这一条路径
-  （不动全 `examples/**`）。已知边界登记：`verify_rst_n_wiring.sh` R1 **不识别 `ch_layer`** ⇒
-  SoC 级测试不因未驱动 wrapper `rst_n` 而红；**wrapper 级 `ch_device<StreamFullIc>` 测试 MUST 驱动 `rst_n`**。
-  判据（投毒自证）：删登记行 ⇒ R2 + R1 必红。
+- **登记落点裁定（rev c · 实测修正）**：`StreamFullIc` **留 `examples/stream-full-soc/src/`**（与 ADR-088 D4 一致）。
+  ⚠️ 实测（`scripts/lib/input_port_registry.py::r2`）：**R2 反向扫描根 = `include/` only** ⇒
+  examples 组件不会被 R2 强制入表 ⇒ StreamFullIc 的登记行是**主动登记**（R1/R3 正向校验生效）；
+  R2 窄幅扩 examples 被**拒**（会连坐其它 examples 侧带 rst_n 组件 ⇒ 既有表缺口全部转红 ⇒ 越界）。
+  已知边界（写进登记表注记）：「R2 反向判据对 examples/** 失明 —— stream 线 wrapper 靠主动登记 + R3 用例承重」。
+  ⚠️ 早前 metis/compliance 引用的「R2 只扫 include/** 的缺口」自 2026-11-18 起即如此（`example-file-boundary` D3
+  只扩了 R3/R4 的 `source_files()` 根，R2 未扩）⇒ 本条按实况钉死，**不新开扫描面**。
 
 ## 5. `StreamRiscvMini`（IP 级第三形态 · 同 change 后置批）
 

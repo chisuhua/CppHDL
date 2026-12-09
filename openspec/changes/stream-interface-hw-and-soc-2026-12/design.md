@@ -40,7 +40,9 @@
 
 - M1 `ar_len` 误 tie 0 → slave 侧 R 拍数判据转红；M2 `bready` 误 tie 0 → mapped act 锁死；
   M3 `bready` 误 tie 0 → ERR `ew_bpend` 锁死（双路径）；M4 删 `requires` 守卫 → 对应用例编译红；
-  M5 manifest 期望故意改错 → 差分红（I7 负对照）；M6 删 rst_n 登记行 → R2+R1 红；
+  M5 manifest 期望故意改错 → 差分红（I7 负对照）；M6（rev c 改定）登记行判别力 = **R3**
+  （用例删除/改名 ⇒ `verify_input_port_required_registry` 红）；R2 反向根 = include/ only（实测）
+  ⇒「删登记行」机判不可见 = 已登记边界（设计 §4）；
   M7 compile_fail token 改名 → 守卫脚本红（防任意编译错误假绿）。
 - 还原后 MUST 全量重建再判绿（二进制也是状态）。
 

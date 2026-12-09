@@ -108,6 +108,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_rv32i_fw_init_rtl.sh` | `build-and-test:Verify RV32I firmware init in emitted product (L2/L6)`, `build-and-test:Verify RV32I firmware init in emitted product (L2/L6)` | `none` | — |
 | `scripts/verify_rv32i_official_rtl.sh` | `pr-verilator-fast:Verify official riscv-tests on RTL products (subset)`, `nightly-verilator:Verify official riscv-tests on RTL products (full)` | `gate-event-only` | — |
 | `scripts/verify_stream_domain_closure.sh` | `build-and-test:Verify stream domain closure checklist`, `build-and-test:Verify stream domain closure checklist (self-test)` | `none` | — |
+| `scripts/verify_stream_ic_compile_guards.sh` | `build-and-test:Verify stream interconnect N==S compile guards`, `build-and-test:Verify stream N==S compile guards (self-test)` | `none` | — |
 | `scripts/verify_stream_ready_ownership.sh` | `build-and-test:Verify stream ready ownership`, `build-and-test:Verify stream ready ownership (self-test)` | `none` | — |
 | `scripts/verify_struct_73_rtl.sh` | `pr-verilator-fast:Verify struct-73 RTL product gate`, `pr-verilator-fast:Verify struct-73 RTL gate self-test` | `gate-event-only` | — |
 | `scripts/verify_tcm_axi_slave_bvalid.sh` | `build-and-test:Verify TcmAxiSlave B-response hold (AXI4 guard)`, `build-and-test:Verify TcmAxiSlave B-response hold (self-test)` | `none` | — |
