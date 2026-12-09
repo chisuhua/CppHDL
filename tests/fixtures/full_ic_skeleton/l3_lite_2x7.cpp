@@ -92,7 +92,7 @@ int main() {
     quiet_m(io.m0); quiet_m(io.m1);
     quiet_s(io.s0); quiet_s(io.s1); quiet_s(io.s2); quiet_s(io.s3); quiet_s(io.s4); quiet_s(io.s5); quiet_s(io.s6);
 
-    // ── 7 个窗口各路由到对的 slave（AW 不握手观测）──
+    // ── 7 个窗口各路由到对的 slave（AW 不握手观测；每次探测后撤销 awvalid 释放 live-until-locked 锁）──
     const char *names[7] = {"s0","s1","s2","s3","s4","s5","s6"};
     for (int w = 0; w < 7; ++w) {
         uint64_t addr = 0x0000'0000ull + w * 0x1000ull + 0x100ull;  // window w 内偏移
@@ -109,17 +109,19 @@ int main() {
         char buf[64];
         std::snprintf(buf, sizeof buf, "window%d → 只 %s 收到 AW", w, names[w]);
         ck(only_w, buf);
+        sim.set_input_value(io.m0.awvalid, 0u); sim.tick(1);  // 释放锁
     }
 
     // ── ERR 窗口 (0x7100) ⇒ 无 slave 收到 ──
-    sim.set_input_value(io.m0.awaddr, 0x7100u);
+    sim.set_input_value(io.m0.awvalid, 1u); sim.set_input_value(io.m0.awaddr, 0x7100u);
     sim.tick(1);
     bool none = (rp(io.s0.awvalid)==0u&&rp(io.s1.awvalid)==0u&&rp(io.s2.awvalid)==0u&&rp(io.s3.awvalid)==0u&&
                  rp(io.s4.awvalid)==0u&&rp(io.s5.awvalid)==0u&&rp(io.s6.awvalid)==0u);
     ck(none, "ERR 窗口 0x7100 ⇒ 无 slave 收到");
+    sim.set_input_value(io.m0.awvalid, 0u); sim.tick(1);  // 释放
 
     // ── 未映射 (0x8000) ⇒ 无 slave 收到 ──
-    sim.set_input_value(io.m0.awaddr, 0x8000u);
+    sim.set_input_value(io.m0.awvalid, 1u); sim.set_input_value(io.m0.awaddr, 0x8000u);
     sim.tick(1);
     none = (rp(io.s0.awvalid)==0u&&rp(io.s1.awvalid)==0u&&rp(io.s2.awvalid)==0u&&rp(io.s3.awvalid)==0u&&
             rp(io.s4.awvalid)==0u&&rp(io.s5.awvalid)==0u&&rp(io.s6.awvalid)==0u);

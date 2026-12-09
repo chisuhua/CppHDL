@@ -61,6 +61,13 @@ private:
             route[i] = std::make_unique<ch_reg<ch_uint<32>>>(ch_uint<32>(0_d));
         }
         for (unsigned j = 0; j < S; ++j) ptr[j] = std::make_unique<ch_reg<ch_uint<32>>>(ch_uint<32>(0_d));
+        // B1 命令面 live-until-locked：每 slave 一套「已发出未握手」锁（探针原 grant）
+        std::vector<std::unique_ptr<ch_reg<ch_bool>>> aw_locked(S);
+        std::vector<std::unique_ptr<ch_reg<ch_uint<32>>>> aw_glat(S);
+        for (unsigned j = 0; j < S; ++j) {
+            aw_locked[j] = std::make_unique<ch_reg<ch_bool>>(0_b);
+            aw_glat[j] = std::make_unique<ch_reg<ch_uint<32>>>(ch_uint<32>(0_d));
+        }
 
         // 1. 每 master 当拍 AW 解码
         std::array<ch_uint<32>, M> tgt;
@@ -78,34 +85,43 @@ private:
             busy[j] = b;
         }
 
-        // 2. per-slave 仲裁 + 转发
+        // 2. per-slave 仲裁 + 转发（B1：live-until-locked —— 空闲用当拍 live grant、stall 用锁存值）
         std::array<std::array<ch_bool, M>, S> grant;  // grant[j][i]
         for (unsigned j = 0; j < S; ++j) {
-            // 请求：master i 想发到 slave j、未映射则不请求、自己不在途、该 slave 不忙
-            std::array<ch_bool, M> req;
+            // live 请求：master i 想发到 slave j、未映射则不请求、自己不在途、该 slave 不忙
             ch_uint<M> req_bits = ch_uint<M>(0_d);
             ch_bool notbusy = (busy[j] == ch_bool(false));
             for (unsigned i = 0; i < M; ++i) {
-                req[i] = ch_bool(m[i]->awvalid.impl()) & mapped[i] &
-                         (tgt[i] == ch_uint<32>(j)) & (ch_bool((*act[i])) == ch_bool(false)) & notbusy;
-                req_bits = select(req[i], req_bits | ch_uint<M>(uint64_t(1) << i), req_bits);
+                ch_bool req = ch_bool(m[i]->awvalid.impl()) & mapped[i] &
+                              (tgt[i] == ch_uint<32>(j)) & (ch_bool((*act[i])) == ch_bool(false)) & notbusy;
+                req_bits = select(req, req_bits | ch_uint<M>(uint64_t(1) << i), req_bits);
             }
             ch_uint<M> ptr_oh = idx_to_onehot(ch_uint<8>((*ptr[j])), ch_bool(true));
             auto rr = chlib::round_robin_selector<M>(req_bits, ptr_oh);
-            ch_uint<32> gidx = chlib::onehot_to_binary<M>(rr.grant);
+            ch_uint<32> live_gidx = chlib::onehot_to_binary<M>(rr.grant);
+            // 已锁 ⇒ 保持锁存选择/载荷；未锁 ⇒ 用当拍 live grant（0 拍路径不变）
+            ch_bool locked_j = ch_bool((*aw_locked[j]));
+            ch_uint<32> glat_j = (*aw_glat[j]);
+            ch_uint<32> sel_gidx = select(locked_j, glat_j, live_gidx);
+            // 被锁 master 的 live awvalid（撤销 ⇒ 释放；未锁 ⇒ 用 live grant 的 rr.valid）
+            ch_bool held_valid = ch_bool(false);
             for (unsigned i = 0; i < M; ++i)
-                grant[j][i] = rr.valid & (chlib::onehot_to_binary<M>(rr.grant) == ch_uint<32>(i));
+                held_valid = select(glat_j == ch_uint<32>(i), ch_bool(m[i]->awvalid.impl()), held_valid);
+            ch_bool aw_valid_out = select(locked_j, held_valid, rr.valid);
+            ch_bool awrdy = ch_bool(s[j]->awready.impl());
+            for (unsigned i = 0; i < M; ++i)
+                grant[j][i] = aw_valid_out & (sel_gidx == ch_uint<32>(i));
 
             auto &sp = *s[j];
-            sp.awvalid = rr.valid;
-            // 选中 master 的字段（按 gidx 选）
+            sp.awvalid = aw_valid_out;
+            // 选中 master 的字段（按 sel_gidx 选）
             ch_uint<AW> a_addr = ch_uint<AW>(m[0]->awaddr.impl());
             ch_uint<IDW> a_id = ch_uint<IDW>(m[0]->awid.impl());
             ch_uint<4> a_len = ch_uint<4>(m[0]->awlen.impl());
             ch_uint<3> a_size = ch_uint<3>(m[0]->awsize.impl());
             ch_uint<2> a_burst = ch_uint<2>(m[0]->awburst.impl());
             for (unsigned i = 1; i < M; ++i) {
-                ch_bool sel = (gidx == ch_uint<32>(i));
+                ch_bool sel = (sel_gidx == ch_uint<32>(i));
                 a_addr = select(sel, ch_uint<AW>(m[i]->awaddr.impl()), a_addr);
                 a_id = select(sel, ch_uint<IDW>(m[i]->awid.impl()), a_id);
                 a_len = select(sel, ch_uint<4>(m[i]->awlen.impl()), a_len);
@@ -113,6 +129,10 @@ private:
                 a_burst = select(sel, ch_uint<2>(m[i]->awburst.impl()), a_burst);
             }
             sp.awaddr = a_addr; sp.awid = a_id; sp.awlen = a_len; sp.awsize = a_size; sp.awburst = a_burst;
+            // 锁更新：presenting-and-not-accepted ⇒ 锁住（持有 live_gidx）；fire 或被锁 master 撤销 ⇒ 解锁
+            ch_bool present_na = aw_valid_out & (awrdy == ch_bool(false));
+            (*aw_locked[j])->next = present_na;
+            (*aw_glat[j])->next = select(locked_j, glat_j, select(present_na, live_gidx, glat_j));
         }
 
         // 3. AW 握手 + act/route + awready 反查
@@ -209,6 +229,13 @@ private:
             route[i] = std::make_unique<ch_reg<ch_uint<32>>>(ch_uint<32>(0_d));
         }
         for (unsigned j = 0; j < S; ++j) ptr[j] = std::make_unique<ch_reg<ch_uint<32>>>(ch_uint<32>(0_d));
+        // B1 命令面 live-until-locked（读侧）
+        std::vector<std::unique_ptr<ch_reg<ch_bool>>> ar_locked(S);
+        std::vector<std::unique_ptr<ch_reg<ch_uint<32>>>> ar_glat(S);
+        for (unsigned j = 0; j < S; ++j) {
+            ar_locked[j] = std::make_unique<ch_reg<ch_bool>>(0_b);
+            ar_glat[j] = std::make_unique<ch_reg<ch_uint<32>>>(ch_uint<32>(0_d));
+        }
 
         std::array<ch_uint<32>, M> tgt;
         std::array<ch_bool, M> mapped;
@@ -233,18 +260,26 @@ private:
             }
             ch_uint<M> ptr_oh = idx_to_onehot(ch_uint<8>((*ptr[j])), ch_bool(true));
             auto rr = chlib::round_robin_selector<M>(req_bits, ptr_oh);
-            ch_uint<32> gidx = chlib::onehot_to_binary<M>(rr.grant);
+            ch_uint<32> live_gidx = chlib::onehot_to_binary<M>(rr.grant);
+            ch_bool locked_j = ch_bool((*ar_locked[j]));
+            ch_uint<32> glat_j = (*ar_glat[j]);
+            ch_uint<32> sel_gidx = select(locked_j, glat_j, live_gidx);
+            ch_bool held_valid = ch_bool(false);
             for (unsigned i = 0; i < M; ++i)
-                grant[j][i] = rr.valid & (gidx == ch_uint<32>(i));
+                held_valid = select(glat_j == ch_uint<32>(i), ch_bool(m[i]->arvalid.impl()), held_valid);
+            ch_bool ar_valid_out = select(locked_j, held_valid, rr.valid);
+            ch_bool arrdy = ch_bool(s[j]->arready.impl());
+            for (unsigned i = 0; i < M; ++i)
+                grant[j][i] = ar_valid_out & (sel_gidx == ch_uint<32>(i));
             auto &sp = *s[j];
-            sp.arvalid = rr.valid;
+            sp.arvalid = ar_valid_out;
             ch_uint<AW> a_addr = ch_uint<AW>(m[0]->araddr.impl());
             ch_uint<IDW> a_id = ch_uint<IDW>(m[0]->arid.impl());
             ch_uint<4> a_len = ch_uint<4>(m[0]->arlen.impl());
             ch_uint<3> a_size = ch_uint<3>(m[0]->arsize.impl());
             ch_uint<2> a_burst = ch_uint<2>(m[0]->arburst.impl());
             for (unsigned i = 1; i < M; ++i) {
-                ch_bool sel = (gidx == ch_uint<32>(i));
+                ch_bool sel = (sel_gidx == ch_uint<32>(i));
                 a_addr = select(sel, ch_uint<AW>(m[i]->araddr.impl()), a_addr);
                 a_id = select(sel, ch_uint<IDW>(m[i]->arid.impl()), a_id);
                 a_len = select(sel, ch_uint<4>(m[i]->arlen.impl()), a_len);
@@ -252,6 +287,9 @@ private:
                 a_burst = select(sel, ch_uint<2>(m[i]->arburst.impl()), a_burst);
             }
             sp.araddr = a_addr; sp.arid = a_id; sp.arlen = a_len; sp.arsize = a_size; sp.arburst = a_burst;
+            ch_bool present_na = ar_valid_out & (arrdy == ch_bool(false));
+            (*ar_locked[j])->next = present_na;
+            (*ar_glat[j])->next = select(locked_j, glat_j, select(present_na, live_gidx, glat_j));
         }
         for (unsigned i = 0; i < M; ++i) {
             ch_bool ar_fire = ch_bool(false);

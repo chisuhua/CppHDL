@@ -84,16 +84,19 @@ int main() {
     sim.set_input_value(io.m1.awvalid, 1u); sim.set_input_value(io.m1.awaddr, 0x1100u);
     sim.tick(1);
     ck(rp(io.s1.awvalid) == 1u && rp(io.s1.awaddr) == 0x1100u, "m1→window1: s1.awvalid=1 awaddr=0x1100（s0 忙不挡）");
+    sim.set_input_value(io.m1.awvalid, 0u); sim.tick(1);  // 释放 m1 锁（deassert ⇒ 引擎解锁）
 
     // ── 3. per-slave 串行：s0 忙（m0 在途）⇒ m1 发 s0 地址不被转发 ──
-    sim.set_input_value(io.m1.awaddr, 0x0200u);  // window0 ⇒ s0（但 s0 忙）
+    sim.set_input_value(io.m1.awvalid, 1u); sim.set_input_value(io.m1.awaddr, 0x0200u);  // window0 ⇒ s0（但 s0 忙）
     sim.tick(1);
     ck(rp(io.s0.awvalid) == 0u, "per-slave 串行: s0 忙 ⇒ m1→s0 不转发");
+    sim.set_input_value(io.m1.awvalid, 0u); sim.tick(1);  // 释放
 
     // ── 4. 未映射/ERR (0x2500) ⇒ 都不转发 ──
-    sim.set_input_value(io.m1.awaddr, 0x2500u);  // ERR 窗口
+    sim.set_input_value(io.m1.awvalid, 1u); sim.set_input_value(io.m1.awaddr, 0x2500u);  // ERR 窗口
     sim.tick(1);
     ck(rp(io.s0.awvalid) == 0u && rp(io.s1.awvalid) == 0u, "ERR 窗口: s0/s1 都不转发");
+    sim.set_input_value(io.m1.awvalid, 0u); sim.tick(1);  // 释放
 
     // ── 5. 读路由独立：m0 读 window0 ⇒ s0（写方向状态不影响读）──
     sim.set_input_value(io.m1.awvalid, 0u);

@@ -4,11 +4,12 @@
 
 ## b1 —— B1 live-until-locked（命令平面）
 
-- [ ] b1.1 AW/AR 命令面加 `grant_lat` + locked 状态（**构造初值** `locked=false`、`grant_lat=0`）：
-      `select = valid_held ? grant_lat : live_grant`；`fire` 后解锁。**锁状态每 slave、每方向各一套**。
-- [ ] b1.2 判据 AC1：**判别刺激** = 初值 `last_grant=0` · m0→s3 · s3 `ready=0`(stall) · m1 随后请求**同一** s3，
-      **且 m0/m1 的 `awaddr`/`awid`（及 `araddr`/`arid`）至少各有一项不同**（否则从口看不到 payload 变化 ⇒ 变异恒绿）
-      ⇒ 未握手 AW/AR 的 master/payload 逐拍不变；变异「全程 live_grant」必红；断言 `awready/arready` 只回有效选中者；空闲态与 golden 同拍（不 +1）。
+- [x] b1.1 AW/AR 命令面加 `grant_lat` + locked 状态（构造初值 `locked=false`、`grant_lat=0`）：
+      `select = valid_held ? grant_lat : live_grant`；`fire` 后解锁；**被锁 master 撤销 `awvalid` 亦解锁**（转发其 live `awvalid`，
+      非强置 valid）。锁状态每 slave、每方向各一套。**已完成**（`stream_interconnect_s6.h` write/read 两平面）。
+- [x] b1.2 判据 AC1：`b1_live_lock.cpp` 判别刺激（`last_grant=0` · m0→s0(0x100) · s0 ready=0 · m1 加同一 s0(0x200)）
+      ⇒ s0 仍选 m0(0x100)、不泄漏 m1(0x200)。**变异自证**：全 live ⇒ 必红（实测 FAIL）；还原 ⇒ PASS。
+      l2/l3 原用「保持 awvalid + 改 awaddr」非法激励 ⇒ 已改为「探测后撤销 awvalid 释放锁」的合法序列，全 PASS。
 
 ## b2 —— B2 空闲响应载荷回零
 
