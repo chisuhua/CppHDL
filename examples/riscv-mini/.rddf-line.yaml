@@ -14,6 +14,7 @@ layer: ip
 members:
   - examples/riscv-mini
   - examples/riscv-soc
+  - examples/stream-riscv-mini
 
 # 关联 ADR（`docs/adr/ADR-NNN-*.md` MUST 存在）
 adrs:

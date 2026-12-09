@@ -138,6 +138,9 @@ add_subdirectory(riscv-full-soc)
 # ⚠️ 归线 = riscv-full 线 members（`.rddf-line.yaml`）⇒ 其 ctest target 计 riscv-full 桶。
 add_subdirectory(stream-full-soc)
 
+# stream-bus 产品线 · mini 线 stream 变体（ADR-088 · b6 · 归线 riscv-mini）
+add_subdirectory(stream-riscv-mini)
+
 # RV32I 平台 · **full 产品线** · **IP 级目录**（ADR-078 · change
 # `rv32i-full-soc-assembly-2026-12` · C2 批）
 # ⚠️ 当前只有**核装配的端到端 smoke**（`test_rv32i_full_core` · 进 CTest）；
