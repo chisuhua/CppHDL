@@ -7,7 +7,7 @@ source: >-
 phase: phase-5
 category: axi4
 type: refactor
-状态: draft
+状态: "✅ **已完成并归档**（2026-12-09 归档） · 原记录：draft"
 状态依据: >-
   2026-12-09 builder 代登记 · planner metis 1 轮 · builder P0 形态门实跑 · **oracle 1 轮 REJECT**（已按 7 条处置，见 §7）。
   真实目标 = cutover 不得回退产品现有 DECERR/rst_n 行为（differential vs golden）。

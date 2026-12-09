@@ -37,3 +37,10 @@
 - AC1–AC16（improvement §3，oracle 补强后）；**恢复 mapped + unmapped + rst_n 的 single-requester golden differential**（AC16）。
 - 双后端不构成 ERR 正确性证据 ⇒ 手推逐拍表 + golden differential + 枚举变异。
 - s2 是 `Route1x2`（非 EngineMS）⇒ 不受影响、不重写；L2/L3 是 EngineMS 未映射探针 ⇒ 补完整 W/B 或复位清理。
+
+## 用户可见变更
+
+- **仅 example-only 头**（不进库公共面）：`stream_interconnect_s6.h` 增「未映射自应答 DECERR（per-master 写/读）」+「`build(...,rst_n)` 复位入口」；
+  无产品调用点改动（cutover 另立 `stream-bus-compose-full-soc-cutover`）。
+- **无既有互连（crossbar/matrix/4×4）行为变更**；ctest 不含 EngineMS ⇒ 计数锚点 Δ=0。
+- 行为面：`EngineMS` 实例现满足主 spec「未映射 MUST 自应答 DECERR 且不挂死」+「互连 MUST 提供低有效复位」。
