@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-09
+# 修复 EngineMS 已映射/命令面缺陷，使其**符合既有** spec/ADR（锁存路由目标 · 响应载荷在途门控 · 窗口重叠守卫 · PROT 透传）。
+# 无新/改契约 ⇒ skip_specs: true。
+skip_specs: true
