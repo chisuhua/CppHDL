@@ -44,6 +44,7 @@
 - `feat-riscv-mini-rtl-debt` — riscv-mini 实测挖出的两个 RTL 缺陷收口（cache wrapper 分支从不发射 · CLINT mtime 不自增）—— 两项均已收口 (refs: phase-5)
 - `feat-rv32i-integration` — RV32I 5-stage 流水线 + riscv-mini SOC 端到端集成（双路 parity + JIT 回落断言） (refs: phase-5)
 - `feat-rv32i-isa-completeness` — RV32I 语义边界收口（SB/SH 写字节道 · LB/LH 读字节道 · JAL/JALR 重定向 · SRA）+ 流水线健壮性（skid buffer · 取指双装）—— 五项 change 全部归档 (refs: phase-5)
+- `feat-stream-bus-product-line` — stream-bus 产品线并行轨（ADR-088 · FullAdapter · stream SoC · golden 差分） (refs: phase-6)
 
 ### Objectives
 - `objective-cache-stub-retired` — cache stub 物理删除（ADR-037 deadline 2027-04-17） (status: completed, priority: P0)
