@@ -48,7 +48,8 @@ run b4_lite_prot.cpp         B4_lite_prot
 run err_lite.cpp             ERR_lite
 run err_full.cpp             ERR_full
 run err_isolation.cpp        ERR_isolation
+run b2_reset.cpp             B2_reset
 
 printf '\n════════════════════════════════════\n'
-if [ "$FAIL" -eq 0 ]; then echo "ALL SLICES PASS ✓（18 个切片：S1–S6 + L1/L2/L3 + V16 + V1a + V1b″ + B1 + B2 + B4 + ERR(lite/full/iso)）"; exit 0; fi
+if [ "$FAIL" -eq 0 ]; then echo "ALL SLICES PASS ✓（19 个切片：S1–S6 + L1/L2/L3 + V16 + V1a + V1b″ + B1 + B2 + B4 + ERR(lite/full/iso) + B2_reset）"; exit 0; fi
 echo "FAILED: $FAIL 个切片"; exit 1

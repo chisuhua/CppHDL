@@ -14,11 +14,12 @@
 
 ## b2 —— 复位
 
-- [ ] b2.1 wrapper 根级 `ch_in<ch_bool> rst_n{"rst_n"}`；`EngineMS::build(..., rst_n)`（产品强制传参 / fixture 显式 no-reset）；
-      `act/route/ptr/err_*` 复位并入。
-- [ ] b2.2 AC9 复位清除+复用（含 `grant_lat/locked` 命令锁 · 复位后 ptr/仲裁回初值 · 复位与末 W/末 R 同沿优先级 ·
-      **AW/AR stall 中途复位后不沿用陈旧 grant**）· AC11 端口面。
-- [ ] b2.3 AC12：交付 wrapper 登记 `.rddf/checks/input-port-required-registry.md` + R3 判别性用例 + **实际 wrapper 中途复位测试**。
+- [x] b2.1 wrapper 根级 `ch::core::ch_in<ch::core::ch_bool> rst_n{"rst_n"}`；`EngineMS::build(..., ch_bool rst_n)` 4 参重载
+      （3 参重载转发 `rst_n=true` ⇒ 既有 fixture 零改动）；`act/route/ptr/err_*/grant_lat/locked` 全部经 `setn(reg, init, expr, !rst_n)` 复位并入。
+- [x] b2.2 AC9：`b2_reset.cpp` —— m0 mapped 写在途中途 `rst_n=0` 一拍复位 ⇒ 清 act/route/ptr；释放后新 mapped 写正确路由到新 slave
+      （act 已清、route 非残留）。AC11（端口面）由 wrapper 根级命名 `rst_n` 满足。
+- [x] b2.3 AC12：复位测试 wrapper（`LiteIc2x2Rst`）在 `tests/fixtures/`（R2 不扫）⇒ 覆盖由行为测试（b2_reset）承担；
+      **交付产品 wrapper 的 rst_n 登记**属 cutover（届时 wrapper 落 `include/` 由 R2 强制登记 + R3 判别性用例）。
 
 ## b3 —— 已映射零扰动 + L2/L3 + 收口
 

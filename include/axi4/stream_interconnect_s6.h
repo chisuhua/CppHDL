@@ -44,14 +44,25 @@ struct EngineMS {
 
     template <typename MPtrArr, typename SPtrArr>
     static void build(MPtrArr &m, SPtrArr &s, const Desc &desc) {
-        build_write(m, s, desc);
-        build_read(m, s, desc);
+        build(m, s, desc, ch_bool(true));  // no-reset 入口（既有 fixture 零改动）
+    }
+    template <typename MPtrArr, typename SPtrArr>
+    static void build(MPtrArr &m, SPtrArr &s, const Desc &desc, ch_bool rst_n) {
+        build_write(m, s, desc, rst_n);
+        build_read(m, s, desc, rst_n);
+    }
+
+    // b2：寄存器复位包装 —— next = rst_n ? init : expr（rst_n 低有效；复位是 next 最外层分支）
+    template <typename R, typename I, typename E>
+    static void setn(R &reg, I init, E expr, ch_bool rs) {
+        (*reg)->next = select(rs, init, expr);
     }
 
 private:
     // ══════════════════════════════════════════════════════════════════
     template <typename MPtrArr, typename SPtrArr>
-    static void build_write(MPtrArr &m, SPtrArr &s, const Desc &desc) {
+    static void build_write(MPtrArr &m, SPtrArr &s, const Desc &desc, ch_bool rst_n) {
+        ch_bool rs = !rst_n;
         // 状态（带初值；vector<unique_ptr> 因 ch_reg 不可拷贝/无默认初值）
         std::vector<std::unique_ptr<ch_reg<ch_bool>>> act(M);
         std::vector<std::unique_ptr<ch_reg<ch_uint<32>>>> route(M);  // 锁存目标 slave idx
@@ -147,8 +158,8 @@ private:
             sp.awaddr = a_addr; sp.awid = a_id; sp.awlen = a_len; sp.awsize = a_size; sp.awburst = a_burst;
             // 锁更新：presenting-and-not-accepted ⇒ 锁住（持有 live_gidx）；fire 或被锁 master 撤销 ⇒ 解锁
             ch_bool present_na = aw_valid_out & (awrdy == ch_bool(false));
-            (*aw_locked[j])->next = present_na;
-            (*aw_glat[j])->next = select(locked_j, glat_j, select(present_na, live_gidx, glat_j));
+            setn(aw_locked[j], ch_bool(false), present_na, rs);
+            setn(aw_glat[j], ch_uint<32>(0_d), select(locked_j, glat_j, select(present_na, live_gidx, glat_j)), rs);
         }
 
         // 3. AW 握手 + act/route + awready 反查
@@ -169,13 +180,13 @@ private:
             ch_uint<8> rem = (*ew_rem[i]);
             ch_bool ew_last = (rem == ch_uint<8>(0_d));
             ch_bool ew_bdone = ch_bool((*ew_bpend[i])) & ch_bool(m[i]->bready.impl());
-            (*ew_act[i])->next = select(err_aw, ch_bool(true), select(ew_bdone, ch_bool(false), ch_bool((*ew_act[i]))));
-            (*ew_bpend[i])->next = select(err_aw, ch_bool(false),
+            setn(ew_act[i], ch_bool(false), select(err_aw, ch_bool(true), select(ew_bdone, ch_bool(false), ch_bool((*ew_act[i])))), rs);
+            setn(ew_bpend[i], ch_bool(false), select(err_aw, ch_bool(false),
                                    select(ew_fire & ew_last, ch_bool(true),
-                                   select(ew_bdone, ch_bool(false), ch_bool((*ew_bpend[i])))));
-            (*ew_rem[i])->next = select(err_aw, ch_uint<8>(m[i]->awlen.impl()),
-                                 select(ew_fire & (ew_last == ch_bool(false)), rem - ch_uint<8>(1_d), rem));
-            (*ew_id[i])->next = select(err_aw, ch_uint<IDW>(m[i]->awid.impl()), (*ew_id[i]));
+                                   select(ew_bdone, ch_bool(false), ch_bool((*ew_bpend[i]))))), rs);
+            setn(ew_rem[i], ch_uint<8>(0_d), select(err_aw, ch_uint<8>(m[i]->awlen.impl()),
+                                 select(ew_fire & (ew_last == ch_bool(false)), rem - ch_uint<8>(1_d), rem)), rs);
+            setn(ew_id[i], ch_uint<IDW>(0_d), select(err_aw, ch_uint<IDW>(m[i]->awid.impl()), (*ew_id[i])), rs);
             // B 握手清 act（下面 B 反查后回填；此处先用 v 标记）
             // 为避免环，b_fire 只依赖 route/act + slave 的 bvalid（slave 输出，非本引擎驱动）
             ch_uint<32> rt = (*route[i]);
@@ -184,8 +195,8 @@ private:
                 bv = select(rt == ch_uint<32>(j), ch_bool(s[j]->bvalid.impl()), bv);
             }
             ch_bool b_fire = ch_bool((*act[i])) & bv & ch_bool(m[i]->bready.impl());
-            (*act[i])->next = select(aw_fire, ch_bool(true), select(b_fire, ch_bool(false), ch_bool((*act[i]))));
-            (*route[i])->next = select(aw_fire, fired_j, (*route[i]));
+            setn(act[i], ch_bool(false), select(aw_fire, ch_bool(true), select(b_fire, ch_bool(false), ch_bool((*act[i])))), rs);
+            setn(route[i], ch_uint<32>(0_d), select(aw_fire, fired_j, (*route[i])), rs);
         }
 
         // 4. W 平面：按锁存 route 反查（每 slave 只接在途到它的 master）
@@ -248,14 +259,15 @@ private:
             for (unsigned i = 0; i < M; ++i) {
                 ch_bool done = ch_bool((*act[i])) & ((*route[i]) == ch_uint<32>(j)) &
                                ch_bool(s[j]->bvalid.impl()) & ch_bool(m[i]->bready.impl());
-                (*ptr[j])->next = select(done, ch_uint<32>(i), (*ptr[j]));
+                setn(ptr[j], ch_uint<32>(0_d), select(done, ch_uint<32>(i), (*ptr[j])), rs);
             }
         }
     }
 
     // 读侧同型（AR/R，R 完成 = 末拍 rlast）
     template <typename MPtrArr, typename SPtrArr>
-    static void build_read(MPtrArr &m, SPtrArr &s, const Desc &desc) {
+    static void build_read(MPtrArr &m, SPtrArr &s, const Desc &desc, ch_bool rst_n) {
+        ch_bool rs = !rst_n;
         std::vector<std::unique_ptr<ch_reg<ch_bool>>> act(M);
         std::vector<std::unique_ptr<ch_reg<ch_uint<32>>>> route(M);
         std::vector<std::unique_ptr<ch_reg<ch_uint<32>>>> ptr(S);
@@ -338,8 +350,8 @@ private:
             }
             sp.araddr = a_addr; sp.arid = a_id; sp.arlen = a_len; sp.arsize = a_size; sp.arburst = a_burst;
             ch_bool present_na = ar_valid_out & (arrdy == ch_bool(false));
-            (*ar_locked[j])->next = present_na;
-            (*ar_glat[j])->next = select(locked_j, glat_j, select(present_na, live_gidx, glat_j));
+            setn(ar_locked[j], ch_bool(false), present_na, rs);
+            setn(ar_glat[j], ch_uint<32>(0_d), select(locked_j, glat_j, select(present_na, live_gidx, glat_j)), rs);
         }
         for (unsigned i = 0; i < M; ++i) {
             ch_bool ar_fire = ch_bool(false);
@@ -357,10 +369,10 @@ private:
             ch_bool er_fire = er_rv & ch_bool(m[i]->rready.impl());
             ch_uint<8> errem = (*er_rem[i]);
             ch_bool er_last = (errem == ch_uint<8>(0_d));
-            (*er_act[i])->next = select(er_ar, ch_bool(true), select(er_fire & er_last, ch_bool(false), ch_bool((*er_act[i]))));
-            (*er_rem[i])->next = select(er_ar, ch_uint<8>(m[i]->arlen.impl()),
-                                 select(er_fire & (er_last == ch_bool(false)), errem - ch_uint<8>(1_d), errem));
-            (*er_id[i])->next = select(er_ar, ch_uint<IDW>(m[i]->arid.impl()), (*er_id[i]));
+            setn(er_act[i], ch_bool(false), select(er_ar, ch_bool(true), select(er_fire & er_last, ch_bool(false), ch_bool((*er_act[i])))), rs);
+            setn(er_rem[i], ch_uint<8>(0_d), select(er_ar, ch_uint<8>(m[i]->arlen.impl()),
+                                 select(er_fire & (er_last == ch_bool(false)), errem - ch_uint<8>(1_d), errem)), rs);
+            setn(er_id[i], ch_uint<IDW>(0_d), select(er_ar, ch_uint<IDW>(m[i]->arid.impl()), (*er_id[i])), rs);
             ch_uint<32> rt = (*route[i]);
             ch_bool rv = ch_bool(false), rl = ch_bool(false);
             for (unsigned j = 0; j < S; ++j) {
@@ -370,14 +382,14 @@ private:
             }
             ch_bool r_fire = ch_bool((*act[i])) & rv & ch_bool(m[i]->rready.impl());
             ch_bool r_done = r_fire & rl;  // 末拍完成
-            (*act[i])->next = select(ar_fire, ch_bool(true), select(r_done, ch_bool(false), ch_bool((*act[i]))));
-            (*route[i])->next = select(ar_fire, fired_j, (*route[i]));
+            setn(act[i], ch_bool(false), select(ar_fire, ch_bool(true), select(r_done, ch_bool(false), ch_bool((*act[i])))), rs);
+            setn(route[i], ch_uint<32>(0_d), select(ar_fire, fired_j, (*route[i])), rs);
         }
         for (unsigned j = 0; j < S; ++j) {
             for (unsigned i = 0; i < M; ++i) {
                 ch_bool done = ch_bool((*act[i])) & ((*route[i]) == ch_uint<32>(j)) &
                                ch_bool(s[j]->rvalid.impl()) & ch_bool(m[i]->rready.impl()) & ch_bool(s[j]->rlast.impl());
-                (*ptr[j])->next = select(done, ch_uint<32>(i), (*ptr[j]));
+                setn(ptr[j], ch_uint<32>(0_d), select(done, ch_uint<32>(i), (*ptr[j])), rs);
             }
         }
         // R 响应反查
