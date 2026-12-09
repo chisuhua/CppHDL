@@ -128,6 +128,12 @@ private:
                 a_size = select(sel, ch_uint<3>(m[i]->awsize.impl()), a_size);
                 a_burst = select(sel, ch_uint<2>(m[i]->awburst.impl()), a_burst);
             }
+            if constexpr (requires { sp.awprot; m[0]->awprot; }) {
+                ch_uint<3> a_prot = ch_uint<3>(m[0]->awprot.impl());
+                for (unsigned i = 1; i < M; ++i)
+                    a_prot = select(sel_gidx == ch_uint<32>(i), ch_uint<3>(m[i]->awprot.impl()), a_prot);
+                sp.awprot = a_prot;
+            }
             sp.awaddr = a_addr; sp.awid = a_id; sp.awlen = a_len; sp.awsize = a_size; sp.awburst = a_burst;
             // 锁更新：presenting-and-not-accepted ⇒ 锁住（持有 live_gidx）；fire 或被锁 master 撤销 ⇒ 解锁
             ch_bool present_na = aw_valid_out & (awrdy == ch_bool(false));
@@ -287,6 +293,12 @@ private:
                 a_len = select(sel, ch_uint<4>(m[i]->arlen.impl()), a_len);
                 a_size = select(sel, ch_uint<3>(m[i]->arsize.impl()), a_size);
                 a_burst = select(sel, ch_uint<2>(m[i]->arburst.impl()), a_burst);
+            }
+            if constexpr (requires { sp.arprot; m[0]->arprot; }) {
+                ch_uint<3> a_prot = ch_uint<3>(m[0]->arprot.impl());
+                for (unsigned i = 1; i < M; ++i)
+                    a_prot = select(sel_gidx == ch_uint<32>(i), ch_uint<3>(m[i]->arprot.impl()), a_prot);
+                sp.arprot = a_prot;
             }
             sp.araddr = a_addr; sp.arid = a_id; sp.arlen = a_len; sp.arsize = a_size; sp.arburst = a_burst;
             ch_bool present_na = ar_valid_out & (arrdy == ch_bool(false));

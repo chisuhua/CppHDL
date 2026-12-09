@@ -92,22 +92,22 @@ struct LiteSlavePorts {
 // ── Full 30 字段的**普通信号**（adapter 与 EngineMS 共用；成员名/类型与 FullMasterPorts 对齐）──
 template <unsigned AW, unsigned IDW, unsigned DW, unsigned NB>
 struct FullMasterSignals {
-    ch_uint<AW> awaddr; ch_uint<IDW> awid; ch_uint<4> awlen; ch_uint<3> awsize; ch_uint<2> awburst;
+    ch_uint<AW> awaddr; ch_uint<IDW> awid; ch_uint<4> awlen; ch_uint<3> awsize; ch_uint<2> awburst; ch_uint<3> awprot;
     ch_bool awvalid; ch_bool awready;
     ch_uint<DW> wdata; ch_uint<IDW> wid; ch_uint<NB> wstrb; ch_bool wlast; ch_bool wvalid; ch_bool wready;
     ch_uint<IDW> bid; ch_uint<2> bresp; ch_bool bvalid; ch_bool bready;
-    ch_uint<AW> araddr; ch_uint<IDW> arid; ch_uint<4> arlen; ch_uint<3> arsize; ch_uint<2> arburst;
+    ch_uint<AW> araddr; ch_uint<IDW> arid; ch_uint<4> arlen; ch_uint<3> arsize; ch_uint<2> arburst; ch_uint<3> arprot;
     ch_bool arvalid; ch_bool arready;
     ch_uint<DW> rdata; ch_uint<IDW> rid; ch_uint<2> rresp; ch_bool rlast; ch_bool rvalid; ch_bool rready;
 };
 
 template <unsigned AW, unsigned IDW, unsigned DW, unsigned NB>
 struct FullSlaveSignals {
-    ch_uint<AW> awaddr; ch_uint<IDW> awid; ch_uint<4> awlen; ch_uint<3> awsize; ch_uint<2> awburst;
+    ch_uint<AW> awaddr; ch_uint<IDW> awid; ch_uint<4> awlen; ch_uint<3> awsize; ch_uint<2> awburst; ch_uint<3> awprot;
     ch_bool awvalid; ch_bool awready;
     ch_uint<DW> wdata; ch_uint<IDW> wid; ch_uint<NB> wstrb; ch_bool wlast; ch_bool wvalid; ch_bool wready;
     ch_uint<IDW> bid; ch_uint<2> bresp; ch_bool bvalid; ch_bool bready;
-    ch_uint<AW> araddr; ch_uint<IDW> arid; ch_uint<4> arlen; ch_uint<3> arsize; ch_uint<2> arburst;
+    ch_uint<AW> araddr; ch_uint<IDW> arid; ch_uint<4> arlen; ch_uint<3> arsize; ch_uint<2> arburst; ch_uint<3> arprot;
     ch_bool arvalid; ch_bool arready;
     ch_uint<DW> rdata; ch_uint<IDW> rid; ch_uint<2> rresp; ch_bool rlast; ch_bool rvalid; ch_bool rready;
 };
@@ -125,13 +125,13 @@ struct LiteAdapter {
     template <typename LP>
     static void master_in(LP &lp, FullMasterSignals<AW, IDW, DW, NB> &fs) {
         fs.awaddr = ch_uint<AW>(lp.awaddr.impl()); fs.awid = ch_uint<IDW>(0_d);
-        fs.awlen = ch_uint<4>(0_d); fs.awsize = ch_uint<3>(3_d); fs.awburst = kIncr();
+        fs.awlen = ch_uint<4>(0_d); fs.awsize = ch_uint<3>(3_d); fs.awburst = kIncr(); fs.awprot = ch_uint<3>(lp.awprot.impl());
         fs.awvalid = ch_bool(lp.awvalid.impl());
         fs.wdata = ch_uint<DW>(lp.wdata.impl()); fs.wid = ch_uint<IDW>(0_d);
         fs.wstrb = ch_uint<NB>(lp.wstrb.impl()); fs.wlast = ch_bool(true); fs.wvalid = ch_bool(lp.wvalid.impl());
         fs.bready = ch_bool(lp.bready.impl());
         fs.araddr = ch_uint<AW>(lp.araddr.impl()); fs.arid = ch_uint<IDW>(0_d);
-        fs.arlen = ch_uint<4>(0_d); fs.arsize = ch_uint<3>(3_d); fs.arburst = kIncr();
+        fs.arlen = ch_uint<4>(0_d); fs.arsize = ch_uint<3>(3_d); fs.arburst = kIncr(); fs.arprot = ch_uint<3>(lp.arprot.impl());
         fs.arvalid = ch_bool(lp.arvalid.impl());
         fs.rready = ch_bool(lp.rready.impl());
     }
@@ -160,12 +160,12 @@ struct LiteAdapter {
     // slave 输出侧（引擎写；build 后）
     template <typename LP>
     static void slave_out(LP &lp, FullSlaveSignals<AW, IDW, DW, NB> &fs) {
-        lp.awaddr <<= ch_uint<AW>(fs.awaddr.impl()); lp.awprot <<= ch_uint<3>(0_d);
+        lp.awaddr <<= ch_uint<AW>(fs.awaddr.impl()); lp.awprot <<= ch_uint<3>(fs.awprot.impl());
         lp.awvalid <<= ch_bool(fs.awvalid.impl());
         lp.wdata <<= ch_uint<DW>(fs.wdata.impl()); lp.wstrb <<= ch_uint<NB>(fs.wstrb.impl());
         lp.wvalid <<= ch_bool(fs.wvalid.impl());
         lp.bready <<= ch_bool(fs.bready.impl());
-        lp.araddr <<= ch_uint<AW>(fs.araddr.impl()); lp.arprot <<= ch_uint<3>(0_d);
+        lp.araddr <<= ch_uint<AW>(fs.araddr.impl()); lp.arprot <<= ch_uint<3>(fs.arprot.impl());
         lp.arvalid <<= ch_bool(fs.arvalid.impl());
         lp.rready <<= ch_bool(fs.rready.impl());
     }
