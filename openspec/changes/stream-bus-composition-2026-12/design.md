@@ -137,8 +137,12 @@ V13 把读侧指针轮转从 `spec.md:149` 字面 `rvalid && rready` 收紧的�
      新引擎用 `ch_reg` 初值、**无外部 reset 端口** ⇒ ⇒ V16 MUST 驱动 ref 的 `rst_n=1`，否则其 `wr_active`
      恒复位 ⇒ 握手后仍转发一拍（与新引擎差一拍）⇒ ⇒ **切到新引擎时，产品 wrapper 的复位策略 MUST 显式对齐**
      （新引擎当前依赖 `ch_reg` 初值 + 无端口复位；若产品需要端口复位，P4/调用点替换时补）。
+     ⚠️ **V1a（Lite）同源确认**（2026-12-09）：`AxiLiteCrossbar` **也有** `ch_in<ch_bool> rst_n`（`axi_lite_crossbar.h:84`，
+     `:509` 用 `!rst_n` 复位）⇒ V1a MUST 同样驱动 ref 的 `rst_n=1`。⇒ ⇒ **该差异对 Full/Lite 两线都成立**
+     （既有 3 互连中的 `AxiInterconnect4x4` 与 `AxiLiteCrossbar` 均带 rst_n 端口，新引擎均不带）。
   2. **无请求拍 payload**：新引擎 `pick` 无请求时默认选 m0（透传其 awaddr），4×4 无选中给默认 0
      ⇒ ⇒ 协议上 payload 仅 `valid=1` 有效 ⇒ 比对/消费者 MUST 只在 `valid=1` 时读 payload。
+     ⚠️ V1a（Lite）同型：awaddr/wdata/wstrb/araddr/rdata/rresp 均只在对应 valid=1 时比对。
 
 ## 8. 正交 BACKLOG
 

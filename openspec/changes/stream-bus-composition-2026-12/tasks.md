@@ -201,9 +201,12 @@
 - [ ] T5.2 change B（`stream-bus-composition-purpose-2026-12`）归档后手工补 `## Purpose:12-16` 适用对象段。
       ⇒ **未做**（须在 change B **归档后**—— openspec 禁直改主 spec；本步在 archive 之后）。
 - [x] T5.3 V1a / V1b / V1b′ / V1b″ 全绿（Lite 逐拍等价 + 争用契约判据 + 轮转 + 反向）。
-      ⇒ **部分**：L3 覆盖 V1a 的**全路由维度**（7 窗口各到对 slave + ERR/未映射不转发）；
-      L2 覆盖 per-slave 串行 / 异 slave 并发 / 读独立。⚠️ **未做**：与 `AxiLiteCrossbar` 的**逐拍 trace 对比**
-      （V1a 原文要求「逐拍 + 载荷精确」）、V1b/V1b′/V1b″ 的独立编号测试（内容部分覆盖于 L2/L3）。
+      ⇒ **V1a 已完成**（2026-12-09）：`v1a_equiv_lite.cpp` —— 新引擎 2×7 Lite vs `AxiLiteCrossbar`
+      **单请求者逐拍 trace 对比**（写 AW/W/B + 读 AR/R，5 拍 × 14 端口，实际比对 44、payload 按 valid 条件化），全等价。
+      分块 trace（ref 析构后 dut 跑）+ 驱动 ref 的 `rst_n=1`（与 V16 同源发现）。
+      ⇒ L3 覆盖 V1a 全路由维度（7 窗口 + ERR/未映射）；L2 覆盖 per-slave 串行 / 异 slave 并发 / 读独立。
+      ⚠️ **V1b / V1b′ / V1b″ 仍无独立编号测试**（争用契约 / 轮转 / 反向判据 —— 内容部分覆盖于 L2 的串行 + 并发，
+      但「任一拍至多一 grant / 有限拍预算内被服务 / 连续 2M 次轮转」等未单独断言）。
 
 ## 6. 收口
 

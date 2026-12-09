@@ -40,7 +40,8 @@ run l1_lite_1x1.cpp          L1_lite_1x1
 run l2_lite_2x2.cpp          L2_lite_2x2
 run l3_lite_2x7.cpp          L3_lite_2x7
 run v16_equiv_4x4.cpp        V16_equiv_4x4
+run v1a_equiv_lite.cpp       V1a_equiv_lite
 
 printf '\n════════════════════════════════════\n'
-if [ "$FAIL" -eq 0 ]; then echo "ALL SLICES PASS ✓（10 个切片：S1–S6 + L1/L2/L3 + V16）"; exit 0; fi
+if [ "$FAIL" -eq 0 ]; then echo "ALL SLICES PASS ✓（11 个切片：S1–S6 + L1/L2/L3 + V16 + V1a）"; exit 0; fi
 echo "FAILED: $FAIL 个切片"; exit 1
