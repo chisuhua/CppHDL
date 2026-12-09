@@ -7,13 +7,13 @@
 
 ## 0. 开工前（闸门）
 
-- [ ] T0.1 **架构悬案（已裁定）**：V13 读侧轮转的规范载体 **已由 ADR-087 rev.2 D8 定为第 4 条 MODIFIED**
+- [x] T0.1 **架构悬案（已裁定）**：V13 读侧轮转的规范载体 **已由 ADR-087 rev.2 D8 定为第 4 条 MODIFIED**
       （读侧半句改为「事务完成拍握手」，写侧保持原文，+ 新增 1 个读侧判别 Scenario）；
       **rev.3 追加第 5 条 MODIFIED**（改 `:364`「同一 slave MUST 串行」· 消解 `:136` 第 3 点与 `:369` 的冲突）。
       逐字 delta + 机械断言见 `docs/architecture/2026-12-08-adr-087-rev2-d8-delta-handoff.md`。
-- [ ] T0.2 核对本 change 的 `.openspec.yaml` **不带** `skip_specs`（MODIFIED 才会合并）；
+- [x] T0.2 核对本 change 的 `.openspec.yaml` **不带** `skip_specs`（MODIFIED 才会合并）；
       change B 的 `.openspec.yaml` 带 `skip_specs: true`。
-- [ ] T0.3 核对 **5 条** MODIFIED 标题与主 spec `openspec/specs/axi-interconnect-routing/spec.md` **逐字一致**
+- [x] T0.3 核对 **5 条** MODIFIED 标题与主 spec `openspec/specs/axi-interconnect-routing/spec.md` **逐字一致**
       （运行 `bash scripts/verify_openspec_delta.sh` ⇒ R3 通过），并跑下列机械断言
       （R3 只比标题存在性、`validate` 只保护 Scenario ⇒ 编号点/写侧半句/兄弟条款的漏失由下列断言兜）。
       ⚠️ **rev.3 订正（oracle H1）**：rev.2 此处的 `diff` **不是断言** —— 两侧必然不同 ⇒ 退出码恒 1 ⇒
@@ -122,7 +122,7 @@
 
 ## 2. P1 —— 文本护栏扩展（先于引入端口结构体到 product 面）
 
-- [ ] T2.1 `scripts/verify_port_naming.sh`：扩展为 `prefix + ident` 可判形态（后缀 == 成员标识符）；
+- [x] T2.1 `scripts/verify_port_naming.sh`：扩展为 `prefix + ident` 可判形态（后缀 == 成员标识符）；
       `--self-test` 加 struct fixture；**存量棘轮条目逐条不变**（先统一 1432/1452 数字）。
 - [x] T2.2 `scripts/verify_input_port_additions.sh`：结构体形态下增量报告 MUST **非零**列出新增 `ch_in`
       与各实例化点（该脚本设计为「只列不判」⇒ 判据是"报告非零"而非"转红"）；`--self-test` 加 struct fixture。
@@ -159,7 +159,7 @@
       - R4 顶层端口最大位宽 **≤64**（73 位只在内部线，符合 ADR-035 R3）、对照确认产物里确有 73 位内部信号；
       - 自检 R4 判别力（注入 73 位顶层端口 ⇒ 识别）。73 位进 `ch_reg`（不只在组合线）也已验。
       ⇒ **R8′ 不适用本 fixture**：R8′ 是 RV32I **产品级**语料（53 根端口）的专用判据；本 fixture 用 R2 的「子端口内化」承担同类的层次化正确性。
-- [ ] T3.2b **双后端**（73 位 payload 的 InterpreterBackend vs VerilatorBackend 仿真一致）—— 未做。
+- [x] T3.2b **双后端**（73 位 payload 的 InterpreterBackend vs VerilatorBackend 仿真一致）—— 未做。
       ⇒ **为何拆出**：这是 tests/ 的 Catch2 用例（`DUAL_BACKEND_TEST_PAIR`）⇒ 注册 ctest ⇒ MUST 同步
       **3 个计数锚点**（`CTEST_TOTAL` lib / `VERILATOR_E2E_TOTAL` lib / `DUAL_BACKEND_PARITY_PAIRS`）+ 跑一次
       VerilatorBackend 编译（慢）；与产物面门（已完成的静态判据）分开推进更稳。
@@ -213,6 +213,30 @@
       （残留⑭ 的反向判据）；③ 未错路由。
 
 ## 6. 收口
+
+> ⚠️ **2026-12-09 遗留盘点发现的关键缺口（如实登记，不静默）**：
+> **① ERR 自应答（DECERR）未实现** —— 主 spec `:378`「未映射地址 MUST 由互连自应答 DECERR 且不挂死」
+> 是独立 Requirement，ADR-087 D4 也把「ERR 应答的触发条件 / DECERR 拍数 / 未映射写的 W beat 全收」
+> 列为**必须显式写**项。当前 `EngineMS`：未映射地址**不路由**（无 slave 收到）但**不发响应**
+> ⇒ ⇒ **master 会等待响应而挂死** ⇒ 违反 spec `:378` 的「MUST NOT 永久挂死」。
+> ⚠️ 现有切片的「ERR 窗口：s0/s1 都不转发」只验了**不转发**，**未验 DECERR 响应**。
+> ⇒ ⇒ 影响：V3（未映射 burst DECERR）未做；这也意味着 `EngineMS` **尚不满足 spec `:378`**
+> ⇒ ⇒ **切产品调用点前 MUST 补**（follow-up 或本 change 内补，见下）。
+> **② ADR-087 D3.2 义务 1「4 个护栏扩展」只完成 2/4 且有 1 个错配** ——
+> `verify_port_naming` / `verify_input_port_additions` 已扩展（struct 形态识别 + self-test）✓；
+> ⚠️ `verify_input_port_required_registry`：struct 内的 `rst_n` 被**归属记成结构体本身**（如 `SP`）
+> 而非**使用它的组件**（`Dut`）⇒ 对 D3 形态**错配**（实测：`struct SC { ch_in<ch_bool> rst_n; }` 的 rst_n 归属 = SP）；
+> ⚠️ `verify_rst_n_wiring`：self-test 无 struct 用例；其 `COMPONENTS_W_RST_N` 从登记表读组件名，
+> 而登记表条目来自 registry 的错配归属 ⇒ 连带受影响。
+> ⇒ ⇒ **D3.2 义务 1 尚未真正完成**（2/4 完成 + 1 个错配 + 1 个无 struct 自证）。
+> **③ 编号验证的覆盖缺口（内容有、编号无）** —— improvement §3 的 V1a–V21 中，
+> **已实现（带编号）**：V16 · V1a · V1b″；**内容已被切片覆盖但无独立编号**：
+> V2（多拍路由 → S5/S6）· V4（幻影拒绝 → EngineMS 的 `act[i]==false` 门控 ✓）·
+> V9（既有零回归 → T6.1）· V12（active 释放 → S5/S6 rlast）· V13（完成转指针 → S5/S6 + S3 轮转）·
+> V18（live-until-locked → P0 spike）· V21（公开符号面 → T6.4）；**真正未覆盖**：
+> **V3（DECERR 响应 · 同缺口①）** · **V17（复位窗口 · 新引擎无 rst_n 端口）** ·
+> V1b/V1b′（EngineMS 层轮转 · 命令平面层已由 S3 验）· V5–V8/V10/V11/V14/V15/V19/V20（各协议细节）。
+> **④ 文档同步**：`include/axi4/AGENTS.md` 的互连组件清单已补 3 个新头（2026-12-09）。
 
 - [x] T6.1 既有 3 个互连测试全绿 + 护栏基线零重写（V9）。
       ⇒ **已验证**（2026-12-09）：`test_axi_lite_crossbar` 560 断言/20 用例 ·

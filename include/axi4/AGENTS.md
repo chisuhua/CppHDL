@@ -15,6 +15,9 @@ include/axi4/
 ├── axi4_lite_matrix.h       # 2x2 AXI4-Lite crossbar (544 lines)
 ├── axi_interconnect_4x4.h   # 4x4 full AXI crossbar (1094 lines — most complex)
 ├── interconnect_common.h    # 互连层共用契约类型（地址窗口 + 默认映射 + 合法性校验）
+├── stream_interconnect.h    # ADR-087 通用 stream 互连：Full 端口结构体（D3）+ 地址窗口描述符
+├── stream_interconnect_s6.h # ADR-087 通用 M×S 引擎 EngineMS（stream 组合 · per-slave 仲裁 · 完成转指针）
+├── stream_interconnect_lite.h # ADR-087 Lite 回填：19 根 Lite 端口 ↔ 30 字段 Full signals 的 adapter
 ├── axi_resp.h               # AXI 响应码（`AxiResp`，**全 AXI 家族唯一权威**）
 ├── axi_to_axilite.h        # AXI ↔ AXI-Lite bidirectional converter
 ├── byte_lane.h             # 字节道（WSTRB）掩码工具（支持 8/16/32/64 bit 总线）
@@ -37,6 +40,7 @@ include/axi4/
 | 共享 AXI4 从口的 **2:1 单事务串行 mux**（I-TCM 被 fetch 与 DMA 共用 · grant 从**首个有效握手持到完成握手**（读 = `r_last` 拍 · 写 = **B 握手**，**禁**用 `w_last`）· 未授予侧**双向 mask** · **每 burst 轮转** · **低有效 `rst_n`**（ADR-084 D1 = B / D2）） | `tcm_axi_port_mux.h` |
 | 2x2 crossbar（AXI4-Lite） | `axi4_lite_matrix.h` |
 | 4x4 crossbar (full) | `axi_interconnect_4x4.h` |
+| **通用 stream 互连引擎**（M×S · Full+Lite · 端口结构体 D3 · per-slave 仲裁 · 完成转指针 · **ADR-087**）| `stream_interconnect_s6.h`（引擎）+ `stream_interconnect.h`（端口/描述符）+ `stream_interconnect_lite.h`（Lite adapter）⚠️ **ERR/DECERR 自应答未实现**（未映射不挂死待补）|
 | 互连层共用契约类型（地址窗口 / 默认映射 / 合法性校验） | `interconnect_common.h` |
 | AXI 响应码（唯一权威） | `axi_resp.h` |
 | Protocol conversion | `axi_to_axilite.h` |

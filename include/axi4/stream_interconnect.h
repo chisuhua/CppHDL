@@ -2,15 +2,17 @@
 // ────────────────────────────────────────────────────────────────
 // stream_interconnect.h —— 通用 stream 组合式互连引擎（ADR-087 D1–D5）
 //
-// **一期只做 Full 侧**（D1.1「事务抽象由 Full 定义」）：Lite 回填在 P4。
+// **一期 Full + Lite 都做**（D1.1「事务抽象由 Full 定义」：Lite 经 adapter 复用本引擎）。
 //
 // 分工（D3.1）：
-//   · **引擎** StreamInterconnectEngine<M,S,Desc> = 类模板（**非 Component**）⇒ 数量参数化；
+//   · **引擎** `EngineMS<M,S,...>`（`stream_interconnect_s6.h`）= 类模板（**非 Component**）⇒ 数量参数化；
 //   · **端口面** = 端口结构体（D3 形态）+ 薄 wrapper Component（**具体 (M,S)** 每产品一个）⇒ 每实例一行；
 //   · 引擎在 wrapper 的 describe() 内被**内联组合**（不产生 module 边界）。
 //
-// ⚠️ 本文件 P3 **分阶段**实现：当前 = 端口结构体 + 描述符 + 引擎类模板骨架（可编译 + 可发 Verilog）。
-//    5 平面的完整路由（命令 live-until-locked / 数据握手锁存 / per-slave 门控 / ERR / ID 回显）逐平面补齐。
+// 本文件提供：Full 端口结构体（D3）· 地址窗口描述符（FullWindowDesc）。
+//   ⇒ 引擎本体在 `stream_interconnect_s6.h`（EngineMS）；Lite adapter 在 `stream_interconnect_lite.h`。
+//   ⚠️ **ERR 自应答（DECERR）尚未实现**：未映射地址当前**不路由**（无 slave 收到），
+//     但**不产生 DECERR 响应** ⇒ ⇒ 见 tasks.md 的 V3（未映射 burst DECERR）未完成项。
 // ────────────────────────────────────────────────────────────────
 #include "ch.hpp"
 #include "component.h"
@@ -137,63 +139,5 @@ struct FullWindowDesc {
     }
 };
 
-// ════════════════════════════════════════════════════════════════════════════
-// 通用引擎（类模板，**非 Component** · D5）
-//   ⚠️ P3 骨架阶段：当前 build() 只做**端口存在性 + tie-off**，验证 D3 端口面在 Full
-//      协议下可编译 + 可发 Verilog。5 平面路由（命令 live-until-locked / 数据握手锁存 /
-//      per-slave 门控 / ERR / ID 回显）在后续阶段逐平面填入 build()。
-// ════════════════════════════════════════════════════════════════════════════
-template <unsigned M, unsigned S, typename Desc>
-class StreamInterconnectEngine {
-    // ⚠️ 窗口 static_assert 落**类作用域**（D2 / T4.1：函数模板里会静默失效）
-    static_assert(M >= 1, "M MUST >= 1");
-    static_assert(S >= 1, "S MUST >= 1");
-
-public:
-    // build：在包装 wrapper 的 describe() 内联组合。接收 master/slave 端口结构体的
-    // std::array（引用），把内部 stream 组合接到端口上。
-    template <typename MasterArr, typename SlaveArr>
-    static void build(MasterArr &m, SlaveArr &s, const Desc &desc) {
-        (void)desc;
-        // ── P3 骨架：tie-off（所有 master 响应置 0，slave 请求置 0）──
-        //    完整 5 平面路由在后续阶段替换这一段。
-        for (unsigned i = 0; i < M; ++i) {
-            auto &p = *m[i];
-            p.awready = ch_bool(false);
-            p.wready = ch_bool(false);
-            p.bid = ch_uint<2>(0_d);
-            p.bresp = ch_uint<2>(0_d);
-            p.bvalid = ch_bool(false);
-            p.arready = ch_bool(false);
-            p.rdata = ch_uint<64>(0_d);
-            p.rid = ch_uint<2>(0_d);
-            p.rresp = ch_uint<2>(0_d);
-            p.rlast = ch_bool(false);
-            p.rvalid = ch_bool(false);
-        }
-        for (unsigned j = 0; j < S; ++j) {
-            auto &p = *s[j];
-            p.awvalid = ch_bool(false);
-            p.awaddr = ch_uint<32>(0_d);
-            p.awid = ch_uint<2>(0_d);
-            p.awlen = ch_uint<4>(0_d);
-            p.awsize = ch_uint<3>(0_d);
-            p.awburst = ch_uint<2>(0_d);
-            p.wvalid = ch_bool(false);
-            p.wdata = ch_uint<64>(0_d);
-            p.wid = ch_uint<2>(0_d);
-            p.wstrb = ch_uint<8>(0_d);
-            p.wlast = ch_bool(false);
-            p.bready = ch_bool(false);
-            p.arvalid = ch_bool(false);
-            p.araddr = ch_uint<32>(0_d);
-            p.arid = ch_uint<2>(0_d);
-            p.arlen = ch_uint<4>(0_d);
-            p.arsize = ch_uint<3>(0_d);
-            p.arburst = ch_uint<2>(0_d);
-            p.rready = ch_bool(false);
-        }
-    }
-};
 
 }  // namespace axi4

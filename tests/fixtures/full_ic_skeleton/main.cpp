@@ -1,11 +1,12 @@
-// P3 骨架验证 —— Full 端口结构体（D3）+ 引擎类模板（tie-off）+ 薄 wrapper 能编译 + 发 Verilog。
-// 不进构建；手工编译。仅验证 **D3 端口面在 Full 协议下可行**（引擎 5 平面路由在后续阶段）。
+// P3 端口面验证 —— Full 端口结构体（D3）+ EngineMS 真引擎 + 薄 wrapper 能编译 + 发 Verilog。
+// 不进入 run_all 回归（产物面判据见 V16）；本 fixture 专验 **D3 端口名 = 前缀 + 成员名**。
 #include "ch.hpp"
 #include "component.h"
 #include "core/context.h"
 #include "device.h"
 #include "codegen_verilog.h"
 #include "axi4/stream_interconnect.h"
+#include "axi4/stream_interconnect_s6.h"
 #include <array>
 #include <cstdio>
 #include <fstream>
@@ -16,6 +17,7 @@ namespace {
 using Ports = axi4::FullMasterPorts<32, 2, 64, 8>;
 using SPorts = axi4::FullSlavePorts<32, 2, 64, 8>;
 using Desc = axi4::FullWindowDesc<2>;
+using Eng = axi4::EngineMS<2, 2, 32, 2, 64, 8, Desc>;
 
 class FullIc2x2 : public ch::Component {
 public:
@@ -28,7 +30,7 @@ public:
         std::array<SPorts *, 2> ss = {&io().s0, &io().s1};
         Desc desc{{axi4::AxiAddrWindow{0x0000, 0x1000},
                    axi4::AxiAddrWindow{0x1000, 0x1000}}};
-        axi4::StreamInterconnectEngine<2, 2, Desc>::build(ms, ss, desc);
+        Eng::build(ms, ss, desc);
     }
 };
 }  // namespace
