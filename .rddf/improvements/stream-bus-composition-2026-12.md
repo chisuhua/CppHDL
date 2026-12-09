@@ -5,8 +5,8 @@ source: ADR-087（`docs/adr/ADR-087-stream-bus-composition.md` · Accepted 2026-
 phase: phase-5
 category: axi4
 type: refactor
-状态依据: ADR-087 Accepted（12 BLOCKER 闭合）· 本 change 尚未立项
-状态: proposed
+状态依据: ADR-087 Accepted（12 BLOCKER 闭合）· 本 change **已立项并实施**（`openspec/changes/stream-bus-composition-2026-12/` committed 24/25 · P0–P4 已落地 · 12 切片全绿）· 剩余 = 合规补齐（follow-up `stream-bus-composition-compliance-2026-12`）+ V1b′ EngineMS 层轮转 + archive
+状态: in-progress
 created_at: 2026-12-07
 evidence: docs/architecture/2026-12-07-stream-bus-compiler-spike-evidence.md（Spike A/B/B2/C/D）
 ---

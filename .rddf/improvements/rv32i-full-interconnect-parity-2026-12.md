@@ -6,7 +6,7 @@ phase: phase-6
 category: framework
 type: feature
 状态依据: 立项于 2026-12-03（用户指令「对剩余任务进行立项」）⇒ ⇒ **未开工**；change = `openspec/changes/rv32i-full-interconnect-parity-2026-12/`
-状态: proposed
+状态: "✅ **已完成并归档**（2026-12-06 归档） · 原记录：proposed"
 created_at: 2026-12-03
 evidence: probe:scripts/verify_examples_rtl_sim.sh
 ---

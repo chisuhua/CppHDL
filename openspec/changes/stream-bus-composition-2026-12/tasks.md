@@ -215,6 +215,9 @@
 ## 6. 收口
 
 > ⚠️ **2026-12-09 遗留盘点发现的关键缺口（如实登记，不静默）**：
+> ⇒ ⇒ **本 change 的合规补齐已立 follow-up** = `.rddf/improvements/stream-bus-composition-compliance-2026-12.md`
+> （P1 · 承 ①ERR/DECERR ②复位窗口 ③护栏 4/4 ④V3/V11/V17/V1b′）。**硬前置**：该 follow-up MUST 完成于
+> `stream-bus-compose-full-soc-cutover`（产品调用点替换）之前 —— 否则 `EngineMS` 切产品后未映射访问挂死（spec `:378` 违规）。
 > **① ERR 自应答（DECERR）未实现** —— 主 spec `:378`「未映射地址 MUST 由互连自应答 DECERR 且不挂死」
 > 是独立 Requirement，ADR-087 D4 也把「ERR 应答的触发条件 / DECERR 拍数 / 未映射写的 W beat 全收」
 > 列为**必须显式写**项。当前 `EngineMS`：未映射地址**不路由**（无 slave 收到）但**不发响应**
