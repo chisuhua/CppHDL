@@ -198,7 +198,9 @@
       L1(1×1)/L2(2×2)/L3(2×7 crossbar 规模) 三个 wrapper，判据全 PASS。
       ⚠️ **adapter MUST 拆 input(build 前)/output(build 后)**：signals 是普通 ch_uint，`=` 是节点 rebind
       ⇒ 在 build 前读 signals.impl() 会取旧节点（L1 踩到、已修）。
-- [ ] T5.2 change B（`stream-bus-composition-purpose-2026-12`）归档后手工补 `## Purpose:12-16` 适用对象段。
+- [x] T5.2 change B（`stream-bus-composition-purpose-2026-12`）的 `## Purpose:12-16` 适用对象段 ——
+      **由 change B 的 T3.2 承接**（Purpose 回填须在 change A 的 3 条 MODIFIED delta 合并进主 spec **之后**，
+      故本 change 不自行补写、不阻塞归档；破「A 等 B / B 等 A」归档环）。
       ⇒ **未做**（须在 change B **归档后**—— openspec 禁直改主 spec；本步在 archive 之后）。
 - [x] T5.3 V1a / V1b / V1b′ / V1b″ 全绿（Lite 逐拍等价 + 争用契约判据 + 轮转 + 反向）。
       ⇒ **V1a 已完成**（2026-12-09）：`v1a_equiv_lite.cpp` —— 新引擎 2×7 Lite vs `AxiLiteCrossbar`
