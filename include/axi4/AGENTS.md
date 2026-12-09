@@ -40,7 +40,7 @@ include/axi4/
 | 共享 AXI4 从口的 **2:1 单事务串行 mux**（I-TCM 被 fetch 与 DMA 共用 · grant 从**首个有效握手持到完成握手**（读 = `r_last` 拍 · 写 = **B 握手**，**禁**用 `w_last`）· 未授予侧**双向 mask** · **每 burst 轮转** · **低有效 `rst_n`**（ADR-084 D1 = B / D2）） | `tcm_axi_port_mux.h` |
 | 2x2 crossbar（AXI4-Lite） | `axi4_lite_matrix.h` |
 | 4x4 crossbar (full) | `axi_interconnect_4x4.h` |
-| **通用 stream 互连引擎**（M×S · Full+Lite · 端口结构体 D3 · per-slave 仲裁 · 完成转指针 · **ADR-087**）| `stream_interconnect_s6.h`（引擎）+ `stream_interconnect.h`（端口/描述符）+ `stream_interconnect_lite.h`（Lite adapter）⚠️ **ERR/DECERR 自应答未实现**（未映射不挂死待补）|
+| **通用 stream 互连引擎**（M×S · Full+Lite · 端口结构体 D3 · per-slave 仲裁 · 完成转指针 · **ADR-087**）| `stream_interconnect_s6.h`（引擎）+ `stream_interconnect.h`（端口/描述符）+ `stream_interconnect_lite.h`（Lite adapter）✅ **ERR/DECERR 自应答 + 复位已实现**（change A + compliance · `tests/fixtures/full_ic_skeleton/` 判别性用例）|
 | 互连层共用契约类型（地址窗口 / 默认映射 / 合法性校验） | `interconnect_common.h` |
 | AXI 响应码（唯一权威） | `axi_resp.h` |
 | Protocol conversion | `axi_to_axilite.h` |
@@ -330,6 +330,17 @@ include/axi4/
 | `test_axi_i2c.cpp` | `[axi][i2c]` | I2C master |
 | `test_axi_interconnect_4x4.cpp` | `[axi][interconnect][dual]` | 4×4 互连的 16 对全路由 / 路由锁存 / 独立仲裁（恰一个 grant）/ 在途门控 + **幻影 AW·AR** / 多 beat mapped 写读 / **多 beat unmapped 写（逐 beat 收完才应答）** / DECERR 与 **事务 ID 回显** / rst_n 中途复位 + error responder 复位（**双后端**，23 对 = 46 TEST_CASE / 474 断言） |
 | `test_axi_lite_matrix_2x2.cpp` | `[axi][matrix][dual]` | 2×2 矩阵的 4 对全路由 / 读侧 `ar_route` 锁存 / `s*_rready` 用读路由 / 写读独立仲裁 / 在途门控 + **幻影 AW·AR** / DECERR / rst_n + error responder 复位（**双后端**，17 对 = 34 TEST_CASE / 170 断言） |
+
+## stream 产品线开发须知（ADR-088 Draft · 新会话推进）
+
+> 路线：**并行轨** —— legacy full SoC（`AxiInterconnect4x4`）**冻结为 golden**；新建独立 **stream-native SoC**（**ADR-088 Draft** · 待 oracle→critic）。
+> 决策/背景/陷阱细节见 `docs/adr/ADR-088-stream-bus-product-line.md` + `.rddf/handoffs/next-session-2026-12-09-stream-bus.md`。
+
+- **引擎契约**：`EngineMS<M,S,…>` 消费 `FullMasterSignals/FullSlaveSignals`（30 字段）；`FullWindowDesc<Map>` 是「**下标 == 从口**」（无 target）⇒ **MUST `static_assert(N == S)`**（`decode` 未命中返回 N，引擎判 `mapped=(tgt!=S)`；N≠S ⇒ 主存被判未映射 ⇒ 全挂）。
+- **适配器缺口**：目前只有 `LiteAdapter`（19 根 Lite ↔ 30 字段）。**Full 侧需写对称 `FullAdapter`**（照 `LiteAdapter`：input 侧 build 前 `fs.x=lp.x.impl()` / output 侧 build 后 `lp.x<<=fs.x.impl()`，因 signals 的 `=` 是节点 rebind）。
+- **装配形态**：产品面用**薄 wrapper / 适配器**（端口结构体在 `__io` 内 ⇒ 文本护栏可见）；**禁内联**（脱离 `__io` ⇒ 端口命名/登记/rst_n 接线护栏失明）。
+- **core D-L1（22 端口）陷阱**：无 B ⇒ `bready` tie **1**（引擎写侧 `act` 只在 `b_fire` 清，bready=0 永久锁死）；无 id ⇒ `awid/wid=0`；但 **`ar_len=3`/`aw_len=0`/size/burst 是 D-L1 驱动的输出 ⇒ 转接不是 tie**（误 tie `ar_len=0` ⇒ 行填充退化 ⇒ 挂死）。I-L1：4 位 ID、无 w_id ⇒ `wid=0`。
+- **地址语义**：stream SoC 独立于 ADR-086 —— `0xF000_0000` 未映射/ERR ⇒ **DECERR**（非挂死）；差分时该段排除、单独断言。
 
 ## PHASE GATES
 Follow root Zero-Debt Policy: **编译通过 + 测试覆盖 + 文档同步**.
