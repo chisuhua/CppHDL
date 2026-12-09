@@ -194,14 +194,20 @@ coverage ① 守恒（覆盖行或落选 `reason`+`return_condition`）。
 **端口命名护栏波及**：`verify_port_naming.sh` 会**按 struct 展开** `__io(...)` 内端口结构体成员 ⇒
 新 wrapper 的 30 字段腿全部过「具名」判据；`verify_hierarchical_port_naming.sh` N2a/N2b 同步复核（进 tasks 清单）。
 
-## 7. 前置 spike（T0 · rev b 新增 · 进 tasks 首项）
+## 7. 前置 spike（T0 · ✅ 已执行 2026-12-10 · 结论 = **D3.1 形态可行**）
 
-**在实现 `StreamFullIc` 之前**：做一个 2-module fixture——`ch_layer` 子件的 `__io` 内含
-`FullMasterPorts`/`FullSlavePorts`，跑 `--emit-rtl --hierarchical` + 端口表比对 + flat≡hier 逐拍。
-- 通过 ⇒ 按 §1 形态推进；
-- 失败 ⇒ **回退为逐根 `m0_*`/`s0_*` 平面端口**（A3 探针不受影响；A4 文本判据从「结构体在 `__io`」改为
-  「逐根具名 + 前缀守恒」），并把决定记成本文件 dated 订正。
-理由：这是 A3+A4+A6 三条判据的交汇点，也是**仓内唯一无先例的发射形态**（`b2_reset.cpp` 只证仿真面）。
+spike（`/tmp/opencode/stream-spike/spike_t0.cpp` · 不入仓）= `ch_layer` 子件 `__io` 内含
+`FullMasterPorts`/`FullSlavePorts` + 引擎 build + 平面 dummy slave：
+
+- **仿真面**：mapped 腿 `arready=1`（引擎接受）；`toVerilogHierarchical` → `ok=1` · 3 module（非退化）·
+  结构体腿端口（`m0_awaddr`/`s0_arready`…）在层次化产物中可见；
+- **发射器卫生**：故意漏 tie 7 根结构体内输入 ⇒ 发射被 ADR-072 D1-f **点名拒绝**（「undriven descendant input
+  ×7」）⇒ 反证发射器对结构体腿端口**有判别力**（文本护栏失明担忧不成立）；补全 tie 后 `ok=1`。
+
+**⇒ 按 §1 形态推进（不触发回退分支）**。两条 builder 义务（spike 实测教训，进 tasks）：
+1. 每个新组件 MUST 带 `void create_ports() override { new (io_storage_) io_type; }`——`__io` 宏只定义
+   `io_type`+storage+`io()` 访问器，**不** placement-new；漏写 ⇒ `io()` 读未初始化存储 ⇒ **SIGSEGV**（spike 首跑实测）；
+2. 结构体腿的全部后代输入 MUST 显式驱动/tie（发射门逐根点名，tie 表以 §3 契约为准）。
 
 ## 8. builder 移交清单（rev b ×9 · 随 change tasks 执行）
 
