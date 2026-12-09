@@ -1,33 +1,43 @@
 # Design: stream-bus-compose-full-soc-cutover-2026-12
 
-> 只替换 full SoC 的互连调用点 + 修预留窗口挂死；引擎本体已归档，不改。
+> 方案 c（metis 推荐）：**保 4 窗口不动**，S=4，s2 接 DECERR 应答从件；替换 full SoC 的 xbar 调用点为 EngineMS。引擎本体不改。
 
-## 1. 形状：EngineMS 薄 wrapper 替代 AxiInterconnect4x4
+## 1. 装配形态：**内联 `FullMasterSignals` + `Eng::build`（倾向）** vs 薄 wrapper Component
 
-- full SoC 有 **2 master**（core I-L1 → m1，D-L1 → m0）× **slave**（I-TCM/D-TCM + 预留）。
-- 新 wrapper：`class FullSocXbar : ch::Component { __io(FullMasterPorts m0,m1; FullSlavePorts s0,s1; ch_in rst_n); describe: EngineMS<M,S,…>::build(m,s,desc,rst_n); }`
-- M=2（I/D-L1），S = 实际从口数（I-TCM/D-TCM = 2；预留不占 slave）。
+- 已归档 fixtures 的既有形态 = `describe()` 内局部 `FullMasterSignals`/`FullSlaveSignals` + `Eng::build`（`tests/fixtures/full_ic_skeleton/b1_live_lock.cpp`）。
+- **倾向内联**：在 `Rv32iFullSocTop::describe()` 内直接装配 ⇒ **零新增 module、零 121 端口 wrapper、端口命名/接线负担最小**；现有 core↔xbar / TCM↔xbar 接线大部分保留（只换 xbar 本体）。
+- 若必须在产物里出现独立 `FullSocXbar` module 名（便于产物台账），则用薄 wrapper；**需写明理由**（否则默认内联）。
 
-## 2. 预留窗口 → ERR（修挂死）
+## 2. 表形态 = **保 4 窗口** + s2 → DECERR 从件（方案 c）
 
-- FullWindowDesc 是「下标 == 从口」（无 target）。当前 map 4 窗口（I/D-TCM + 预留×2）⇒ 预留被路由到 s2/s3（挂死）。
-- **改法（择一，b1 定）**：
-  - (a) map **只留 I/D-TCM 两窗口** ⇒ 预留地址未命中 ⇒ `decode` 返回 N(=2) ⇒ 引擎 mapped=false ⇒ **ERR DECERR**（最小）。
-  - (b) 扩展 FullWindowDesc 支持 kErr 窗口（target>=S ⇒ ERR，镜像 LiteWindowDesc）⇒ 保留显式预留条目。
-- 选 (a)：`FullSocInterconnectMap` 缩为 2 窗口（I/D-TCM）；`0xF000_0000`/`0xF001_0000`/MMIO/未映射 → 未命中 → DECERR。
-  ⚠ 影响 `full_soc_interconnect_map.h` 的既有编译期断言（窗口 2 == kReserved 等）需同步调整。
+- `FullSocInterconnectMap` **不改**（w0=I-TCM · w1=D-TCM · w2=kReserved · w3=kDram→L2）⇒ 旧 `AxiInterconnect4x4` / 探针 / 回滚全部成立。
+- `FullWindowDesc<Map>` 下标 == 从口 ⇒ `S = 4`；**加 `static_assert(N == S)`**（把「下标==从口 + decode 哨兵==S」从散文升级为编译期判据；避免主存被判未映射）。
+- **s2 = DECERR 应答从件**（~20 行）：AW/AR 接受（awready/arready=1）+ W 收满 `awlen+1` + B=bresp DECERR + R=`len+1` 拍 rresp DECERR/末拍 rlast；即把 `0xF000_0000` 从「死从口挂死」变为「DECERR 应答」。
+  （注：这是**产品从件**，非引擎 ERR；w2 仍是「映射到 s2」，只是 s2 变成会应答的从件。）
 
-## 3. 接线
+## 3. 接线 + 复位
 
-- m0（D-L1）：22 根 D 端口 → FullMasterPorts m0（id=0、无 B ⇒ `bready` tie 1，沿用现逻辑）。
-- m1（I-L1）：I 端口 → FullMasterPorts m1。
-- s0/s1（I/D-TCM）：TCM AXI slave 端口 ↔ FullSlavePorts s0/s1。
-- `rst_n <<= !ext_rst`（低有效；与 TCM slave 同窗口）。
+- m0（D-L1 · 22 端口 · **无 B** ⇒ `bready` tie 1 · 无 ID ⇒ awid/wid=0 · aw_len=0/size=2/INCR）→ master 0。
+- m1（I-L1 · 有 4 位 ID · 无 w_id）→ master 1。
+- s0/s1（I/D-TCM）← slave 0/1；s2 ← DECERR 从件；s3 ← L2（现有 `rv32i_full_soc_top.h:626+`）。
+- `rst_n <<= !ext_rst`（ext_rst 高有效 → rst_n 低有效；引擎 `rs = !rst_n` ⇒ **单次取反、语义一致**，wrapper/内联内 MUST NOT 再取反）。
+- 新互连 `rst_n` MUST 进 `scripts/verify_rst_n_wiring.sh` 的 `COMPONENTS_W_RST_N`（若用 wrapper）。
 
 ## 4. 回滚
 
-- 新 wrapper 是新增头 + full SoC 装配切换 ⇒ 撤回 `rv32i_full_soc_top.h` 的实例化、保留 `AxiInterconnect4x4` ⇒ 恢复旧路径。
+- 表不改、旧 `AxiInterconnect4x4` 不删 ⇒ 撤回 `describe()` 内的 EngineMS 装配、恢复 `ch_layer<AxiInterconnect4x4>` ⇒ 回滚成立。
 
-## 5. 判别力
+## 5. 判别力 + 回归（metis 点名的承重项）
 
-- 已映射零回归：现有 full SoC 测试 + 双后端 parity（mapped）；预留/未映射 DECERR：新判别性用例（AW/AR 接受 + DECERR + 无真实 slave 见）。
+- **主存零回归**：`test_full_soc_dual_parity`（DRAM 读/写 · 930 断言）· `test_full_soc_l2`（7）· `test_rv32i_full_soc` · `test_dma_boot` 全绿；改前/改后 `store_count`/`writeback_count` **逐值相同**（手推对照，防 parity「两侧同错」失明）。
+- **w2 DECERR**：`0xF000_0000`（段首）/`0xF000_0FFF`（段末，今天挂死）⇒ DECERR + 零 `s*_awvalid/arvalid`；`0xF000_1000`（不在表 ⇒ 今天已 DECERR）/`0xF001_0000`（L2 首·活）作对照。
+- **U6 退役**：`0xF000_0000` 判据「→s2 无响应」改为「→DECERR + 零 slave」。**U8 修**：`0xF001_0000` 「→s3 无响应」已过时 ⇒ 「→L2 从口」。
+- **延迟**：引擎 W 通道比旧互连晚 1 拍（`act` 是寄存器）；改后实测 DRAM 程序完成拍 ≤ `kCycles`（`full_soc_dram_program.h`），否则调大并登记。
+- `m0_bready` tie 1：加断言（写侧 `act` 只在 `b_fire` 清 ⇒ bready=0 写平面永久锁死）。
+
+## 6. 已知边界（metis）
+
+- DECERR 在 ISA 层不可见（D-L1/I-L1 的 `r_resp` 无消费者 ⇒ 静默脏数据，不 trap）。
+- I-L1 取指到未映射 → 4 拍 DECERR 填垃圾 → 未知 opcode 冻结（与今天「挂死」的差异 = 挂死→冻结，非「变对」）。
+- 引擎对违约 master（`awlen`≠W 拍数）无超时；DRAM 程序 `kCycles=300` 余量需复核。
+- 复位拍 slave 侧 B/R 可能仍在途 ⇒ 逐拍等价需覆盖（引擎只清自身状态）。
