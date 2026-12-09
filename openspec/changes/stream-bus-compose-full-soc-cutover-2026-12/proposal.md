@@ -1,5 +1,10 @@
 # Proposal: full SoC 切换到通用 stream 互连引擎（价值兑现 · 退役「挂死判据」）
 
+> ⚠️ **已被 ADR-088（并行轨）取代 · 本 change 不再实施**（2026-12-09）：
+> 本「就地替换 legacy full SoC」方案踩 **ADR-086 D1**（s2 预留 tie0 · U6 逐字不变）⇒ 放弃；
+> 改走 `docs/adr/ADR-088-stream-bus-product-line.md` 的**并行轨**（legacy 冻结 golden + 新 stream SoC 独立地址语义）。
+> 本文保留作**决策演进记录**（metis/critic 的纠错见 improvement §6）。后续见 `.rddf/handoffs/next-session-2026-12-09-stream-bus.md`。
+
 - **Improvement**: `.rddf/improvements/stream-bus-compose-full-soc-cutover-2026-12.md`（metis 1 轮已处置）
 - **架构依据**: ADR-087 D5（等价通过后替换调用点）
 - **硬前置**（均已归档）：change A（引擎）+ mapped-fixes（已映射正确性）+ compliance（ERR/DECERR + 复位）

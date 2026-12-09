@@ -8,7 +8,10 @@ source: >-
 phase: phase-5
 category: axi4
 type: refactor
-状态: draft
+状态: superseded（已被 ADR-088 并行轨取代 · 本 change 不实施）
+状态依据: >-
+  ⚠️ **2026-12-09 已被 ADR-088（并行轨）取代**：就地替换 legacy full SoC 踩 ADR-086 D1（s2 预留 tie0 · U6 逐字不变）
+  ⇒ 放弃改走「legacy 冻结 golden + 新 stream SoC 独立地址语义」。本文保留作决策演进记录。原记录见下。
 状态依据: >-
   2026-12-09 builder 代登记 + **metis 1 轮**（16+ 条，含关键事实纠错：w3 是主存不是预留 · MMIO 不进 full xbar ·
   真实缺口仅 w2）。硬前置 change A + mapped-fixes + compliance 均已归档。主目标 = 产品化兑现 ADR-087 D5 + 退役「挂死判据」U6。
