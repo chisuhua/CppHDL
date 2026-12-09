@@ -12,9 +12,7 @@ category: axi4
 type: refactor
 状态: draft
 状态依据: >-
-  2026-12-09 由 builder 代登记；同日 planner 作 **metis 1 轮**（6 节全处置，见 §6）。**真正目标 = cutover 不得回退
-  产品现有 DECERR/rst_n 行为**（differential vs golden），不止「引擎满足 spec」。触发 = change A 收口盘点的
-  缺口登记（`tasks.md §6`）。硬前置关系：本项 MUST 完成于 `stream-bus-compose-full-soc-cutover` 之前。
+  2026-12-09 由 builder 代登记；同日 planner 作 **metis 1 轮**（6 节/12 条全处置，见 §6）；同日 builder 跑 **P0 形态门**（§2.4 · R2 实测 `__io` 根级 rst_n 归属到 wrapper 类并判红 ⇒ 修法 = 登记 + 判别性用例）。**真正目标 = cutover 不得回退产品现有 DECERR/rst_n 行为**（differential vs golden）。硬前置：本项 MUST 完成于 `stream-bus-compose-full-soc-cutover` 之前。
 created_at: 2026-12-09
 evidence: >-
   openspec/changes/archive/2026-12-09-stream-bus-composition-2026-12/tasks.md（§6 遗留盘点）·
@@ -77,15 +75,18 @@ evidence: >-
   liveness 断言最易写成「抄仿真」。**登记为可选 backlog**（复用仓内 `Axi4Slave` 作从模型 + 纯性质断言时再做）。
 - `V3 / V11 / V17` 不作独立编号，**降为「编号 → AC」映射表**（见 §3 末）。
 
-### 2.4 P0 形态门（≤1h · 机判 · 必须在 rdd-builder P0 前跑）
+### 2.4 P0 形态门（**已过 · 2026-12-09 · 机判**）
 
-- 用**一个候选 wrapper**（根级 `rst_n` + `EngineMS::build(..., default true)`）实跑
-  `input_port_registry.py check` / `verify_rst_n_wiring.sh` / `verify_port_naming.sh` /
-  `verify_input_port_additions.sh`，**证明到底红/绿**。
-- 绿 ⇒ 护栏 4/4 只需 `port-naming` + `input-additions`（已闭）⇒ AC12 大幅缩水；
-  红 ⇒ AC12 改成**决策项**（新登记单位 or 禁止必需端口入 struct），**不预设**「改归属判定」这种修法
-  （metis 证据：`input_port_registry.py:46-47` 的 `CLASS_RE` 只压栈字面 `struct X {`，`__io` 是宏不匹配 ⇒
-  既有组件不受影响；且 `(component, port)` 模型对 struct-owner 无解 —— R2/R3 互斥）。
+- **实测**：在 `include/axi4/` 放一个 `class P0GateProbe : public ch::Component { __io(… ch_in<ch_bool> rst_n{"rst_n"}; …) }`
+  后跑 `python3 scripts/lib/input_port_registry.py check` ⇒ **R2 红**：
+  `组件「P0GateProbe」（include/axi4/_p0gate_probe.h:7）声明了永久复位类端口 rst_n，但未登记`。
+  删除探针后复绿（21 条登记）。
+- **结论**：`port_owners` 的花括号栈把 `__io(... rst_n{"rst_n"})` **正确归属到 wrapper 类**（不是结构体本身）⇒
+  metis 的「struct-owner 无解」**不适用于实际交付形态**（class + `__io`；那只对「裸 `struct SP { ch_in<ch_bool> rst_n; }`」成立）。
+  ⇒ ⇒ **修法是标准的「新组件带必需 rst_n」onboarding**：登记 `{Wrapper}.rst_n` + R3 判别性用例（实例化 + 驱动 rst_n），
+  **不是决策死结**。
+- **注意**：R2 只扫 `include/**/*.h` ⇒ 若 wrapper 落在 `examples/` / `tests/`（如切片 wrapper），R2 不覆盖 ⇒ 需在
+  AC12 里**显式**说明「wrapper 落点决定是否登记」。本 follow-up 的交付 wrapper 预期落 `include/axi4/`（与既有互连同），故走登记。
 
 ## 3. Acceptance（按行为定义 · 去重 · V 编号见映射表）
 
@@ -115,8 +116,11 @@ evidence: >-
 - [ ] **AC10 已映射路径零扰动（metis 补 · 最易破的既有承诺）**：V16 / V1a（mapped）**原样复跑**逐拍逐字节全绿；
       空闲态 AW/AR 仍**组合 0 拍**；`m0.awready` 的 mapped 路径不变（**不含 +1 拍**）。
 - [ ] **AC11 端口面口径**：wrapper 的 `rst_n` 名字/位置/不参与前缀按 V6；结构体形态端口名 == `前缀 + 成员名`。
-- [ ] **AC12 护栏处置（决策项 · P0 门后定）**：见 §2.4 —— 绿则缩水；红则定「新登记单位 or 禁止必需端口入 struct」。
-      **MUST NOT** 预设「改归属判定」（metis：现有 `(component, port)` 模型对 struct-owner 无解）。
+- [ ] **AC12 护栏处置（P0 门已过 ⇒ 决为「登记 + 判别性用例」）**：交付 wrapper（`include/axi4/` · `__io` 根级 `rst_n`）
+      须登记进 `.rddf/checks/input-port-required-registry.md`（`{Wrapper}.rst_n` 行），并提供 R3 判别性用例
+      （实例化 wrapper + 驱动 `rst_n`）；`verify_rst_n_wiring.sh` R1/R2/R3 随之通过。⚠ 若最终 wrapper 落 `examples/`/`tests/`
+      （R2 不扫）⇒ 在 design.md 显式登记「覆盖缺口」而非假装有护栏。**`verify_port_naming` / `verify_input_port_additions`
+      已支持 struct/类形态（change A 的 P1 已闭）**，无需再扩。
 - [ ] **AC13 负向失败形态**：每个「必红」变异在**有限 tick 内以断言失败退出**（exit≠0），不得以超时收场。
 - [ ] **AC14 计数锚点给期望值**：点名新 ctest target 名与 `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` /
       `DUAL_BACKEND_PARITY_*` 的**增量**（不是「按实测更新」）；若走 fixtures（不进 ctest）则锚点不变并写明。
@@ -160,7 +164,7 @@ mapped `awready==1`、`:94-97` 断言 s0 的 B。加 ERR 后该 AW **真握手**
 | 4 | 拍数口径未定 ⇒ 用 `len` 计数（Lite `len≡0` 天然兼容） | ✅ §2.2 + AC1/AC2 |
 | 5 | AC3 Lite 不可实现（无 `rid/bid/rlast`） | ✅ AC3 收窄为 `bresp/rresp=0b11` + 恰 1 拍 |
 | 6 | AC 内部重复（AC1≡V11 / AC2≡V3 / AC5≡V17） | ✅ 按行为重定义 + V 编号降为映射表（§3 末） |
-| 7 | AC6（护栏归属）是投机泛化；`__io` 是宏、既有组件不受影响；`(component,port)` 模型对 struct-owner 无解 | ✅ 降为 **§2.4 P0 形态门 + AC12 决策项**，不预设修法 |
+| 7 | AC6（护栏归属）是投机泛化；`__io` 是宏、既有组件不受影响；`(component,port)` 模型对 struct-owner 无解 | ✅ **P0 形态门已实跑（2026-12-09）**：`R2` 把 `__io` 根级 `rst_n` 正确归属到 wrapper **类**并判未登记红 ⇒ 修法 = 登记 + R3 判别性用例（非死结）；struct-owner 无解只对「裸 struct 成员」成立，非实际形态 |
 | 8 | 「状态机式 slave 模型」重复造轮子（仓内有 `Axi4Slave`） | ✅ V1b/V1b′ 移出（§2.3，复用 `Axi4Slave` 再做） |
 | 9 | `s2_route_1x2.cpp` 会被打红 ⇒「12 切片零回归」按字面不成立 | ✅ §3 末改写为「11 片零改动 + s2 重写」 |
 | 10 | 缺「已映射零扰动 / ERR 隔离 / 在途门控 / 路由锁存 / 载荷回零 / 复位语义 / 负向失败形态 / 锚点 / 手推表」AC | ✅ AC5–AC10、AC13–AC15 补入 |
