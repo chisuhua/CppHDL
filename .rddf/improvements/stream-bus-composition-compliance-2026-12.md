@@ -119,7 +119,7 @@ evidence: >-
 ## 5. Impact
 
 - **改动面**：`include/axi4/stream_interconnect_s6.h`（per-master ERR + `rst_n` 参数）· 薄 wrapper（根级 `rst_n`）·
-  新增测试（AC + golden differential，进 ctest 视归属动锚点）· registry 登记。
+  新增测试（AC + golden differential，全部走 `tests/fixtures/full_ic_skeleton/` + `run_all.sh` ⇒ 四锚点 Δ=0）· registry 登记。
 - **硬前置**：`stream-bus-composition-mapped-fixes-2026-12`（B1–B4）先于本 change。
 - **风险**：ERR 新增时序状态 + per-master 交互；复位不同步死锁。靠 AC1–AC16 + 手推表 + golden differential + 变异。
 - **不做**：切 `EngineMS` 后 `kErr` 段挂死（产品回归）、rst_n 通路被断。

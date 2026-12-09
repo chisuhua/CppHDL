@@ -68,6 +68,16 @@ private:
             aw_locked[j] = std::make_unique<ch_reg<ch_bool>>(0_b);
             aw_glat[j] = std::make_unique<ch_reg<ch_uint<32>>>(ch_uint<32>(0_d));
         }
+        // ERR 写（per-master · 未映射自应答 DECERR · 不碰 act/route/ptr/busy）
+        std::vector<std::unique_ptr<ch_reg<ch_bool>>> ew_act(M), ew_bpend(M);
+        std::vector<std::unique_ptr<ch_reg<ch_uint<8>>> > ew_rem(M);
+        std::vector<std::unique_ptr<ch_reg<ch_uint<IDW>>> > ew_id(M);
+        for (unsigned i = 0; i < M; ++i) {
+            ew_act[i] = std::make_unique<ch_reg<ch_bool>>(0_b);
+            ew_bpend[i] = std::make_unique<ch_reg<ch_bool>>(0_b);
+            ew_rem[i] = std::make_unique<ch_reg<ch_uint<8>>>(ch_uint<8>(0_d));
+            ew_id[i] = std::make_unique<ch_reg<ch_uint<IDW>>>(ch_uint<IDW>(0_d));
+        }
 
         // 1. 每 master 当拍 AW 解码
         std::array<ch_uint<32>, M> tgt;
@@ -150,7 +160,22 @@ private:
                 aw_fire = aw_fire | f;
                 fired_j = select(f, ch_uint<32>(j), fired_j);
             }
-            m[i]->awready = aw_fire;
+            // ERR（未映射）per-master：接受 AW（awready=1）+ W 计数 + B 应答（DECERR）。
+            ch_bool err_aw = ch_bool(m[i]->awvalid.impl()) & (mapped[i] == ch_bool(false)) &
+                             (ch_bool((*act[i])) == ch_bool(false)) & (ch_bool((*ew_act[i])) == ch_bool(false));
+            m[i]->awready = aw_fire | err_aw;
+            ch_bool ew_wr = ch_bool((*ew_act[i])) & (ch_bool((*ew_bpend[i])) == ch_bool(false));
+            ch_bool ew_fire = ew_wr & ch_bool(m[i]->wvalid.impl());
+            ch_uint<8> rem = (*ew_rem[i]);
+            ch_bool ew_last = (rem == ch_uint<8>(0_d));
+            ch_bool ew_bdone = ch_bool((*ew_bpend[i])) & ch_bool(m[i]->bready.impl());
+            (*ew_act[i])->next = select(err_aw, ch_bool(true), select(ew_bdone, ch_bool(false), ch_bool((*ew_act[i]))));
+            (*ew_bpend[i])->next = select(err_aw, ch_bool(false),
+                                   select(ew_fire & ew_last, ch_bool(true),
+                                   select(ew_bdone, ch_bool(false), ch_bool((*ew_bpend[i])))));
+            (*ew_rem[i])->next = select(err_aw, ch_uint<8>(m[i]->awlen.impl()),
+                                 select(ew_fire & (ew_last == ch_bool(false)), rem - ch_uint<8>(1_d), rem));
+            (*ew_id[i])->next = select(err_aw, ch_uint<IDW>(m[i]->awid.impl()), (*ew_id[i]));
             // B 握手清 act（下面 B 反查后回填；此处先用 v 标记）
             // 为避免环，b_fire 只依赖 route/act + slave 的 bvalid（slave 输出，非本引擎驱动）
             ch_uint<32> rt = (*route[i]);
@@ -191,7 +216,8 @@ private:
             ch_uint<32> rt = (*route[i]);
             ch_bool rdy = ch_bool(false);
             for (unsigned j = 0; j < S; ++j) rdy = select(rt == ch_uint<32>(j), ch_bool(s[j]->wready.impl()), rdy);
-            m[i]->wready = ch_bool((*act[i])) & rdy;
+            ch_bool ew_wr = ch_bool((*ew_act[i])) & (ch_bool((*ew_bpend[i])) == ch_bool(false));
+            m[i]->wready = select(ch_bool((*act[i])), rdy, ew_wr);
         }
 
         // 5. B 平面：反查 + slave bready
@@ -205,9 +231,10 @@ private:
                 bv = select(sel, ch_bool(s[j]->bvalid.impl()), bv);
             }
             ch_bool act_i = ch_bool((*act[i]));
-            m[i]->bid = select(act_i, bid, ch_uint<IDW>(0_d));
-            m[i]->bresp = select(act_i, br, ch_uint<2>(0_d));
-            m[i]->bvalid = act_i & bv;
+            ch_bool bp = ch_bool((*ew_bpend[i]));
+            m[i]->bid = select(act_i, bid, select(bp, ch_uint<IDW>((*ew_id[i])), ch_uint<IDW>(0_d)));
+            m[i]->bresp = select(act_i, br, select(bp, ch_uint<2>(3_d), ch_uint<2>(0_d)));
+            m[i]->bvalid = select(act_i, bv, bp);
         }
         for (unsigned j = 0; j < S; ++j) {
             ch_bool br = ch_bool(false);
@@ -243,6 +270,15 @@ private:
         for (unsigned j = 0; j < S; ++j) {
             ar_locked[j] = std::make_unique<ch_reg<ch_bool>>(0_b);
             ar_glat[j] = std::make_unique<ch_reg<ch_uint<32>>>(ch_uint<32>(0_d));
+        }
+        // ERR 读（per-master · 未映射自应答 DECERR · 读 len+1 拍、末拍 rlast=1、rdata=0）
+        std::vector<std::unique_ptr<ch_reg<ch_bool>>> er_act(M);
+        std::vector<std::unique_ptr<ch_reg<ch_uint<8>>> > er_rem(M);
+        std::vector<std::unique_ptr<ch_reg<ch_uint<IDW>>> > er_id(M);
+        for (unsigned i = 0; i < M; ++i) {
+            er_act[i] = std::make_unique<ch_reg<ch_bool>>(0_b);
+            er_rem[i] = std::make_unique<ch_reg<ch_uint<8>>>(ch_uint<8>(0_d));
+            er_id[i] = std::make_unique<ch_reg<ch_uint<IDW>>>(ch_uint<IDW>(0_d));
         }
 
         std::array<ch_uint<32>, M> tgt;
@@ -313,7 +349,18 @@ private:
                 ar_fire = ar_fire | f;
                 fired_j = select(f, ch_uint<32>(j), fired_j);
             }
-            m[i]->arready = ar_fire;
+            // ERR（未映射）per-master：接受 AR（arready=1）+ 读 len+1 拍 DECERR 流
+            ch_bool er_ar = ch_bool(m[i]->arvalid.impl()) & (mapped[i] == ch_bool(false)) &
+                            (ch_bool((*act[i])) == ch_bool(false)) & (ch_bool((*er_act[i])) == ch_bool(false));
+            m[i]->arready = ar_fire | er_ar;
+            ch_bool er_rv = ch_bool((*er_act[i]));
+            ch_bool er_fire = er_rv & ch_bool(m[i]->rready.impl());
+            ch_uint<8> errem = (*er_rem[i]);
+            ch_bool er_last = (errem == ch_uint<8>(0_d));
+            (*er_act[i])->next = select(er_ar, ch_bool(true), select(er_fire & er_last, ch_bool(false), ch_bool((*er_act[i]))));
+            (*er_rem[i])->next = select(er_ar, ch_uint<8>(m[i]->arlen.impl()),
+                                 select(er_fire & (er_last == ch_bool(false)), errem - ch_uint<8>(1_d), errem));
+            (*er_id[i])->next = select(er_ar, ch_uint<IDW>(m[i]->arid.impl()), (*er_id[i]));
             ch_uint<32> rt = (*route[i]);
             ch_bool rv = ch_bool(false), rl = ch_bool(false);
             for (unsigned j = 0; j < S; ++j) {
@@ -347,11 +394,13 @@ private:
                 rvalid = select(sel, ch_bool(s[j]->rvalid.impl()), rvalid);
             }
             ch_bool act_i = ch_bool((*act[i]));
+            ch_bool ea = ch_bool((*er_act[i]));
+            ch_bool er_last = ((*er_rem[i]) == ch_uint<8>(0_d));
             m[i]->rdata = select(act_i, rdata, ch_uint<DW>(0_d));
-            m[i]->rid = select(act_i, rid, ch_uint<IDW>(0_d));
-            m[i]->rresp = select(act_i, rresp, ch_uint<2>(0_d));
-            m[i]->rlast = act_i & rlast;
-            m[i]->rvalid = act_i & rvalid;
+            m[i]->rid = select(act_i, rid, select(ea, ch_uint<IDW>((*er_id[i])), ch_uint<IDW>(0_d)));
+            m[i]->rresp = select(act_i, rresp, select(ea, ch_uint<2>(3_d), ch_uint<2>(0_d)));
+            m[i]->rlast = select(act_i, rlast, select(ea, er_last, ch_bool(false)));
+            m[i]->rvalid = select(act_i, rvalid, ea);
         }
         for (unsigned j = 0; j < S; ++j) {
             ch_bool rr = ch_bool(false);

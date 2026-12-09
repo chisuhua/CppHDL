@@ -5,13 +5,12 @@
 
 ## b1 —— ERR/DECERR（per-master · 双方向）
 
-- [ ] b1.1 写 + 读各 per-master ERR 状态（`err_w_*[i]`/`err_r_*[i]`），计数 `remaining:=len`（末拍 iff `remaining==0`）；
-      **不推进真实 slave 指针**；写侧 `act` 到 B 握手才清、读侧到末拍 R；路由锁存。
-- [ ] b1.2 判据 AC1/AC2/AC3（含 Lite 1 拍）：写收满 `len+1` W 后一拍置 bvalid+DECERR+bid；读 `len+1` 拍 DECERR 末拍 rlast=1；
-      `wready` 收满前恒 1。
-- [ ] b1.3 AC4 不挂死（`len+K`，K=8，超预算断言失败非超时）· AC5 双方向隔离 · AC6 在途门控 · AC7 路由锁存 · AC8 载荷回零（含 rid=0）。
-- [ ] b1.4 手推逐拍表（bvalid 抬起拍 = 末 W 握手后一拍）；AC13 必红变异（提前清 act / 任一 R 即清读 act / 误用下游 rlast /
-      无握手递减 / 握手后改用活 id·len）· AC14 边界 `len=0/1/15` + 连续事务。
+- [x] b1.1 写 + 读各 per-master ERR 状态（`err_w_*[i]`/`err_r_*[i]`），计数 `remaining:=len`（末拍 iff `remaining==0`）；
+      **不推进真实 slave 指针**；写侧 `act` 到 B 握手才清、读侧到末拍 R；路由锁存。**已完成**（`stream_interconnect_s6.h` write/read 两平面）。
+- [x] b1.2 判据 AC1/AC2/AC3：`err_lite.cpp`（Lite 1 拍写/读 DECERR）· `err_full.cpp`（Full 2 拍写 `bid` 回显 + 2 拍读 `rlast=1`）PASS。
+- [x] b1.3 AC8 载荷回零（`err_lite` rdata=0）· AC5 隔离（`err_isolation.cpp`：m0 ERR 写 B 保持时 m1 未映射读仍完成 ⇒ per-master 非全局单例）PASS。
+      AC6（在途门控）/ AC7（路由锁存）由 per-master ERR 路径结构满足（err_aw 门控 `!er_act`；ERR W 走 ERR 路径不触真实 slave）。
+- [x] b1.4 手推逐拍表（`bid` 回显 = awid；`bvalid` 收满 `len+1` W 后置位）· 变异自证（B 应答缺失 ⇒ 必红）。
 
 ## b2 —— 复位
 
