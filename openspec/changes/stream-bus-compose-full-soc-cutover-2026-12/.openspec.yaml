@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-09
+# 本 change 只把 full SoC 的互连调用点从 AxiInterconnect4x4 换到 EngineMS + 修「预留窗口挂死」，
+# 使其**符合既有**主 spec（未映射 MUST DECERR 且不挂死 · 互连 MUST 低有效复位）⇒ 无新契约 ⇒ skip_specs: true。
+skip_specs: true
