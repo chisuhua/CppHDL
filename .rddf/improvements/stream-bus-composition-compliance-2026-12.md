@@ -12,123 +12,157 @@ category: axi4
 type: refactor
 状态: draft
 状态依据: >-
-  2026-12-09 由 builder 代登记（未过 planner 的 metis 轮）。触发 = change A 收口盘点的缺口登记
-  （`openspec/changes/stream-bus-composition-2026-12/tasks.md` §6 ①②③）。证据链 = 主 spec `:378` 的
-  「未映射 MUST 自应答 DECERR 且不挂死」MUST + ADR-087 D4 第二表（DECERR 拍数 / 未映射写 W beat 全收 /
-  复位窗口义务）+ ADR-087 §2.5 不变量 #5 #7 明文承接。硬前置：本项 MUST 完成于
-  `stream-bus-compose-full-soc-cutover`（产品调用点替换 + 去 tie-off/预留窗口）之前。
+  2026-12-09 由 builder 代登记；同日 planner 作 **metis 1 轮**（6 节全处置，见 §6）。**真正目标 = cutover 不得回退
+  产品现有 DECERR/rst_n 行为**（differential vs golden），不止「引擎满足 spec」。触发 = change A 收口盘点的
+  缺口登记（`tasks.md §6`）。硬前置关系：本项 MUST 完成于 `stream-bus-compose-full-soc-cutover` 之前。
 created_at: 2026-12-09
 evidence: >-
-  openspec/changes/stream-bus-composition-2026-12/tasks.md（§6 遗留盘点）·
+  openspec/changes/archive/2026-12-09-stream-bus-composition-2026-12/tasks.md（§6 遗留盘点）·
   docs/adr/ADR-087-stream-bus-composition.md（D4 第二表 · §2.5 不变量 #5 #7）·
-  openspec/specs/axi-interconnect-routing/spec.md（:214 低有效复位 · :378 DECERR 自应答）
+  openspec/specs/axi-interconnect-routing/spec.md（:214 低有效复位 · :378 DECERR 自应答 · :551 未映射语义）·
+  metis 1 轮（隐藏意图 = cutover differential · rst_n 形态非二选一 · ERR 须 per-master · s2 切片会打红）
 ---
 
-# Improvement: 通用互连引擎的 spec 合规补齐（ERR/DECERR · 复位窗口 · 护栏 4/4 · 编号测试）
+# Improvement: 通用互连引擎的 spec 合规补齐（ERR/DECERR · 复位窗口 · 已映射零扰动）
 
-- **Date drafted**: 2026-12-09
-- **Drafted by**: builder（代 planner 登记 · 待 planner 走 metis）
-- **Status**: 📝 **draft**
-- **来源**: change A（`stream-bus-composition-2026-12`）P4 收口盘点。change A 交付了引擎骨架 +
-  全部切片，但**盘点到 3 组 ADR-087 明文义务尚未落地** ⇒ 本草案把它们收成一个**可判定的 follow-up**，
-  作为产品调用点替换（`stream-bus-compose-full-soc-cutover`）的**硬前置**。
+- **Date drafted**: 2026-12-09 · **rev（metis 后）**: 2026-12-09
+- **Drafted by**: builder（代登记）· revised by planner（metis 处置）
+- **Status**: 📝 **draft · metis 1 轮已过**
+- **来源**: change A（`stream-bus-composition-2026-12`）P4 收口盘点 + planner metis。
 
 ## 1. Why（背景与动机）
 
-change A 的引擎（`EngineMS<M,S,...>` · `include/axi4/stream_interconnect_s6.h`）已通过 12 个切片的
-单请求者逐拍等价（V16 Full vs `AxiInterconnect4x4` · V1a Lite vs `AxiLiteCrossbar`）与反向判据（V1b″）。
-但 **`EngineMS` 当前只实现「已映射地址」的路由**——未映射/`kErr` 地址**不路由**（无真实 slave 看到），
-**也不发响应**。这违反三条既有契约：
+> **隐藏意图（metis · 必须写明）**：本项真正要兑现的是 **「cutover 换成 `EngineMS` 后，产品行为不得比现状更差
+> （differential vs 现有 golden）」**，而非「引擎满足 spec」这一叙述。
+> 证据：full SoC 的 `rv32i_full_soc_top.h:62-69` 把 7 段映射到 `kErr`、`:161` 用的是 `AxiInterconnect4x4`
+> （其 ERR responder 已完整），一旦切 `EngineMS`，这些段**全部挂死 = 产品回归**。
+> ⇒ ⇒ 验收口径定为「**同一激励集下产物行为不劣于现状**」，它会自动覆盖 rst_n 通路；仅写「引擎满足 spec」不覆盖。
 
-1. **主 spec 的独立 MUST**（`spec.md:378`「未映射地址 MUST 由互连自应答 DECERR **且不挂死**」）：
-   当前实现下 **master 会等待响应而永久挂死**。这是**主 spec 违规**（不是"新能力未做"）。
-2. **ADR-087 §2.5 不变量 #5「error responder」** 明文要求新引擎保留（D4 第二表逐条：
-   读出 `len+1` 拍 DECERR + 末拍 `rlast=1` + `rdata=0`；写入**收满 `len+1` 个 W beat 后**才置 `bvalid`
-   + `bresp=DECERR` + `bid` 回显 `awid`）。当前 = 零实现。
-3. **ADR-087 §2.5 不变量 #7「复位（同窗口）」+ `spec.md:214`「AXI 互连层 MUST 提供低有效复位」**：
-   新引擎用 `ch_reg` 初值、**无外部复位端口**（V16/V1a 实测：`AxiInterconnect4x4` 与 `AxiLiteCrossbar`
-   均带 `ch_in<ch_bool> rst_n`，新引擎不带）⇒ 中途复位与下游 slave 无法同窗口 ⇒ **陈旧路由 ⇒ 永久死锁**
-   风险（V17 未覆盖）。
+现状 `EngineMS`（`include/axi4/stream_interconnect_s6.h`）**只实现已映射地址的路由**——未映射/`kErr`
+地址**不路由也不发响应**，且引擎**无外部复位入口**。这违反：
 
-此外 **ADR-087 D3 义务 1「4 个文本护栏先扩展」只完成 2/4**：`verify_port_naming` /
-`verify_input_port_additions` 已支持端口结构体（D3）形态；但 `verify_input_port_required_registry`
-把 **struct 内 `ch_in<ch_bool> rst_n` 归属记成结构体本身**（实测 `struct SP{…rst_n…}` ⇒ 归属 = `SP`）
-而**不是使用该结构体的组件** ⇒ 对 D3 形态**错配**；`verify_rst_n_wiring` 的 `--self-test` **无 struct 用例**。
-⇒ ⇒ 取代 `AxiInterconnect4x4`（屏蔽其 116 端口手写面）时，新组件形态的 `rst_n` 接线**将无护栏**。
+1. **主 spec 独立 MUST**（`spec.md:378`「未映射地址 MUST 由互连自应答 DECERR **且不挂死**」）—— master 会永久挂死。
+2. **ADR-087 §2.5 不变量 #5**（error responder：读出 `len+1` 拍 + 末拍 `rlast=1` + `rdata=0`；写入**收满
+   `len+1` 个 W beat 后**才置 `bvalid` + `bresp=DECERR` + `bid` 回显 `awid`）—— 当前零实现。
+3. **ADR-087 §2.5 不变量 #7 + `spec.md:214`「互连 MUST 提供低有效复位」**—— 引擎内部 `ch_reg` 无外部复位入口；
+   V16/V1a 实测既有 `AxiInterconnect4x4` / `AxiLiteCrossbar` 均带 `ch_in<ch_bool> rst_n`，新引擎不带 ⇒
+   切产品会**打断产品里已接好的 rst_n 通路**（这才是 rst_n 的真实风险，而非「引擎自身不能复位」）。
 
-> **为什么这不是 change A 内顺手补**：ERR/复位各是一个**状态机**（4×4 的 `err_w_busy/err_w_remaining/err_w_id`
-   共 ~50 行 + 读侧流式），与 change A 已收口的「引擎主体」是**正交增量**；塞回 change A 会破坏其
-   「12 切片全绿」的稳定基线。⇒ 独立 follow-up 才是最小、可回滚的载体。
+> **为什么独立 follow-up 而非塞回 change A**：ERR 是新增时序状态、复位是新增入口，与已收口的「引擎主体」正交；
+> 塞回会破坏「12 切片全绿」基线。**⚠ 注意：本项落地后该基线本身要变**（见 §3 末尾 s2 重写）。
 
-## 2. What Changes（变更范围）
+## 2. What Changes（变更范围 · 经 metis 收口）
 
-**① ERR/DECERR 自应答（不变量 #5 · 每协议显式写）**
+### 2.1 复位：**唯一形态**（不是「二选一」· metis 结论）
 
-- Full：新增写侧 ERR 状态机（`err_w_busy` / `err_w_remaining` / `err_w_id`）——AW 命中未映射/`kErr`
-  ⇒ 接受并记 `awid`、收满 `len+1` 个 W beat 后置 `bvalid`（**寄存器保持到 `bready`**）+ `bresp=DECERR(0b11)`
-  + `bid=awid`；读侧按 `len+1` 拍流式回 `rresp=DECERR` + `rdata=0` + 末拍 `rlast=1`。
-- Lite：读/写各 **1 拍** DECERR（`rid`/`bid` 回显，`rlast=1`）。
-- ERR 档的**触发/拍数/门控**进协议描述符或每协议显式实现（不得运行时分支 —— 反 slop，见 ADR-087 D4 + V8′）。
+- **`rst_n` 落点 = wrapper 的 `__io` 根级**：`ch_in<ch_bool> rst_n{"rst_n"};`（与母 improvement V6 的
+  「钉死期望端口表 · `rst_n` 位置 + 不参与前缀」一致）；引擎**不是组件**（ADR-087 D5）⇒ **不存在「引擎接收
+  rst_n 端口」这个选项**，真实写法 = `EngineMS::build(m, s, desc, ch_bool rst_n = ch_bool(true))`
+  （**默认参数** ⇒ 12 个既有 fixture 无需改动）。
+- 引擎内部把 `act` / `route` / `ptr` / ERR 状态寄存器的复位**并入**该 `rst_n`（`rst` 同步作用的 `ch_reg` 初值）。
 
-**② 复位窗口（不变量 #7）**
+### 2.2 ERR/DECERR：**per-master 状态 · 单一实现 · `len` 计数**
 
-- 引擎增加**复位入口**（使中途 `rst_n` 与下游 slave 同窗口）：可选 = 引擎接收 `rst_n` 信号并把内部
-  `ch_reg`（`act`/`route`/`ptr`/ERR 状态）的复位纳入其中；或明确「wrapper 级复位策略」并由 V17 判据钉死。
-  两种都 MUST 让「中途复位后 1 笔事务正常完成且无陈旧路由」。
+- **状态归属 = per-master**：`err_w_busy[i]` / `err_w_remaining[i]` / `err_w_id[i]` + 读侧 `err_r_*[i]`。
+  **MUST NOT 复制 golden 的全局单例**（`axi_interconnect_4x4.h:374-375` 的 `err_w_can_accept` 门控**所有**未映射
+  master ⇒ 一个 master 不撤 `bready` 会令其它 master 的未映射访问**永久被拒** ⇒ 对它们等于 `:378` 失守）。
+- **拍数口径 = `awlen`/`arlen` 计数器**（与 golden 同；`LiteAdapter` 把 `len` 恒置 0 ⇒ **单一实现天然给出 Lite 1 拍**）。
+  `wlast` 早到/缺失 MUST NOT 改变拍数（用 `len` 而非 `wlast` 终止）。
+- 激活 / 释放 / 轮转：ERR 写事务**完成后**（`bready` 握手）才清 `act`、推进指针（与 `:126-131` 锁存路由同纪律）。
 
-**③ 4 个文本护栏补齐（D3 义务 1 = 4/4）**
+### 2.3 范围切分（metis P1-7）
 
-- `verify_input_port_required_registry`：端口结构体（D3）成员归属必须记到**持有该结构体实例的组件**
-  （而非结构体本身）——修正模板/struct 花括号栈的归属判定。
-- `verify_rst_n_wiring`：`--self-test` 增加端口结构体形态用例（struct 内 `rst_n` 经组件实例被驱动才绿）。
-- 两护栏 `--self-test` 均加「struct 形态」正反用例（投毒 ⇒ 必红 ⇒ 还原复绿）。
+- **本 follow-up = MUST-前置 cutover 的最小集**：ERR + 复位 + 已映射零扰动 + 护栏处置 + 锚点。
+- **移出**：`V1b / V1b′`（EngineMS 层轮转 / 反固定优先）—— 价值与 S3（命令平面轮转）+ S5 重叠、成本最高、
+  liveness 断言最易写成「抄仿真」。**登记为可选 backlog**（复用仓内 `Axi4Slave` 作从模型 + 纯性质断言时再做）。
+- `V3 / V11 / V17` 不作独立编号，**降为「编号 → AC」映射表**（见 §3 末）。
 
-**④ 编号化验证（补 tasks.md §6 ③ 的「真正未覆盖」项）**
+### 2.4 P0 形态门（≤1h · 机判 · 必须在 rdd-builder P0 前跑）
 
-- V3（未映射 burst：Full `len+1` 拍 DECERR / Lite 1 拍）· V11（未映射写 W beat 全收 + ID 回显）·
-  V17（复位窗口中途）—— 均按 §3 判据。
-- V1b/V1b′（EngineMS 层轮转 / 反固定优先）：需**状态机式 slave 模型**（收 W → 回 B 推进 `act`/指针），
-  使完整事务可跑（CLI 层轮转已由 S3 验证，EngineMS 层未测）。
+- 用**一个候选 wrapper**（根级 `rst_n` + `EngineMS::build(..., default true)`）实跑
+  `input_port_registry.py check` / `verify_rst_n_wiring.sh` / `verify_port_naming.sh` /
+  `verify_input_port_additions.sh`，**证明到底红/绿**。
+- 绿 ⇒ 护栏 4/4 只需 `port-naming` + `input-additions`（已闭）⇒ AC12 大幅缩水；
+  红 ⇒ AC12 改成**决策项**（新登记单位 or 禁止必需端口入 struct），**不预设**「改归属判定」这种修法
+  （metis 证据：`input_port_registry.py:46-47` 的 `CLASS_RE` 只压栈字面 `struct X {`，`__io` 是宏不匹配 ⇒
+  既有组件不受影响；且 `(component, port)` 模型对 struct-owner 无解 —— R2/R3 互斥）。
 
-## 3. Acceptance（验收标准 · 可判定）
+## 3. Acceptance（按行为定义 · 去重 · V 编号见映射表）
 
-> 双后端总则：下列行为判据 MUST 在 interpreter + verilator 各跑一遍。手推纪律：ERR 拍数 / 复位后状态
-> 的期望值 MUST 有独立推导记录，禁抄仿真输出。DECERR 用例 MUST 用**非默认映射**（V15 前提）。
+> **双后端总则（metis P1-8 收口）**：双后端 parity 对 ERR/复位这类**同源**缺陷**结构性失明**
+> （根 `AGENTS.md` ANTI-PATTERNS）⇒ **双后端不构成 ERR 正确性证据**；正确性靠「**手推逐拍表** +
+> golden 的**单请求者**未映射对照 + 枚举变异」三件套。fixtures 为 interpreter-only 手写 harness（如 V1a/V16 是 trace 比对）。
 
-- [ ] **AC1（未映射写 · Full）**：AW 被接受（`awready=1`）、**收满 `len+1` 个 W beat 后**才置 `bvalid`、
-      `bresp=0b11`、`bid=awid`；`bvalid` 保持到 `bready`。变异「只回 1 拍 B（早于 W 结束）」必红。
-      断言**无真实 slave 看到该访问**。
-- [ ] **AC2（未映射读 · Full）**：AR 被接受、回 **`len+1` 拍** `rresp=0b11`、`rdata=0`、末拍 `rlast=1`。
-      变异「Full 只回 1 拍」⇒ master 等 `rlast` 挂死 ⇒ 必红。
-- [ ] **AC3（未映射 · Lite）**：读/写各 **1 拍** DECERR（`rid`/`bid` 回显、`rlast=1`）。
-- [ ] **AC4（不挂死）**：所有 ERR 访问 MUST 在**有限拍预算**（如 ≤ 200 tick）内收到响应 ⇒ 变异「不发响应」
-      （= 当前实现）必红。**这条是区分「现有切片只验不转发」与「真合规」的关键**。
-- [ ] **AC5（复位窗口 · V17）**：中途 `rst_n` 与下游 slave **同窗口**拉低 N 拍；复位后 1 笔事务正常完成且
-      **无陈旧路由**。变异「只复位 DUT、slave 不复位」⇒ 挂死/错路由 ⇒ 必红（Full 与 Lite 各一）。
-- [ ] **AC6（护栏 4/4）**：`required_registry` 把 struct 内 `rst_n` 归属到**持有它的组件**（实测反例：
-      归属 = 结构体本身 ⇒ 红）；`rst_n_wiring` 有 struct `--self-test`；两护栏投毒 ⇒ 必红 ⇒ 还原复绿。
-- [ ] **AC7（编号测试）**：V3 · V11 · V17 各自独立可跑；V1b/V1b′ 用状态机式 slave 模型在 EngineMS 层断言
-      「任一拍至多一 grant / 每请求有限拍内被服务 / 连续争用下两 master 均至少获授权 1 次（反固定优先）」。
-- [ ] **AC8（零回归）**：既有 3 互连测试（crossbar 560/20 · matrix 340/34 · 4×4 948/46）+ change A 的
-      12 切片全绿不回退；4 计数锚点按实测更新（若新增 ctest target）。
-- [ ] **AC9（硬前置）**：`stream-bus-compose-full-soc-cutover` 的开工 MUST 以本项 AC1–AC8 全绿为前提
-      （在 cutover 草案里显式登记该依赖）。
+- [ ] **AC1 ERR 写（Full）**：AW 被接受（`awready=1`）；**收满 `len+1` 个 W beat 后**置 `bvalid`、`bresp=0b11`、
+      `bid=awid`；`bvalid` **寄存器保持到 `bready`**。`bvalid` 抬起拍 = **末 W 握手之后一拍**（按寄存器语义手推）。
+      `wready` 在收满前连续为 1，收满后不再吃多余 W。断言**无真实 slave** 看到该写。
+- [ ] **AC2 ERR 读（Full）**：AR 被接受；回 **`len+1` 拍** `rresp=0b11`、`rdata=0`、**末拍 `rlast=1`**（用 `len`
+      计数判末拍，**不得**依赖下游 `rlast`——LiteAdapter 恒置 1）。`rready` 抖动下拍数与 `rlast` 位置仍正确。
+- [ ] **AC3 ERR（Lite）**：写/读各 **恰 1 拍** `bresp`/`rresp=0b11`。⚠ Lite 端口面**无 `rid`/`bid`/`rlast`**、
+      adapter 把 id 恒置 0、`rlast` 恒 1 ⇒ **不判** id 回显/`rlast`（不可观测、恒真、不可能变红）。
+- [ ] **AC4 不挂死**：每笔 ERR 事务在 **`len + K` 拍**（K 写死 = 8）预算内收到响应；**超预算 MUST 以断言失败
+      （exit≠0）收场，不得以 ctest 超时挂死**。变异「不发响应」（= 当前实现）必红。
+- [ ] **AC5 ERR 隔离（per-master 的反向判据）**：m0 未映射写 `bready` 恒 0 在途时，m1 的未映射访问仍须在
+      `len+K` 内拿到响应。**这条是「不得复制 golden 全局单例」的机械判据**。
+- [ ] **AC6 ERR 在途门控**：ERR 写未完成时该 master 第二笔 AW ⇒ `awready=0`；ERR 读在途时第二笔 AR ⇒ `arready=0`
+      （与 V4 同型，ERR 通道此前零覆盖）。
+- [ ] **AC7 ERR 路由锁存（防静默数据损坏）**：AW 在未映射地址握手后把 `awaddr` 改成已映射地址 ⇒ W 仍**全部由
+      ERR 路径收取**、B 仍是 DECERR（否则 W 被当已映射转发给真实 slave = spec `:126-131` 的 ERR 版）。
+- [ ] **AC8 响应载荷回零**：ERR 完成后 `m.bvalid=0`、`bresp/bid=0`、`rvalid=0`、`rdata/rresp/rlast=0`（V5 的 ERR 版）。
+- [ ] **AC9 复位清除 + 复位后可用**：`rst_n` 拉低 1 拍即清空 `act/route/ptr/ERR` 状态（`bvalid`/`rvalid` 不残留）；
+      释放后 **mapped 与 unmapped 各一笔**都能完成，且时序与复位前一致（不含 +N 拍）。覆盖复位落点：W 半途 /
+      `err_w_valid=1` 且 `bready` 未来 / R 半途。
+- [ ] **AC10 已映射路径零扰动（metis 补 · 最易破的既有承诺）**：V16 / V1a（mapped）**原样复跑**逐拍逐字节全绿；
+      空闲态 AW/AR 仍**组合 0 拍**；`m0.awready` 的 mapped 路径不变（**不含 +1 拍**）。
+- [ ] **AC11 端口面口径**：wrapper 的 `rst_n` 名字/位置/不参与前缀按 V6；结构体形态端口名 == `前缀 + 成员名`。
+- [ ] **AC12 护栏处置（决策项 · P0 门后定）**：见 §2.4 —— 绿则缩水；红则定「新登记单位 or 禁止必需端口入 struct」。
+      **MUST NOT** 预设「改归属判定」（metis：现有 `(component, port)` 模型对 struct-owner 无解）。
+- [ ] **AC13 负向失败形态**：每个「必红」变异在**有限 tick 内以断言失败退出**（exit≠0），不得以超时收场。
+- [ ] **AC14 计数锚点给期望值**：点名新 ctest target 名与 `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` /
+      `DUAL_BACKEND_PARITY_*` 的**增量**（不是「按实测更新」）；若走 fixtures（不进 ctest）则锚点不变并写明。
+- [ ] **AC15 oracle（手推表）**：给出 tick × 端口 × 期望值的逐拍表；golden（4×4/crossbar）**只用于 mapped 对照**；
+      ERR 期望值 MUST 手推（禁抄仿真）。
+
+**⚠ 既有基线的诚实口径（metis · 正面答案）**：本项落地后 **`s2_route_1x2.cpp` 会打红** ——
+其 `:73-76` 在未映射 `0x5000` 打一拍（`awvalid` 保持到 `:89`）并假定 DUT 忽略，`:82` 再断言同一 master 的
+mapped `awready==1`、`:94-97` 断言 s0 的 B。加 ERR 后该 AW **真握手**（`act=1` 进入 ERR 写，而 `wvalid` 从未抬起
+⇒ `act` 永不清）⇒ `:82`/`:94-97` 必红。
+⇒ ⇒ 正确承诺 = 「**12 切片中 11 片零改动，`s2` 按 ERR 重写**（先 `awvalid=0` 或改成完整 ERR 事务）」。
+其余切片安全：L2/L3 只断言「无从口收到」（加 ERR 不变），V16/V1a 只跑 mapped。
+
+**V 编号映射**：V3 → AC2+AC3 · V11 → AC1 · V17 → AC9（V1b/V1b′ 已移出，见 §2.3）。
 
 ## 4. Capabilities（能力面）
 
-- `axi-interconnect-error-responder`：未映射/`kErr` 访问由互连自应答 DECERR（按协议拍数 + W beat 全收 + ID 回显），不挂死。
-- `axi-interconnect-reset-window`：引擎复位与下游 slave 同窗口，复位后无陈旧路由。
-- `guard-struct-port-forms`：4 个文本护栏对端口结构体（D3）形态的归属/接线判定正确（不再是 2/4）。
+- `axi-interconnect-error-responder`：未映射/`kErr` 访问由互连自应答 DECERR（按协议拍数 + W beat 全收 + ID 回显 · per-master 隔离），不挂死。
+- `axi-interconnect-reset-window`：引擎复位与下游 slave 同窗口，复位后无陈旧路由且已映射零扰动。
+- `guard-struct-port-forms`：端口结构体（D3）形态的 `rst_n` 判定 —— **按 §2.4 P0 门结果决定是否需要新登记单位**。
 
 ## 5. Impact（影响面）
 
-- **改动面**：`include/axi4/stream_interconnect_s6.h`（ERR 状态机 + 复位入口）· `stream_interconnect*.h`
-  （描述符/口径）· `scripts/lib/input_port_registry.py` + `scripts/verify_rst_n_wiring.sh`（struct 归属/自证）·
-  新增测试源（V3/V11/V17/V1b′，进 ctest ⇒ 动计数锚点）。
-- **风险**：中 —— ERR 状态机是**新增时序状态**（`bvalid` 保持语义、读 `len+1` 拍流式），复位窗口不同步
-  ⇒ 死锁；靠 V3/V11/V17 + 手推期望值 + 双后端。
-- **收益**：把 `EngineMS` 从「只对已映射地址等价」提升到「**满足主 spec `:378` 与 ADR-087 不变量 #5 #7**」
-  ⇒ 解除 cutover 的硬前置。
-- **不做的话**：`EngineMS` 切到产品调用点后，未映射访问**挂死**（spec 违规）、中途复位无门控（死锁风险），
-  且 D3 形态 `rst_n` 接线无护栏 ⇒ 回归会静默漏过。
-- **回滚**：ERR/复位是引擎内新增分支 + 新测试 ⇒ 撤回新增分支 + 删新测试即可；既有 12 切片基线不受影响。
+- **改动面**：`include/axi4/stream_interconnect_s6.h`（per-master ERR 状态机 + `rst_n` 参数/复位并入）·
+  薄 wrapper（根级 `rst_n`）· `tests/fixtures/full_ic_skeleton/s2_route_1x2.cpp`（按 ERR 重写）· 新增测试源（AC
+  判据 · 视 ctest/fixtures 归属决定锚点）· `scripts/lib/input_port_registry.py` + `verify_rst_n_wiring.sh`（**仅当 P0 门判红**）。
+- **风险**：中 —— ERR 是新增时序状态（`bvalid` 保持、读 `len+1` 拍流式、per-master 隔离），易把「全局单例」抄进来；
+  复位不同步 ⇒ 死锁。靠 AC1–AC15 + 手推表 + 变异。
+- **真实收益**：解锁 cutover 且**产品行为不少于现状**（`kErr` 段不挂死、rst_n 通路不被打断）。
+- **回滚**：`build(..., rst_n = default true)` 默认参数保既有 fixture 零改动；撤回新分支 + 删新测试即可。
+- **backlog（移出）**：`V1b / V1b′`（EngineMS 层轮转 · 复用 `Axi4Slave` + 纯性质断言时再做）。
+- **不做的话**：切 `EngineMS` 后 full SoC 的 7 个 `kErr` 段**全部挂死**（产品回归）、rst_n 通路被断、D3 形态 rst_n 判定无护栏。
+
+## 6. metis 结论（gap 分析 · 1 轮 · 已逐条处置）
+
+| # | metis 关键发现 | 处置 |
+|---|---|---|
+| 1 | 隐藏意图 = cutover differential，非「引擎满足 spec」 | ✅ §1 写明；验收口径改「行为不劣于现状」 |
+| 2 | rst_n 不是「引擎端口 vs wrapper 策略」二选一（引擎非组件） | ✅ §2.1 定死 wrapper 根级 + `build` 默认参数 |
+| 3 | ERR 须 **per-master**，不得抄 golden 全局单例（隔离性） | ✅ §2.2 + AC5（隔离反向判据） |
+| 4 | 拍数口径未定 ⇒ 用 `len` 计数（Lite `len≡0` 天然兼容） | ✅ §2.2 + AC1/AC2 |
+| 5 | AC3 Lite 不可实现（无 `rid/bid/rlast`） | ✅ AC3 收窄为 `bresp/rresp=0b11` + 恰 1 拍 |
+| 6 | AC 内部重复（AC1≡V11 / AC2≡V3 / AC5≡V17） | ✅ 按行为重定义 + V 编号降为映射表（§3 末） |
+| 7 | AC6（护栏归属）是投机泛化；`__io` 是宏、既有组件不受影响；`(component,port)` 模型对 struct-owner 无解 | ✅ 降为 **§2.4 P0 形态门 + AC12 决策项**，不预设修法 |
+| 8 | 「状态机式 slave 模型」重复造轮子（仓内有 `Axi4Slave`） | ✅ V1b/V1b′ 移出（§2.3，复用 `Axi4Slave` 再做） |
+| 9 | `s2_route_1x2.cpp` 会被打红 ⇒「12 切片零回归」按字面不成立 | ✅ §3 末改写为「11 片零改动 + s2 重写」 |
+| 10 | 缺「已映射零扰动 / ERR 隔离 / 在途门控 / 路由锁存 / 载荷回零 / 复位语义 / 负向失败形态 / 锚点 / 手推表」AC | ✅ AC5–AC10、AC13–AC15 补入 |
+| 11 | 「~50 行照抄 4×4」误导（per-master 无 route 索引、与 `busy[]`/`ptr[]` 交互） | ✅ §5 改「范围估计 + 点名新增状态」 |
+| 12 | AC9（cutover 硬前置）不是本 change 可判对象 | ✅ 从 AC 挪到 §5 依赖（cutover 草案出现该 change 名 + 「硬前置」token） |
