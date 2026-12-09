@@ -19,7 +19,8 @@
 
 - 引擎非组件（D5）⇒ 无引擎端口。形态 = wrapper `__io(... ch_in<ch_bool> rst_n{"rst_n"}; ...)` + `EngineMS::build(m,s,desc,rst_n)`。
 - ⚠ **默认 `true` ≠ 复位安全**：wrapper 驱动 rst_n ≠ 传进 build。**产品 build MUST 显式传 rst_n**；fixture 走显式 no-reset 入口。
-- 引擎把 `act/route/ptr/err_*` 复位并入 rst_n（同窗口）。
+- 引擎把 `act/route/ptr/err_*` **以及 mapped-fixes 新增的命令锁状态 `grant_lat/locked`（每 slave 每方向）** 复位并入 rst_n（同窗口）。
+  ⚠ **AW/AR stall 中途复位**：若 lock 残留，释放后可能继续选陈旧 grant，甚至因无新 `fire` 而无法解锁 ⇒ MUST 纳入复位清单。
 
 ## 3. 护栏（P0 门已过）
 

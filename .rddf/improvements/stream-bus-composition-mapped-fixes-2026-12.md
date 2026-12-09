@@ -47,9 +47,10 @@ oracle 审查 change A 时发现 `EngineMS` 的 **mapped/命令面**有 4 项实
 - **B1**：命令平面（AW/AR）加 `grant_lat` 锁存 —— `select = live ? (valid? grant_lat : live_grant) : …`，即**空闲用组合当拍
   grant（保 0 拍）、stall 期用锁存值不变**；`fire` 后解锁。读/写各一套。
 - **B2**：`bid/bresp/rdata/rid/rresp/rlast` 按 `(~act)` 回零（`bvalid`/`rvalid` 已按 `act` 门控，补齐其余载荷）。
-- **B3**：`FullWindowDesc` 加两两不重叠 `static_assert`（类作用域 · D2；失效形态在函数模板里会静默）；并把新描述符/窗口表登记进
-  `verify_axi_window_overlap_guard.sh`（使 `LiteWindowDesc` 的 `LiteMap::windows` 静态可判）。
-- **B4**：Lite adapter `slave_out` 把 `awprot/arprot` 由 `0` 改为透传 `fs.awprot/fs.arprot`。
+- **B3**：`FullWindowDesc` 由运行期成员 `windows[N]` 改为**编译期 Map 形态**（`template<typename FullMap>` 取 `FullMap::windows`），
+  类作用域 `static_assert` 复用 `interconnect_common.h` 的溢出安全重叠判据（**禁**手写 `base+size`）；迁移 6 个 fixture；窗口守卫登记 + `--self-test`。
+- **B4（Option X）**：内部 `FullMasterSignals/FullSlaveSignals` 增 `ch_uint<3> awprot/arprot`；引擎 AW/AR payload 随 route 转发 prot；
+  Lite adapter 端到端透传；Full 端口面不暴露 PROT（经 signals 中间层或 trait）。Lite differential 只比低 2 位（golden 2 位）。
 
 ## 3. Acceptance
 
@@ -59,9 +60,10 @@ oracle 审查 change A 时发现 `EngineMS` 的 **mapped/命令面**有 4 项实
       （从口继续看到首拍锁存的 master）；变异「全程 live_grant」必红。**空闲态 AW/AR 转发 MUST 仍与 golden 同拍（0 拍，不 +1）**。
 - [ ] **AC2 空闲响应回零（A2）**：`act=0`（无在途）时 `bid/bresp/rdata/rid/rresp/rlast = 0`；`act=1` 时正确镜像。
       变异「去响应门控」⇒ 空闲拍镜像别处载荷 ⇒ 必红。
-- [ ] **AC3 窗口重叠编译守卫（A3）**：重叠窗口 TU **编译失败**命中 `static_assert` token；单窗口正确通过；窗口守卫脚本对新窗口表**可见**
-      （`grep`/登记断言非空）。
-- [ ] **AC4 Lite PROT 透传（A4）**：`awprot/arprot` 从 master 端口透传到 slave 端口（V1a 用非零 PROT 断言）。
+- [ ] **AC3 窗口重叠编译守卫（A3）**：`FullWindowDesc` 改编译期 Map 形态后，重叠窗口 TU **编译失败**命中 `static_assert` token；
+      单窗口通过；`verify_axi_window_overlap_guard.sh` 对新窗口表**可见**（含 `--self-test` 正反）。
+- [ ] **AC4 Lite PROT 透传（A4 · Option X）**：内部 signals 建模 prot + 引擎随 route 转发 + Lite adapter 端到端；Lite 非零 PROT
+      （含 `0x5` 第三位）手推透传；golden crossbar 2 位 ⇒ differential 只比低 2 位并登记该边界。
 - [ ] **AC5 回归**：V16（Full vs 4×4）/ V1a（Lite vs crossbar）mapped 全绿；既有 3 互连测试零回归（含 `rst_n` 分支）。
 - [ ] **AC6 判别性**：每条变异在有限 tick 内以**断言失败**收场（非超时）；给出与 golden 的 mapped 逐拍对照记录。
 

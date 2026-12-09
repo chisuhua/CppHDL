@@ -94,8 +94,9 @@ evidence: >-
 - [ ] **AC6 ERR 在途门控**：ERR 写未完成 ⇒ 该 master 第二笔 AW `awready=0`；ERR 读在途 ⇒ 第二笔 AR `arready=0`。
 - [ ] **AC7 路由锁存**：AW 在未映射地址握手后改 `awaddr` ⇒ W 仍全由 ERR 收、B 仍 DECERR（**不**被转给真实 slave）。
 - [ ] **AC8 载荷回零**：ERR 完成后 `bvalid=0,bresp=0,bid=0,rvalid=0,rdata=0,rid=0,rresp=0,rlast=0`（含 **`rid=0`**）。
-- [ ] **AC9 复位**：`rst_n` 拉低 1 拍清空 `act/route(ERR)/ptr/err_*`（`bvalid`/`rvalid` 不残留）；释放后 mapped+unmapped
-      各一笔完成、时序不含 +N；**复位后 `ptr`/仲裁回初值**（需已知争用顺序判）；覆盖复位与末 W/末 R **同沿**的优先级。
+- [ ] **AC9 复位**：`rst_n` 拉低 1 拍清空 `act/route(ERR)/ptr/err_*` **以及 mapped-fixes 的命令锁 `grant_lat/locked`**（`bvalid`/`rvalid` 不残留）；
+      释放后 mapped+unmapped 各一笔完成、时序不含 +N；**复位后 `ptr`/仲裁回初值**（需已知争用顺序判）；覆盖复位与末 W/末 R **同沿**的优先级；
+      **并加「AW/AR stall 中途复位 ⇒ 复位后不同 master/目标重新请求，不沿用陈旧 grant」判据**。
 - [ ] **AC10 已映射零扰动（前置 = mapped-fixes 完成）**：V16/V1a（mapped）原样复跑逐拍全绿；空闲 0 拍；mapped `awready` 不变。
 - [ ] **AC11 端口面**：wrapper `rst_n` 名字/位置/不参与前缀（V6）；结构体端口名 == 前缀+成员名。
 - [ ] **AC12 护栏 + 复位证行为**：交付 wrapper 的 `rst_n` 登记 + R3 判别性用例；**对实际交付 wrapper 做中途复位测试**
@@ -103,7 +104,9 @@ evidence: >-
 - [ ] **AC13 负向失败形态**：必红变异——「提前清 `act`」「任一 R 拍即清读 `act`」「误用下游 `rlast`」「无握手也递减
       `remaining`」「握手后改用活 `awid/arid/awlen/arlen`」——均在有限 tick 内断言失败。
 - [ ] **AC14 边界**：`len=0/1/15`；同 master 连续第二笔事务；B/R stall 下载荷与 `rlast` 稳定。
-- [ ] **AC15 计数锚点给期望值**：点名新 target 名与 4 锚点增量（不是 b3 再「按实测决定」）。
+- [ ] **AC15 计数锚点（启动前必须定形，不留到 b3）**：先在 tasks.md 写明测试归属 ——
+      **走 `tests/` ctest** ⇒ 点名 target 名 + `CTEST_TOTAL`/`VERILATOR_E2E_TOTAL`/`DUAL_BACKEND_PARITY_TOTAL`/`DUAL_BACKEND_PARITY_PAIRS` 的**预期增量**；
+      **走 fixtures（不进 ctest，如 change A 切片）⇒ 明确声明 4 锚点不变 + 理由**。**不得**到实施期再「按实测决定」。
 - [ ] **AC16 golden differential（恢复 unmapped）**：Full/Lite 各自 **mapped + unmapped + rst_n** 的 single-requester
       逐拍/载荷精确 golden 对照；多 master 用契约判据（不复制 golden 全局阻塞）；手推表（`bvalid` 抬起拍 = 末 W 握手后一拍）。
 

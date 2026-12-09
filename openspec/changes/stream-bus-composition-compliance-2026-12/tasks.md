@@ -17,12 +17,15 @@
 
 - [ ] b2.1 wrapper 根级 `ch_in<ch_bool> rst_n{"rst_n"}`；`EngineMS::build(..., rst_n)`（产品强制传参 / fixture 显式 no-reset）；
       `act/route/ptr/err_*` 复位并入。
-- [ ] b2.2 AC9 复位清除+复用（含复位后 ptr/仲裁回初值；复位与末 W/末 R 同沿优先级）· AC11 端口面。
+- [ ] b2.2 AC9 复位清除+复用（含 `grant_lat/locked` 命令锁 · 复位后 ptr/仲裁回初值 · 复位与末 W/末 R 同沿优先级 ·
+      **AW/AR stall 中途复位后不沿用陈旧 grant**）· AC11 端口面。
 - [ ] b2.3 AC12：交付 wrapper 登记 `.rddf/checks/input-port-required-registry.md` + R3 判别性用例 + **实际 wrapper 中途复位测试**。
 
 ## b3 —— 已映射零扰动 + L2/L3 + 收口
 
 - [ ] b3.1 AC10：V16/V1a（mapped）原样复跑全绿；空闲 0 拍；mapped awready 不变。
-- [ ] b3.2 L2/L3 未映射探针：补完整 W/B 或明确复位清理（不得把「仍绿」当零扰动）。s2（Route1x2）不改。
-- [ ] b3.3 AC15 计数锚点按实测更新并写期望值；AC16 恢复 Full/Lite 的 mapped+unmapped+rst_n single-requester golden differential；
-      `run_all.sh` 纳入新判据；`verify_openspec_delta.sh`（skip_specs）/ docs-links / registry / rst_n-wiring / 头文件卫生全绿。
+- [ ] b3.2 L2/L3 未映射探针：**逐地址独立**确认 AW 握手并完成 W/B（或复位清理）后再发下一地址（L3 连发 `0x7100`+`0x8000`，
+      末尾清理不够 —— 第一笔 ERR 在途会阻第二笔 ⇒ 假绿）。s2（Route1x2）不改。
+- [ ] b3.3 AC15 **启动前定形**：在 tasks.md 写明测试归属（ctest: target 名 + 4 锚点增量 / fixtures: 4 锚点不变的声明与理由）；
+      AC16 恢复 Full/Lite 的 mapped+unmapped+rst_n single-requester golden differential；`run_all.sh` 纳入新判据；
+      `verify_openspec_delta.sh`（skip_specs）/ docs-links / registry / rst_n-wiring / 头文件卫生全绿。
