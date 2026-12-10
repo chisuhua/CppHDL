@@ -131,3 +131,62 @@ A5 复位代际 · A8 编译门 · A9 行为面 · A10 文档 ×9 · 设计 I4/I
   （I/D-TCM 段末字 = mapped ⇒ 引擎路由到 s0/s1 + OKAY 4 拍直通 · 仅末拍 rlast）⇒ **I5 6/6 对全覆盖**。
   实测：`test_stream_full_decerr` **95 断言 / 8 用例**全绿；C4 锚点下限 25 → **40**（= 分析器实测值；
   运行时 Catch2 计数为 95，两者口径不同 ⇒ 锚点用**分析器**口径）。
+
+---
+
+# 验收轮 2（2026-12-10 · verifier 第二轮）
+
+> **已用轮次：2**（上限 3）。判据来源不变（proposal A1–A11）。
+> 输入：轮 1 报告（§1–§5）+ builder 闭合表（§6）+ 覆盖审计（§8）+ 补批（§9）。
+> 复审纪律：**只**判定「轮 1 的 gap 是否闭合」+「新 diff 是否引入新问题」+「AC 逐条现状」。
+
+## 1. 逐条判定（A1–A11）
+
+| AC | 轮 1 | 轮 2 | 证据（本轮实测） |
+|---|---|---|---|
+| A1 | FAIL（哈希换位） | **PASS** | 三面 diff = **0 行**；mem_map 基线 `d1e02078dd4b62c0` / HEAD `2e87d358bb3bb8ce`（注释 4 行）；program.h 基线 == HEAD `452cb24e31e74cf7`；数值行改动 = **0**；§3 矩阵 5 行（P0–P4 + DMA 缓办）已填执行记录 |
+| A2 | FAIL（P1 未跑） | **PASS** | J1–J5 全绿（`test_stream_full_diff` **376 s** 绿 · 30 断言 / 5 用例）· **M5** 投毒（W 面破坏）⇒ wb 8/10/4 ≠ 9/11/5 且 store 计数不动 ⇒ 计数盲区自证 · **M3a**（期望改错）⇒ 红 · 语料排除面：P0/P1/P2 不触 `kReserved` 与未实现 MMIO（P0 的 0x9000_0000 = 非上述两者 ⇒ 两线均 DECERR）|
+| A3 | FAIL（trap 缺失） | **PASS** | D1（4 形态 DECERR 4 拍/rlast/rid 回显）· **D1b**（I/D-TCM 段末字 = mapped ⇒ 路由 + OKAY 直通）· D2（保持型 B + bid）· D3（双路径 bready · M2 红点）· D4 · **D5**（arlen 直通 + slave 侧 4 拍）· v7A/B/C · **T1**（reason=2 / mcause=2 / mepc=0xF000_0000 / 核 I 侧 AR 跨陷阱增长 / 无 [FATAL]）⇒ **I5 6/6 对全覆盖** · SV 侧只判总线面已在设计 §6 + 期望源写明 · M2/M8 变异实证 |
+| A4 | PARTIAL（观测点错位） | **PASS** | F1–F5（`test_full_adapter_fields`）· **D5** = slave 侧观测点（M1 红点）· M1/M4 变异 |
+| A5 | FAIL（M6 未做） | **PASS** | R1/R2（在途复位 + B 代际）· registry R1–R6 绿 · **M6**（改名 ⇒ R3 红）· 原文投毒形态不可满足已登记 + 等效形态（M6b 无效变异登记）|
+| A6 | PASS | **PASS** | tsv 两行 / 期望源新节 / interp_checks=8 自发行 / hier `-` / generated=no 带理由 / 端口表 9 手推 / line_id==3 / 层次化 17 module 非退化 · 覆盖守恒 · （设计 §6 的「四模式」已订正为三模式 + 理由）|
+| A7 | FAIL（轮询下界缺） | **PASS** | v7A（同拍双 valid 并发）· v7B（kDma → s3 路由 + UART 段 DECERR）· **v7C**（引擎路由 MMIO 每次 ≥2 拍 · 3 次 ≥6 拍 = 手推下界）· DMA boot **程序级**差分 = b6.5② 显式缓办（A7 原文未点名）|
+| A8 | PASS | **PASS** | `verify_stream_ic_compile_guards`（含 --self-test）· 两个反例 TU + 专属 token · ci.yml 两 leg + guard-reachability 双向 |
+| A9 | 部分 | **PARTIAL（行为面 PASS · 产物面缓办）** | N1（端口集相等）· N2/N3（两 top 末次有效写回差分 = 手推 (1,10)）· N4（D 段外 4-beat DECERR + rid 回显）全绿；legacy mini `checks=24 fails=0` 守恒实测；`rv32i_core_top.h` diff = 0；**AC 原文「产物 == 53」未验**（b6.5① 登记）|
+| A10 | PASS | **PASS** | ×9 逐条实测（含 ⑦ 的 29 根 = grep 复核）· 锚点（`verify_test_counts` PASS）· 归线（`verify_roadmap_fragments`）· 命名双护栏 PASS · 根 AGENTS 体积门 PASS · `Rv32iCoreTop`/full core top diff 仅注释 |
+| A11 | NOT RUN | **NOT RUN（缓办登记）** | 结构性前提已验（legacy 零反向依赖：`grep include.*stream` 仅 `<iostream>` 假阳性；specs 零 diff `git diff 60e00a6e..HEAD -- openspec/specs/` = 空）⇒ **机械判据（删资产 → legacy 全量绿）未执行** = b6.5③ |
+
+## 2. 新发现（本轮 · 非 AC 内但必须留痕）
+
+| # | 发现 | 判定 |
+|---|---|---|
+| **F-1** | `verify_no_duplicate_rv32i_headers` **C5** 红：`include/cpu/AGENTS.md` 自述 9526 行，实测 **9577**。**基线即红**：`git archive 60e00a6e include/cpu` 实测 **9573** ⇒ 漂移 +47 **非本分支引入**；本分支贡献 +4（mem_map 注释 · 设计 §8② 允许）| **既有红 · 不阻断本 change**（记入 backlog：C5 自述计数需一次性校准）|
+| **F-2** | `test_stream_full_diff` 单跑 376–478 s（J5 引入后）⇒ 原 TIMEOUT 600 在并行下不足 | 本批已放宽 1800（builder 侧修正）· 轮 2 复跑绿 |
+| **F-3（本轮阻塞项）** | `verify_example_test_wiring` **C3** 红：`test_stream_full_diff` 超该守卫的**默认预算 300 s**（实测 376 s）。根因 = **runtime budget registry（ADR-085 D4/D5 · V11）缺该条目的 `ctest` 行** ⇒ 守卫回落默认 300 ⇒ 超时判红。**由本 change 引入**（J5 之前 183 s < 300 不需要登记）| **implementation_gap ⇒ 回 build**：在 `.rddf/checks/runtime-budget-registry.tsv`（+ .md）登记 `test_stream_full_diff` 的 ctest 预算（→1800，与本构建的实际 TIMEOUT 一致，V11 交叉核对）|
+| **F-3′（澄清）** | C3 报告里「test cases: 2 | 1 passed | 1 failed」不是真失败 —— 复现：`timeout 300 ./test_stream_full_diff` ⇒ Catch2 信号处理器把**被打断的用例**计入 failed（其余 9/10 断言通过）| ✅ 非缺陷（诊断口径注记）|
+
+## 3. 遗留清扫复核
+
+- 本批范围内：无 TODO/FIXME/SKIP、无注释掉的代码、无临时调试输出（`grep` 全清）、scratch 全在 `/tmp/opencode`。
+- 缓办项**全部显式登记**（tasks.md b6.5 ①–⑧ + 报告 §8/§9），无静默留尾。
+- 范围外历史遗留：F-1（C5 漂移）。
+
+## 4. 回归（全量）
+
+**轮 2 首次全量（`ctest -j4 -L base` · 270 项）= 264 通过 / 6 超时** —— 6 项全是
+`test_rv32i_official_suite_g1–g4` / `test_rv32i_trap_entry` / `test_rv32i_soc_dual_parity` 的 **timeout**，
+根因 = **verifier 自己**在回归期间并行跑了 `verify_example_test_wiring`（该守卫**会执行全部 CTest 条目**
+⇒ 双份测试负载）⇒ **该轮结果作废**（不是代码缺陷；同一批测试在空载轮 `ctest-final3` 为 269/270，
+唯一失败 = 已被修掉的 600 s 超时）。
+
+**⇒ 轮 2 需在 F-3 修好 + **空载**条件下重跑一次全量**（这是判 pass 的前置证据）。
+
+## 5. 结论（轮 2）
+
+**mergeable: NO** —— 阻断项 **F-3**（`verify_example_test_wiring` C3 红 · 预算登记缺失 · **本 change 引入**）
+⇒ 路由回 build（一行登记）⇒ 修好后需**空载重跑全量**作轮 3 证据。
+
+AC 现状：**A1–A8 / A10 通过**（证据见 §1）· **A9 行为面通过 / 产物面缓办** · **A11 未执行（缓办）**。
+⇒ 即使 F-3 修好，A9 产物面 + A11 仍是用户裁决的显式缓办（b6.5 ①②③）⇒
+**「带缓办项是否可进 P3 归档」= 用户决策**，不在 verifier 权限内。
+F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 9573 vs 自述 9526 · 非本 change 引入）。
