@@ -257,3 +257,39 @@ F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 957
   且 CI（verilator 全配置）是产物面判据的合格载体。
 
 **已用轮次 3/3 ⇒ 不再自动打回。** 后续任何新 findings 按规则进入 backlog 或需用户批准追加轮次。
+---
+
+## 11. A11 回滚机械判据 — 执行结果（2026-12-11 · verifier 同轮补证 · 非新轮）
+
+按 manifest §4 在临时态执行完整回滚模拟（`git rm` + 接线行删除 => 重建 => 全量 => 还原），
+全部改动经 `git checkout` 复原，执行后 `git status` = 干净、`ctest -N -L base` = 270、
+`test_stream_ic_reset` 冒烟绿（7 断言）。
+
+### 11.1 判据逐条（A11 原文 = manifest 回滚清单删除后：legacy 全量绿 + specs 零 diff + rtl_sim/product_lines 绿）
+
+| 判据 | 结果 | 证据 |
+|---|---|---|
+| ① legacy 全量测试绿 | **PASS** | 回滚态 configure rc=0 · `ctest -j4 -L base` = **264/264**（=270−6 stream 条目 · `/tmp/opencode/a11/ctest.log` · 空载） |
+| ② `openspec/specs/**` 零 diff | **PASS** | `git diff 60e00a6e..HEAD -- openspec/specs/` = 0 行（回滚不触） |
+| ③ `verify_product_lines` 绿 | **PASS** | 回滚态实测（2 条产品线 · C1/C2/C3 全绿） |
+| ④ `verify_examples_rtl_sim` 绿 | **本地达标（受环境限制）** | 红项收敛 = **2 项与回滚前同一集的已知环境红**（`tb_axi_soc_example`/`tb_riscv_soc` ④″ · BUILD_VERILATOR=OFF）=> **无 stream 相关新增红**；产物面终证归 CI（verilator ON） |
+| 附加一致面 | PASS | `verify_guard_reachability` / `verify_example_only_headers` / `registry --check` / `rtl_sim_coverage` 回滚态全绿 |
+
+**A11 判定：PASS（带 CI 残项）** —— 「legacy 零反向依赖 stream 资产」由机械判据证实。
+
+### 11.2 新发现：manifest §4 回滚清单缺漏 x3（本次模拟实测暴露）
+
+| # | 缺漏 | 后果（不补删时） | 本次处置 |
+|---|---|---|---|
+| L1 | `tests/test_full_adapter_fields.cpp`（include `stream_interconnect_full.h`） | `tests/` 编译断 | 已补删（回滚态） |
+| L2 | `.rddf/checks/examples-rtl-sim-targets.tsv` 两行 stream 注册（kind=target/hier） | `verify_examples_rtl_sim` ②「TB 缺失」+2 红 | 已补删 |
+| L3 | 同文件锚点 `REGISTERED_TARGETS: 17->16` · `REGISTERED_HIER: 3->2` | ⓪ 桶守恒双红 | 已补回退 |
+
+=> **移交项**：manifest §4 需 builder/architect 补这三条（verifier 写集不含 `.rddf/checks/**`，
+不代改）。P3 归档门的「回滚可执行性」证据以本次模拟为准，清单订正后判据口径不变。
+
+### 11.3 轮 3 条件的状态更新
+
+- 条件 2（A11 merge 前闭合）=> **已闭合**（本地 + 环境限制声明，产物面残项归 CI 与 A9 同源）。
+- 条件 1（A9 产物面 `==53`）=> 不变，归 CI（verilator ON）—— 两残项同一载体 => P3 归档门的
+  CI 全配置 run 一次覆盖两者。
