@@ -52,6 +52,7 @@ R4 `(key, layer, build_config)` 唯一；可选 `--build-dir <dir>` 用
 | `test_rv32i_hier_rtl` | **5 s** | 2026-12-04 · 本机 ctest 单条路径（`ctest -R '^test_rv32i_hier_rtl$'`，build=ON/Release · verilator v5.048 **暖**缓存）· rc=0 |
 | `test_rv32i_soc_dual_parity` | **478 s** | 2026-12-04 · 同上（暖缓存）· rc=0；另 CMake 注释载 2026-12-02 本机实测 **718 s**（暖缓存 · ctest 路径）|
 | `riscv_mini_cache_smoke` | **3 s** | 2026-12-04 · 同上（暖缓存）· rc=0 |
+| `test_stream_full_diff` | **376 s** | 2026-12-10 · 本机 4 核 · **空载** · build=ON（worktree 为 BUILD_VERILATOR=OFF）· ctest 单条路径 · rc=0；并行轮实测 478 s（争用）· change `stream-interface-hw-and-soc-2026-12` b5 批（J5 引入 P1 DRAM 语料 183 s → 376 s）|
 
 > ⚠️ 上述 3 条的**机器条件**：4 核 · load average **12.3**（另一项目在编译）· build=ON/Release ·
 > verilator **暖**缓存（`~/.cache/cpphdl/verilator` 命中 703 项）⇒ **CI 冷缓存 + 空载会更慢**
