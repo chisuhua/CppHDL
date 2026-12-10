@@ -190,3 +190,26 @@ AC 现状：**A1–A8 / A10 通过**（证据见 §1）· **A9 行为面通过 /
 ⇒ 即使 F-3 修好，A9 产物面 + A11 仍是用户裁决的显式缓办（b6.5 ①②③）⇒
 **「带缓办项是否可进 P3 归档」= 用户决策**，不在 verifier 权限内。
 F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 9573 vs 自述 9526 · 非本 change 引入）。
+
+---
+
+## 10. 轮 3 前置证据（2026-12-10 · builder 登记，终判归 verifier 轮 3）
+
+**F-3 闭合证据链**：
+
+| 判据 | 命令 | 结果 |
+|---|---|---|
+| V11 交叉核对 | `verify_runtime_budget_registry.sh --check --build-dir build` | **PASS**（登记 1800 == 实际 TIMEOUT，`ctest --show-only=json-v1` 实测） |
+| 原红项转绿 | `verify_example_test_wiring.sh`（**空载**） | **PASS**（C3 转绿；此前 1 处违规） |
+| 修复落库 | commit `be144211`（registry tsv+md 各 1 行） | 已提交 |
+
+**轮 3 全量回归（关键前置）**：`ctest -j4 -L base` **空载** · 270 项 ⇒ **100% passed / 0 failed / 0 timeout**（`/tmp/opencode/ctest-r3.log` · 2224 s）。
+
+判别性数据：
+- `test_stream_full_diff` 并行 **792.73 s**（> 原 600 s TIMEOUT ⇒ 未放宽必再超时；< 1800 ✓）
+- 轮 2 的 6 项「超时」全部在空载下通过：g1 **390.71** / g2 **416.15** / g3 **492.92** / g4 **384.62** / trap_entry **208.07** / dual_parity **847.45**（s）⇒ 证实轮 2 该轮为并行守卫争用所致，**作废判定成立**。
+- `test_stream_full_decerr`（含 D1b）= 107.86 s ✓
+
+**回归期间纪律**：本轮全程无其它跑测试的进程并行（教训登记于轮 2 §4）。
+
+⇒ 待办移交 verifier 轮 3：终判 =「F-3 闭合 + 全量绿 + A9 产物面 / A11 缓办是否带入 P3」。
