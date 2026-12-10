@@ -3,6 +3,8 @@
 // 判据（全部手推 · 引擎 ERR 档语义见 `stream_interconnect_s6.h` err_aw/er_ar）：
 //   D1 读：未映射 AR（arlen=3）⇒ arready=1 + **4 拍**（每拍 rresp=DECERR=3 · rdata=0 ·
 //      rvalid 连续）+ **仅末拍 rlast=1** + rid 回显 arid —— I5 三种未映射形态同判据
+//   D1b **I/D-TCM 段末字 = mapped**（I5 前两对的映射半边）：路由到 s0/s1 + OKAY 4 拍直通
+//      （与 D1 的段外首字 DECERR 成对）
 //   D2 写：未映射 AW ⇒ awready=1；W 计数（len+1 拍）后产生**保持型** B
 //      （bready=0 期间 bvalid 恒 1 不丢；bready=1 后清）+ bid 回显
 //   D3 **双路径 bready 判别**（M2 锚）：ERR 写经 ew_bpend —— 第一笔 ERR 写 B 未消费时
@@ -85,6 +87,8 @@ TEST_CASE("decerr D1: unmapped read returns arlen+1 beats, DECERR each, rlast la
     const Case cases[] = {
         {"kReserved 段首", riscv::kReserved.base},               // Δ1 主角
         {"kReserved 段末字", riscv::kReserved.base + 0xFFCull},   // I5
+        {"I-TCM 段外首字", riscv::kItcm.base + riscv::kItcm.size}, // I5（0x8000_1000）
+        {"D-TCM 段外首字", riscv::kDtcm.base + riscv::kDtcm.size}, // I5（0x8001_1000）
         {"DRAM 段外首字", riscv::kDram.base + riscv::kDram.size}, // I5
         {"未实现 MMIO 段（UART）", riscv::kUart.base},            // Δ3
     };
@@ -313,4 +317,56 @@ TEST_CASE("v7 C: engine-routed MMIO poll cost lower bound (per-poll >= 2 cycles)
     }
     CHECK(poll_cycles == kPolls);
     CHECK(total >= 2 * kPolls);           // **手推下界**：每次轮询 ≥ 2 拍
+}
+
+TEST_CASE("decerr D1b: I/D-TCM segment-END word is MAPPED (routes + OKAY beats)",
+          "[stream][decerr]") {
+    Rig rig;
+    auto &io = rig.io();
+    // 手推（I5 前两对的**映射半边**）：I-TCM 段 = [0x8000_0000, 0x8000_1000) ·
+    // D-TCM 段 = [0x8001_0000, 0x8001_1000) ⇒ 段末字 = base+0xFFC **在段内** ⇒
+    // ⇒ 引擎 MUST 路由到对应从口（I ⇒ s0 · D ⇒ s1）并让从口应答（OKAY 4 拍 · 仅末拍 rlast）
+    // ⇒ ⇒ 与 D1（段外首字 ⇒ DECERR）**成对**，合起来 = I5 前两对的完整判据。
+    struct Pair { const char *name; std::uint64_t addr; int slave; };
+    const Pair pairs[2] = {
+        {"I-TCM 段末字", riscv::kItcm.base + riscv::kItcm.size - 4ull, 0},
+        {"D-TCM 段末字", riscv::kDtcm.base + riscv::kDtcm.size - 4ull, 1},
+    };
+    for (const auto &p : pairs) {
+        INFO(p.name);
+        auto &s = (p.slave == 0) ? io.s0 : io.s1;   // s0/s1 同型（Full slave 腿）
+        rig.sim.set_input_value(io.m0.araddr, p.addr);
+        rig.sim.set_input_value(io.m0.arlen, 3u);
+        rig.sim.set_input_value(io.m0.arvalid, 1u);
+        rig.sim.tick(1);
+        CHECK(u64(rig.sim.get_port_value(s.arvalid)) == 1u);    // **路由正确**（不是 ERR 面）
+        CHECK(u64(rig.sim.get_port_value(s.araddr)) == p.addr);
+        CHECK(u64(rig.sim.get_port_value(io.m0.rvalid)) == 0u);  // 未映射面不应自答
+        // 握手（arvalid 保持到 arready）
+        rig.sim.set_input_value(s.arready, 1u);
+        rig.sim.tick(1);
+        rig.sim.set_input_value(io.m0.arvalid, 0u);
+        rig.sim.set_input_value(s.arready, 0u);
+        // 从口回 4 拍 OKAY（仅末拍 rlast）⇒ 主侧逐拍可见
+        int beats = 0;
+        bool ok_ok = true, last_ok = true;
+        for (int i = 0; i < 6 && beats < 4; ++i) {
+            rig.sim.set_input_value(s.rvalid, 1u);
+            rig.sim.set_input_value(s.rdata, 0x0BADF00Du);
+            rig.sim.set_input_value(s.rresp, 0u);       // OKAY
+            rig.sim.set_input_value(s.rlast, (i == 3) ? 1u : 0u);
+            rig.sim.eval_combinational();               // 沿前采样（末拍沿上清 act）
+            if (u64(rig.sim.get_port_value(io.m0.rvalid)) == 1u) {
+                ++beats;
+                if (u64(rig.sim.get_port_value(io.m0.rresp)) != 0u) ok_ok = false;
+                if (u64(rig.sim.get_port_value(io.m0.rlast)) != ((beats == 4) ? 1u : 0u))
+                    last_ok = false;
+            }
+            rig.sim.tick(1);
+        }
+        rig.sim.set_input_value(s.rvalid, 0u);
+        CHECK(beats == 4);        // arlen+1 拍直通
+        CHECK(ok_ok);             // **OKAY 透传**（不是 DECERR）
+        CHECK(last_ok);           // 仅末拍 rlast
+    }
 }

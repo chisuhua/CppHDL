@@ -160,16 +160,21 @@ TCM 侧（`tcm_addr/write/wdata/strbe/valid/rdata`）+ `ch_mem` 装载/读回逻
 
 | 资产 | 位置 | 判据映射 |
 |---|---|---|
-| `tb_stream_full_soc.cpp`（默认 C++ / `--emit-rtl` / `--emit-rtl --hierarchical` / `--firmware-init` 四模式） | `examples/stream-full-soc/` | A2/A3/A6 |
+| `tb_stream_full_soc.cpp`（**三模式**：默认 C++ / `--emit-rtl` / `--emit-rtl --hierarchical`） | `examples/stream-full-soc/` | A2/A3/A6 |
 | `tb_stream_full_soc.sv`（独立 TB · 两形态共用 · 端口期望 = 手推 7 声明根 + 框架 2） | 同上 | A6 |
 | `test_stream_full_diff.cpp`（共享语料 × manifest 差分 · **J1 P0 / J2 P2 / J3 I6 写落点 / J4 P3 仅 stream / J5 P1 DRAM** · 期望值一律取**语料常量**（单一真相）） | `examples/stream-full-soc/tests/` | A2 |
-| `test_stream_full_decerr.cpp`（D1–D4 穿透 wrapper 的 4-beat DECERR + I5 边界集 · **D5 mapped arlen 直通 + slave 侧 R 拍数**（A4 反例观测点）· v7A 并发确定性 · v7B MMIO 经引擎表 · **v7C 轮询下界 ≥2 拍/次**） | 同上 | A3/A4/A5/A7 |
+| `test_stream_full_decerr.cpp`（D1–D4 穿透 wrapper 的 4-beat DECERR + **D1b I5 前两对的映射半边**（I/D-TCM 段末字 ⇒ 路由 + OKAY 直通）· **D5 mapped arlen 直通 + slave 侧 R 拍数**（A4 反例观测点）· v7A 并发确定性 · v7B MMIO 经引擎表 · **v7C 轮询下界 ≥2 拍/次**） | 同上 | A3/A4/A5/A7 |
 | `test_stream_full_trap.cpp`（**trap 三元组**：未映射取指 ⇒ `reason=2`/`mcause=2`/稳态 `mepc` + **核 I 侧 AR** 跨陷阱增长 + 无 `[FATAL]`（POSIX 抓取）· **SV 侧不判 trap 面**：总线面无可观测的 CSR/陷阱信号，独立 TB 只判 8 条等式协议） | 同上 | A3 |
 | `test_full_adapter_fields.cpp`（腿三型实例化 + `requires` 守卫删减反证 + tie 反例 ×2 路径） | 同上 | A4 |
 | **V8 反例**：`stream_ic_n_lt_s.cpp` / `stream_ic_n_gt_s.cpp` | `examples/stream-full-soc/compile_fail/`（**不进** `tests/`——`verify_example_test_wiring` C1 会把任意 `examples/**/tests/*.cpp` 计入并编译 ⇒ 先红；仓内无 compile-fail 先例 ⇒ 新建） | A8 |
 | V8 驱动：`scripts/verify_stream_ic_compile_guards.sh`（断言编译失败 + stderr 含**专属 token**（防任意编译错误假红）+ 挂 `ci.yml` + `guard-reachability.md` 双向登记；不进 ctest ⇒ `CTEST_TOTAL` 不动） | `scripts/` | A8 |
 | `.rddf/checks/stream-golden-manifest.md` | `.rddf/checks/` | A1/A2 |
 | mini 变体 TB/tests（同型四模式 + 53 根产物面） | `examples/stream-riscv-mini/` | A9 |
+
+> ⚠️ **订正（2026-12-10 · 覆盖审计）**：本行原写「**四模式**」含 `--firmware-init` —— 与实现不符（`tb_stream_full_soc.cpp`
+> 只 strip `--emit-rtl`）。**不是缺口**：`--firmware-init` 是 **mini 线**（`tb_rv32i_soc.cpp`）为「独立 SV TB 无装载通路」而设；
+> 本线 SV TB **自带 `prog_*` 装载序列**（`tb_stream_full_soc.sv:24-26,91`）⇒ 固件烘焙无必要 ⇒ 与 **legacy full SoC TB
+> 同构（也是三模式）**。A6 原文只要求「两形态 + 同一独立 SV TB + 判据集」，未点名四模式。
 
 **归线登记链（rev b · 缺则「红在锚点、因在归属」）**：
 `examples/stream-full-soc` → `examples/riscv-full/.rddf-line.yaml::members`；

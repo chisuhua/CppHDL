@@ -110,7 +110,7 @@ examples/riscv-full-soc/tests/test_full_soc_dual_parity.cpp|**full SoC 根端口
 examples/stream-full-soc/tests/test_stream_ic_reset.cpp|StreamFullIc 在途复位 + B 代际（复位释放后首拍不得泄漏旧事务 B · route 残留 ⇒ 新事务被误清 ⇒ 红）+ 复位后新事务放行|7
 examples/stream-riscv-mini/tests/test_stream_riscv_mini.cpp|A9 mini stream 变体：N1 drop-in 端口集相等 + N2/N3 末次有效写回差分与手推 + N4 D 段外 4-beat DECERR（rid 回显/末拍 rlast）|10
 examples/stream-full-soc/tests/test_stream_full_diff.cpp|golden differential J1-J4：P0/P2 两线终值逐值等 + line_id 2↔3 差异钉死 + I6 总线监视（s1 腿地址/数据落点）+ P3 stream-only DECERR 活性|14
-examples/stream-full-soc/tests/test_stream_full_decerr.cpp|A3 DECERR 穿透交付 wrapper：D1 四种未映射形态 4-beat/逐拍/末拍/rid · D2 保持型 B + bid 回显 · D3 双路径 bready 门控（M2 锚正面对）· D4 ERR 平面并行互不挡 + V7 并发确定性/MMIO 经引擎表|25
+examples/stream-full-soc/tests/test_stream_full_decerr.cpp|A3 DECERR 穿透交付 wrapper：D1 四种未映射形态 4-beat/逐拍/末拍/rid · D2 保持型 B + bid 回显 · D3 双路径 bready 门控（M2 锚正面对）· D4 ERR 平面并行互不挡 + V7 并发确定性/MMIO 经引擎表 + D1b I5 前两对的映射半边（段末字 ⇒ 路由 + OKAY 直通）|40
 examples/stream-full-soc/tests/test_stream_full_trap.cpp|A3 trap 三元组：未映射取指 ⇒ reason=2 + mcause=2 + mepc=稳态陷阱环地址 + 陷阱后 m1 腿 AR 计数续增（活性）+ 运行期 stderr 无 [FATAL]|9"
 
 # ═══════════════════════════════════════════════════════════════════════════

@@ -25,10 +25,11 @@
            ③ A11 回滚机械判据（删 stream 资产 ⇒ legacy 全量绿 + specs 零 diff + 两守卫绿）
            ④ A5 投毒形态的口径订正（「删登记行 ⇒ R2 红」在 examples 侧不可满足 ⇒ 已用等效形态
               M6（改名判别性用例 ⇒ R3 红）；口径注记已写入 manifest §6②）
-           ⑤ **G-a**：TB `--firmware-init` 模式零覆盖（A6「四模式」只跑 3 个；默认模式由 SV TB
-              同判据兜住，firmware-init 独有语义无判据）
-           ⑥ **G-b**：I5 **前两对**边界未测 —— `0x8000_0FFC` vs `0x8000_1000`、
-              `0x8001_0FFC` vs `0x8001_1000`（后两对由 J4 语料 / D1 / v7B 覆盖）⇒ A3「I5 **全**边界集」缺 2/6
+           ⑤ ~~G-a：TB `--firmware-init` 模式零覆盖~~ ⇒ **已核实为「设计文档过度声明」· 不是缺口**
+              （实现只有 3 模式，与 legacy full SoC TB 同构；`--firmware-init` 是 mini 线为「SV TB 无
+              装载通路」而设，本线 SV TB 自带 `prog_*` 装载 ⇒ 无必要）⇒ 已订正设计 §6 并附理由
+           ⑥ ~~G-b：I5 前两对边界未测~~ ⇒ **本批已闭**：D1 边界表 += I/D-TCM 段外首字（DECERR）·
+              新增 **D1b**（段末字 = mapped ⇒ 路由 s0/s1 + OKAY 4 拍直通）⇒ I5 **6/6 对全覆盖**
            ⑦ **G-c/G-d/G-e「封装增量面」**（建议一个 D6 用例三钩子）：mapped 写的 B 转发（s1/s2 回
               bvalid ⇒ master）+ S 侧非 OKAY（SLVERR）透传 + I2 per-master 单 outstanding 门控（同 master
               在途时第二笔 MUST 不转发）
