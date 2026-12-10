@@ -17,6 +17,7 @@
 #include "stream_corpus.h"
 #include "rv32i_full_soc_top.h"
 #include "full_soc_program.h"
+#include "full_soc_dram_store_program.h"   // P1 语料（只读复用 · 不复制）
 #include "cpu/riscv/rv32i_mem_map.h"
 
 #include <cstdint>
@@ -38,7 +39,8 @@ struct Obs {
 };
 
 template <typename Top, class WordFn>
-Obs run(WordFn word, std::vector<uint32_t> *dtcm_dump) {
+Obs run(WordFn word, std::vector<uint32_t> *dtcm_dump,
+        std::size_t max_cycles = riscv_full_soc::e2e::kCycles) {
     Obs out;
     auto dev = std::make_unique<ch::ch_device<Top>>();
     Simulator sim(dev->context());
@@ -56,7 +58,7 @@ Obs run(WordFn word, std::vector<uint32_t> *dtcm_dump) {
     sim.set_input_value(io.prog_we, 0u);
     sim.set_input_value(io.ext_rst, 0u);
     std::uint64_t ps = 0, pw = 0;
-    for (std::size_t c = 0; c < riscv_full_soc::e2e::kCycles; ++c) {
+    for (std::size_t c = 0; c < max_cycles; ++c) {
         sim.eval_combinational();
         sim.tick(1);
         const auto st = u64(sim.get_port_value(io.store_count));
@@ -84,14 +86,36 @@ TEST_CASE("stream diff J1: P0 terminal values equal across lines; ids differ by 
     // 手推同源（full_soc_program.h 表）
     REQUIRE(leg.load_clean);
     REQUIRE(str.load_clean);
-    CHECK(leg.stores == 2);
+    CHECK(leg.stores == riscv_full_soc::e2e::kExpectStores);
     CHECK(str.stores == leg.stores);            // 逐值等（A2）
-    CHECK(leg.wbs == 9);
+    CHECK(leg.wbs == riscv_full_soc::e2e::kExpectWritebacks);
     CHECK(str.wbs == leg.wbs);
     CHECK((leg.monotonic && str.monotonic));
     // 身份差异显式钉死（Δ 登记 · 相等反而是事故）
     CHECK(leg.line == 2);
     CHECK(str.line == 3);
+}
+
+TEST_CASE("stream diff J5: P1 DRAM-store program equal across lines (store==1 · wb==5)",
+          "[stream][diff]") {
+    // P1 = legacy 既有 DRAM 程序（`full_soc_dram_store_program.h` · 8 字 · **只读复用**）
+    // 手推（该语料自带逐字表 · 两线同程序同语义 ⇒ 期望同值）：
+    //   store = 字 3（sw）⇒ **1**；写回（rd≠x0）= 字 0/1/2/4/6 ⇒ **5**（成功路）
+    //   失败路（字 6 被 bne 跳过）⇒ **4**（可区分形态）
+    // ⚠️ 预算：DRAM 经 L2 多拍 ⇒ 预算 800 拍（legacy 侧 500 拍基准 + 余量）
+    auto leg = run<riscv_full_soc::Rv32iFullSocTop>(
+        [](std::size_t i) { return riscv_full_soc::dram_store_e2e::word(i); }, nullptr, 800);
+    auto str = run<stream_full_soc::StreamFullSocTop>(
+        [](std::size_t i) { return riscv_full_soc::dram_store_e2e::word(i); }, nullptr, 800);
+    CHECK(leg.load_clean);
+    CHECK(str.load_clean);
+    CHECK(leg.stores == riscv_full_soc::dram_store_e2e::kExpectStores);
+    CHECK(str.stores == riscv_full_soc::dram_store_e2e::kExpectStores);
+    CHECK(leg.wbs == riscv_full_soc::dram_store_e2e::kExpectWritebacks);
+    CHECK(str.wbs == riscv_full_soc::dram_store_e2e::kExpectWritebacks);
+    CHECK(str.stores == leg.stores);
+    CHECK(str.wbs == leg.wbs);
+    CHECK((leg.monotonic && str.monotonic));
 }
 
 TEST_CASE("stream diff J2: P2 final-store readback hits on both lines (wb==11)",
@@ -100,9 +124,10 @@ TEST_CASE("stream diff J2: P2 final-store readback hits on both lines (wb==11)",
         [](std::size_t i) { return stream_corpus::p2_word(i); }, nullptr);
     auto str = run<stream_full_soc::StreamFullSocTop>(
         [](std::size_t i) { return stream_corpus::p2_word(i); }, nullptr);
-    CHECK(leg.wbs == 11);   // legacy 上同样成立（语料只追加字 · legacy 语义不变面）
-    CHECK(str.wbs == 11);
-    CHECK(str.stores == 2);
+    // ⚠️ 期望值 = **语料自带常量**（单一真相 · 不写字面量 ⇒ I7 负对照投毒点唯一）
+    CHECK(leg.wbs == stream_corpus::kP2ExpectWriteback);   // legacy 上同样成立（语料只追加字 · legacy 语义不变面）
+    CHECK(str.wbs == stream_corpus::kP2ExpectWriteback);
+    CHECK(str.stores == stream_corpus::kP2ExpectStore);
     CHECK(leg.stores == str.stores);
 }
 
@@ -183,8 +208,8 @@ TEST_CASE("stream J4: P3 DECERR liveness — stream-only corpus (Δ1 exclusion)"
         [](std::size_t i) { return stream_corpus::p3_word(i); }, nullptr);
     // 手推（stream_corpus P3 表）：store 2 · 写回 8 · 跨过 kDram 段外 + kReserved 两处 DECERR
     CHECK(str.load_clean);
-    CHECK(str.stores == 2);
-    CHECK(str.wbs == 8);
+    CHECK(str.stores == stream_corpus::kP3ExpectStore);
+    CHECK(str.wbs == stream_corpus::kP3ExpectWriteback);
     CHECK(str.monotonic);
     // ⚠️ 不与 legacy 对照：Δ1（legacy kReserved = tie0 挂死 · stream = DECERR 继续）。
 }

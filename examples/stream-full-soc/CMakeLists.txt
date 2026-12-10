@@ -39,7 +39,9 @@ target_include_directories(test_stream_full_diff PRIVATE
 )
 set_target_properties(test_stream_full_diff PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 add_test(NAME test_stream_full_diff COMMAND test_stream_full_diff)
-set_tests_properties(test_stream_full_diff PROPERTIES LABELS "base" TIMEOUT 600)
+# ⚠️ TIMEOUT 600 → 1800（2026-12-10 · J5 加入 P1 DRAM 语料后）：单跑 183 s → **478 s**
+#    ⇒ ⇒ 全量并行（-j4）下 600 s 不够（实测 timeout）⇒ 按实测余量 ×3.7 放宽
+set_tests_properties(test_stream_full_diff PROPERTIES LABELS "base" TIMEOUT 1800)
 
 # ── Catch2 判据：**未映射 DECERR 穿透 wrapper**（A3 · D1-D4 + M2 锚）──
 add_executable(test_stream_full_decerr tests/test_stream_full_decerr.cpp)
@@ -54,6 +56,25 @@ target_include_directories(test_stream_full_decerr PRIVATE
 set_target_properties(test_stream_full_decerr PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 add_test(NAME test_stream_full_decerr COMMAND test_stream_full_decerr)
 set_tests_properties(test_stream_full_decerr PROPERTIES LABELS "base" TIMEOUT 300)
+
+# ── Catch2 判据：**trap 三元组**（A3 · 未映射取指 ⇒ 陷入 · reason/mcause/mepc + 活性）──
+add_executable(test_stream_full_trap tests/test_stream_full_trap.cpp)
+target_sources(test_stream_full_trap PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/catch_amalgamated.cpp)
+target_link_libraries(test_stream_full_trap PRIVATE cpphdl)
+target_include_directories(test_stream_full_trap PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests
+    ${PROJECT_SOURCE_DIR}/include
+    ${PROJECT_SOURCE_DIR}/examples
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-full/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-full-soc/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-full-soc/tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/../riscv-soc/src
+    ${PROJECT_SOURCE_DIR}/tests
+)
+set_target_properties(test_stream_full_trap PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+add_test(NAME test_stream_full_trap COMMAND test_stream_full_trap)
+set_tests_properties(test_stream_full_trap PROPERTIES LABELS "base" TIMEOUT 600)
 
 # ── 产品级可执行（四模式：默认验证 / --emit-rtl 扁平 / --hierarchical / fail-closed）──
 add_executable(tb_stream_full_soc tb_stream_full_soc.cpp)

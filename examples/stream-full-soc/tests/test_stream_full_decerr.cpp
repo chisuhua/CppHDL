@@ -8,6 +8,9 @@
 //   D3 **双路径 bready 判别**（M2 锚）：ERR 写经 ew_bpend —— 第一笔 ERR 写 B 未消费时
 //      第二笔 ERR 写 MUST 被堵（err_aw 要求 ew_act=0）；B 消费后第二笔放行
 //   D4 mapped 在途不挡 ERR 面（ERR 平面与 act/route 并行）
+//   D5 **mapped AR 的 arlen 直通**（A4 文本「ar_len 反例观测点 = **slave 侧 R 拍数**」）：
+//      m0 AR(arlen=3) ⇒ s1 侧 arlen **逐字 == 3**（M1 变异点：adapter tie 0 ⇒ 此处红）
+//      ⇒ s1 回 **4 拍** rvalid ⇒ m0 侧逐拍可见 · **仅末拍 rlast=1**
 #include "catch_amalgamated.hpp"
 
 #include "ch.hpp"
@@ -223,4 +226,91 @@ TEST_CASE("v7 B: MMIO kDma segment reaches dma_regs through the ENGINE table (di
     CHECK(u64(rig.sim.get_port_value(io.m2.rvalid)) == 1u);   // ERR 自答启动
     CHECK(u64(rig.sim.get_port_value(io.m2.rresp)) == kDecerr);
     rig.sim.set_input_value(io.m2.arvalid, 0u);
+}
+
+TEST_CASE("decerr D5: mapped AR arlen passthrough + slave-side R beat count (4 beats)",
+          "[stream][decerr]") {
+    Rig rig;
+    auto &io = rig.io();
+    // 手推：m0 AR(arlen=3 ⇒ 4 beat) 落 kDtcm 段（表 w1 ⇒ s1）⇒ 引擎把 arlen **逐字**转接给
+    // s1 ⇒ s1 MUST 看到 arlen == 3 ⇒ 按 4 beat 回 ⇒ m0 侧 4 拍 rvalid · 仅末拍 rlast。
+    // ⚠️ 反例观测点 = **slave 侧**（A4 文本）⇒ M1 变异（adapter 把 arlen tie 0）⇒ 此处必红。
+    rig.sim.set_input_value(io.m0.araddr, riscv::kDtcm.base);
+    rig.sim.set_input_value(io.m0.arlen, 3u);
+    rig.sim.set_input_value(io.m0.arvalid, 1u);
+    rig.sim.tick(1);
+    CHECK(u64(rig.sim.get_port_value(io.s1.arvalid)) == 1u);     // 路由到 s1
+    CHECK(u64(rig.sim.get_port_value(io.s1.araddr)) == riscv::kDtcm.base);
+    CHECK(u64(rig.sim.get_port_value(io.s1.arlen)) == 3u);       // **arlen 直通**（M1 红点）
+    // 握手：s1 接受 AR
+    // ⚠️ AXI 纪律：**arvalid MUST 保持到 arready** ⇒ s1.arready 拉高的那一拍
+    // m0.arvalid 仍为 1（引擎的 sp.arvalid 与 s1.arready **同拍**才构成握手 ⇒
+    // 提前撤 arvalid ⇒ 路由丢失 ⇒ R 面永不到达）
+    rig.sim.set_input_value(io.s1.arready, 1u);
+    rig.sim.tick(1);
+    rig.sim.set_input_value(io.m0.arvalid, 0u);
+    rig.sim.set_input_value(io.s1.arready, 0u);
+    // s1 回 4 拍（末拍 rlast=1）
+    int beats = 0;
+    bool last_ok = true;
+    for (int i = 0; i < 6 && beats < 4; ++i) {
+        rig.sim.set_input_value(io.s1.rvalid, 1u);
+        rig.sim.set_input_value(io.s1.rdata, 0xA5A5A5A5u);
+        rig.sim.set_input_value(io.s1.rresp, 0u);
+        rig.sim.set_input_value(io.s1.rid, 5u);
+        rig.sim.set_input_value(io.s1.rlast, (i == 3) ? 1u : 0u);
+        // ⚠️ **沿前采样**：末拍（rlast=1）在**沿上**被引擎清 act ⇒ 主侧 rvalid 事后读为 0
+        //   ⇒ ⇒ MUST 先 eval_combinational() 取**本拍**组合值，再 tick
+        rig.sim.eval_combinational();
+        if (u64(rig.sim.get_port_value(io.m0.rvalid)) == 1u) {
+            ++beats;
+            if (u64(rig.sim.get_port_value(io.m0.rlast)) != ((beats == 4) ? 1u : 0u))
+                last_ok = false;
+        }
+        rig.sim.tick(1);
+    }
+    rig.sim.set_input_value(io.s1.rvalid, 0u);
+    CHECK(beats == 4);        // **slave 侧 R 拍数** = arlen+1
+    CHECK(last_ok);           // 仅末拍 rlast
+}
+
+TEST_CASE("v7 C: engine-routed MMIO poll cost lower bound (per-poll >= 2 cycles)",
+          "[stream][mmio]") {
+    Rig rig;
+    auto &io = rig.io();
+    // 手推（轮询量下界 · A7）：DMA boot 的**配置/状态轮询**在 stream 线走**引擎表**
+    // （m2 = axil face · arlen=0 ⇒ 1 拍应答）⇒ 每次轮询的**最小**周期数 =
+    //   ① AR 被引擎接受（1 拍）+ ② R 拍回来（1 拍）⇒ ⇒ **≥ 2 拍/次**。
+    //   ⇒ N 次轮询 ⇒ 总体 ≥ 2N 拍 ⇒ 「轮询量下界」= 手推值（**不是**抄仿真）。
+    // 对照：legacy 的 MMIO 走 Lite crossbar（1 拍应答）⇒ 同程序轮询**更短** ⇒
+    //   ⇒ 本判据 = **两线轮询下界之差**的产物级证据（Δ2 的代价面）。
+    constexpr int kPolls = 3;
+    int poll_cycles = 0;
+    int total = 0;
+    for (int p = 0; p < kPolls; ++p) {
+        rig.sim.set_input_value(io.m2.araddr, riscv::kDma.base + 4ull * static_cast<std::uint64_t>(p));
+        rig.sim.set_input_value(io.m2.arvalid, 1u);
+        rig.sim.tick(1);
+        ++total;
+        CHECK(u64(rig.sim.get_port_value(io.s3.arvalid)) == 1u);   // 路由到 s3（引擎表）
+        // s3 接受 AR（axil 腿 arlen=0 ⇒ 1 拍应答）
+        rig.sim.set_input_value(io.s3.arready, 1u);
+        rig.sim.tick(1);
+        ++total;
+        rig.sim.set_input_value(io.m2.arvalid, 0u);
+        rig.sim.set_input_value(io.s3.arready, 0u);
+        // s3 应答（1 拍 R）
+        rig.sim.set_input_value(io.s3.rvalid, 1u);
+        rig.sim.set_input_value(io.s3.rdata, 0u);
+        rig.sim.set_input_value(io.s3.rresp, 0u);
+        rig.sim.eval_combinational();
+        const bool got = u64(rig.sim.get_port_value(io.m2.rvalid)) == 1u;
+        rig.sim.tick(1);
+        ++total;
+        rig.sim.set_input_value(io.s3.rvalid, 0u);
+        CHECK(got);                        // 本次轮询拿到应答（轮询**完成**）
+        ++poll_cycles;
+    }
+    CHECK(poll_cycles == kPolls);
+    CHECK(total >= 2 * kPolls);           // **手推下界**：每次轮询 ≥ 2 拍
 }

@@ -104,12 +104,14 @@ examples/riscv-mini/tests/test_wrapper_simple.cpp|HazardUnit 的 stall / EX 前�
 examples/riscv-mini/tests/test_rv32i_trap_entry.cpp|核级 trap 入口（非法/ECALL/EBREAK/SRET/WFI/MRET + flush 优先 + 单写口仲裁）|23
 examples/riscv-mini/tests/test_rv32i_csr_instructions.cpp|CSR 指令 6 种 funct3 语义 + 相邻有序 + funct3=0 译码面|15
 examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp|full 产品线 **SoC 级顶层**（C3 批起接入真核）：根端口面 == 框架 2 + 根自有 7 = 9 · `line_id` == 2 · 端到端固件（lui/addi/sw/jal + NOP 填充）⇒ `store_count` == 1 且 `writeback_count` == 2（装载期两者仍为 0）· 根端口具名 == C++ 成员名|8
+examples/riscv-full-soc/tests/test_full_soc_l2.cpp|**full SoC L2（DRAM 段）判据**（既有 legacy 用例 · 本批**仅补登记**以解主基线既有红项）：DRAM 段 store→load 读回 + 未映射段无响应 + DECERR 形态|46
 examples/riscv-full-soc/tests/test_full_interconnect.cpp|**full 互连的窗口路由与未映射语义**（change `rv32i-full-interconnect-2026-12` · a2 批）：kItcm → s0 · kDtcm → s1（窗口下标 == 从口下标）· MMIO 段未映射 ⇒ DECERR（rresp/bresp = 2'b11）+ ID 回显 · b 批预留窗口 ⇒ 路由到 s2 且**无响应**（不是 DECERR）· D 侧 store → load 同一地址 ⇒ 读回刚写的值（探测 TCM 从口的 AR/W 并发窗口）· **U8** 主存段（0xF001_0000）⇒ 路由到 s3 且**无响应**（不是 DECERR · change `rv32i-full-l2-dram-2026-12` b1 批的中间态）|43
 examples/riscv-full-soc/tests/test_full_soc_dual_parity.cpp|**full SoC 根端口面的产物级路由判据**（change rv32i-full-interconnect-parity-2026-12 · p2 批 · hand-crafted 双后端）：两后端逐拍 store_count / writeback_count / line_id 全等 · 命中侧哨兵闭环（读回 == 0xDEADB5A5 ⇒ bne 不跳 ⇒ 写回 9；读回错 ⇒ 8）· 未映射侧 DECERR 活性（跨过 DECERR 读后仍有第二条 store ⇒ store 2；挂死/trap ⇒ 1）· line_id == 2|11
 examples/stream-full-soc/tests/test_stream_ic_reset.cpp|StreamFullIc 在途复位 + B 代际（复位释放后首拍不得泄漏旧事务 B · route 残留 ⇒ 新事务被误清 ⇒ 红）+ 复位后新事务放行|7
 examples/stream-riscv-mini/tests/test_stream_riscv_mini.cpp|A9 mini stream 变体：N1 drop-in 端口集相等 + N2/N3 末次有效写回差分与手推 + N4 D 段外 4-beat DECERR（rid 回显/末拍 rlast）|10
 examples/stream-full-soc/tests/test_stream_full_diff.cpp|golden differential J1-J4：P0/P2 两线终值逐值等 + line_id 2↔3 差异钉死 + I6 总线监视（s1 腿地址/数据落点）+ P3 stream-only DECERR 活性|14
-examples/stream-full-soc/tests/test_stream_full_decerr.cpp|A3 DECERR 穿透交付 wrapper：D1 四种未映射形态 4-beat/逐拍/末拍/rid · D2 保持型 B + bid 回显 · D3 双路径 bready 门控（M2 锚正面对）· D4 ERR 平面并行互不挡 + V7 并发确定性/MMIO 经引擎表|25"
+examples/stream-full-soc/tests/test_stream_full_decerr.cpp|A3 DECERR 穿透交付 wrapper：D1 四种未映射形态 4-beat/逐拍/末拍/rid · D2 保持型 B + bid 回显 · D3 双路径 bready 门控（M2 锚正面对）· D4 ERR 平面并行互不挡 + V7 并发确定性/MMIO 经引擎表|25
+examples/stream-full-soc/tests/test_stream_full_trap.cpp|A3 trap 三元组：未映射取指 ⇒ reason=2 + mcause=2 + mepc=稳态陷阱环地址 + 陷阱后 m1 腿 AR 计数续增（活性）+ 运行期 stderr 无 [FATAL]|9"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 源文件静态分析（`analyze_source`）与 **fail-closed 判定**已抽到共享 lib：

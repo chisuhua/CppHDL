@@ -11,7 +11,7 @@
 |---|---|
 | 基线 commit | `60e00a6e569a528348988e537a318f40f9206793`（T0 spike 回填 · 开工点） |
 | 三面判据文件 | `examples/riscv-full-soc/src/rv32i_full_soc_top.h` `sha256:42c3073d98b65657…` · `examples/riscv-full-soc/src/full_soc_interconnect_map.h` `sha256:5eccf40563f99cd3…` · `examples/riscv-full-soc/tests/test_full_interconnect.cpp`（U6 所在 :18） |
-| 传递依赖锚点 | `include/cpu/riscv/rv32i_mem_map.h` `sha256:452cb24e31e74cf7…`（数值行冻结 · 注释订正除外）· `examples/riscv-full-soc/tests/full_soc_program.h` `sha256:d1e02078dd4b62c0…`（legacy 侧只增不改） |
+| 传递依赖锚点 | `include/cpu/riscv/rv32i_mem_map.h` 基线 `sha256:d1e02078dd4b62c0…`（HEAD `2e87d358bb3bb8ce…` = 2026-12-10 **注释 dated 限定** 4 行 · **数值行零变动**）· `examples/riscv-full-soc/tests/full_soc_program.h` `sha256:452cb24e31e74cf7…`（基线 == HEAD · legacy 侧只增不改） |
 | 允许变更面 | ① bugfix（不改可观测行为 ⇒ 免登记；改 ⇒ 必须登记 §3）② 语料新增（类别=corpus-addition，新程序/新期望入 §3，legacy 既有文件逐字不动）③ 注释/文档订正 |
 | 禁改面 | 地址语义 / 互连装配 / U6 判据 / DMA 共口 mux（ADR-084 D1=B）|
 
@@ -33,11 +33,12 @@
 
 | 程序 | 固件哈希（sha256 前 16） | 观测量 | 关系 | 完成条件 | 超时上限 | 配套变异 |
 |---|---|---|---|---|---|---|
-| P0 基础程序（`full_soc_program.h` 12 字） | `d1e02078dd4b62c0` | store_count / writeback_count | **精确** = `2 / 9`（手推：字 3/11 store；写回 = rd≠x0 的 0/1/2/4/5/7/8/9/10） | 终值 + 连续 5 拍稳定 | `kCycles=300`（余量 >4× 尾段基准 240） | M5（期望改错 ⇒ 红） |
-| P1 DRAM 程序（b 批语料 · 经 L2） | *b4 登记* | store_count / writeback_count / line_id(2↔3) + **总线落点证据** | 精确 + 下界（按项） | 终值 + K 拍稳定 | *b4 实测登记* | M1/M2 |
-| P2 末 store 读回哨兵（新增 · corpus-addition） | *b4 登记* | 读回 == 哨兵 + m0 腿监视（I6 首选） | 精确 | 同上 | 同上 | **M1 主锚**：「删末次 store 的 W 拍 ⇒ 必红」 |
-| P3 边界集（I5 · 新增） | *b4 登记* | 段末字/段外首字 DECERR 形态 | 精确 | 同上 | 同上 | M3 |
-| DMA boot（full 线既有 · 时序敏感） | *b4 登记* | 轮询量 / done | **下界**（手推最小轮询量 = 段长/beat·带宽 · b4 推导登记） | done=1 + K 拍稳定 | *b4 登记* | M2 |
+| P0 基础程序（`full_soc_program.h` 12 字） | `452cb24e31e74cf7` | store_count / writeback_count | **精确** = `2 / 9`（手推：字 3/11 store；写回 = rd≠x0 的 0/1/2/4/5/7/8/9/10） | 终值 + 连续 5 拍稳定 | `kCycles=300`（余量 >4× 尾段基准 240） | **M3a**（期望改错 ⇒ 红）· **M5**（W 面破坏 ⇒ wb 8） |
+| P1 DRAM 程序（既有语料 · 经 L2） | `989adfc6e67162a5`（`full_soc_dram_store_program.h` · 8 字） | store_count / writeback_count | **精确** = `1 / 5`（手推：字 3 store；写回 = 字 0/1/2/4/6 · 失败路 4） | 终值 + 连续稳定 | **800 拍**（legacy 基准 500 + 余量） | **M5**（W 面破坏 ⇒ wb 4 = 语料自带失败值 ✓） |
+| P2 末 store 读回哨兵（新增 · corpus-addition） | `a9e4c4d62f0d9110`（`stream_corpus.h` · P2/P3 共用头） | 写回计数（= 末 store 读回命中侧）+ m0 腿监视（I6 首选） | **精确** = `store 2 / wb 11`（期望值 = 语料常量 · 单一真相） | 同上 | 300 拍（`e2e::kCycles`） | **M5**（wb 10 = 语料自带失败值 ✓）· **M3a**（期望改错 ⇒ 红） |
+| P3 边界集（I5 · 新增） | `a9e4c4d62f0d9110`（同上头） | store/writeback + **段末字/段外首字 DECERR 形态** + 活性（x5/x8 跨两处 DECERR 续增） | **精确** = `store 2 / wb 8` + DECERR 形态 | 同上 | 300 拍 | **M3b**（段外首字 ↔ 段末字对调 ⇒ 红） |
+| P4 trap 三元组（A3 · 新增 · 仅 stream 侧） | `trap` 程序 4 字（`test_stream_full_trap.cpp` 内联 · 期望逐字写死在测试头注释） | `dbg_illegal_reason` / `mcause_value` / `mepc_value` + **核 I 侧 AR 上升沿计数** | **精确** = `2 / 2 / 0xF000_0000`（稳态陷阱环） | 陷阱触发 + 跨窗口 AR 增长 | 700 拍（手推下界 ~60） | **M8**（错 CSR ⇒ mtvec 未写 ⇒ 红） |
+| DMA boot（full 线既有 · 时序敏感） | *未执行*（**显式缓办 · b6.5**） | 轮询量 / done | **下界**：每次 MMIO 轮询 ≥ **2 拍**（AR 接受 + R 拍）⇒ N 次 ⇒ ≥ 2N 拍（手推 · v7C 已实证该下界） | done=1 + K 拍稳定 | *b6.5 登记* | M2（已执行于 TB 面） |
 
 ⚠️ 空语料守卫（I7）：每程序 MUST ≥1 非零观测量 + 全局负对照 M5；「差分成立」不得在空集上空洞真。
 
@@ -53,3 +54,27 @@
 ## 5. 登记日志
 
 - 2026-12-10 初版（b2 批）：§1 基线 + §2 差异四条 + §3 P0 行（其余 *b4 登记* 占位如实可见，**非**完成态）。
+- 2026-12-10 订正（验收轮 1 · G4）：**哈希换位修正** —— 初版把 mem_map 的基线哈希 `d1e02078…` 误登到 `full_soc_program.h` 槽，并把 program.h 的 `452cb24e…` 误登到 mem_map 槽 + P0 固件哈希列 ⇒ ⇒ 两者互换已按 `sha256sum` + `git show 60e00a6e:<f>` 实测对调（**纯订正 · 不改判据口径**）。
+
+## 6. 差分 golden 的**定性**与演化纪律（2026-12-10 · oracle 咨询后登记）
+
+> **定性**：本文件的差分期望 = **当前实现行为的快照（characterization）**，**不是**产品规范。
+> ⇒ 两线相等只证明「同构」，**不**证明「正确」（仓内既有铁律：双后端一致 ≠ 正确性证据）。
+> ⇒ 每条判据 MUST 同时具备：**绝对**（各自 == 手推值）+ **相对**（两线相等）+ **机制**
+> （落点/拍数/错误形态的产物级证据）。
+
+**演化纪律（单线修复时 MUST 遵守）**：
+
+1. **契约与手推期望先行** ⇒ ⇒ 再修实现 ⇒ ⇒ 再更新绝对期望 ⇒ ⇒ 最后恢复差分相等；
+2. 单线先修时，**旧差分判据 MUST 转红**（这是**期望**，不是事故）⇒ 过渡期拆成
+   「各线绝对断言 + 显式 Δ 登记」，另一线收敛后恢复 `legacy == stream`；
+3. ⛔ **禁止**为保绿而把期望钉死在当前实现行为上（⇒ 那会把潜在缺陷固化成契约）；
+4. 期望值一律取**语料自带常量**（单一真相）⇒ I7 负对照的投毒点唯一（M3a）。
+
+> ⚠️ **已知边界（诚实登记 · 非缺陷）**：
+> ① **「m1 腿 AR 计数续增」按「跨陷阱跃迁增长」实现** —— I-L1 **不检查 rresp** ⇒ ERR 填的 line
+>    **仍被缓存** ⇒ 稳态后同址取指命中缓存 ⇒ AR 计数**不会无限增长**（详见
+>    `test_stream_full_trap.cpp` 头注释）。
+> ② **A5 原文的投毒形态「删登记行 ⇒ R2+R1 必红」在本仓不可满足** —— R2 的反向扫描根
+>    **只含 `include/`** ⇒ examples 侧组件（如 `StreamFullIc`）不在其扫描面 ⇒ 删行不被察觉
+>    （M6b 如实登记为**无效变异**）⇒ ⇒ 实际采用**有判别力的等效形态**：改名判别性用例 ⇒ R3 红（M6 ✓）。

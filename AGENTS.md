@@ -485,7 +485,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      3 → 5 用例** · `test_full_soc_dual_parity` **620 → 930 断言 / 2 → 3 用例**
      （新增 store 方向 TEST_CASE）⇒ ⇒ **无新增 ctest target / 无新增测试源文件**
      ⇒ ⇒ 其余锚点（含 `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*`）**逐字不变**。 -->
-- CTEST_TOTAL: lib=291, riscv-mini=3, riscv-full=11
+- CTEST_TOTAL: lib=291, riscv-mini=3, riscv-full=12
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -553,7 +553,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      TEMPLATE_TEST_CASE / TEMPLATE_PRODUCT_TEST_CASE / SCENARIO）的
      .cpp/.cc/.cxx/.C ∪ (b) 含 `CATCH_` 的同类文件 ∪ (c) `examples/**/tests/`
      下的任意 .cpp/.cc/.cxx/.C，去重。Do not reformat. -->
-- EXAMPLES_TEST_SOURCES: riscv-mini=27, riscv-full=11
+- EXAMPLES_TEST_SOURCES: riscv-mini=27, riscv-full=12
      <!-- 2026-12-10（change stream-interface-hw-and-soc-2026-12 b1/b3 批）：
      lib 290→291（+test_full_adapter_fields）· riscv-full 8→11（+test_stream_ic_reset
      / test_stream_full_diff / test_stream_full_decerr · change stream-interface-hw-and-soc-2026-12
