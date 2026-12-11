@@ -20,7 +20,13 @@
            ⇒ 交付形态 = 既有 ch_device 判据面已覆盖行为等价，产物面为 b4 模式的机械转写，
            留 b6.5 批补（不静默省略）。 -->
       <!-- b6.5 待办汇总（显式 · 不静默）：
-           ① mini 变体 TB 四模式 + 独立 SV TB + tsv 两行（A9④ 产物面）
+           ① ~~mini 变体 TB 四模式 + 独立 SV TB + tsv 两行（A9④ 产物面）~~
+              ⇒ **本批已闭（扁平形态）**：`tb_stream_riscv_mini.cpp`（IP 级发射入口 · 四模式：
+              默认 / `--emit-rtl` / `--emit-rtl --hierarchical` / `--emit-rtl --firmware-init`）+
+              `tb_stream_riscv_mini.sv`（手写独立 TB · 8 条判据）+ tsv **target 行** +
+              期望源新节 `#stream-mini-rv32i-soc`（手推期望集 **53** = 框架 2 + 核自有 51）⇒
+              `verify_examples_rtl_sim` 该行 **绿**（`checks=8 fails=0`）。
+              ⚠️ **层次化形态（`kind=hier`）未登记** —— **库层缺陷**（见 ⑨）
            ② DMA boot 程序级差分（A7 轮询下界的程序面）
            ③ ~~A11 回滚机械判据（删 stream 资产 ⇒ legacy 全量绿 + specs 零 diff + 两守卫绿）~~
               ⇒ **已闭（2026-12-11 · 验收轮 3 §11 同轮补证）**：回滚态 `ctest -j4 -L base` = **264/264**
@@ -40,6 +46,13 @@
            ⑦ **G-c/G-d/G-e「封装增量面」**（建议一个 D6 用例三钩子）：mapped 写的 B 转发（s1/s2 回
               bvalid ⇒ master）+ S 侧非 OKAY（SLVERR）透传 + I2 per-master 单 outstanding 门控（同 master
               在途时第二笔 MUST 不转发）
+           ⑨ **库层缺陷（2026-12-11 · b6.5-① 实测暴露）**：层次化发射对**结构体端口成员的方向**
+              判定错 —— `StreamMiniIc` 的回程腿（`SP s0` 里的 `ch_in` 成员：`rdata` / `rvalid` /
+              `rlast` / `rresp` / `rid` / `awready` / `wready` / `bvalid` / `bresp` / `bid` / `arready`）
+              在层次化产物里被声明成 **output** 端口且**无驱动** ⇒ D 侧读回断 ⇒ `lw` 挂死 ⇒
+              SV TB 4 红 ⇒ ⇒ **mini 变体的层次化形态无法登记**（`REGISTERED_HIER` 锚点 3 → 4 待修后）
+              ⇒ ⇒ 修法落点 = `src/hierarchy_analysis.cpp` 的 `owner == mod_c` 分支（端口方向判定）
+              ⇒ **本批只登记不修**（独立缺陷 · 非本 change 引入）
            ⑧ 记录（**不**列为缺口）：v7B 只证路由未证数据回读（s3.rdata → m2.rdata）；Δ3 的 7 个未实现
               MMIO 段以 kUart 为代表；多拍 mapped 写（awlen>0）在本线三腿 **结构性不可达**（D 腿 awlen=0、
               I 腿无写、Lite 腿恒 1 拍）

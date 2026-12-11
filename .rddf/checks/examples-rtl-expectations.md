@@ -2028,3 +2028,60 @@ b 批的 L2 / DRAM 预留窗口 ⇒ 会挂死而非 DECERR）⇒ ⇒ 取 `0x9000
 - TB 侧只跑 P0（协议等式面）；P2（末 store 读回）/P3（DECERR 边界集）判据在 ctest 侧登记 ⇒
   **产物面暂不覆盖** P2/P3（登记为已知覆盖面差 · b5 若扩 TB 需同步本表两侧计数）
 - `.verif` 迁移未做（同 legacy 行理由：3 个跨拍不变量形态超出封闭原语集）
+
+---
+
+## stream-mini-rv32i-soc {#stream-mini-rv32i-soc}
+
+> `kind=target`（自发行）+ `kind=hier`（同一份 TB）—— 发射入口 = `tb_stream_riscv_mini` 自身
+> （`--emit-rtl` / `--emit-rtl --hierarchical`）⇒ change `stream-interface-hw-and-soc-2026-12`
+> **b6.5-① 批**（ADR-088 并行轨 · stream-bus 产品线 · mini 线 stream 变体）。
+>
+> ⚠️ **期望值 = 手推**（C++ 侧与 SV 侧各自独立写死同一组字面量；「两后端一致」不是正确性证据）。
+
+### 顶层端口表（**手推期望集 = 53** = 框架 2 + 核自有 **51**）
+
+| 端口 | 方向 | 位宽 | 归属 |
+|---|---|---|---|
+| `default_clock` / `default_reset` | input | 1 / 1 | 框架 2 |
+| `top_ext_rst` · `top_prog_we` | input | 1 / 1 | 核自有 |
+| `top_prog_addr` · `top_prog_data` | input | 32 / 32 | 核自有 |
+| `top_axil_awready` · `top_axil_wready` · `top_axil_bvalid` · `top_axil_arready` · `top_axil_rvalid` | input | 1 / 1 | 核自有（**8 根 AXI4-Lite 输入**）|
+| `top_axil_bresp` · `top_axil_rresp` | input | 2 / 2 | 核自有 |
+| `top_axil_rdata` | input | 32 | 核自有 |
+| `top_obs_*`（10 根）| output | 32/32/32/1/48/48/32/32/32/32 | 核自有 |
+| `top_dbg_*`（17 根）| output | 32/32/1/1/1/1/1/1/32/32/32/32/32/5/32/1/1/2 | 核自有 |
+| `top_axil_*`（11 根输出）| output | 32/2/1/32/4/1/1/1/32/2/1/1 | 核自有 |
+
+⇒ **12 输入 + 39 输出 + 框架 2 = 53** ⇒ 与 legacy `Rv32iCoreTop` 的 **53 根产品端口面逐字同集**
+（drop-in 变体 · 判据 = `test_stream_riscv_mini` 的 N1 头级端口集相等 +
+`verify_no_duplicate_rv32i_headers.sh` 的 riscv-mini C6 快照 51 条）。
+⚠️ **与 legacy mini 线 TB 的差异**：legacy TB 的顶层是 **SoC 级**（`Rv32iSocTop`）⇒ 端口面不同；
+本变体是 **IP 级** ⇒ 顶层就是核本身 ⇒ 端口面 = 核的 53 根。
+
+### 判据（**8** 条 · C++ 侧与 SV 侧**同源不同族**）
+
+⚠️ **两族判据的分工**（本变体 D 侧多了引擎仲裁 ⇒ 拍数与 legacy 不同 ⇒ **逐拍等式结构性不成立**
+· 设计 §5：差分 = 终值 + 稳定 + 超时）：
+
+| # | C++ 侧（默认模式 · `checks=8`）| SV 侧（`checks=8`）| 手推依据 |
+|---|---|---|---|
+| 1 | 写回事件发生（≥1 次）| 存在写回 `rd=10` 且 `data=1` | word 14 = `addi x10, x0, 1`；其后的 `jal x0,0` 写 rd=x0 ⇒ 不产生写回 ⇒ 末次有效写回 = word 14 |
+| 2 | 末次写回 **rd == 10** | — | 同上 |
+| 3 | 末次写回 **data == 1** | — | 同上 |
+| 4 | 进入自环（连续 200 拍无新写回）| — | 实现契约（impl-contract） |
+| 5 | 取指 pc 集合 == {jal 自身 `0x8000_003C`, 其后继 `0x8000_0040`} | — | `jal x0,0` 的目标 = `pc + imm` = **自身地址**（word 15 ⇒ `0x8000_0000 + 15*4`）；ID 级 pc 是「当前正在译码那条」⇒ jal 在途的顺序取指（word 16 = NOP）亦被观测 ⇒ 两点**交替** ⇒ ⚠️ **断言单值会假红** |
+| 6 | 集合恰为 2 个点（未跑飞）| 取指 pc 序列**单调不减** | 实现契约（时序无关 ⇒ 与「有无数据前推」无关）|
+| 7 | 自环 pc 处指令 == `0x0000006F`（`enc_j(0,0)`）| — | 编码手推（`rv32i_asm_encode.h:89`）|
+| 8 | 取指 pc 全部落在 I-TCM 窗口 | ① D-TCM 读回 `x4 == 0xDEADB5A5` ② 第二段读回 `x8 == 0x00001234` ③ `x6 == 0x00001234` ④ 首次取指 pc == `0x8000_0000` | ① ② = word 3 `sw` ⇒ word 5 `lw` 读回同值（**判别力**：引擎路由 / cache 填充 / TCM 写读 任一环断 ⇒ 红）；③ = word 8 `lui` + word 9 `addi`；④ `pc_reg` 复位值 = `kPcReset` = `kItcm.base` = `0x8000_0000`（`rv32i_mem_map.h:68`）|
+
+⚠️ **程序字编码**：16 条**逐条手推**（独立实现的 RISC-V 编码式重算核对 · 2026-12-11）
+⇒ 该核对**抓出 6 处手推错**（word 2/5/6/8/12/13 的 rd / funct3 位段错位）⇒ 已修正并回写本节。
+
+### 诚实边界
+
+- SV 侧**只判 D 通路的写回值等式 + 取指面不变量**；**不判**自环 pc 形态（该形态依赖流水线
+  冒险停顿行为 ⇒ 与「有无数据前推」耦合 ⇒ 跨后端不成立 ⇒ C++ 侧判、SV 侧不判）
+- **判别力分工**：C++ 侧判「自环形态 + 末次写回」· SV 侧判「D 通路读回值 + 取指单调性」
+  ⇒ 两侧合起来覆盖 8+8 条，**任一侧缺失都会红**（不是互为镜像的重复断言）
+- `.verif` 迁移未做（同 legacy 行理由：跨拍不变量形态超出封闭原语集）

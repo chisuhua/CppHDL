@@ -85,6 +85,8 @@ set(CH_TRACKED_EXAMPLE_TARGETS
     tb_riscv_full_soc
     # stream-bus 产品线（ADR-088 · change stream-interface-hw-and-soc-2026-12 · b4）
     tb_stream_full_soc
+    # stream-bus 产品线 · mini 线变体（ADR-088 D2 · change stream-interface-hw-and-soc-2026-12 · b6.5-①）
+    tb_stream_riscv_mini
 )
 
 # ---------------------------------------------------------------------------

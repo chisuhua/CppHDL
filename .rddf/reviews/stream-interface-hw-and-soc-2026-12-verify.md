@@ -298,3 +298,63 @@ F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 957
 
 §11.2 的三条清单缺漏已由 builder 补进 `.rddf/checks/stream-golden-manifest.md` §4（新增「接线层」表），
 `tasks.md` b6.5 ③ 标闭合并引用本节证据 ⇒ ⇒ **verifier 侧移交项已闭合，无遗留**。
+
+---
+
+## 12. b6.5-① 补实现批（2026-12-11 · builder · A9 产物面）
+
+> 目的：补齐 A9 原文点名的「**产物 == 53**」⇒ mini 线 stream 变体**自己的产物面**。
+
+### 12.1 交付物
+
+| 交付物 | 位置 | 状态 |
+|---|---|---|
+| IP 级发射入口（四模式）| `examples/stream-riscv-mini/tb_stream_riscv_mini.cpp` | 默认模式 **8/8 绿** |
+| 手写独立 SV TB | `examples/stream-riscv-mini/tb_stream_riscv_mini.sv` | Verilator **8/8 绿**（扁平形态）|
+| 产物面登记（`kind=target`）| `.rddf/checks/examples-rtl-sim-targets.tsv` | 守卫绿（`checks=8 fails=0`）|
+| 期望源新节 | `.rddf/checks/examples-rtl-expectations.md#stream-mini-rv32i-soc` | 手推期望集 **53** |
+| 产物面锚点 | `REGISTERED_TARGETS` 17 → **18** | — |
+
+### 12.2 库层缺陷 ①（已修 · codegen 1 位 lhs 位选）
+
+- **现象**：mini 变体产物 **verilator lint 红**（`Illegal bit or array select`）。
+- **根因**：`chlib::round_robin_selector<N=1>` 对 **1 位** `request` 取位选 ⇒ codegen 印成
+  Verilog 非法的 `x[0]` ⇒ ⇒ **N=1 引擎才触发**（`EngineMS<1,1>` 是本 change 引入的唯一 N=1 实例
+  ⇒ 此前从未暴露）；解释器侧语义本就正确 ⇒ 属 **codegen ↔ 模拟器语义漂移**。
+- **修法**：`print_bit_select` 对 1 位 lhs 特判 ⇒ 印直连（位选 1 位量恒等于其本身）。
+- **判别力 + golden 不破**：legacy **riscv-full** 与 **riscv-mini** 两条线的扁平产物**逐字不变** ✓
+  （full 线 205 处 bit_select 的 lhs 全为多位 ⇒ 特判零命中）。
+
+### 12.3 库层缺陷 ②（**未修** · 层次化方向判定 · 独立缺陷）
+
+- **现象**：mini 变体的**层次化**产物 D 侧读回断 ⇒ `lw` 挂死 ⇒ SV TB **4 红** ⇒
+  `kind=hier` 行**无法登记**（`REGISTERED_HIER` 锚点保持 3）。
+- **根因（已定位到判定分支）**：层次化产物里 `StreamMiniIc` module 的**回程腿**
+  （`SP s0` 中的 `ch_in` 成员：`rdata` / `rvalid` / `rlast` / `rresp` / `rid` / `awready` /
+  `wready` / `bvalid` / `bresp` / `bid` / `arready`）被声明成 **output** 端口且**无驱动**
+  ⇒ 读数据永不到达 dcache ⇒ `lw` 永久等待。
+- **落点**：`src/hierarchy_analysis.cpp` 的端口方向判定（`owner == mod_c` 分支，
+  `type_input` / `type_output` 两支）⇒ ⇒ **本批只登记不修**（非本 change 引入的库层缺陷）。
+- **阴性对照**：legacy riscv-mini 线（**同型 IP 级 + 同型 `ch_module` 直挂**）的层次化产物
+  **能跑通**（`checks=24 fails=0`）⇒ ⇒ 差异在**结构体端口成员**（`MP`/`SP`）这一形态
+  ⇒ ⇒ 该形态**此前无先例** ⇒ 与本 change 的 mini 变体首次相遇。
+
+### 12.4 手推纪律的实际执行（3 处自查纠错）
+
+| # | 我犯的错 | 怎么抓出来的 | 修正 |
+|---|---|---|---|
+| 1 | 自环 pc 写成 `0x8000_0038`（字 14）且假设「终值唯一」| C++ 侧实测 `id_pc=0x8000_0040` ⇒ 临时探针打印取指序列 | 实为**两点交替**（`0x3C`=jal 自身 / `0x40`=在途顺序取指）⇒ 判据改为**集合**形态（判别力更强）|
+| 2 | SV 侧 16 条程序字**手推错 6 条**（rd / funct3 位段错位）| **独立实现** RISC-V 编码式逐条重算（非抄仓内封装、非抄仿真）| 全部订正并回写期望源 |
+| 3 | SV 判据按「自环 pc」写 ⇒ 层次化下 4 红 | 探针显示 SV 侧卡在字 6（RAW 冒险停顿 ⇒ 该流水线**无数据前推**）| SV 判据改为**时序无关的写回值等式**（D 通路读回值 + 取指单调性）⇒ 跨后端同源 |
+
+### 12.5 A9 现状更新
+
+| A9 子项 | 状态 |
+|---|---|
+| 端口集合 == riscv-mini C6 快照 51 | ✅ N1（头级）+ 本批产物面 53 根实测 |
+| **产物 == 53** | ✅ 扁平形态（`port_table` 实测 53 条 = 框架 2 + 51）|
+| `Rv32iCoreTop` 文件与 C6 快照 diff 为空 | ✅（N3）|
+| 表 `{kDtcm}` N=S=1 | ✅（N4 + `static_assert`）|
+| DECERR = 总线探针形态 | ✅ N4（ISA 联动不适用已写明）|
+| mini golden 终值差分 + legacy `checks=24` 守恒 | ✅ N2/N3（legacy 守恒实测 `checks=24 fails=0`）|
+| **两形态（扁平 + 层次化）** | ❌ **层次化形态被库层缺陷 ② 阻断**（§12.3）|

@@ -1461,6 +1461,23 @@ void ModuleEmitter::print_bit_select(std::ostream &out, ch::core::opimpl *node) 
         if (!lhs || !rhs || !node_names_.count(lhs) || !node_names_.count(rhs)) {
             return;
         }
+        // ⚠️ **1 位 lhs 特判（2026-12-11 · change `stream-interface-hw-and-soc-2026-12` b6.5-①）**
+        //   —— Verilog 里**标量（1 位 `logic`）不可位选** ⇒ 印 `x[0]` 是**非法**的
+        //   （verilator: "Illegal bit or array select; type does not have a bit range"）
+        //   ⇒ ⇒ 而**位选 1 位量在语义上恒等于该量本身**（唯一合法索引 = 0）⇒ ⇒ 印直连。
+        //
+        //   触发路径：`chlib::round_robin_selector<N=1>`（`include/chlib/selector_arbiter.h:201`）
+        //   对 **1 位** `request` 取位选 ⇒ ⇒ `EngineMS<1,1,...>`（N=1 引擎）才触发
+        //   ⇒ ⇒ 仓内其余实例 M≥3 ⇒ **既有产物逐字不变**（实测 full 线 205 处 bit_select
+        //   的 lhs **全为多位** ⇒ 本特判零命中 ⇒ golden 不受影响）。
+        //
+        //   ⚠️ **解释器侧语义本就正确**（`instr_op.h:116` 的 `BitSel::eval` 对 1 位取 bit 0）
+        //   ⇒ ⇒ 本条只是**消除 codegen ↔ 模拟器的语义漂移**（Verilog 面才是暴露点）。
+        if (lhs->size() == 1) {
+            out << "    assign " << node_names_[node] << " = " << node_names_[lhs]
+                << ";\n";
+            return;
+        }
         out << "    assign " << node_names_[node] << " = " << node_names_[lhs]
             << "[";
         if (rhs->type() == ch::core::lnodetype::type_lit) {
