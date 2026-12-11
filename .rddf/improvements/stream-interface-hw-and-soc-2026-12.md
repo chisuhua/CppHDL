@@ -8,14 +8,19 @@ source: >-
 phase: phase-6
 category: axi4
 type: feature
-状态: "draft · metis 1 轮已处置（P0×8 全采 · P1×7 全采 · P2×4 采 3 拒 1，见 §metis 结论）"
+状态: implemented
+状态依据: >-
+  2026-12-11 归档（`openspec/changes/archive/2026-12-11-stream-interface-hw-and-soc-2026-12/` · tasks 6/6）·
+  验收报告 `.rddf/reviews/stream-interface-hw-and-soc-2026-12-verify.md`（轮 1–3 终判 mergeable YES）·
+  全量回归 `ctest -j2 -L base` 270/270 · A9 记 **PARTIAL**（层次化形态经用户裁决分期 · 见 tasks ⑨）。
 created_at: 2026-12-10
+evidence: test:tests/test_full_adapter_fields.cpp
 ---
 
 # Improvement: stream 接口版硬件模块 + stream 接口版 IP/SoC（并行轨落地）
 
 - **Date drafted**: 2026-12-10 · **rev**: metis 1 轮（P0 全处置）
-- **Status**: 📝 draft（HARD-GATE ✅ · metis 已闭）
+- **Status**: ✅ **已完成并归档**（2026-12-11 归档 · A9 记 PARTIAL · 见 tasks ⑨）
 **主题**: stream-bus 产品线并行轨（ADR-088 · FullAdapter · stream SoC · golden 差分）
 - **关联 ADR**: ADR-088（本线）· ADR-087（引擎）· ADR-086（legacy 边界）· ADR-084（共口 mux 不变）· ADR-071 v1.3（取指侧 ISA 口径）· ADR-078 D8（归线 marker）
 

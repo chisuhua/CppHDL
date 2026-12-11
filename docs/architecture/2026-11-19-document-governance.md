@@ -118,7 +118,7 @@
 | 级别 | 处置 | 理由 |
 |---|---|---|
 | L1 | **改为仓内相对路径** | 链接仍可达 ⇒ 修链即可 |
-| L2 / L3 | **delink**（降级为**行内代码** + 文末 dated 注记）⇒ ⇒ **不得 relink 到不存在的目标** | `.sisyphus/plans/…` 这类目标**仓内根本不存在** ⇒ 改成相对路径仍是死链 ⇒ 正确修法是**去掉链接**（实测：`docs/architecture/2026-03-30-cpphdl-architecture-gap-analysis.md:382-383`） |
+| L2 / L3 | **delink**（降级为**行内代码** + 文末 dated 注记）⇒ ⇒ **不得 relink 到不存在的目标** | `.sisyphus/plans/…` 这类目标**仓内根本不存在** ⇒ 改成相对路径仍是死链 ⇒ 正确修法是**去掉链接**（实测：`docs/archive/architecture-history/2026-03-30-cpphdl-architecture-gap-analysis.md:382-383`） |
 
 ⚠️ **P1 与死链正交**：死链是「目标不存在」，本机路径是「目标在**作者机器上**存在」⇒ ⇒ 判据 C3 **全仓扫描，与分级无关**（与 C2 只扫 L1 的口径**刻意不同**）。
 
@@ -224,7 +224,7 @@
 | # | 载体 | 问题 | 处置 |
 |---|---|---|---|
 | 1 | `docs/adr/`（7 处） | ADR 内的历史链接失效 | **已裁决（2026-11-19）** ⇒ 按 L2 口径：**4 处修链**（有 successor）+ **3 处 delink**（无 successor ⇒ 降级为行内代码）⇒ 每篇**文末追加 dated Addendum** ⇒ **ADR 正文一行不改** ⇒ 执行见 §7.4 |
-| 2 | `docs/architecture/2026-03-30-cpphdl-architecture-gap-analysis.md:382-383` | 链接含**本机绝对路径** | ⛔ **P1 独立条款**（级别无关）⇒ L2 ⇒ **delink**（降级为行内代码 + 文末 dated 注记）⇒ ⇒ **不得 relink 到不存在的目标** ⇒ 执行见 §7.4 item 2 |
+| 2 | `docs/archive/architecture-history/2026-03-30-cpphdl-architecture-gap-analysis.md:382-383` | 链接含**本机绝对路径** | ⛔ **P1 独立条款**（级别无关）⇒ L2 ⇒ **delink**（降级为行内代码 + 文末 dated 注记）⇒ ⇒ **不得 relink 到不存在的目标** ⇒ 执行见 §7.4 item 2 |
 
 ### 7.3 D5 的实施裁决 —— **规范校准**（`docs/DOCUMENT-ARCHITECTURE.md`）
 
@@ -245,7 +245,7 @@
 | `docs/adr/ADR-002-…` | 2 处**修链** ⇒ 文末 Addendum |
 | `docs/adr/ADR-003-…` | 1 处**delink** ⇒ 文末 Addendum |
 | `docs/adr/ADR-006-…` | 1 处**delink** ⇒ 文末 Addendum |
-| `docs/architecture/2026-03-30-cpphdl-architecture-gap-analysis.md:382-383` | 2 处**delink**（绝对路径 ⇒ 行内代码 + 文末 dated 注记） |
+| `docs/archive/architecture-history/2026-03-30-cpphdl-architecture-gap-analysis.md:382-383` | 2 处**delink**（绝对路径 ⇒ 行内代码 + 文末 dated 注记） |
 
 
 ---

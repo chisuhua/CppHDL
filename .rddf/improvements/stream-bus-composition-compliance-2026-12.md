@@ -15,7 +15,8 @@ type: refactor
   窗口守卫 / Lite PROT）拆到硬前置 change `stream-bus-composition-mapped-fixes-2026-12`（见 §2.3）。
   硬前置：mapped-fixes 先于本 change；本 change 先于 `stream-bus-compose-full-soc-cutover`。
 created_at: 2026-12-09
-evidence: >-
+evidence: probe:tests/fixtures/full_ic_skeleton/run_all.sh
+参考: >-
   openspec/specs/axi-interconnect-routing/spec.md（Requirement「AXI 互连层 MUST 提供低有效复位」·「未映射地址 MUST 由互连自应答 DECERR 且不挂死」·「AXI 互连层的地址映射 MUST 可配置且能产生 DECERR」）·
   docs/adr/ADR-087-stream-bus-composition.md（D4 第二表 · §2.5 不变量 #5 #7）· golden `axi_interconnect_4x4.h` ·
   metis 1 轮 · oracle 1 轮（REJECT ⇒ 本稿处置）

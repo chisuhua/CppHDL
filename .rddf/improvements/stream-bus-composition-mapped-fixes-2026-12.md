@@ -14,7 +14,8 @@ type: refactor
   `stream-bus-composition-compliance-2026-12` 与 `stream-bus-compose-full-soc-cutover`（否则 compliance 的「已映射零扰动」
   建立在缺陷底座上）。
 created_at: 2026-12-09
-evidence: >-
+evidence: probe:tests/fixtures/full_ic_skeleton/run_all.sh
+参考: >-
   oracle 审查（change A + compliance · REJECT 报告）· openspec/specs/axi-interconnect-routing/spec.md
   （Requirement「AXI 互连层 MUST 锁存路由目标」·「AXI 互连层 MUST 提供低有效复位」）· docs/adr/ADR-087-stream-bus-composition.md
   （V18 / B8-B9 live-until-locked · 不变量 #1 路由锁存 · V5 响应载荷在途门控）· golden `axi_interconnect_4x4.h`（`wr_active` 门控）

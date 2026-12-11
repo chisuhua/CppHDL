@@ -8,7 +8,7 @@ type: refactor
 状态依据: ADR-087 Accepted（12 BLOCKER 闭合）· 本 change **已归档**（`openspec/changes/archive/2026-12-09-stream-bus-composition-2026-12/` · 25/25 · P0–P4 · 12 切片全绿）· 收口盘点发现的 3 组义务缺口（ERR/DECERR · 复位窗口 · 护栏 4/4）已移交独立 follow-up `stream-bus-composition-compliance-2026-12`（硬前置 cutover）· V1b′ EngineMS 层轮转并入该 follow-up
 状态: "✅ **已完成并归档**（2026-12-09 归档） · 原记录：in-progress"
 created_at: 2026-12-07
-evidence: docs/architecture/2026-12-07-stream-bus-compiler-spike-evidence.md（Spike A/B/B2/C/D）
+evidence: probe:tests/fixtures/full_ic_skeleton/run_all.sh
 ---
 
 # Improvement: 总线内部数据面 = ch_stream 组合 · 编译期按协议实例化路由引擎（一期 Lite + Full）

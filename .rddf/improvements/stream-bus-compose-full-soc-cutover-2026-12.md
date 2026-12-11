@@ -16,7 +16,8 @@ type: refactor
   2026-12-09 builder 代登记 + **metis 1 轮**（16+ 条，含关键事实纠错：w3 是主存不是预留 · MMIO 不进 full xbar ·
   真实缺口仅 w2）。硬前置 change A + mapped-fixes + compliance 均已归档。主目标 = 产品化兑现 ADR-087 D5 + 退役「挂死判据」U6。
 created_at: 2026-12-09
-evidence: >-
+evidence: unmeasured
+参考: >-
   examples/riscv-full-soc/src/full_soc_interconnect_map.h（4 窗口 · w2=kReserved · w3=kDram→s3=L2）
   · rv32i_full_soc_top.h（xbar m0=D-L1/m1=I-L1 · s3→L2 · s2/s3 预留接线）
   · examples/riscv-full-soc/tests/test_full_interconnect.cpp（U6 把「0xF000_0000→s2 无响应」固化为判据）
