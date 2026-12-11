@@ -1,0 +1,121 @@
+# 裁决记录 · 层次化形态下 mini 变体的行为分叉（机制未定位）
+
+> **角色**：architect · **日期**：2026-12-12 · **触发**：change `stream-interface-hw-and-soc-2026-12`
+> 归档后遗留 **A1**（`hier-struct-port-member-direction-2026-12`）· 用户指令「切 architect 做裁决」。
+> **本记录不修改任何已签批 ADR 的决策**；它给出**裁决结论 + 证据链 + 后续动作分派**。
+> ⚠️ **第 1 版经 oracle 审查判 REJECT**（C3/C4 越过了证据）⇒ ⇒ 本版已**收窄**（见 §8 处置表）。
+
+## 0. 裁决结论
+
+| # | 结论 | 依据 |
+|---|---|---|
+| **C1** | **不存在** ADR-062 与 ADR-088 的**语义冲突** —— 二者说的不是同一件事（**术语混用**：ADR-062 §2.6 禁的 bundle = 成员**不是端口**；ADR-088 D4 的「端口结构体」= 成员**本身即** `ch_in`/`ch_out` 节点）⇒ ⇒ 但**叶子口径仍需 addendum 钉死**（ADR-087 D3 才是该形态的原始决策载体）| §2 证据 ① + §4-C |
+| **C2** | 因此**不需要**「冲突裁决型 ADR-089」⇒ ⇒ 术语澄清走 **dated addendum**（ADR-062 / **ADR-087** / ADR-088 + 用户指南；spec 措辞须走 change + MODIFIED + archive）| C1 + §4-C |
+| **C3** | **层次化形态下仅观测到一次写回** ⇒ **行为分叉已确认，机制未定位** —— ⚠️ **不**断言「取指断」，⚠️ **不**断言「D 侧无罪」 | §2 证据 ③④⑤ + §2.1 最强反例 |
+| **C4** | 归档 tasks ⑨ 与报告 §12.3 的**机制归因**（「回程腿被声明成 output 且无驱动」+「D 侧读回断」）**被证伪** ⇒ 需订正；⇒ 但**新机制未定** ⇒ ⇒ **不得**据此宣称任何替代归因 | §2 证据 ③ + §3 |
+| **C5** | 机制判明**之前**，planner **只能删**「ADR 冲突」定性，**不得**写入任何新机制 ⇒ ⇒ §4-A 是 §4-B 的**硬前置** | §4 |
+
+## 1. 被裁决的问题
+
+A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲突」并列为 P1。
+⇒ 本轮 architect **逐条实测复现**（不采信任何转述，含 A1 草稿与 metis 的推断）。
+
+## 2. 实测证据链（2026-12-12 · 可复算）
+
+**取证**：`build/examples/stream-riscv-mini/tb_stream_riscv_mini --emit-rtl --hierarchical`
+⇒ `top.v` + `manifest.json`；`verilator --lint-only --top-module top`（**合法门口径**：
+不加 `-Wall`、**不加** `-Wno-fatal`、查退出码 + `%Error`）；独立 SV TB
+（`--binary --timing --x-assign unique`）。
+
+| # | 事实 | 取证 |
+|---|---|---|
+| ① | **术语不是同一物**：`FullMasterPorts` / `FullSlavePorts` 的成员**本身就是** `ch_in`/`ch_out` 节点（`include/axi4/stream_interconnect.h:55-118`）；ADR-062 §2.6 禁的 bundle = **成员不是端口**的那种（`ch_stream<T>` / `CH_BUNDLE_FIELDS`）⇒ ⇒ **不冲突**（但叶子口径需 addendum）| 源码 + ADR-062 §2.6/§3 + ADR-087 D3 |
+| ② | **契约已覆盖该形态**：ADR-060 §2.1 矩阵「**父 → 子** · 子侧端点是子端口 · 驱动节点在父模块」⇒ **复用该 `ch_in` 作为子 module 的 input 端口 · 父层驱动表达式成为实例端口连接**；「跨模块」判定用「**inline 折叠后**的 module 归属」⇒ ⇒ inline 输出驱动成层 input **本属合法形态** | ADR-060 §2.1 |
+| ③ | **11 个 dtcm 回程腿的实例映射实测正确**（全部连到 inline `dslave` 的体内 wire，如 `.top_ic_dtcm_rdata(top_dslave_unnamed_output_10)`）⇒ ⇒ **推翻**旧的「声明成 output 且父层未连接」机制 ⚠️ 但**文本连接不证明值正确**，且**未覆盖**全部 60 个成员与 adapter 内部 | 产物 `top.v` 实例段 |
+| ④ | **产物 lint 干净（合法门口径）**：rc=**0** · `%Error` = **0** ⇒ ⇒ 无结构 / 语法缺陷（⚠️ 第 1 版用 `-Wno-fatal` ⇒ 不承重 ⇒ 已按合法口径重跑）| `verilator --lint-only --top-module top` |
+| ⑤ | **只观测到一次写回**：SV TB 层次化形态 = `checks=8 fails=4`；诊断显示写回**仅 1 次**（`rd=2 data=80010000` = word 0 的 `lui x2, 0x80010` ⇒ **值正确**）⇒ ⇒ **未观测到** word 1 的写回；拍数 400 → 1600 **无变化** ⇒ 非拍数预算问题 | SV TB 运行 + 临时诊断打印（**已还原**）|
+
+### 2.1 最强反例（oracle 提出 · **决定下一步诊断方向**）
+
+> 若层次化发射仅使 `dbg_wb_write_en` 在首次脉冲后失效，而流水线**继续退休** ⇒
+> 现有结果会**精确表现为** `checks=8 fails=4`：V1–V4 因**日志缺项**失败、V5（`wb_cnt>0`）与
+> V8（`fetch_pc[0]`）**仍通过** ⇒ ⇒ 此时「取指断」与「D 侧已证明正常」**同时错误**，
+> 而**全部现有证据仍成立**。
+
+⇒ ⇒ 因此证据⑤**不足以**支持任何机制断言 ⇒ ⇒ 下一刀必须是**区分观测面与真实退休**：
+
+| 观测 | 判读 |
+|---|---|
+| `obs_perf_instructions`（真实 `commit_count`，已接在 SV TB 的 `sink32[144 +: 48]`）**> 1** 而 `wb_cnt == 1` | ⇒ **观测面 / 写回事件路径**问题 ⇒ 「核只退休一次」被证伪 |
+| `obs_perf_instructions == 1` | ⇒ 核确实未继续退休 ⇒ 再按 `dbg_id_pc` / `dbg_id_instr` / `dbg_id_valid` / `dbg_illegal_reason` 分流（PC 前进但指令错 ⇒ I-TCM→IF/ID；PC 到 `mtvec` ⇒ 陷阱；PC 不动且 `illegal_reason=0` ⇒ 复位/冻结/时钟）|
+| 另跑**无 load/store 的小程序** | ⇒ 仍失败 ⇒ **D 数据面被排除**；消失 ⇒ **不得**再宣称「与 D 侧无关」|
+
+## 3. 对既有记录的订正（**只订正被证伪的部分**）
+
+| 位置 | 处理 |
+|---|---|
+| 归档 `tasks.md` ⑨ | **不改**（归档产物逐字保留）⇒ 订正记于本记录 + 报告 §12.3-bis |
+| 验收报告 §12.3 | 「方向声明错 + 无驱动 + D 侧读回断 + 落点 `owner == mod_c`」**四项被证伪** ⇒ §12.3-bis 订正（⚠️ §12.3-bis **自身**的第 4 行也须收窄，见 §8-4）|
+| A1 草稿 | **只能**删「ADR 冲突」定性 ⇒ **不得**写入新机制 ⇒ §4-B（且以 §4-A 为硬前置）|
+
+## 4. 后续动作分派
+
+| # | 动作 | 归属 | 载体 | 前置 |
+|---|---|---|---|---|
+| **A** | **机制定位（诊断轮 · 只读）** —— 用 §2.1 的三把刀区分「观测面」/「取指」/「D 面」；并逐拍对照扁平 vs 层次化的首个分歧信号 | **builder**（诊断）+ architect（复核归因）| 新 improvement（planner 立项）| — |
+| **B** | **A1 草稿修订**：删「ADR 冲突」定性 + 改为「机制未定位 · 待 A 的结论」 | **planner** | `.rddf/improvements/hier-struct-port-member-direction-2026-12.md` | **A** |
+| **C** | **术语 addendum（dated）**：钉「接口白名单按**递归叶子端口节点**判定；聚合容器本身不是 bundle proxy；凡叶子为 `ch_in`/`ch_out` 的聚合适用同一端口规则」⇒ 载体 = ADR-062 §2.6 + **ADR-087 D3** + ADR-088 D4 + 用户指南 `HIERARCHICAL-RTL-AUTHORING-GUIDE.md`（⚠️ **不要只改 ADR-062/088**）| **architect** | ADR addendum（oracle 单审 + 用户批准）| 独立于 A（不阻塞）|
+| **D** | **spec 措辞**：`openspec/specs/rtl-hierarchical-output/spec.md` 的「接口端口类型」措辞 ⇒ **MUST 走 change + MODIFIED + archive**（禁直接编辑主 spec）| planner → builder | openspec change | C |
+| **E** | **同步清理过期定位**：设计文档 `stream-bus-product-line-design.md`（D 侧方向归因）· `.rddf/improvement-suggestions.md` · `feat-stream-bus-product-line.md` · `phase-6.md` P17 · 报告 §12.3-bis | **architect**（设计文档 / roadmap / 报告）+ **planner**（索引）| 各原载体 | 与 C 同批 |
+| **F** | **台账登记（未决残留）**：`.rddf/checks/arch-residual-registry.md` 增一行（`台账=docs/architecture/2026-11-02-hierarchical-rtl-output.md` · `section=7` · `id=28` · 状态=`未决`）+ **架构台账 §7** 增对应行（⚠️ 登记表与台账**双载体**）| **architect** | 登记表 + 台账 | — |
+| **G** | **A2 / A3**：载体在 `stream-full` 线 ⇒ **可并行**；⚠️ 但若修复触碰共享的 `src/hierarchy_analysis.cpp` / `src/hierarchy_verilog.cpp` ⇒ **仍有 full 线层次化回归耦合** ⇒ 保留「若 A1 改 mini 变体接口形态 ⇒ 复查载体」的条件 | **planner** | 既有草稿 | — |
+
+## 5. 术语澄清句（建议逐字 · 待 C 步落库）
+
+> **「端口结构体」** = 成员**本身即** `ch_in` / `ch_out` **节点**的聚合结构
+> （本仓实例：`axi4::FullMasterPorts` / `FullSlavePorts` · ADR-087 D3 / ADR-088 D4 所指）。
+> **「bundle」**（ADR-042 / ADR-062 §2.6 所指）= 成员**不是端口**的字段聚合
+> （`ch_stream<T>` / `CH_BUNDLE_FIELDS`）⇒ ⇒ 成员跨层走 **ADR-060 §2.1 的隐式端口 + `CHWARN`**。
+> ⇒ ⇒ **接口白名单 MUST 按递归叶子端口节点判定**：聚合容器本身**不是** bundle proxy；
+> 凡**叶子为 `ch_in`/`ch_out`** 的聚合，均适用同一端口规则 ⇒ ⇒
+> 「端口结构体作成层组件接口」**不违反** ADR-062（其叶子即端口 ⇒ 满足 ADR-062 决策①）。
+
+## 6. 复算路径（可复现）
+
+```bash
+OUT=/tmp/opencode/hier-mini; mkdir -p "$OUT"
+./build/examples/stream-riscv-mini/tb_stream_riscv_mini --emit-rtl --hierarchical --out "$OUT"
+# 合法 lint 门（不加 -Wall · 不加 -Wno-fatal · 查 rc 与 %Error）⇒ 期望 rc=0 且 0 个 %Error
+build/verilator-install/bin/verilator --lint-only --top-module top "$OUT/top.v"; echo "rc=$?"
+# 实例映射（期望：ic 的 11 个 dtcm 回程腿均连到 top_dslave_* 体内 wire）
+grep -A80 'StreamMiniIc ic (' "$OUT/top.v" | grep dtcm_
+# SV TB（期望：checks=8 fails=4 ⇒ 仅观测到一次写回 ⇒ 行为分叉，机制未定位）
+build/verilator-install/bin/verilator --binary --timing -CFLAGS -fcoroutines \
+  --x-assign unique --top-module tb_stream_riscv_mini -Mdir "$OUT/obj" \
+  examples/stream-riscv-mini/tb_stream_riscv_mini.sv "$OUT/top.v" -o sim
+"$OUT/obj/sim" | tail -3
+```
+
+## 7. 边界
+
+- **未修改**任何已签批 ADR / spec / 产品代码 / 测试代码（诊断用临时打印**已还原**，`git status` 干净）。
+- **未定位**机制（证据⑤ 只到「未观测到 word 1 的写回」这一层）⇒ ⇒ §4-A 待办。
+- **第 1 版被 oracle 判 REJECT** ⇒ ⇒ 本版已按其意见收窄（§8）⇒ ⇒ **复审未做**（预算）⇒
+  ⇒ 「审查通过」**不可宣称**。
+
+## 8. oracle 第 1 轮处置（判定 REJECT · 逐条应答）
+
+| # | finding | 处置 |
+|---|---|---|
+| 1 | **C3 不成立为「已定位」**：`wb_cnt==1` 无法区分「核只退休一次」与「观测面只脉冲一次」；「程序在 word 1 之后卡住」越过证据 | **采**：C3 收窄为「仅观测到一次写回 · 机制未定位」；证据⑤ 改写为「未观测到 word 1 的写回」；新增 §2.1 最强反例 + 三把刀 |
+| 2 | **C4 应缩窄**：「旧归因不成立」成立，但「D 侧读回断不成立 / 断点就是取指」不成立 | **采**：C4 改为「**机制归因**被证伪 · 新机制未定」；§3 表格同步收窄 |
+| 3 | **证据④ 不承重**（用了 `-Wno-fatal`，违 ADR-060 lint 门禁令） | **采**：按**合法门口径**重跑（`--lint-only --top-module top` ⇒ rc=0 · 0 个 `%Error`）⇒ 该条在合法口径下仍成立 |
+| 4 | **报告 §12.3-bis 自身也须收窄**（我第 1 版写了同样的过强「取指」结论） | **采**：§12.3-bis 第 4 行改为「机制未定位 · 首选诊断假设 = 观测面（§2.1 最强反例）」 |
+| 5 | **§4-A 必须是 §4-B 的硬前置**；planner 只能删定性、不得写新机制 | **采**：§4 前置列已加；B 行明写「只能删『ADR 冲突』定性 · **不得**写入新机制」|
+| 6 | **术语澄清用 dated addendum，不开 ADR-089**；且**不要只改 ADR-062/088** ⇒ **ADR-087 D3 才是原始决策载体**；用户指南也要同步 | **采**：C2 + §4-C 已改为 addendum 形态 + 明列 ADR-062 / **ADR-087 D3** / ADR-088 / 用户指南四处载体 |
+| 7 | **spec 措辞**（`rtl-hierarchical-output`）**MUST 走 change + MODIFIED + archive** | **采**：新增 §4-D |
+| 8 | **同步清理过期定位**（设计文档 + 索引 + feature + phase-6 + 报告） | **采**：新增 §4-E |
+| 9 | **台账载体**：登记表 + 架构台账 §7 **双载体**（`section=7` / `id=28` / `未决`）；⚠️ 不是给登记表自身加「§7」 | **采**：新增 §4-F |
+| 10 | **§4-E「A2/A3 无耦合」过强**（共享 `hierarchy_analysis.cpp` / `hierarchy_verilog.cpp` ⇒ full 线回归耦合） | **采**：§4-G 改为「可并行 + **条件耦合**」|
+| 11 | 可复核性：附确切失败的四条 check / 前若干拍 trace / 原始 lint 输出；复算目录改 `/tmp/opencode/hier-mini` 且去 `-Wno-fatal` | **采（部分）**：§6 已改路径与 lint 命令；⚠️ **trace 与原始 lint 输出未附**（诊断产物在 session 内且临时打印已还原 ⇒ 复算命令可重得 ⇒ 登记为**可复算**而非**已附**）|
+| 12 | 「最强反例」本身（观测面只脉冲一次） | **采**：写入 §2.1 ⇒ 并成为 §4-A 的首选诊断假设 |
