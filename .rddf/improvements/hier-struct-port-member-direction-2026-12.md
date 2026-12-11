@@ -68,8 +68,15 @@ evidence: unmeasured
 
 - **In Scope**:
   - **机制实现**：层次化**发射/分析层**对「成层组件 master 腿成员」的**端口方向判定**
-    ⇒ ⇒ **具体代码行由实施侧首步定位**（读 `FullAdapter::master_in` 的接线方向 +
-    `src/hierarchy_analysis.cpp` 的方向判定）⇒ ⇒ **本稿不预写落点**（⚠️ 预写会被当成当然修复面）。
+    ⇒ ⇒ **已定位到代码行（2026-12-12 第四刀 · 只读定位）**：`include/axi4/stream_interconnect_full.h`
+    的 `FullAdapter::master_in`（:49 · `=` 本地重绑定 ⇒ 请求侧 `ch_out` **无 driver**）与
+    `master_out`（:90 · `<<=` 产生边 ⇒ 响应侧 `ch_in` **被内部驱动**）⇒ ⇒ 两路径方向与
+    `FullMasterPorts` 的端口语义**相反** ⇒ ⇒ `m0` 腿整条翻转（`s0` 腿的 `slave_in`/`slave_out`
+    恰好一致 ⇒ **s0 对 / m0 反**）⇒ ⇒ **根因假设 = 方向判定依据「是否被内部驱动」而非
+    「端口声明身份」**（与 ADR-062 决策①「端口身份不随 `driver()` 改变」不一致 ⇒ 契约已覆盖、
+    实现未兑现）⇒ ⇒ **修复面 = 方向判定本身**（不是 adapter：改 adapter 会动公开头且波及扁平形态）
+    ⇒ ⇒ ⚠️ **落地前 MUST 先做区分实验**（§Acceptance 的 M1：临时切断 `m0` 响应端口的内部驱动 ⇒
+    观察方向是否翻转 ⇒ 翻转 ⇒ 假设成立；不变 ⇒ 记 `INCONCLUSIVE`）。
   - **契约对齐**：⚠️ **契约侧已覆盖**（ADR-060 §2.1 矩阵「父 → 子 · 子侧端点是子端口 ⇒ 复用该
     `ch_in` 作为 input 端口」）⇒ ⇒ **实现缺口，不是契约缺口** ⇒ ⇒ **无需新 ADR**（术语澄清已落
     **dated addendum**：ADR-062 §2.6 / ADR-087 D3 / ADR-088 D4 / 指南 D1）。
@@ -124,6 +131,10 @@ evidence: unmeasured
 - [ ] **裁决落库**：三选一的边界句写入权威载体（ADR addendum 或设计文档），
       **与 ADR-062 §2.6 / ADR-088 D4 / ADR-060 §2.1 的口径逐字对齐**，
       且有**双向**机械核对（判据 = 边界句双向 grep + 裁决所引的 ADR 行号核对）。
+- [ ] **M1 区分实验（实施前 MUST 先做）**：临时让 `m0` 腿**响应端口**不再被内部驱动 ⇒ ⇒ 重建 ⇒ ⇒
+      判据 = 产物 `module StreamMiniIc` 端口表里 `m0_arready` 的方向**是否从 output 翻回 input** ⇒
+      **翻转 ⇒ 根因假设成立**（方向按 driver 判）⇒ 可进入修复；**不变 ⇒ 记 `INCONCLUSIVE`** ⇒
+      不得在 `INCONCLUSIVE` 上写修复。⇒ **变异方向**：同一实验反过来验证修复面。
 - [ ] **方向逐条对照（产物面）**：`ic` 的 `m0` 腿每个端口在产物 `module StreamMiniIc` 端口表里的
       **方向** == `FullMasterPorts` 声明的 `ch_in`/`ch_out` ⇒ ⇒ 判据形态 = 解析产物端口表并与
       **手推期望表**（成员名 + 方向 + 位宽）逐条比对 ⇒ ⇒ **命令**：
