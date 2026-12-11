@@ -12,7 +12,7 @@
 | **C1** | **不存在** ADR-062 与 ADR-088 的**语义冲突** —— 二者说的不是同一件事（**术语混用**：ADR-062 §2.6 禁的 bundle = 成员**不是端口**；ADR-088 D4 的「端口结构体」= 成员**本身即** `ch_in`/`ch_out` 节点）⇒ ⇒ 但**叶子口径仍需 addendum 钉死**（ADR-087 D3 才是该形态的原始决策载体）| §2 证据 ① + §4-C |
 | **C2** | 因此**不需要**「冲突裁决型 ADR-089」⇒ ⇒ 术语澄清走 **dated addendum**（ADR-062 / **ADR-087** / ADR-088 + 用户指南；spec 措辞须走 change + MODIFIED + archive）| C1 + §4-C |
 | **C3** | ⚠️ **撤回**：第四刀的「`m0` 腿方向整体反转」**经只读三角核对被证伪**（`FullMasterPorts` 的 `arvalid`=**`ch_in`** · `arready`=**`ch_out`** ⇒ 产物方向**正确**；源码 :313/:329 拓扑自洽）⇒ ⇒ 真实机制 = **父侧 inline 输入零驱动**（flat 有两条驱动 `assign` · hier **无**）⇒ ⇒ **机制仍未完全闭合** | §2.4 / §2.5 / §2.6 |
-| **C4** | 归档 tasks ⑨ 与报告 §12.3 的**原机制归因**（回程腿被声明成 output + 无驱动 / 落点 `owner == mod_c`）**被证伪** ⇒ 需订正（已订正）；⚠️ 其**症状**「D 侧读回断」成立但**成因不同**；⇒ **契约侧已覆盖**（ADR-060 §2.1 矩阵）⇒ ⇒ **实现缺口，不是契约缺口** ⇒ ⇒ **无需新 ADR** | §2 证据 ③ + §2.4 |
+| **C4** | 归档 tasks ⑨ 与报告 §12.3 的**原机制归因**（回程腿被声明成 output + 无驱动 / 落点 `owner == mod_c`）**被证伪** ⇒ 需订正（已订正）；⚠️ 其**症状**「D 侧读回断」成立但**成因不同**；⇒ **契约侧已覆盖**（ADR-060 §2.1 矩阵「父 → 子 · 子侧端点是子端口 ⇒ 复用该 `ch_in` 作为 input 端口」+ ADR-066 §2.1/§2.5 的**父侧落点网**契约）⇒ ⇒ **实现缺口，不是契约缺口** ⇒ ⇒ **无需新 ADR** | §2 证据 ③ + §2.4 |
 | **C5** | 术语澄清已落 **dated addendum**（ADR-062 §2.6 / ADR-087 D3 / ADR-088 D4 / 用户指南 D1）⇒ ⇒ **只措辞澄清**（不新增能力承诺）⇒ ⇒ 待 oracle 单审 + 用户批准 | §4-C |
 
 ## 1. 被裁决的问题
@@ -32,7 +32,7 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 | ① | **术语不是同一物**：`FullMasterPorts` / `FullSlavePorts` 的成员**本身就是** `ch_in`/`ch_out` 节点（`include/axi4/stream_interconnect.h:55-118`）；ADR-062 §2.6 禁的 bundle = **成员不是端口**的那种（`ch_stream<T>` / `CH_BUNDLE_FIELDS`）⇒ ⇒ **不冲突**（但叶子口径需 addendum）| 源码 + ADR-062 §2.6/§3 + ADR-087 D3 |
 | ② | **契约已覆盖该形态**：ADR-060 §2.1 矩阵「**父 → 子** · 子侧端点是子端口 · 驱动节点在父模块」⇒ **复用该 `ch_in` 作为子 module 的 input 端口 · 父层驱动表达式成为实例端口连接**；「跨模块」判定用「**inline 折叠后**的 module 归属」⇒ ⇒ inline 输出驱动成层 input **本属合法形态** | ADR-060 §2.1 |
 | ③ | **11 个 dtcm 回程腿的实例映射实测正确**（全部连到 inline `dslave` 的体内 wire，如 `.top_ic_dtcm_rdata(top_dslave_unnamed_output_10)`）⇒ ⇒ **推翻**旧的「声明成 output 且父层未连接」机制 ⚠️ 但**文本连接不证明值正确**，且**未覆盖**全部 60 个成员与 adapter 内部 | 产物 `top.v` 实例段 |
-| ④ | **产物 lint 干净（合法门口径）**：rc=**0** · `%Error` = **0** ⇒ ⇒ 无结构 / 语法缺陷（⚠️ 第 1 版用 `-Wno-fatal` ⇒ 不承重 ⇒ 已按合法口径重跑）| `verilator --lint-only --top-module top` |
+| ④ | **产物 lint 未报错（合法门口径）**：rc=**0** · `%Error` = **0** ⇒ ⇒ ⚠️ **只可说「该 warning 集未报错」** —— 源码自注默认 warning 集**不查 `UNDRIVEN`** ⇒ ⇒ **零驱动信号在默认 lint 下不可见**（第 1 版写「无结构缺陷」**过强**，已收窄）| `verilator --lint-only --top-module top` |
 | ⑤ | **只观测到一次写回**：SV TB 层次化形态 = `checks=8 fails=4`；诊断显示写回**仅 1 次**（`rd=2 data=80010000` = word 0 的 `lui x2, 0x80010` ⇒ **值正确**）⇒ ⇒ **未观测到** word 1 的写回；拍数 400 → 1600 **无变化** ⇒ 非拍数预算问题 | SV TB 运行 + 临时诊断打印（**已还原**）|
 
 ### 2.1 最强反例（oracle 提出 · **决定下一步诊断方向**）
@@ -191,6 +191,7 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 | **D** | **spec 措辞**：`openspec/specs/rtl-hierarchical-output/spec.md` 的「接口端口类型」措辞 ⇒ **MUST 走 change + MODIFIED + archive**（禁直接编辑主 spec）| planner → builder | openspec change | C |
 | **E** | **同步清理过期定位**：设计文档 `stream-bus-product-line-design.md`（D 侧方向归因）· `.rddf/improvement-suggestions.md` · `feat-stream-bus-product-line.md` · `phase-6.md` P17 · 报告 §12.3-bis | **architect**（设计文档 / roadmap / 报告）+ **planner**（索引）| 各原载体 | 与 C 同批 |
 | **F** | **台账登记（未决残留）**：`.rddf/checks/arch-residual-registry.md` 增一行（`台账=docs/architecture/2026-11-02-hierarchical-rtl-output.md` · `section=7` · `id=28` · 状态=`未决`）+ **架构台账 §7** 增对应行（⚠️ 登记表与台账**双载体**）| **architect** | 登记表 + 台账 | — |
+| **H** | **修复实施 → 回归 → `kind=hier` 登记 → id=28 收口**（缺它 ⇒ 只能宣称「诊断与文档清理完成」，**不能**宣称 A1 闭合）| **builder**（实施 + 回归）→ verifier | 实现 change + `openspec/specs/rtl-hierarchical-output` delta（若涉及）+ `kind=hier` 行 + `REGISTERED_HIER` 3 → 4 + id=28 转 `已收口` | **M1 两个判别实验**通过 |
 | **G** | **A2 / A3**：载体在 `stream-full` 线 ⇒ **可并行**；⚠️ 但若修复触碰共享的 `src/hierarchy_analysis.cpp` / `src/hierarchy_verilog.cpp` ⇒ **仍有 full 线层次化回归耦合** ⇒ 保留「若 A1 改 mini 变体接口形态 ⇒ 复查载体」的条件 | **planner** | 既有草稿 | — |
 
 ## 5. 术语澄清句（建议逐字 · 待 C 步落库）
@@ -242,3 +243,20 @@ build/verilator-install/bin/verilator --binary --timing -CFLAGS -fcoroutines \
 | 10 | **§4-E「A2/A3 无耦合」过强**（共享 `hierarchy_analysis.cpp` / `hierarchy_verilog.cpp` ⇒ full 线回归耦合） | **采**：§4-G 改为「可并行 + **条件耦合**」|
 | 11 | 可复核性：附确切失败的四条 check / 前若干拍 trace / 原始 lint 输出；复算目录改 `/tmp/opencode/hier-mini` 且去 `-Wno-fatal` | **采（部分）**：§6 已改路径与 lint 命令；⚠️ **trace 与原始 lint 输出未附**（诊断产物在 session 内且临时打印已还原 ⇒ 复算命令可重得 ⇒ 登记为**可复算**而非**已附**）|
 | 12 | 「最强反例」本身（观测面只脉冲一次） | **采**：写入 §2.1 ⇒ 并成为 §4-A 的首选诊断假设 |
+
+### 8.1 oracle 第 2 轮处置（复审 REJECT · 逐条应答）
+
+| # | finding | 处置 |
+|---|---|---|
+| 1 | **C3/§2.4 的「方向整体反转」被源码证伪** | **采**：C3 **撤回**（改「机制未完全闭合 · 已确认一类父侧连接丢失」）+ 新增 **§2.6**（三角核对）⇒ §2.4/§2.5 保留原文并标作废 |
+| 2 | C1/C2 在「只澄清既有端口结构体」的限缩下可保留 | **采**：保留；addendum 已按 #4 限缩 |
+| 3 | lint 结论只能写「该 warning 集未报错」，**不能**写「无结构缺陷」（源码自注默认 warning 集不查 `UNDRIVEN`）| **采**：§2 证据 ④ 已收窄 ⇒ ⇒ **零驱动信号在默认 lint 下不可见** —— 恰与 §2.6 的机制候选一致 |
+| 4 | 4 处 addendum **不能**整体认定为「只措辞澄清」 | **采**：统一为同一句（「**全部**递归叶子均为 `ch_in`/`ch_out` 节点」· 混合叶子聚合不在范围 · **不新增**任意嵌套聚合的发射能力承诺）· 指南「后者照常可用」→「**不因本条被当作 bundle 禁止**；其层次化产物的可发射性与行为正确性**由独立判据证明**」· 补「方向以**持有该 `__io` 的 wrapper** 为参照 · `FullSlavePorts` 为 `FullMasterPorts` 的**镜像**」· 补**四载体互相引用** |
+| 5 | C4 须补引 ADR-066 §2.1/§2.5 的父侧落点网契约 | **采**：C4 已补引 |
+| 6 | C5 须待 addendum 修订后重审 | **采**：本轮即交第二轮复审 |
+| 7 | §3.1 的 A/B/E 状态与 §4/§5/§7 过期 | **采**：§3.1 按第五刀更新（A = 机制**部分**闭合）· §4/§5/§7 同步 |
+| 8 | §8 保留第一轮历史 + **新增第二轮处置表**；#1 重新打开 | **采**：本表即第二轮处置表；第一轮历史逐字保留 |
+| 9 | 「缺失 assign 是唯一根因」**不可**宣称 | **采**：§2.6 明写「机制未完全闭合」+ M1-b 同拍轨迹判别（`ic.m0.arready=1` 而 `dcache.ar_ready=0` ⇒ 父侧连接丢失；否则另有缺陷）|
+| 10 | 禁止翻转方向 / 改 `owner == mod_c` / 改 `FullAdapter::master_in/master_out` | **采**：写入裁决记录 §2.6 + A1 草稿（明确禁止清单）|
+| 11 | §4 需有真正可执行的 **H** 行（修复实施 → 回归 → 登记 → 收口）| **采**：§4 已增 H 行（归属 builder→verifier · 前置 = M1 通过）|
+| 12 | 最小 fixture 的永久判据应含「每个父层 inline 输入**恰好一个驱动**」 | **采**：写入 A1 草稿 Acceptance（新增「父侧 inline 输入驱动守恒」条 · 含命令/期望/变异方向）|

@@ -66,7 +66,9 @@ ADR-087 交付的通用 stream 互连引擎 `EngineMS` 已 spec 合规并归档�
 
 - 符合 **ADR-087 D3.1 + D5**：产品面每 (M,S) 一个薄 wrapper，**端口结构体（`FullMasterPorts`/`FullSlavePorts`）MUST 在宿主 `__io` 内**（文本护栏可见）；⚠️ 被禁的是「端口结构体**脱离 `__io`** 的局部装配」　⚠️ **2026-12-12 dated 术语澄清（architect · 无决策变更）**：本条的「端口结构体」= 成员**本身即** `ch_in`/`ch_out` 节点
 　⇒ ⇒ **不**属 ADR-062 §2.6 所禁的「bundle / `ch_stream`」（成员**不是**端口）⇒ ⇒ **两条 ADR 不冲突**；
-　判定口径 = 「**递归叶子是否 `ch_in`/`ch_out` 节点**」（另见 ADR-062 §2.6 / ADR-087 D3 的同名 dated 澄清）。
+　**判定口径 =「全部递归叶子均为 `ch_in`/`ch_out` 节点」；混合叶子聚合不在本次澄清范围。本段仅区分既有端口结构体与非端口 bundle，不新增任意嵌套聚合的发射能力承诺。**
+　⇒ ⇒ **方向参照**：`ch_in`/`ch_out` 的方向以**持有该 `__io` 的 wrapper** 为参照；`FullSlavePorts` 是 `FullMasterPorts` 的**镜像**（成员方向相反 · 各自相对其 holder 成立）。
+　⇒ ⇒ 跨 ADR 指针（**四载体互相引用**）：**ADR-062 §2.6** · **ADR-087 §2.3 D3** · 用户指南 **D1**。
 ——引擎本身按 ADR-087 D5 就是宿主 `describe()` 内被内联组合的 helper，二者不矛盾。
 - `FullAdapter` 照 `LiteAdapter` 对称构造：signals/ports 的 `=` 是**节点 rebind**（引擎 build 内 `m[i]->awready = …` 同款性质）⇒ **输入侧在 build 前、输出侧在 build 后**；`FullMasterPorts` 无 prot 字段而引擎对 prot 用 `if constexpr(requires)` 守卫 ⇒ Full-Ports 直喂合法，Lite 腿的 prot 由 `LiteAdapter`（signals 面）承载。
 - **逐字段契约表**（适配器交付物的一部分）：每个被适配 IP 的每字段标「**转接 / tie / 生成**」三态 + 每个 tie 与 len 类转接字段配**行为反例**：

@@ -160,9 +160,13 @@ TCM 侧（`tcm_addr/write/wdata/strbe/valid/rdata`）+ `ch_mem` 装载/读回逻
   产物 `port_table` 实测 **53** = 框架 2 + 核自有 51 · 期望源 `#stream-mini-rv32i-soc`）。
   ⚠️ **层次化形态未登记** —— **库层缺陷**（⚠️ **2026-12-12 实测订正**：原记「回程腿被声明成 output 且无驱动」
   **已被证伪** —— 方向正确且实例映射正确；**真实机制 = `ic` 的 `m0`（master 腿）端口方向在层次化产物中
-  整体反转**（`ch_out` 的 `arvalid` 成了 `ic` 的 input · `ch_in` 的 `arready` 成了 `ic` 的 output）⇒ ⇒ 顶层遂把
-  dcache 的 `arready` 接给 `ic` 的 `arvalid` ⇒ ⇒ AR 永不被接受 ⇒ D 侧 `lw` 挂死（同设计扁平 8/0 · 层次化 8/4）
-  ⇒ **实现缺口 · 非契约缺口 · 非本 change 引入**（裁决记录 `.rddf/reviews/hier-bundle-port-struct-verdict-2026-12.md` §2.2–§2.4）
+  ⚠️ **2026-12-12 第五刀订正（三角核对）**：上一句的「`m0` 腿端口方向整体反转」**已被证伪并撤回** ——
+  `FullMasterPorts` 的 `arvalid` = **`ch_in`**（← `dcache.ar_valid`，源码 :313）· `arready` = **`ch_out`**
+  （→ `dcache.ar_ready`，:329）⇒ ⇒ **方向无缺陷**；真实机制 = **父侧 inline 输入在层次化产物中零驱动**
+  （层次化产物缺 `assign top_dcache_unnamed_input_8 = top_ic_m0_arready` 与
+  `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid` · **flat 有 · hier 无**）⇒ ⇒ 落点 = 层次化发射层
+  「父侧落点网改接 + 跨模块驱动 `assign` 抑制」组合 ⇒ ⇒ **机制未完全闭合**（M1 判别实验待做）
+  ⇒ ⇒ **实现缺口 · 非契约缺口 · 非本 change 引入**
   ⇒ ⇒ `REGISTERED_HIER` 锚点保持 3（修后 3 → 4）· 详见 `.rddf/reviews/stream-interface-hw-and-soc-2026-12-verify.md` §12.3。
   ⇒ ⇒ **用户裁决 2026-12-11：分期** —— 本 change 按「**扁平形态闭合 + 层次化显式登记**」归档
     （A9 记 PARTIAL · 不静默）；层次化形态的修复**另立独立 work item**（落点 =

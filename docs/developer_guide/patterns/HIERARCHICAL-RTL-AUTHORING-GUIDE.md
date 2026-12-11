@@ -31,8 +31,11 @@
 
 > ⚠️ **2026-12-12 dated 边界澄清（architect · 无决策变更）**：本条禁的是**成员不是端口**的字段聚合
 > （`ch_stream<T>` / `CH_BUNDLE_FIELDS`）⇒ ⇒ **不**适用于「**端口结构体**」（成员**本身即** `ch_in`/`ch_out`
-> 节点，如 `axi4::FullMasterPorts` / `FullSlavePorts`）⇒ ⇒ 后者照常可用（见 ADR-087 D3 / ADR-088 D4 /
-> ADR-062 §2.6 的同名 dated 澄清）⇒ ⇒ **判据 = 递归叶子是不是端口节点**，不是「有没有用聚合体」。
+> 节点，如 `axi4::FullMasterPorts` / `FullSlavePorts`）⇒ ⇒ 后者**不因本条被当作 bundle 禁止**；
+> 其层次化产物的**可发射性与行为正确性由独立判据证明**（见 ADR-087 D3 / ADR-088 D4 /
+> ADR-062 §2.6 的同名 dated 澄清）⇒ ⇒ **判定口径 =「全部递归叶子均为 `ch_in`/`ch_out` 节点」；混合叶子聚合不在本次澄清范围。本段仅区分既有端口结构体与非端口 bundle，不新增任意嵌套聚合的发射能力承诺。**
+> ⇒ ⇒ **方向参照**：`ch_in`/`ch_out` 的方向以**持有该 `__io` 的 wrapper** 为参照；`FullSlavePorts` 是 `FullMasterPorts` 的**镜像**（成员方向相反 · 各自相对其 holder 成立）。
+> ⇒ ⇒ 跨 ADR 指针（**四载体互相引用**）：**ADR-062 §2.6** · **ADR-087 §2.3 D3** · **ADR-088 §2.4 D4**。
 
 ```cpp
 // ✅ 推荐：端口式 —— 子模块的边界是「明确的端口」
