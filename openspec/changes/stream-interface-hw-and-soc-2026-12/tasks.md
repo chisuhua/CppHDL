@@ -53,6 +53,10 @@
               SV TB 4 红 ⇒ ⇒ **mini 变体的层次化形态无法登记**（`REGISTERED_HIER` 锚点 3 → 4 待修后）
               ⇒ ⇒ 修法落点 = `src/hierarchy_analysis.cpp` 的 `owner == mod_c` 分支（端口方向判定）
               ⇒ **本批只登记不修**（独立缺陷 · 非本 change 引入）
+              ⇒ ⇒ **用户裁决 2026-12-11：分期** —— 本 change 按「**扁平形态闭合 + 层次化显式登记**」
+                归档（⇒ A9 记 PARTIAL · 不静默）；层次化形态的修复**另立独立 work item**
+                （修法落点 = `src/hierarchy_analysis.cpp` 端口方向判定 · 该文件属**库层核心**
+                ⇒ 需独立设计 + 独立审稿 ⇒ 不并入本 change）
            ⑧ 记录（**不**列为缺口）：v7B 只证路由未证数据回读（s3.rdata → m2.rdata）；Δ3 的 7 个未实现
               MMIO 段以 kUart 为代表；多拍 mapped 写（awlen>0）在本线三腿 **结构性不可达**（D 腿 awlen=0、
               I 腿无写、Lite 腿恒 1 拍）

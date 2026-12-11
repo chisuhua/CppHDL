@@ -161,6 +161,9 @@ TCM 侧（`tcm_addr/write/wdata/strbe/valid/rdata`）+ `ch_mem` 装载/读回逻
   ⚠️ **层次化形态未登记** —— **库层缺陷**（层次化分析对**结构体端口成员方向**的判定错 ⇒
   `StreamMiniIc` 回程腿被声明成 output 且无驱动 ⇒ D 侧读回断）⇒ **独立缺陷 · 非本 change 引入**
   ⇒ ⇒ `REGISTERED_HIER` 锚点保持 3（修后 3 → 4）· 详见 `.rddf/reviews/stream-interface-hw-and-soc-2026-12-verify.md` §12.3。
+  ⇒ ⇒ **用户裁决 2026-12-11：分期** —— 本 change 按「**扁平形态闭合 + 层次化显式登记**」归档
+    （A9 记 PARTIAL · 不静默）；层次化形态的修复**另立独立 work item**（落点 =
+    `src/hierarchy_analysis.cpp` 端口方向判定 · **库层核心** ⇒ 需独立设计 + 独立审稿）。
 
 ## 6. TB / 产物面 / 判据-suite 布局（rev b 扩）
 
