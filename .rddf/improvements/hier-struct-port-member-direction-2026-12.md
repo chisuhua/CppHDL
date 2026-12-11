@@ -16,7 +16,7 @@ created_at: 2026-12-12
 evidence: unmeasured
 ---
 
-# Improvement: 层次化形态下 **bundle 结构体接口的跨层驱动不可表达**（需架构裁决）
+# Improvement: 层次化形态下**成层组件 master 腿的端口方向被整体反转**（实现缺口 · 非契约缺口）
 
 **主题**: 真层次化 RTL 输出（成层粒度由用户显式声明 · 默认 inline · 与扁平逐字节一致）
 - **关联 ADR**: ADR-060（层次化端口策略与模块复用）· ADR-062 §2.6（单元接口类型化）·
@@ -38,9 +38,13 @@ evidence: unmeasured
   - **ADR-060 §2.1**：对 bundle 成员跨层给的是「**合成隐式端口**」而非「宿主端口」。
   ⇒ ⇒ 三份已签批决策在「**成层组件的接口是 bundle 结构体**」这一形态上**未对齐** ⇒
   ⇒ 本项的**真正交付物是裁决**，不是补丁。
-- **缺陷位置（实测）**：`include/axi4/stream_interconnect.h` 的 `FullSlavePorts` 把回程腿
-  （`awready` / `wready` / `bid` / `bresp` / `bvalid` / `arready` / `rdata` / `rid` /
-  `rresp` / `rlast` / `rvalid`，共 **11** 个）声明为 **`ch_in`** ⇒ 它们**必须**由**父层**驱动。
+- **缺陷位置（2026-12-12 第三刀′ 实测定位）**：`ic` 的 **`m0`（master 腿）端口方向在层次化产物中
+  **整体反转** —— `FullMasterPorts` 里 `arvalid` 是 **`ch_out`**（由 `ic` 内部引擎驱动）、`arready` 是
+  **`ch_in`**（来自 dcache）⇒ 但产物 `module StreamMiniIc` 的端口表把 `arvalid` 声明成 **input**、
+  `arready` 声明成 **output** ⇒ ⇒ 顶层遂把 **dcache 的 `arready`** 接给 **`ic` 的 `arvalid`** ⇒ ⇒
+  **AR 永不被接受** ⇒ ⇒ D 侧 `lw` 挂死（PC 停在 word 5）。
+  ⚠️ **对照**：`s0`/dtcm 腿方向**正确** ⇒ ⇒ **仅 `m0` 单侧反转** ⇒ ⇒ 不是「成员一律反」而是
+  **master 腿特有** ⇒ ⇒ 修复面 MUST 由实施侧**首步定位到具体代码行**再定（本稿**不预写**落点）。
 - **成层规则**：`src/hierarchy_analysis.cpp` 的端口判定 = **`owner == mod_c`** ⇒
   成层组件的 `ch_in` **一律成为本 module 的 input 端口**（ADR-062 决策① `:61-64,110-112`
   ⇒ emitter **忽略** `driver()`）⇒ ⇒ 「成层组件的 input 端口」与「父层能否表达这条连接」
@@ -63,13 +67,12 @@ evidence: unmeasured
 ## 范围
 
 - **In Scope**:
-  - **前置裁决**：在三个候选语义中**选一**并写死边界句 ——
-    ① **成员即宿主端口**（现状的延伸：接受「父层必须能表达该连接」，否则 fail-closed）
-    ② **bundle 接口显式拒绝**（`ch_layer` 组件带 bundle 端口 ⇒ 响亮拒绝 + 产品面改造）
-    ③ **接口扁平化**（bundle 成员拆成独立 `ch_in`/`ch_out` 端口 ⇒ 跨层可表达）
-    ⇒ ⇒ 裁决须同时给出：**与 ADR-062 §2.6 / ADR-088 D4 / ADR-060 §2.1 的对齐口径**。
-  - **机制实现**（依裁决）：`src/hierarchy_analysis.cpp` 的端口表归属 +
-    `src/hierarchy_verilog.cpp` 的发射 + 悬空检测（ADR-072 D1-f 的 fail-closed）。
+  - **机制实现**：层次化**发射/分析层**对「成层组件 master 腿成员」的**端口方向判定**
+    ⇒ ⇒ **具体代码行由实施侧首步定位**（读 `FullAdapter::master_in` 的接线方向 +
+    `src/hierarchy_analysis.cpp` 的方向判定）⇒ ⇒ **本稿不预写落点**（⚠️ 预写会被当成当然修复面）。
+  - **契约对齐**：⚠️ **契约侧已覆盖**（ADR-060 §2.1 矩阵「父 → 子 · 子侧端点是子端口 ⇒ 复用该
+    `ch_in` 作为 input 端口」）⇒ ⇒ **实现缺口，不是契约缺口** ⇒ ⇒ **无需新 ADR**（术语澄清已落
+    **dated addendum**：ADR-062 §2.6 / ADR-087 D3 / ADR-088 D4 / 指南 D1）。
   - **判据**：mini 变体层次化形态的产物面 + 行为面；full 线层次化零回归；根端口面不变。
   - **台账登记**：本项进 `.rddf/checks/arch-residual-registry.md` §7
     （`scripts/verify_arch_ledger_residuals.sh` **双向**核对 ⇒ 「必须登记」，不是「可能登记」）。
@@ -96,9 +99,10 @@ evidence: unmeasured
 
 ## What Changes
 
-1. **前置裁决（第一交付物 · 不可跳过）**：在 §范围 的三个候选中选一，写成
-   **可判定的边界句**（判据 = 边界句 MUST 有**双向**机械核对，且与三份 ADR 的口径**逐字对齐**）。
-   ⚠️ **裁决未落 ⇒ 不进入实现**（否则可能在错误的语义上写补丁）。
+1. **修复方向（已定 · 落点待定位）**：修正「成层组件 master 腿成员」的端口方向判定 ⇒ ⇒ 方向
+   判定的**依据** MUST 与 ADR-062 决策①（端口身份**不随** `driver()` 改变）+ ADR-060 §2.1 矩阵一致 ⇒
+   ⇒ ⇒ **实施侧第一步 = 定位到具体代码行**（`FullAdapter::master_in` 接线方向 × 分析层方向判定）⇒
+   ⇒ ⇒ **定位结果 MUST 回写本稿**（修复载体 + 判据落点），**不得**在本稿阶段预写。
 2. **机制实现（按裁决）**：端口表归属 + 发射 + 悬空 fail-closed。
    ⚠️ **按 module 角色分档**（**不**引入「成员优先于 owner」这种全局优先级）：
    - **root module** ⇒ 扁平规则（成员不额外成端口）；
@@ -120,12 +124,16 @@ evidence: unmeasured
 - [ ] **裁决落库**：三选一的边界句写入权威载体（ADR addendum 或设计文档），
       **与 ADR-062 §2.6 / ADR-088 D4 / ADR-060 §2.1 的口径逐字对齐**，
       且有**双向**机械核对（判据 = 边界句双向 grep + 裁决所引的 ADR 行号核对）。
-- [ ] **成员表逐条判（全部 60 个，不是 11 个）**：`StreamMiniIc` 的 `MP m0` + `SP s0`
-      合计 **60** 个成员（各 11 `ch_in` + 19 `ch_out`）⇒ 给出**逐成员期望表**
-      （名 / 方向 / 位宽）并**全部**判 ⇒ ⇒ 判据直接断言 `analyze_hierarchy()` 的
-      `modules["StreamMiniIc"].ports`。
-- [ ] **父层连接判**：父 module 对**每个 input 成员**都有连接（从**实例行**解析，
-      **不是**「有驱动」这种含糊词）⇒ ⇒ 悬空数 = **0**。
+- [ ] **方向逐条对照（产物面）**：`ic` 的 `m0` 腿每个端口在产物 `module StreamMiniIc` 端口表里的
+      **方向** == `FullMasterPorts` 声明的 `ch_in`/`ch_out` ⇒ ⇒ 判据形态 = 解析产物端口表并与
+      **手推期望表**（成员名 + 方向 + 位宽）逐条比对 ⇒ ⇒ **命令**：
+      `bash scripts/verify_examples_rtl_sim.sh` + 产物端口表解析（实施侧落脚本）⇒
+      **期望输出**：`m0_arvalid` = output · `m0_arready` = input（与 `s0` 腿同规则）⇒
+      **变异方向**：把 `m0` 腿方向判定改回错误形态 ⇒ 该判据 MUST 红。
+- [ ] **同设计两形态对照（阳性对照 · 防「结构体一律不可用」的误判）**：同一 mini 变体，
+      **扁平**产物 SV TB = `checks=8 fails=0` · **层次化**产物 SV TB = `checks=8 fails=0`
+      ⇒ ⇒ **命令**：`tb_stream_riscv_mini --emit-rtl [--hierarchical]` + 独立 SV TB ⇒
+      **期望输出**：两形态均 `RESULT: checks=8 fails=0`。
 - [ ] **行为面**：独立 SV TB 在**层次化形态**下 `checks=8 fails=0`（与扁平形态同一组判据）。
 - [ ] **根端口面不变**：层次化形态的**顶层端口表 == 53**（手推集合，与扁平**同集**）
       ⇒ ⇒ 防止「端口上移/下移到根」。
@@ -150,12 +158,14 @@ evidence: unmeasured
   可表达性**」子面（当前 capability 未覆盖该形态 ⇒ 缺口在此显式化）。
 - **既有 capability 闭合**：`stream-bus-product-line` —— A9 由 **PARTIAL** 转闭合
   （mini 变体层次化形态可登记 ⇒ 扁平 + 层次化双形态闭合）。
-- **既有 capability 的裁决对齐**：ADR-062 §2.6 / ADR-060 §2.1 对 bundle 接口的口径
-  ⇒ ⇒ 裁决 MUST 显式对齐（否则三份 capability 互相矛盾）⇒ ⇒ **不新增 capability**。
+- **不新增 capability**（oracle 裁定）：共享的**发射语义**归 `rtl-hierarchical-output` ·
+  **产品装配**问题归 `stream-bus-product-line` ⇒ ⇒ 仅当出现二者都不拥有的**新外部契约**时才新增。
+- **术语对齐已落**：ADR-062 §2.6 / ADR-087 D3 / ADR-088 D4 / 指南 D1 的 **dated addendum**
+  （「递归叶子是否 `ch_in`/`ch_out` 节点」为唯一判定口径）⇒ ⇒ 本项**不**再承担术语澄清。
 
 ## Impact
 
-- **影响面**：`src/hierarchy_analysis.cpp` + `src/hierarchy_verilog.cpp`（**库层核心**）
+- **影响面**：层次化**发射/分析层**（**库层核心**；⚠️ 具体文件/代码行待实施侧首步定位 ⇒ **不预写**）
   ⇒ 影响所有成层组件的端口表与发射。
 - **风险**：① 改端口归属可能波及既有成层组件 ⇒ 承重判据 = 「既有语料零回归」+
   「扁平产物 sha256 不变」+「根端口面 53 不变」+「full 线 hier 零回归」，四者**缺一不可**；
