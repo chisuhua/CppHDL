@@ -1,7 +1,7 @@
 ---
 id: feat-stream-bus-product-line
 kind: feature
-status: active
+status: completed
 phase_refs: [phase-6]
 主题: stream-bus 产品线并行轨（ADR-088 · FullAdapter · stream SoC · golden 差分）
 ---
@@ -10,7 +10,13 @@ phase_refs: [phase-6]
 ADR-088（Accepted）stream-bus 产品线并行轨：legacy full SoC 冻结为 golden（manifest 化），
 新建 stream-native 装配 = `EngineMS` + 逐 IP 适配器（新 `FullAdapter` + 复用 `LiteAdapter`）。
 设计权威 = `docs/architecture/stream-bus-product-line-design.md`；判据 V1–V9 由关联
-change `stream-interface-hw-and-soc-2026-12` 消费。
+change `stream-interface-hw-and-soc-2026-12` 消费 ⇒ 该 change **2026-12-11 归档**
+（`openspec/changes/archive/2026-12-11-stream-interface-hw-and-soc-2026-12/`）。
+
+**口径（不静默）**：A9 记 **PARTIAL** —— 扁平形态闭合（53 根产物面 · 8/8 SV TB · 51 条核自有
+端口与 C6 快照逐条相等），**层次化形态**被库层缺陷阻断（层次化分析对**结构体端口成员方向**
+判定错 ⇒ `StreamMiniIc` 回程腿被声明成 output 且无驱动）⇒ 用户裁决 **2026-12-11 分期**，
+另立独立 work item；b6.5 的 ②（DMA boot 程序级差分）与 ⑦（封装增量面三钩子）同批分期。
 
 ## 跨阶段拆分
 
@@ -24,6 +30,7 @@ change `stream-interface-hw-and-soc-2026-12` 消费。
 - builder 移交项 ×5（陈旧注释 / mem_map dated 订正 / AGENTS 须知 / handoff 勘误 / example-only 锚点）
 
 ## 验收标准
-- [ ] ADR-088 V1–V9 逐条映射到 change AC（A1–A11）并全部通过（verifier 差分 + 产物面）
-- [ ] legacy `examples/riscv-full-soc/` 对 manifest 基线三面 diff 为空（U6 所在文件 + mem_map 数值行）
-- [ ] `static_assert(N==Eng::kS)` 反例编译必红（V8 投毒自证 · compile_fail harness）
+- [x] ADR-088 V1–V9 逐条映射到 change AC（A1–A11）并全部通过（verifier 差分 + 产物面）
+      —— 例外：**A9 记 PARTIAL**（层次化形态分期 · 见上方口径与 tasks.md ⑨）
+- [x] legacy `examples/riscv-full-soc/` 对 manifest 基线三面 diff 为空（U6 所在文件 + mem_map 数值行）
+- [x] `static_assert(N==Eng::kS)` 反例编译必红（V8 投毒自证 · compile_fail harness）
