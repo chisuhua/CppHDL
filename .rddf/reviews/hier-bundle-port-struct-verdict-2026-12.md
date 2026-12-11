@@ -97,6 +97,29 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 `m0_araddr` / `m0_arready`）② 顶层再引出该诊断 output ⇒ ⇒ 顶层端口表**临时**变化 ⇒
 ⇒ 诊断期间**不得**登记 `kind=hier` 行（否则期望源端口表校验会被临时端口污染）。
 
+### 2.4 第三刀′（2026-12-12 · builder）—— **机制已定位**：`ic` 的 `m0` 腿端口方向**整体反转**
+
+**阳性对照（oracle 硬前置）**：同设计**扁平**产物 = `checks=8 fails=0`（正常）· **层次化**产物 =
+`checks=8 fails=4`（失败签名与前两刀一致 ⇒ 本轮为**静态分析 + 产物比对**，未插探针 ⇒ 无观测者效应）。
+
+**产物证据（`top.v` 逐行）**：
+
+| 位置 | 事实 | 判读 |
+|---|---|---|
+| `module StreamMiniIc` 端口表 | `input  top_ic_m0_arvalid` | ⚠️ `arvalid` 在 `FullMasterPorts` 里是 **`ch_out`**（由 `ic` 内部引擎驱动）⇒ **应为 output** ⇒ **方向反转** |
+| 同上 | `output top_ic_m0_arready` | ⚠️ `arready` 是 **`ch_in`**（来自 dcache）⇒ **应为 input** ⇒ **方向反转** |
+| `ic` module 体内（:2959/:2969/:3057） | `top_ic_m0_arvalid` 被 ic **内部逻辑消费**（`mux_select` / `and_and`）| ⇒ 它在 ic 内部**是引擎产生的 AR** ⇒ 与「ic 的 input」**自相矛盾** ⇒ 反转坐实 |
+| 顶层实例映射（:7074） | `.top_ic_m0_arvalid(top_dcache_unnamed_output_13)` | ⇒ 顶层把 **dcache 的 `arready`** 接到了 **ic 的 `arvalid`** ⇒ ⇒ 语义错位 ⇒ **AR 永不被接受** |
+| 对照：`s0`/dtcm 腿 | `top_ic_dtcm_arready` = **input** · `top_ic_dtcm_araddr` = **output** | ⇒ **方向正确** ⇒ ⇒ **仅 `m0`（master 腿）单侧反转** |
+
+⇒ ⇒ **因果链闭合**：方向反转 ⇒ 顶层把 `arready` 与 `arvalid` 对调 ⇒ 引擎等不到 `arready`
+⇒ ⇒ AR 不被接受 ⇒ D 侧 `lw` 永挂（与第一刀的「PC 停在 word 5」+ 第二刀的「`arready` 恒 0」一致）。
+
+⇒ ⇒ **落点（下一步）**：层次化**发射/分析层**对「成层组件的 master 腿成员」的方向判定
+（`src/hierarchy_analysis.cpp` 的端口方向判定 + `FullAdapter::master_in` 的接线方向）⇒
+⇒ **契约侧**：ADR-060 §2.1 矩阵「子侧端点是子端口 ⇒ 复用该 `ch_in` 作为 input 端口」**已覆盖**
+⇒ ⇒ ⇒ 这是**实现缺口**，不是契约缺口 ⇒ ⇒ **无需新 ADR**（与 C1/C2 一致）。
+
 ## 3. 对既有记录的订正（**只订正被证伪的部分**）
 
 | 位置 | 处理 |
