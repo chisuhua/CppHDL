@@ -75,6 +75,28 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 ⇒ 判别：**AR 未发出**（dcache/引擎侧）/ **AR 发出但无 R**（引擎路由或从口侧）/
 **R 回了但值不对**（写回链）—— ⚠️ oracle 提醒：**文本连接正确不证明值正确**（证据 ③ 只到文本层）。
 
+### 2.3 第二刀实测（2026-12-12 · builder）—— AR **从未被接受**
+
+**观测面**：因顶层体内只有 `ic` 的**响应侧** 7 根信号（`top_ic_m0_{arready,awready,rdata,rlast,rresp,rvalid,wready}`），
+请求侧（`m0_arvalid` / `m0_araddr`）**未被顶层消费 ⇒ 不在顶层** ⇒ 无法直接观测
+⇒ ⇒ 采取**产物侧临时观测**：在生成的 `top.v` 的 `module top` 端口列表临时追加 3 根诊断 output
+（`diag_arready` / `diag_rvalid` / `diag_rdata`）+ `assign` 接体内信号，TB 临时连这 3 根逐拍打印
+（**TB 与产物均已按原样还原**，`git status` 干净；产物可由 §6 命令重新生成）。
+
+| 拍 | `ic.m0` 响应侧 | 判读 |
+|---|---|---|
+| c=0..79 | `arready = 0` / `rvalid = 0` / `rdata = 0`（**恒定**） | ⇒ **`ic` 发出的 AR 从未被接受** ⇒ ⇒ 断点在 **AR 的上游** |
+
+⇒ ⇒ **判别表推进一格**：排除「AR 发出但无 R」与「R 回了但值不对」两格 ⇒
+⇒ 落在「**AR 未发出 / AR 未被接受**」格 ⇒ ⇒ 断点在 **dcache 侧**（未回 arready）或
+**ic ↔ dcache 之间的连接/适配层**。
+
+⇒ ⇒ **第 3 刀的方向（已知约束）**：需区分「AR 未发出」与「AR 发出但 dcache 不接受」⇒
+⇒ 必须观测 **dcache 侧**的 AR 发出信号（`top_dcache__*` 体内信号，inline ⇒ 不在顶层）
+⇒ ⇒ **需要两层改动**：① 在 `StreamMiniIc` module 内加诊断 output（观测其 `m0_arvalid` /
+`m0_araddr` / `m0_arready`）② 顶层再引出该诊断 output ⇒ ⇒ 顶层端口表**临时**变化 ⇒
+⇒ 诊断期间**不得**登记 `kind=hier` 行（否则期望源端口表校验会被临时端口污染）。
+
 ## 3. 对既有记录的订正（**只订正被证伪的部分**）
 
 | 位置 | 处理 |
