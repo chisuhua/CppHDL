@@ -155,6 +155,12 @@ TCM 侧（`tcm_addr/write/wdata/strbe/valid/rdata`）+ `ch_mem` 装载/读回逻
 - 语料共享 = 共享**程序/期望头**（`*_corpus_harness.h` 形态），各线 TB **各写**（`tb_rv32i_soc.cpp:312,378`
   硬编码 `ch_device<Rv32iCoreTop>` ⇒ 不改它）；守恒判据 = 「legacy mini `RESULT: checks=24 fails=0` 与产物不变」。
 - 交付边界（机械）：本 change 内 mini 为**后置批**，verifier 按批判（批未开工 ⇒ A9 记「待批」而非红）。
+- **交付状态（2026-12-11 · b6.5-① 批）**：mini 变体**行为面 + 扁平产物面**已交付
+  （`tb_stream_riscv_mini.cpp` 四模式 + `tb_stream_riscv_mini.sv` 手写独立 TB · 8 条判据 ·
+  产物 `port_table` 实测 **53** = 框架 2 + 核自有 51 · 期望源 `#stream-mini-rv32i-soc`）。
+  ⚠️ **层次化形态未登记** —— **库层缺陷**（层次化分析对**结构体端口成员方向**的判定错 ⇒
+  `StreamMiniIc` 回程腿被声明成 output 且无驱动 ⇒ D 侧读回断）⇒ **独立缺陷 · 非本 change 引入**
+  ⇒ ⇒ `REGISTERED_HIER` 锚点保持 3（修后 3 → 4）· 详见 `.rddf/reviews/stream-interface-hw-and-soc-2026-12-verify.md` §12.3。
 
 ## 6. TB / 产物面 / 判据-suite 布局（rev b 扩）
 
@@ -169,7 +175,7 @@ TCM 侧（`tcm_addr/write/wdata/strbe/valid/rdata`）+ `ch_mem` 装载/读回逻
 | **V8 反例**：`stream_ic_n_lt_s.cpp` / `stream_ic_n_gt_s.cpp` | `examples/stream-full-soc/compile_fail/`（**不进** `tests/`——`verify_example_test_wiring` C1 会把任意 `examples/**/tests/*.cpp` 计入并编译 ⇒ 先红；仓内无 compile-fail 先例 ⇒ 新建） | A8 |
 | V8 驱动：`scripts/verify_stream_ic_compile_guards.sh`（断言编译失败 + stderr 含**专属 token**（防任意编译错误假红）+ 挂 `ci.yml` + `guard-reachability.md` 双向登记；不进 ctest ⇒ `CTEST_TOTAL` 不动） | `scripts/` | A8 |
 | `.rddf/checks/stream-golden-manifest.md` | `.rddf/checks/` | A1/A2 |
-| mini 变体 TB/tests（同型四模式 + 53 根产物面） | `examples/stream-riscv-mini/` | A9 |
+| mini 变体 TB/tests（**四模式**：默认 C++ / `--emit-rtl` / `--emit-rtl --hierarchical` / `--emit-rtl --firmware-init` + **53 根产物面**）| `examples/stream-riscv-mini/`（`tb_stream_riscv_mini.cpp` + `tb_stream_riscv_mini.sv`）| A9 |
 
 > ⚠️ **订正（2026-12-10 · 覆盖审计）**：本行原写「**四模式**」含 `--firmware-init` —— 与实现不符（`tb_stream_full_soc.cpp`
 > 只 strip `--emit-rtl`）。**不是缺口**：`--firmware-init` 是 **mini 线**（`tb_rv32i_soc.cpp`）为「独立 SV TB 无装载通路」而设；

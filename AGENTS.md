@@ -582,7 +582,11 @@ bash scripts/rv32i_rtl_sim_env.sh
   | `tests/chlib/test_*.cpp` | 51 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 40 | `ls samples/*.cpp \| wc -l`（39 已注册 + 1 已禁用）|
-  | examples 的 main() 程序 | 37 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪）|
+  | examples 的 main() 程序 | 38 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪）|
+    - **2026-12-11**（change `stream-interface-hw-and-soc-2026-12` b6.5-① 批）：37 → **38**（+1）
+      ⇒ 新增 `examples/stream-riscv-mini/tb_stream_riscv_mini.cpp`（mini 线 stream 变体的**产物面发射入口**
+      · IP 级四模式）⇒ ⇒ **`CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` 均不变**（TB 不是 ctest 条目、
+      也不是测试源）
 
   ⚠️ **本表是**快照**，不是锚点** ⇒ ⇒ **无机械判据**（`scripts/verify_test_counts.sh` 第 3 条
   只**打印**、不判违规）⇒ ⇒ 漂移靠**人工**发现 ⇒ ⇒ 改测试数时 MUST 同步本表。

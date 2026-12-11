@@ -358,3 +358,18 @@ F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 957
 | DECERR = 总线探针形态 | ✅ N4（ISA 联动不适用已写明）|
 | mini golden 终值差分 + legacy `checks=24` 守恒 | ✅ N2/N3（legacy 守恒实测 `checks=24 fails=0`）|
 | **两形态（扁平 + 层次化）** | ❌ **层次化形态被库层缺陷 ② 阻断**（§12.3）|
+
+### 12.6 回归注记（2026-12-11 · codegen 改动后 · 一次「假红」及其归因）
+
+- **首次全量**（`ctest -j4 -L base`）= **18 项超时**（270 项中）⇒ 首看疑似 codegen 改动引入回归。
+- **归因（实测）**：逐项**单跑**（不并行）全部**通过** ⇒ 真实原因是**外部工作区负载争用**
+  —— 另一仓 `/workspace/main/rdd-workflow-e2e` 同时在跑 **bats 集成测试**
+  （`bats-exec-test` 多个实例 + 多个 `codebase-memory-mcp`）⇒ `/proc/loadavg` 15 分钟均值达 **14.74**
+  ⇒ ⇒ **非本 change 引入**（与轮 2 的「自造争用」不同：那次是自己并行跑了守卫）。
+- **判别面直查**（不依赖全量）：codegen 相关 **18 个 ctest 条目全绿**
+  （`test_verilog_module_emitter` / `test_hierarchy_verilog` / `test_hierarchy_equivalence` /
+  `test_rtl_emit_contract` / `test_codegen_literal_mask` …）+ 产物面守卫
+  （`verify_flat_rtl_emit` / `verify_hierarchical_rtl` / `verify_hierarchical_p8`）全 PASS
+  + legacy 两条线扁平产物**逐字不变**（阴性对照）。
+- **纪律**：全量回归**必须空载**；有外部负载时 ⇒ 用 `-j2` + `nice` 降敏感度并**逐项单跑复核**，
+  不得把「超时」直接判成「代码回归」。
