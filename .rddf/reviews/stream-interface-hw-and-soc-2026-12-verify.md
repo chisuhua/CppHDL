@@ -439,3 +439,57 @@ F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 957
 | F-1 `include/cpu/AGENTS.md` 行数自述漂移（基线即红）| backlog |
 | F-4 `verify_ledger_evidence` 4 个 improvement 的 evidence 非法（基线即红）| backlog |
 | `verify_docs_links` C2 ×3（基线即红）| backlog |
+
+---
+
+## 14. 归档后遗留清扫（B1 / D2 / D3 / C1 · 2026-12-12）
+
+§13.4 登记的 6 项遗留中，**4 项**落在 builder 写集内 ⇒ 本批处置完毕（另 2 项需切角色）。
+
+| 项 | 处置 | 判据 |
+|---|---|---|
+| **B1** improvement 状态未随归档更新 | `.rddf/improvements/stream-interface-hw-and-soc-2026-12.md`：`状态: draft` → `implemented` + `状态依据` + `evidence: test:tests/test_full_adapter_fields.cpp` | `verify_ledger_evidence` PASS |
+| **D2** 4 个 improvement 的 `evidence:` 非法 | cutover（superseded · 未实施）→ `unmeasured`；另 3 个（已归档）→ `probe:tests/fixtures/full_ic_skeleton/run_all.sh`；原描述移入 `参考:` 字段 | `verify_ledger_evidence` 由 4 项红转 **PASS**（144 台账） |
+| **D3** `verify_docs_links` C2 ×3 | 三处引用改为**实际归档路径** `docs/archive/architecture-history/2026-03-30-cpphdl-architecture-gap-analysis.md`（406 行 ⇒ `:382` / `:382-383` 不越界）—— 按该文档自身「L1 改仓内相对路径」条款，而非 delink | `verify_docs_links` 由 C2 ×3 转 **PASS** |
+| **C1** `print_bit_select` 1 位特判零覆盖 | 新增 3 条判据见 §14.1 | 变异自证红/绿双向 + `ctest -j2 -L base` **270/270** |
+
+> ⚠️ **D3 的一个事实修正**：该 C2 此前判「引用文件不存在」时，`basename` 消歧因
+> **worktree 内存在同名副本**而失败（`_scan()` 建索引后候选数 > 1 ⇒ 带路径者严格判红）。
+> 改成精确归档路径后**不再依赖消歧** ⇒ 不再因「开一个同仓 worktree」而复发。
+
+### 14.1 C1 的三条判据（`tests/chlib/test_selector_arbiter_dual.cpp`）
+
+1. **`round_robin_selector<1>` 双后端 pair** —— N=1 退化语义。手推：`compute_idx_width(1)` = 1
+   ⇒ `start_pos = (last_idx + 1) % 1` **恒 0** ⇒ 唯一候选位 0 ⇒ `grant == valid == request`，
+   **`last_grant` 不影响结果**。4 组向量（其中「无请求 + 有上次」是 N=1 独有边界）。
+2. **产物面判据**：N=1 产物不得出现「对无位宽信号取下标」—— 扫描 assign 右侧被索引标识符，
+   与「有位宽声明名集合」（`logic [N:0] x;` ∪ `input/output [N:0] x`）对照。
+   **不依赖 verilator**；有则附 `--lint-only` 加强（直接判 `Illegal bit or array select`）。
+3. **反向自证**：同一扫描器在 N=4 产物上必须看见 8 处位选、且被索引名**全部带位宽**
+   ⇒ 证明扫描器非空转且不误报。
+
+**为什么 (1) 不够**：`DUAL_BACKEND_TEST_PAIR` 的 verilator 半在 `try_initialize` 失败时只发
+`WARN` 并 return ⇒ 特判被删 ⇒ 产物非法 ⇒ verilator 编译失败 ⇒ **pair 仍绿**
+⇒ 行为面判据对该缺陷**结构性失明** ⇒ 产物面判据是唯一兜底（该推理已写入测试注释）。
+
+**变异自证**：注释 `lhs->size() == 1` 分支 ⇒ 构建通过 ⇒ 判据 2 红 + lint 报 2 处
+`Illegal bit or array select`，而判据 3 **仍绿** ⇒ 还原 + **重建** ⇒ 94 断言 / 8 用例全绿。
+⚠️ 首轮变异时判据 2 **没红** —— 根因：扫描器只收 `logic` 声明，漏了 **module header 的端口**
+（1 位端口 `input top_x,` 没有 `logic` 行）⇒ 已改为「收集有位宽的名字」。
+
+### 14.2 锚点 / 回归
+
+- `DUAL_BACKEND_PARITY_PAIRS` 340 → **341**（+1 pair）；`DUAL_BACKEND_PARITY_TOTAL` /
+  `VERILATOR_E2E_TOTAL` / `CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` **均不变**。
+- `ctest -j2 -L base` = **270/270**（全量重建后；首跑 6 项 `Not Run` = 二进制度未构建，
+  非回归失败 —— 已 `cmake --build build` 全量重建后复跑）。
+- 提交：`f233b747`（B1+D2+D3）· `b94e2dbd`（C1 + 锚点）。
+
+### 14.3 仍未处置（需切角色 · 不在 builder 写集）
+
+| 项 | 需要的角色 | 产物 |
+|---|---|---|
+| **A1** ⑨ 层次化方向判定（结构体端口成员被判成 output + 无驱动） | planner（草稿）→ 后续 architect（若需台账登记） | `.rddf/improvements/<name>.md` |
+| **A2** b6.5 ② DMA boot 程序级差分 | planner | 同上 |
+| **A3** b6.5 ⑦ 封装增量面三钩子 | planner | 同上 |
+| A1 进架构残留台账 §7（`verify_arch_ledger_residuals` 双向核对） | architect | `.rddf/checks/arch-residual-registry.md` + 台账 |
