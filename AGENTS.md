@@ -529,7 +529,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      = C2 批 `tests/test_full_fetch_backpressure.cpp` 新增 **4** 个 dual pair（A4-1/2/3-4-5/6）。
      ⚠️ 2026-12-01（同 change 的 C3 批）315 → 320：
      = C3 批 `tests/test_full_fetch_golden.cpp` 新增 **5** 个 dual pair（A5-1..A5-7）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=340, riscv-full=0
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=341, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
