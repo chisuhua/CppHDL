@@ -356,6 +356,12 @@ F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 957
 | 5 | **产物结构** | ✅ `verilator --lint-only` = **0 error** ⇒ ⇒ 无结构 / 语法缺陷 |
 | 6 | **是否 ADR 冲突** | ❌ **不是** —— ADR-062 §2.6 禁的「bundle」= 成员**不是端口**；ADR-088 D4 的「端口结构体」= 成员**本身即** `ch_in`/`ch_out` 节点 ⇒ ⇒ **术语混用，非语义冲突** ⇒ ⇒ **不需要「冲突裁决型 ADR」** |
 
+> ⚠️ **2026-12-12 第五刀订正（三角核对）**：上表的「机制已定位 = `m0` 腿端口方向整体反转」**已被证伪并撤回**
+> —— `FullMasterPorts` 的 `arvalid`=`ch_in`（← `dcache.ar_valid`，源码 :313）· `arready`=`ch_out`（→ `dcache.ar_ready`，:329）
+> ⇒ ⇒ **方向无缺陷**；真实机制 = **父侧 inline 输入在层次化产物中零驱动**（flat 有 `assign top_dcache_unnamed_input_8 =
+> top_ic_m0_arready` 与 `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid` · **hier 两条皆无**）⇒ ⇒ 落点 = 层次化发射层
+> 「父侧落点网改接 + 跨模块驱动 `assign` 抑制」组合 ⇒ ⇒ **机制未完全闭合**（须先做 M1 两个判别实验）⇒ 详见裁决记录 §2.6。
+
 ⇒ ⇒ **后续动作**（2026-12-12 更新）：机制**已定位**（§12.3-bis 第 4 行 + 裁决记录 §2.4）⇒ ⇒ 下一步 =
 **定位到具体代码行**（层次化发射/分析层对成层组件 master 腿成员的方向判定）→ 修复实施 → 回归 →
 `kind=hier` 行登记（`REGISTERED_HIER` 3 → 4）· A1 草稿按实测机制修订（planner）· 术语澄清已落

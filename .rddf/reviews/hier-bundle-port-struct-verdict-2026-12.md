@@ -11,7 +11,7 @@
 |---|---|---|
 | **C1** | **不存在** ADR-062 与 ADR-088 的**语义冲突** —— 二者说的不是同一件事（**术语混用**：ADR-062 §2.6 禁的 bundle = 成员**不是端口**；ADR-088 D4 的「端口结构体」= 成员**本身即** `ch_in`/`ch_out` 节点）⇒ ⇒ 但**叶子口径仍需 addendum 钉死**（ADR-087 D3 才是该形态的原始决策载体）| §2 证据 ① + §4-C |
 | **C2** | 因此**不需要**「冲突裁决型 ADR-089」⇒ ⇒ 术语澄清走 **dated addendum**（ADR-062 / **ADR-087** / ADR-088 + 用户指南；spec 措辞须走 change + MODIFIED + archive）| C1 + §4-C |
-| **C3** | ✅ **机制已定位**：**`ic` 的 `m0`（master 腿）端口方向在层次化产物中整体反转**（`ch_out` 的 `arvalid` 成了 `ic` 的 input · `ch_in` 的 `arready` 成了 `ic` 的 output）⇒ ⇒ 顶层遂把 dcache 的 `arready` 接给 `ic` 的 `arvalid` ⇒ ⇒ **AR 永不被接受** ⇒ ⇒ 断点 = D 侧 `lw` 挂死 | §2.2 / §2.3 / §2.4 |
+| **C3** | ⚠️ **撤回**：第四刀的「`m0` 腿方向整体反转」**经只读三角核对被证伪**（`FullMasterPorts` 的 `arvalid`=**`ch_in`** · `arready`=**`ch_out`** ⇒ 产物方向**正确**；源码 :313/:329 拓扑自洽）⇒ ⇒ 真实机制 = **父侧 inline 输入零驱动**（flat 有两条驱动 `assign` · hier **无**）⇒ ⇒ **机制仍未完全闭合** | §2.4 / §2.5 / §2.6 |
 | **C4** | 归档 tasks ⑨ 与报告 §12.3 的**原机制归因**（回程腿被声明成 output + 无驱动 / 落点 `owner == mod_c`）**被证伪** ⇒ 需订正（已订正）；⚠️ 其**症状**「D 侧读回断」成立但**成因不同**；⇒ **契约侧已覆盖**（ADR-060 §2.1 矩阵）⇒ ⇒ **实现缺口，不是契约缺口** ⇒ ⇒ **无需新 ADR** | §2 证据 ③ + §2.4 |
 | **C5** | 术语澄清已落 **dated addendum**（ADR-062 §2.6 / ADR-087 D3 / ADR-088 D4 / 用户指南 D1）⇒ ⇒ **只措辞澄清**（不新增能力承诺）⇒ ⇒ 待 oracle 单审 + 用户批准 | §4-C |
 
@@ -97,7 +97,7 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 `m0_araddr` / `m0_arready`）② 顶层再引出该诊断 output ⇒ ⇒ 顶层端口表**临时**变化 ⇒
 ⇒ 诊断期间**不得**登记 `kind=hier` 行（否则期望源端口表校验会被临时端口污染）。
 
-### 2.4 第三刀′（2026-12-12 · builder）—— **机制已定位**：`ic` 的 `m0` 腿端口方向**整体反转**
+### 2.4 第三刀′（2026-12-12 · builder）—— ~~**机制已定位**：`ic` 的 `m0` 腿端口方向**整体反转**~~ ⚠️ **本节的机制结论已被 §2.6 证伪（保留原文作历史）**
 
 **阳性对照（oracle 硬前置）**：同设计**扁平**产物 = `checks=8 fails=0`（正常）· **层次化**产物 =
 `checks=8 fails=4`（失败签名与前两刀一致 ⇒ 本轮为**静态分析 + 产物比对**，未插探针 ⇒ 无观测者效应）。
@@ -120,7 +120,7 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 ⇒ **契约侧**：ADR-060 §2.1 矩阵「子侧端点是子端口 ⇒ 复用该 `ch_in` 作为 input 端口」**已覆盖**
 ⇒ ⇒ ⇒ 这是**实现缺口**，不是契约缺口 ⇒ ⇒ **无需新 ADR**（与 C1/C2 一致）。
 
-### 2.5 第四刀（2026-12-12 · builder）—— **根因候选锁定**：`m0` 腿两条 adapter 路径的方向与该腿端口语义相反
+### 2.5 第四刀（2026-12-12 · builder）—— ~~**根因候选锁定**：`m0` 腿两条 adapter 路径的方向与该腿端口语义相反~~ ⚠️ **本节根因读法建立在对 `FullMasterPorts` 方向的误读上 ⇒ 已被 §2.6 证伪（保留原文作历史）**
 
 **只读定位**（`include/axi4/stream_interconnect_full.h`）：
 
@@ -142,6 +142,23 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 ⇒ ⇒ **区分实验（oracle 要求的「单一缺陷 vs 两缺陷叠加」）**：临时让 `m0` 腿的**响应端口**不再由
 内部驱动 ⇒ 若产物方向随之从 output 翻回 input ⇒ ⇒ **证实「方向按 driver 判」** ⇒ ⇒ 修法 =
 按**端口声明身份**判方向；⇒ 若方向不变 ⇒ ⇒ 另有一因 ⇒ ⇒ 记 `INCONCLUSIVE`。
+
+### 2.6 第五刀（2026-12-12 · builder）—— **三角核对**：撤回「方向反转」，改判「父侧 inline 输入零驱动」
+
+**只读核对**（不采信任何一方，双方都验）：
+
+| # | 事实 | 取证 |
+|---|---|---|
+| ① | `FullMasterPorts`：`arvalid` = **`ch_in`** · `arready` = **`ch_out`** | `include/axi4/stream_interconnect.h:54-55` |
+| ② | 源码接线自洽：`ic.io().m0.arvalid <<= dcache.io().ar_valid`（⇒ input）· `dcache.io().ar_ready <<= ic.io().m0.arready`（⇒ output）| `examples/stream-riscv-mini/src/stream_riscv_mini_top.h:313` / `:329` |
+| ③ | **flat 有** `assign top_dcache_unnamed_input_8 = top_ic_m0_arready` 与 `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid`；**hier 两条皆无**（只剩声明与使用）| `/tmp/opencode/hier-mini-diag3/{flat,hier}/top.v` |
+
+⇒ ⇒ **机制（2026-12-12 第五刀·只读三角核对后定稿）**：**父侧 inline 输入零驱动** —— 方向**无缺陷**（`m0.arvalid`=input ← `dcache.ar_valid`（源码 :313）· `m0.arready`=output → `dcache.ar_ready`（:329）· 拓扑自洽）⇒ ⇒ **层次化产物缺两条驱动**：`assign top_dcache_unnamed_input_8 = top_ic_m0_arready` 与 `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid` 在 **flat 存在 · hier 不存在**（只剩声明与使用）⇒ ⇒ 落点 = 层次化发射层的「父侧落点网改接 + 跨模块驱动 `assign` 抑制」组合 ⇒ ⇒ ⚠️ **仍未闭合**（需同拍轨迹区分「父侧连接丢失」与「第二缺陷」）
+
+⇒ ⇒ **撤回**：§2.4 与 §2.5 的机制结论（「方向整体反转」「adapter 路径方向相反」）**均不成立** ⇒ ⇒
+**不得**据此翻转 `m0` 端口方向、**不得**改 `owner == mod_c`、**不得**改 `FullAdapter::master_in/master_out`
+（现有证据不支持这三个落点）⇒ ⇒ 下一刀 = oracle 要求的**两个判别实验**（最小双向 fixture +
+同拍首个分歧轨迹 `dcache.ar_valid → ic.m0.arvalid → ic.m0.arready → dcache.ar_ready`）⇒ ⇒ 落库 §2.6。
 
 ## 3. 对既有记录的订正（**只订正被证伪的部分**）
 

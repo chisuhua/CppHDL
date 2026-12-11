@@ -38,15 +38,15 @@ evidence: unmeasured
   - **ADR-060 §2.1**：对 bundle 成员跨层给的是「**合成隐式端口**」而非「宿主端口」。
   ⇒ ⇒ 三份已签批决策在「**成层组件的接口是 bundle 结构体**」这一形态上**未对齐** ⇒
   ⇒ 本项的**真正交付物是裁决**，不是补丁。
-- **缺陷位置（2026-12-12 第三刀′ 实测定位）**：`ic` 的 **`m0`（master 腿）端口方向在层次化产物中
-  **整体反转** —— `FullMasterPorts` 里 `arvalid` 是 **`ch_out`**（由 `ic` 内部引擎驱动）、`arready` 是
-  **`ch_in`**（来自 dcache）⇒ 但产物 `module StreamMiniIc` 的端口表把 `arvalid` 声明成 **input**、
-  `arready` 声明成 **output** ⇒ ⇒ 顶层遂把 **dcache 的 `arready`** 接给 **`ic` 的 `arvalid`** ⇒ ⇒
-  **AR 永不被接受** ⇒ ⇒ D 侧 `lw` 挂死（PC 停在 word 5）。
-  ⚠️ **对照**：`s0`/dtcm 腿方向**正确** ⇒ ⇒ **仅 `m0` 单侧反转** ⇒ ⇒ 不是「成员一律反」而是
-  **master 腿特有** ⇒ ⇒ 修复面 MUST 由实施侧**首步定位到具体代码行**再定（本稿**不预写**落点）。
-- **成层规则**：`src/hierarchy_analysis.cpp` 的端口判定 = **`owner == mod_c`** ⇒
-  成层组件的 `ch_in` **一律成为本 module 的 input 端口**（ADR-062 决策① `:61-64,110-112`
+- **缺陷位置（2026-12-12 第五刀·三角核对后定稿）**：**父侧 inline 输入在层次化产物中零驱动** ——
+  ⚠️ **此前两版机制结论均已被证伪并撤回**：① 「`m0` 腿方向整体反转」（第三刀′）② 「adapter 两条路径方向
+  相反」（第四刀）⇒ ⇒ **方向本身无缺陷**：`FullMasterPorts` 的 `arvalid` = **`ch_in`**（← `dcache.ar_valid`，
+  源码 :313）· `arready` = **`ch_out`**（→ `dcache.ar_ready`，:329）⇒ 产物 `input`/`output` **正确**、拓扑自洽。
+  ⇒ ⇒ 真实缺陷 = **层次化产物缺两条驱动**：`assign top_dcache_unnamed_input_8 = top_ic_m0_arready` 与
+  `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid` 在 **flat 存在 · hier 不存在**（只剩声明与使用）
+  ⇒ ⇒ 落点 = 层次化发射层的「**父侧落点网改接 + 跨模块驱动 `assign` 抑制**」组合 ⇒ ⇒ ⚠️ **机制仍未完全闭合**
+  （须先做 §Acceptance 的 M1 两个判别实验）⇒ ⇒ **不得**翻转端口方向 / 不得改 `owner == mod_c` /
+  不得改 `FullAdapter::master_in/master_out`（现有证据不支持这三个落点）。
   ⇒ emitter **忽略** `driver()`）⇒ ⇒ 「成层组件的 input 端口」与「父层能否表达这条连接」
   **是两个独立问题** ⇒ ⇒ **父层表达不了 ⇒ 端口悬空**。
 
@@ -131,16 +131,24 @@ evidence: unmeasured
 - [ ] **裁决落库**：三选一的边界句写入权威载体（ADR addendum 或设计文档），
       **与 ADR-062 §2.6 / ADR-088 D4 / ADR-060 §2.1 的口径逐字对齐**，
       且有**双向**机械核对（判据 = 边界句双向 grep + 裁决所引的 ADR 行号核对）。
-- [ ] **M1 区分实验（实施前 MUST 先做）**：临时让 `m0` 腿**响应端口**不再被内部驱动 ⇒ ⇒ 重建 ⇒ ⇒
-      判据 = 产物 `module StreamMiniIc` 端口表里 `m0_arready` 的方向**是否从 output 翻回 input** ⇒
-      **翻转 ⇒ 根因假设成立**（方向按 driver 判）⇒ 可进入修复；**不变 ⇒ 记 `INCONCLUSIVE`** ⇒
-      不得在 `INCONCLUSIVE` 上写修复。⇒ **变异方向**：同一实验反过来验证修复面。
+- [ ] **M1 判别实验（实施前 MUST 先做 · 两个）**：
+      **M1-a 最小双向 fixture**：① inline producer → layered `ch_in`（**阳性对照**）② layered `ch_out` →
+      inline consumer `ch_in`（疑似缺陷）⇒ ⇒ 判据 = 端口方向 + **父层 inline 输入恰好一个驱动** + flat/hier 行为一致。
+      **M1-b 同拍首个分歧轨迹**：`dcache.ar_valid → ic.m0.arvalid → ic.m0.arready → dcache.ar_ready`
+      （同时记录 `ic.dtcm.arvalid/arready`、dslave 对应端口、引擎在途状态）⇒ ⇒ **判读**：`ic.m0.arready=1` 而
+      `dcache.ar_ready=0` ⇒ **父侧连接丢失**；`ic.m0.arready=0` 且其内部就绪条件成立 ⇒ ⇒ **另有引擎侧缺陷或探针问题**。
+      ⚠️ 任一实验**不成立 ⇒ 记 `INCONCLUSIVE`**，不得在其上写修复。
+      〔旧条，保留作历史〕临时让 `m0` 腿**响应端口**不再被内部驱动 ⇒ ⇒ 重建 ⇒ ⇒
 - [ ] **方向逐条对照（产物面）**：`ic` 的 `m0` 腿每个端口在产物 `module StreamMiniIc` 端口表里的
       **方向** == `FullMasterPorts` 声明的 `ch_in`/`ch_out` ⇒ ⇒ 判据形态 = 解析产物端口表并与
       **手推期望表**（成员名 + 方向 + 位宽）逐条比对 ⇒ ⇒ **命令**：
       `bash scripts/verify_examples_rtl_sim.sh` + 产物端口表解析（实施侧落脚本）⇒
-      **期望输出**：`m0_arvalid` = output · `m0_arready` = input（与 `s0` 腿同规则）⇒
+      **期望输出**（⚠️ 已按三角核对改正）：`m0_arvalid` = **input**（`ch_in`）· `m0_arready` = **output**（`ch_out`）⇒
       **变异方向**：把 `m0` 腿方向判定改回错误形态 ⇒ 该判据 MUST 红。
+- [ ] **父侧 inline 输入驱动守恒（产物面 · 新增）**：**每个父层 inline 输入在产物中恰好一个驱动**
+      （层次化产物当前缺 `top_dcache_unnamed_input_8` / `top_dslave_unnamed_input_10` 两条 · flat 有）⇒ ⇒
+      **命令**：产物驱动计数扫描（实施侧落脚本）⇒ ⇒ **期望输出**：层次化产物中计数 == 扁平产物中计数 ⇒ ⇒
+      **变异方向**：删除 `src/codegen_verilog.cpp` 依赖的补偿连接 ⇒ 层次化用例必红、扁平对照不变。
 - [ ] **同设计两形态对照（阳性对照 · 防「结构体一律不可用」的误判）**：同一 mini 变体，
       **扁平**产物 SV TB = `checks=8 fails=0` · **层次化**产物 SV TB = `checks=8 fails=0`
       ⇒ ⇒ **命令**：`tb_stream_riscv_mini --emit-rtl [--hierarchical]` + 独立 SV TB ⇒
