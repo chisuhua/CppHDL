@@ -22,7 +22,14 @@
       <!-- b6.5 待办汇总（显式 · 不静默）：
            ① mini 变体 TB 四模式 + 独立 SV TB + tsv 两行（A9④ 产物面）
            ② DMA boot 程序级差分（A7 轮询下界的程序面）
-           ③ A11 回滚机械判据（删 stream 资产 ⇒ legacy 全量绿 + specs 零 diff + 两守卫绿）
+           ③ ~~A11 回滚机械判据（删 stream 资产 ⇒ legacy 全量绿 + specs 零 diff + 两守卫绿）~~
+              ⇒ **已闭（2026-12-11 · 验收轮 3 §11 同轮补证）**：回滚态 `ctest -j4 -L base` = **264/264**
+              （= 270−6 stream 条目 · 空载 · configure rc=0）· specs 零 diff · `verify_product_lines` PASS ·
+              `verify_examples_rtl_sim` 红项 = 与回滚前同一集的 2 项已知环境红（verilator OFF ⇒ 无 stream
+              新增红）· 附加 `guard_reachability`/`example_only_headers`/`registry --check`/`rtl_sim_coverage`
+              全绿 ⇒ ⇒ 「legacy 零反向依赖」由机械判据证实 ⇒ **同批补 manifest §4 接线层三条缺漏**
+              （L1 `test_full_adapter_fields.cpp` + CMake 行 · L2 `examples-rtl-sim-targets.tsv` 两行注册 ·
+              L3 `REGISTERED_TARGETS`/`REGISTERED_HIER` 锚点）—— 原清单按字面执行会留编译断 + 5 处红
            ④ A5 投毒形态的口径订正（「删登记行 ⇒ R2 红」在 examples 侧不可满足 ⇒ 已用等效形态
               M6（改名判别性用例 ⇒ R3 红）；口径注记已写入 manifest §6②）
            ⑤ ~~G-a：TB `--firmware-init` 模式零覆盖~~ ⇒ **已核实为「设计文档过度声明」· 不是缺口**

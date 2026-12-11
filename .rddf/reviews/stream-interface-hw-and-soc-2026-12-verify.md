@@ -293,3 +293,8 @@ F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 957
 - 条件 2（A11 merge 前闭合）=> **已闭合**（本地 + 环境限制声明，产物面残项归 CI 与 A9 同源）。
 - 条件 1（A9 产物面 `==53`）=> 不变，归 CI（verilator ON）—— 两残项同一载体 => P3 归档门的
   CI 全配置 run 一次覆盖两者。
+
+### 11.4 移交项闭合（2026-12-11 · builder 批 · commit 同批）
+
+§11.2 的三条清单缺漏已由 builder 补进 `.rddf/checks/stream-golden-manifest.md` §4（新增「接线层」表），
+`tasks.md` b6.5 ③ 标闭合并引用本节证据 ⇒ ⇒ **verifier 侧移交项已闭合，无遗留**。

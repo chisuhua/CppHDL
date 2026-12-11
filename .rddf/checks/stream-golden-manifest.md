@@ -51,6 +51,18 @@
 `example-only-headers.tsv`（full 行删除；lite 行**恢复**——lite.h 的库侧消费者随 full.h 消失而消失）。
 `EngineMS::kM/kS` **保留**（零行为 + 潜在消费者），如需删除走 public-api-surface 移除登记。
 
+**接线层（编译/守卫面 · 2026-12-11 A11 实测补 · 缺任一条即回滚后留红）**：
+
+| 面 | 回滚动作 | 不做的后果 |
+|---|---|---|
+| `tests/test_full_adapter_fields.cpp` + `tests/CMakeLists.txt` 的 `add_catch_test` 行 | **删除文件 + 删行** | `tests/` 编译断（该文件 include `stream_interconnect_full.h`）|
+| `examples/CMakeLists.txt`：`add_subdirectory(stream-full-soc)` · `add_subdirectory(stream-riscv-mini)` · `CH_TRACKED_EXAMPLE_TARGETS` 里的 `tb_stream_full_soc` | 删 3 行 | configure 断 / `all-examples` 引用不存在 target ⇒ **generate 阶段报错** |
+| `.rddf/checks/examples-rtl-sim-targets.tsv`：stream 两行注册（kind=target / kind=hier）+ 锚点 `REGISTERED_TARGETS: 17→16` + `REGISTERED_HIER: 3→2` | 删 2 行 + 回退 2 锚点 | `verify_examples_rtl_sim` ②「TB 缺失」+ ⓪ 桶守恒双红 |
+| `.rddf/checks/runtime-budget-registry.tsv` 的 `test_stream_full_diff` 行 | 删行 | C3 预算回落默认 300 s（该 target 已不存在 ⇒ 无害，但清单须与资产同进退）|
+
+> ⚠️ 本表是 **A11 模拟实测**补的（2026-12-11 · 验收轮 3 §11.2）—— 原清单按字面执行会在回滚态留
+> **编译断 + 5 处守卫红** ⇒ ⇒ 「按清单删除即可回滚」这个前提**原先不成立**，现补齐。
+
 ## 5. 登记日志
 
 - 2026-12-10 初版（b2 批）：§1 基线 + §2 差异四条 + §3 P0 行（其余 *b4 登记* 占位如实可见，**非**完成态）。
