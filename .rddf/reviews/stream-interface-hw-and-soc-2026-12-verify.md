@@ -397,3 +397,45 @@ F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 957
 
 ⇒ tasks.md Task 6 已勾选（6/6），注释写明 **A9 记 PARTIAL** = 层次化形态被库层缺陷 ⑨ 阻断（分期）+
 ②⑦ 分期；三处登记载体口径一致（tasks.md ②⑦⑨ · 设计文档 §5 · 本报告 §12.3/12.9）。
+
+---
+
+## 13. 归档执行记录（2026-12-11）
+
+### 13.1 顺序（用户指令「归档前用 merge 回 main」）
+
+| 步 | 动作 | 结果 |
+|---|---|---|
+| 1 | 分支 `openspec/stream-interface-hw-and-soc-2026-12` → main | **fast-forward**（merge-base = `7abf4e0a` = 原 main HEAD）· main = `e17e38d6` |
+| 2 | `openspec archive stream-interface-hw-and-soc-2026-12 --yes`（**未用** `--skip-specs`）| spec delta 合入新 capability `stream-bus-product-line`（**+5 Requirement**）· change 移入 `openspec/changes/archive/2026-12-11-stream-interface-hw-and-soc-2026-12/` |
+| 3 | 新 spec 的 `## Purpose` 补写实质内容 | archive 默认写 `TBD` 占位符 ⇒ `verify_openspec_purpose.sh` R1 会红 ⇒ 补写（**只描述已有 5 条 Requirement，不新增断言** · 先例 = 2026-12-01-rv32i-full-soc-assembly-2026-12）|
+| 4 | roadmap feature `feat-stream-bus-product-line` | `active` → `completed` + 口径注记（A9 **PARTIAL** · 层次化分期 · b6.5 ②⑦ 分期）· AGENTS.md AUTO 块按护栏期望块同步 |
+| 5 | 归档提交 | `eca0de47`（main · 8 files changed · 4 个 R 重命名 + 1 个新增 spec）|
+
+### 13.2 归档前门（全绿）
+
+- `openspec validate stream-interface-hw-and-soc-2026-12` = **valid**
+- `scripts/verify_openspec_delta.sh` = **4 条全绿**
+- `ctest -j2 -L base` = **270/270**（rc=0 · 空载窗口 · §12.7）
+- `tasks.md` = **6/6** 勾选（Task 6 带 A9 PARTIAL 终态注记）
+
+### 13.3 归档后守卫
+
+| 守卫 | 结果 | 备注 |
+|---|---|---|
+| `verify_openspec_delta` / `verify_openspec_purpose` / `verify_roadmap_fragments` | PASS | 占位符 0 个 ⟷ 登记表一致 · AUTO 块守恒 |
+| `verify_guard_reachability` / `verify_arch_ledger_residuals` / `verify_product_lines` | PASS | — |
+| `verify_test_counts` / `verify_example_only_headers` / `verify_public_api_visibility` | PASS | `CTEST_TOTAL` 分组之和 306 == `ctest -N` **306**（首次跑得 300 = **主仓 build 树陈旧**，`cmake -B build` 重 configure 后一致）|
+| `verify_docs_links` | **FAIL（C2 ×3 · 基线既有）** | `docs/architecture/2026-11-19-document-governance.md` 引用不存在的 `2026-03-30-cpphdl-architecture-gap-analysis.md:382` —— `7abf4e0a` 上即存在（`git show` 实测）· 本 change **未触及**该文件 ⇒ 记 backlog。同一守卫的 **C3 本机路径 2 处已清零**（§12.6 措辞订正）|
+| `verify_ledger_evidence` | **FAIL（基线既有）** | 4 个 `.rddf/improvements/*.md` 的 `evidence:` 取值非法（如 `>-` / 裸路径）—— 均**非**本 change 的 improvement 文件；本 change 的 `.rddf/improvements/stream-interface-hw-and-soc-2026-12.md` 无 `evidence:` 行 ⇒ 不在报错集 ⇒ 记 backlog |
+
+### 13.4 归档后遗留（显式登记 · 不静默）
+
+| 项 | 去处 |
+|---|---|
+| ⑨ 层次化方向判定（`StreamMiniIc` 回程腿被声明成 output + 无驱动）| 独立 work item（落点 `src/hierarchy_analysis.cpp` · 库层核心）|
+| b6.5 ② DMA boot 程序级差分 | 独立 work item（A7 原文未点名 · 核心判据已由 v7C 覆盖）|
+| b6.5 ⑦ 封装增量面三钩子 | 独立 work item（覆盖审计建议性增量面）|
+| F-1 `include/cpu/AGENTS.md` 行数自述漂移（基线即红）| backlog |
+| F-4 `verify_ledger_evidence` 4 个 improvement 的 evidence 非法（基线即红）| backlog |
+| `verify_docs_links` C2 ×3（基线即红）| backlog |
