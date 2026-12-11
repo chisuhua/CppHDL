@@ -14,7 +14,11 @@
       <!-- b5 已完成（commit 7544a5ee 内的文档同步批）+ 本收口批：×9 逐条实证（A10）·
            归线 members + 锚点（riscv-full 11→12 / EXAMPLES_TEST_SOURCES→12）· V7 面 = v7A（并发）
            + v7B（MMIO 经引擎表）+ v7C（轮询下界）· 文档订正 ①②③④⑦⑧ + ⑤⑥⑨ 复核 -->
-- [ ] ### Task 6 (b6): StreamRiscvMini（A9 · 后置批）
+- [x] ### Task 6 (b6): StreamRiscvMini（A9 · 后置批）
+      <!-- b6 终态（2026-12-11 · 用户裁决分期）：**行为面 + 扁平产物面全闭**
+           （N1–N4 判据 · 53 根产物面 · 8/8 SV TB · `verify_examples_rtl_sim` 该行绿）；
+           **A9 记 PARTIAL** = 层次化形态被库层缺陷 ⑨ 阻断（已显式登记 + 分期）；
+           b6.5 剩余 ②（DMA boot 程序级差分）与 ⑦（封装增量面三钩子）经裁决**一并分期**登记。 -->
       <!-- b6 部分完成（2026-12-10 · commit ddb74f4d）：N1/N2/N3/N4 判据 + CMake + 锚点已绿；
            **缓办登记**：Step 4 变体 TB 四模式 + 独立 SV TB + tsv 两行（A9④ 产物面）
            ⇒ 交付形态 = 既有 ch_device 判据面已覆盖行为等价，产物面为 b4 模式的机械转写，
@@ -28,6 +32,9 @@
               `verify_examples_rtl_sim` 该行 **绿**（`checks=8 fails=0`）。
               ⚠️ **层次化形态（`kind=hier`）未登记** —— **库层缺陷**（见 ⑨）
            ② DMA boot 程序级差分（A7 轮询下界的程序面）
+              ⇒ **用户裁决 2026-12-11：分期**（理由可判定：A7 原文**未点名**该项 · 其核心判据
+              「引擎路由 MMIO 每次轮询 ≥ 2 拍」已由 **v7C** 覆盖并 PASS ⇒ 程序级差分是**增强项**
+              ⇒ 另立独立 work item · 不并入本 change）
            ③ ~~A11 回滚机械判据（删 stream 资产 ⇒ legacy 全量绿 + specs 零 diff + 两守卫绿）~~
               ⇒ **已闭（2026-12-11 · 验收轮 3 §11 同轮补证）**：回滚态 `ctest -j4 -L base` = **264/264**
               （= 270−6 stream 条目 · 空载 · configure rc=0）· specs 零 diff · `verify_product_lines` PASS ·
@@ -46,6 +53,8 @@
            ⑦ **G-c/G-d/G-e「封装增量面」**（建议一个 D6 用例三钩子）：mapped 写的 B 转发（s1/s2 回
               bvalid ⇒ master）+ S 侧非 OKAY（SLVERR）透传 + I2 per-master 单 outstanding 门控（同 master
               在途时第二笔 MUST 不转发）
+              ⇒ **用户裁决 2026-12-11：分期**（覆盖审计的**建议性**增量面 · 非本 change AC 点名项
+              ⇒ 另立独立 work item · 不并入本 change）
            ⑨ **库层缺陷（2026-12-11 · b6.5-① 实测暴露）**：层次化发射对**结构体端口成员的方向**
               判定错 —— `StreamMiniIc` 的回程腿（`SP s0` 里的 `ch_in` 成员：`rdata` / `rvalid` /
               `rlast` / `rresp` / `rid` / `awready` / `wready` / `bvalid` / `bresp` / `bid` / `arready`）

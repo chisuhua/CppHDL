@@ -150,7 +150,7 @@ module tb_stream_riscv_mini;
             checks = checks + 1;
             if (got !== want) begin
                 fails = fails + 1;
-                $display("[TMP-FAIL] expect_eq got=%0d want=%0d", got, want);
+                $display("FAIL: expect_eq got=%0d want=%0d", got, want);
             end
         end
     endtask
@@ -329,11 +329,6 @@ module tb_stream_riscv_mini;
         //     = `kItcm.base` = 0x8000_0000 · `rv32i_mem_map.h:68`）
         // ══════════════════════════════════════════════════════════════
         expect_eq32(fetch_pc_cnt > 0 ? fetch_pc[0] : 32'hFFFFFFFF, 32'h80000000);
-        for (i = 0; i < fetch_pc_cnt && i < 20; i = i + 1)
-            $display("[TMP-PROBE] fetch_pc[%0d]=0x%08X", i, fetch_pc[i]);
-        $display("[TMP-PROBE] wb_cnt=%0d", wb_cnt);
-        for (i = 0; i < wb_cnt && i < 20; i = i + 1)
-            $display("[TMP-PROBE] wb rd=%0d data=0x%08X", wb_rd[i], wb_data[i]);
 
         $display("RESULT: checks=%0d fails=%0d", checks, fails);
         if (fails != 0) $fatal(1, "tb_stream_riscv_mini failed");
