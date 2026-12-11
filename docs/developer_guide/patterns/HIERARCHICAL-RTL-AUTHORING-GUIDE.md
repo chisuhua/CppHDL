@@ -29,6 +29,11 @@
 
 ### D1 —— 子模块的接口用 `ch_in` / `ch_out` 表达，不要用 bundle 成员跨层
 
+> ⚠️ **2026-12-12 dated 边界澄清（architect · 无决策变更）**：本条禁的是**成员不是端口**的字段聚合
+> （`ch_stream<T>` / `CH_BUNDLE_FIELDS`）⇒ ⇒ **不**适用于「**端口结构体**」（成员**本身即** `ch_in`/`ch_out`
+> 节点，如 `axi4::FullMasterPorts` / `FullSlavePorts`）⇒ ⇒ 后者照常可用（见 ADR-087 D3 / ADR-088 D4 /
+> ADR-062 §2.6 的同名 dated 澄清）⇒ ⇒ **判据 = 递归叶子是不是端口节点**，不是「有没有用聚合体」。
+
 ```cpp
 // ✅ 推荐：端口式 —— 子模块的边界是「明确的端口」
 class Fifo : public ch::Component {

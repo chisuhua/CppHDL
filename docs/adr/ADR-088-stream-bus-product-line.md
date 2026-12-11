@@ -64,7 +64,10 @@ ADR-087 交付的通用 stream 互连引擎 `EngineMS` 已 spec 合规并归档�
 
 ### 2.4 **D4** = 装配形态 = **薄 wrapper / 适配器** + **逐字段判别义务**
 
-- 符合 **ADR-087 D3.1 + D5**：产品面每 (M,S) 一个薄 wrapper，**端口结构体（`FullMasterPorts`/`FullSlavePorts`）MUST 在宿主 `__io` 内**（文本护栏可见）；⚠️ 被禁的是「端口结构体**脱离 `__io`** 的局部装配」——引擎本身按 ADR-087 D5 就是宿主 `describe()` 内被内联组合的 helper，二者不矛盾。
+- 符合 **ADR-087 D3.1 + D5**：产品面每 (M,S) 一个薄 wrapper，**端口结构体（`FullMasterPorts`/`FullSlavePorts`）MUST 在宿主 `__io` 内**（文本护栏可见）；⚠️ 被禁的是「端口结构体**脱离 `__io`** 的局部装配」　⚠️ **2026-12-12 dated 术语澄清（architect · 无决策变更）**：本条的「端口结构体」= 成员**本身即** `ch_in`/`ch_out` 节点
+　⇒ ⇒ **不**属 ADR-062 §2.6 所禁的「bundle / `ch_stream`」（成员**不是**端口）⇒ ⇒ **两条 ADR 不冲突**；
+　判定口径 = 「**递归叶子是否 `ch_in`/`ch_out` 节点**」（另见 ADR-062 §2.6 / ADR-087 D3 的同名 dated 澄清）。
+——引擎本身按 ADR-087 D5 就是宿主 `describe()` 内被内联组合的 helper，二者不矛盾。
 - `FullAdapter` 照 `LiteAdapter` 对称构造：signals/ports 的 `=` 是**节点 rebind**（引擎 build 内 `m[i]->awready = …` 同款性质）⇒ **输入侧在 build 前、输出侧在 build 后**；`FullMasterPorts` 无 prot 字段而引擎对 prot 用 `if constexpr(requires)` 守卫 ⇒ Full-Ports 直喂合法，Lite 腿的 prot 由 `LiteAdapter`（signals 面）承载。
 - **逐字段契约表**（适配器交付物的一部分）：每个被适配 IP 的每字段标「**转接 / tie / 生成**」三态 + 每个 tie 与 len 类转接字段配**行为反例**：
   - D-L1 腿（22 根 · 无 ID · 无 B）：`bready` MUST tie **1**（引擎 `b_fire = act & bv & m[i]->bready.impl()`，`stream_interconnect_s6.h:197` ⇒ tie 0 ⇒ `act` 永不清 ⇒ 写侧永久锁死）；`awid/arid/wid` tie 0；**`ar_len=3`（4 beat）/`aw_len=0`/size/burst 是 IP 驱动的输出 ⇒ MUST 转接**（误 tie `ar_len=0` ⇒ 行填充退化 ⇒ 挂死级）；

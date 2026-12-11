@@ -228,6 +228,14 @@ CH_INTERFACE(RegFileIface,
 | **`inout`** | ❌ **不支持** | 框架单方向端口模型（`include/core/io.h`）；MUST 明确拒绝而非静默 |
 | 数组字段（`ch_out<T> x[N]`） | ✅ 允许，但有**命名规则** | 端口名 MUST 是确定性派生（`x_<i>`）⇒ 否则「同一设计两次生成字节相同」不成立 |
 
+⚠️ **2026-12-12 dated 术语澄清（architect · 无决策变更）** —— **接口白名单按「递归叶子端口节点」判定**：
+聚合容器**本身不是** bundle proxy；凡**叶子为 `ch_in`/`ch_out` 节点**的聚合（=「**端口结构体**」，
+本仓实例 `axi4::FullMasterPorts` / `FullSlavePorts` · ADR-087 D3 所指）⇒ ⇒ **适用同一端口规则**，
+**不**属上表「bundle / `ch_stream`」那一行（该行禁的是**成员不是端口**的字段聚合）⇒ ⇒
+「端口结构体作成层组件接口」**不违反**本 ADR（其叶子即端口 ⇒ 满足决策①「接口 MUST 是 `ch_in`/`ch_out` 端口节点」）。
+⇒ ⇒ 跨 ADR 指针：**ADR-087 D3**（端口结构体 + 实例前缀）· **ADR-088 D4**（薄 wrapper · 结构体在 `__io` 内）·
+用户指南 `HIERARCHICAL-RTL-AUTHORING-GUIDE.md` D1（bundle 禁用的边界）。
+
 ⚠️⚠️ **观测端口（`ObsPorts` 型）—— v1.3 订正：原裁决是错的，已撤回**（critic 第 5 轮）
 
 **原裁决（v1.1）**：「观测端口归创建它的 module ⇒ 单元 MUST **不**因为有人读它的内部节点

@@ -158,8 +158,11 @@ TCM 侧（`tcm_addr/write/wdata/strbe/valid/rdata`）+ `ch_mem` 装载/读回逻
 - **交付状态（2026-12-11 · b6.5-① 批）**：mini 变体**行为面 + 扁平产物面**已交付
   （`tb_stream_riscv_mini.cpp` 四模式 + `tb_stream_riscv_mini.sv` 手写独立 TB · 8 条判据 ·
   产物 `port_table` 实测 **53** = 框架 2 + 核自有 51 · 期望源 `#stream-mini-rv32i-soc`）。
-  ⚠️ **层次化形态未登记** —— **库层缺陷**（层次化分析对**结构体端口成员方向**的判定错 ⇒
-  `StreamMiniIc` 回程腿被声明成 output 且无驱动 ⇒ D 侧读回断）⇒ **独立缺陷 · 非本 change 引入**
+  ⚠️ **层次化形态未登记** —— **库层缺陷**（⚠️ **2026-12-12 实测订正**：原记「回程腿被声明成 output 且无驱动」
+  **已被证伪** —— 方向正确且实例映射正确；**真实机制 = `ic` 的 `m0`（master 腿）端口方向在层次化产物中
+  整体反转**（`ch_out` 的 `arvalid` 成了 `ic` 的 input · `ch_in` 的 `arready` 成了 `ic` 的 output）⇒ ⇒ 顶层遂把
+  dcache 的 `arready` 接给 `ic` 的 `arvalid` ⇒ ⇒ AR 永不被接受 ⇒ D 侧 `lw` 挂死（同设计扁平 8/0 · 层次化 8/4）
+  ⇒ **实现缺口 · 非契约缺口 · 非本 change 引入**（裁决记录 `.rddf/reviews/hier-bundle-port-struct-verdict-2026-12.md` §2.2–§2.4）
   ⇒ ⇒ `REGISTERED_HIER` 锚点保持 3（修后 3 → 4）· 详见 `.rddf/reviews/stream-interface-hw-and-soc-2026-12-verify.md` §12.3。
   ⇒ ⇒ **用户裁决 2026-12-11：分期** —— 本 change 按「**扁平形态闭合 + 层次化显式登记**」归档
     （A9 记 PARTIAL · 不静默）；层次化形态的修复**另立独立 work item**（落点 =
