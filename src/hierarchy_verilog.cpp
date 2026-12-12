@@ -267,6 +267,15 @@ HierarchyEmitResult toVerilogHierarchical(const std::string &out_path, Component
     //     （同一 pin 的多个父侧消费者 ⇒ 扇出**同一根**网 ⇒ 决策 ⑤）
     //   · value = 网名（= **驱动端点的 ctx 全局名**）
     std::map<std::string, std::string> parent_landing_wire;
+    /// ★ ADR-066 决策 ①：**父侧落点网**按「**驱动端点**」索引
+    ///   · key   = `<父 module>` → `<驱动端点节点>` ⇒ ⇒ 「哪个父 module 里，这个
+    ///     驱动端点的值落在了哪根网上」
+    ///   · value = 网名（= **驱动端点的 ctx 全局名** ⇒ ⇒ 与 `parent_landing_wire`
+    ///     同源 ⇒ ⇒ 命中即等价 ⇒ ⇒ 可用来核对「RHS 就是那根落点网」）
+    ///   ⚠️ **用途**：父侧 **inline `ch_in`** 的「跨 module 驱动 `assign` 抑制」
+    ///     的**对称豁免**判定（见下方抑制段）⇒ ⇒ **只**豁免「驱动端点**确实**被
+    ///     改接到父侧落点网」的那一条 ⇒ ⇒ 不会误放行别的跨 module 引用。
+    std::map<std::string, std::map<const lnodeimpl *, std::string>> landing_by_driver;
     /// module key → (被重定向的节点 → 本地 wire 名)（向上 pass-through 的
     /// reg/proxy 顶端适配器 ⇒ ⇒ 发射期虚拟重定向 · **MUST NOT** 写回 IR）
     std::map<std::string, std::map<const lnodeimpl *, std::string>> synth_redirect;
@@ -756,6 +765,8 @@ HierarchyEmitResult toVerilogHierarchical(const std::string &out_path, Component
             //    **output 端口** ⇒ 由决策⑤ 的显式 `assign` 取该网的值（不丢连接）。
             parent_landing_wire[lca + "\x1f" + p_from->second.second + "\x1f" +
                                 names.at(e.from_ptr)] = wire;
+            // ★ 同一根网再登记到「驱动端点」索引（供父侧 inline 输入的对称豁免判定）
+            landing_by_driver[lca][e.from_ptr] = wire;
             {
                 std::string err;
                 if (!add_conn(lca, p_from->second.second, names.at(e.from_ptr), wire,
@@ -854,6 +865,8 @@ HierarchyEmitResult toVerilogHierarchical(const std::string &out_path, Component
                 }
                 parent_landing_wire[parent_key + "\x1f" + e.child_instance_name + "\x1f" +
                                     it->second] = wire;
+                // ★ 同一根网再登记到「驱动端点」索引（供父侧 inline 输入的对称豁免判定）
+                landing_by_driver[parent_key][e.from_ptr] = wire;
                 record_synth_object("net '" + wire + "'");
             }
         } else {
@@ -988,6 +1001,8 @@ HierarchyEmitResult toVerilogHierarchical(const std::string &out_path, Component
         }
         parent_landing_wire[e.to_module + "\x1f" + child_inst->instance_name + "\x1f" +
                             drv->name] = wire;
+        // ★ 同一根网再登记到「驱动端点」索引（供父侧 inline 输入的对称豁免判定）
+        landing_by_driver[e.to_module][drv->node] = wire;
         record_synth_object("net '" + wire + "'");
     }
 
@@ -1326,6 +1341,33 @@ HierarchyEmitResult toVerilogHierarchical(const std::string &out_path, Component
                     if (n->type() == lnodetype::type_output &&
                         module_ports.count(n) == 0) {
                         continue;
+                    }
+                    // ⚠️ **对称豁免（ADR-066 决策 ① · 2026-12-13 · A1）**：父侧 **inline
+                    //    `ch_in`**（**不是**本 module 的端口）且它的**驱动端点已被改接到
+                    //    父侧落点网** ⇒ ⇒ 那根落点网是**本 module 内**的信号 ⇒ ⇒
+                    //    `assign <in> = <落点网>;` **合法且必须发** ⇒ ⇒ **不抑制**。
+                    //    ⚠️ **判据 MUST 同时满足三条**（否则就是「全局放行 `type_input`」
+                    //      ⇒ ⇒ 会重新引入「父作用域引用子 module 内部信号」的风险）：
+                    //      ① `type_input` 且**非**本 module 的端口（= inline 体内节点）；
+                    //      ② 落点网索引**命中**（父 module + 驱动端点）⇒ ⇒ 该驱动端点
+                    //         **确实**被改接到了本 module 的落点网；
+                    //      ③ 落点网名 **==** 驱动端点的 ctx 全局名 ⇒ ⇒ 发射器通用
+                    //         分支（`codegen_verilog.cpp` 的 `type_input` 分支）发出的
+                    //         RHS **正好**是那根落点网（不会指向子 module 内部名）。
+                    //    ⚠️ 驱动端点用 `n->src(0)`（= `inputimpl::driver()`）⇒ ⇒ 与
+                    //       发射器通用分支**逐字同源**（input 分支不穿透 proxy）。
+                    if (n->type() == lnodetype::type_input &&
+                        module_ports.count(n) == 0) {
+                        const auto mit = landing_by_driver.find(m.key);
+                        if (mit != landing_by_driver.end()) {
+                            const auto dit = mit->second.find(drv);
+                            if (dit != mit->second.end()) {
+                                const auto nit = names.find(drv);
+                                if (nit != names.end() && nit->second == dit->second) {
+                                    continue;   // 不抑制
+                                }
+                            }
+                        }
                     }
                     suppress.insert(n);
                 }

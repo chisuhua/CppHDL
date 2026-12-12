@@ -1397,3 +1397,110 @@ TEST_CASE("hierarchical equivalence - parent-side landing (ADR-066 decisions 1 a
         }
     }
 }
+
+// ═════════════════════════════════════════════════════════════════════════
+// ★ A1（2026-12-13）：**混合粒度** —— 层内 inline 子消费**层外** layered 输出
+// ═════════════════════════════════════════════════════════════════════════
+// ⚠️ **为什么要有这个 DUT**：本文件既有用例的粒度要么「全 inline」要么「全成层」
+//    ⇒ ⇒ 「**层内 inline 子**消费**层外 layered 输出**」这个形态**从未**被逐拍比较过
+//    ⇒ ⇒ 它正是 A1 的形态（裁决记录 §2.8）⇒ ⇒ 修复前本用例 MUST 红。
+// ⚠️ 粒度 = `RespectDeclarations`：**leaf 声明成层** + **consumer 不声明**（inline）
+//    ⇒ ⇒ 「层内 inline 子消费层外 layered 输出」这个形态**才会出现**。
+class EqMixedLeaf : public ch::Component {
+public:
+    CH_HIERARCHY_LAYER("eq_mixed_leaf");
+    __io(ch_in<ch_uint<8>> din; ch_out<ch_uint<8>> dout;)
+    EqMixedLeaf(ch::Component *p = nullptr, const std::string &n = "leaf")
+        : ch::Component(p, n) {}
+    void create_ports() override { new (io_storage_) io_type; }
+    void describe() override { io().dout <<= io().din; }
+};
+
+class EqMixedConsumer : public ch::Component {
+public:
+    // ⚠️ **不**写 `CH_HIERARCHY_LAYER` ⇒ inline ⇒ 其 `ch_in` 是**父 module 的体内节点**
+    __io(ch_in<ch_uint<8>> din; ch_in<ch_uint<8>> din2; ch_out<ch_uint<8>> dout;)
+    EqMixedConsumer(ch::Component *p = nullptr, const std::string &n = "cons")
+        : ch::Component(p, n) {}
+    void create_ports() override { new (io_storage_) io_type; }
+    void describe() override { io().dout <<= io().din ^ io().din2; }
+};
+
+class EqMixedTop : public ch::Component {
+public:
+    CH_HIERARCHY_LAYER("eq_mixed_top");
+    __io(ch_in<ch_uint<8>> din; ch_in<ch_uint<8>> din2; ch_out<ch_uint<8>> dout;)
+    ch::ch_module<EqMixedLeaf> leaf{"leaf"};      // **成层** producer
+    ch::ch_module<EqMixedConsumer> cons{"cons"};  // **inline** consumer（双输入）
+    EqMixedTop(ch::Component *p = nullptr, const std::string &n = "top")
+        : ch::Component(p, n) {}
+    void create_ports() override { new (io_storage_) io_type; }
+    void describe() override {
+        leaf.io().din <<= io().din;
+        // ★ **A1 形态**：**成层** `ch_out` → 父侧 inline `ch_in`
+        //    （修复前：父侧 inline `ch_in` 零驱动 ⇒ ⇒ 层次化侧读到 0 ⇒ 逐拍分歧）
+        cons.io().din <<= leaf.io().dout;
+        // 父侧 inline `ch_in` 的第二条驱动（父自身 ⇒ 同 module ⇒ 非 A1 形态）
+        cons.io().din2 <<= io().din2;
+        io().dout <<= cons.io().dout;
+    }
+};
+
+TEST_CASE("hierarchical equivalence - a layered output drives a parent-side inline input (A1)",
+          "[hierarchy][equivalence][inline-input][a1]") {
+    const std::string dir = make_temp_dir("_a1_inline_input");
+    REQUIRE_FALSE(dir.empty());
+
+    ch::ch_device<EqMixedTop> dev;
+    // ⚠️ 粒度 MUST 是 `RespectDeclarations`（leaf 成层 + consumer inline ⇒ 混合粒度）
+    auto products = ch_test::hier::emit(dev.instance(), dir,
+                                         ch::Granularity::RespectDeclarations);
+    INFO("emit error: " << products.error);
+    REQUIRE(products.ok);
+    REQUIRE_FALSE(products.ports.empty());
+
+    EqMixedTop &root = dev.instance();
+    std::vector<ch_test::hier::DrivenInput> inputs;
+    inputs.push_back({"top.din", [&root](ch::Simulator &sim, std::uint64_t v) {
+                          sim.set_input_value(root.io().din, v);
+                      }});
+    inputs.push_back({"top.din2", [&root](ch::Simulator &sim, std::uint64_t v) {
+                          sim.set_input_value(root.io().din2, v);
+                      }});
+    std::vector<ch_test::hier::Observation> obs;
+    obs.push_back(make_obs("top.dout", root.io().dout.impl()->id(),
+                           [&root](ch::Simulator &s) -> std::uint64_t {
+                               return static_cast<std::uint64_t>(
+                                   s.get_port_value(root.io().dout));
+                           }));
+
+    // ★ 期望值 **手推**（禁抄 flat_trace）：
+    //   dout = cons.dout = cons.din ^ cons.din2 = (leaf.dout ^ top.din2) = (din ^ din2)
+    // ⚠️ 激励取**互不相同**的常量（0x11 / 0x22 …）⇒ ⇒ **缺一条驱动**（= A1 缺陷形态：
+    //    一侧读到 0）MUST 与手推值分歧（`0x11 ^ 0 = 0x11 ≠ 0x33`）⇒ ⇒ 判别力成立。
+    // ⚠️ **本判据的边界（如实写明）**：运算取 `^`（**可交换**）⇒ ⇒ 「两条连接**互换**」
+    //    在**值**上不可判别 ⇒ ⇒ 那不属于本 DUT 的判据面（A1 的缺陷是**缺驱动**，
+    //    「互换」由 `tests/test_hierarchy_verilog.cpp` 的**结构级** ④ 判 RHS 是落点网）。
+    const std::vector<std::vector<std::uint64_t>> stim = {
+        {0x11, 0x22}, {0x22, 0x11}, {0x0F, 0xF0}, {0x01, 0x02}};
+    std::vector<std::vector<std::uint64_t>> expected;
+    for (const auto &s : stim) {
+        expected.push_back({s[0] ^ s[1]});
+    }
+
+    auto res = ch_test::hier::compare(dev.context(), dir, products.hier_path,
+                                      products.ports, inputs, obs, stim);
+    INFO("compare error: " << res.error);
+    REQUIRE(res.ok);
+    REQUIRE(res.equal);
+    REQUIRE(res.mismatch_count == 0);
+
+    // ★ 与**手推字面量表**逐拍逐项对照（⇒ 不是「与 flat_trace 自证」）
+    REQUIRE(res.flat_trace.size() == expected.size());
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        REQUIRE(res.flat_trace[i].size() == expected[i].size());
+        for (std::size_t k = 0; k < expected[i].size(); ++k) {
+            REQUIRE(res.flat_trace[i][k] == expected[i][k]);
+        }
+    }
+}

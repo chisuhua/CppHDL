@@ -421,6 +421,71 @@ public:
     }
 };
 
+// ═════════════════════════════════════════════════════════════════════════
+// ★ A1（2026-12-13 · 裁决记录 §2.8 · M19 闭合的**整类缺失**）的最小复现形态
+// ═════════════════════════════════════════════════════════════════════════
+// ⚠️ **形态**：「**成层**子 module 的 `ch_out` 驱动**父侧 inline** 的 `ch_in`」
+//    · `prod`（`MixLeaf`）**成层** ⇒ 它的 `ch_out` 在**子 module** 内；
+//    · `icons`（**不**声明成层 ⇒ inline）⇒ 它的 `ch_in` 是**父 module 的体内节点**；
+//    ⇒ ⇒ 二者相接 = A1 形态（修复前：父侧 inline `ch_in` **零驱动** ⇒ 读 0）。
+// ⚠️ **为什么要单独建 fixture**：mini 线的实测缺陷在**产品规模**上（19 条）
+//    ⇒ ⇒ 产品级判据抓不到「某一类连接整体缺失」的**根因** ⇒ ⇒ MUST 有最小形态。
+class A1InlineConsumer : public ch::Component {
+public:
+    // ⚠️ **不**写 `CH_HIERARCHY_LAYER` ⇒ inline ⇒ 其 `ch_in` 是**父 module 的体内节点**
+    __io(ch_in<ch_uint<8>> din; ch_in<ch_uint<8>> din2; ch_out<ch_uint<8>> dout;)
+    A1InlineConsumer(ch::Component *p = nullptr, const std::string &n = "ic")
+        : ch::Component(p, n) {}
+    void create_ports() override { new (io_storage_) io_type; }
+    void describe() override { io().dout <<= io().din ^ io().din2; }
+};
+
+// ── A1 的**阳性对照** producer（inline · 不成层）⇒ 其 `ch_out` 是**父体内**节点 ──
+class A1InlineProducer : public ch::Component {
+public:
+    __io(ch_in<ch_uint<8>> din; ch_out<ch_uint<8>> dout;)
+    A1InlineProducer(ch::Component *p = nullptr, const std::string &n = "ip")
+        : ch::Component(p, n) {}
+    void create_ports() override { new (io_storage_) io_type; }
+    void describe() override { io().dout <<= io().din; }
+};
+
+// ── A1 的**阳性对照** consumer（成层）⇒ 其 `ch_in` 是**子 module 的端口** ──
+class A1LayeredConsumer : public ch::Component {
+public:
+    CH_HIERARCHY_LAYER("a1_layered_consumer");
+    __io(ch_in<ch_uint<8>> din; ch_out<ch_uint<8>> dout;)
+    A1LayeredConsumer(ch::Component *p = nullptr, const std::string &n = "lc")
+        : ch::Component(p, n) {}
+    void create_ports() override { new (io_storage_) io_type; }
+    void describe() override { io().dout <<= io().din; }
+};
+
+class A1InlineInputTop : public ch::Component {
+public:
+    CH_HIERARCHY_LAYER("a1_inline_input_top");
+    __io(ch_in<ch_uint<8>> din; ch_out<ch_uint<8>> dout;)
+    ch::ch_module<MixLeaf> prod{"prod"};                // **成层** producer
+    ch::ch_module<A1InlineProducer> iprod{"iprod"};     // **inline** producer
+    ch::ch_module<A1LayeredConsumer> lcons{"lcons"};    // **成层** consumer
+    ch::ch_module<A1InlineConsumer> icons{"icons"};     // **inline** consumer（双输入）
+    A1InlineInputTop(ch::Component *p = nullptr, const std::string &n = "top")
+        : ch::Component(p, n) {}
+    void create_ports() override { new (io_storage_) io_type; }
+    void describe() override {
+        prod.io().din <<= io().din;
+        iprod.io().din <<= io().din;
+        // ⚠️ **阳性对照**：inline producer 的 `ch_out` → **成层** `ch_in`
+        //    （= 父 → 子方向 · 修复前后都成立 ⇒ ⇒ 判据不空转）
+        lcons.io().din <<= iprod.io().dout;
+        // ★ **A1 形态**：**成层** `ch_out` → 父侧 inline `ch_in`（修复前零驱动）
+        icons.io().din <<= prod.io().dout;
+        // 父侧 inline `ch_in` 的**第二条**驱动（父自身驱动 ⇒ 同 module ⇒ 非 A1 形态）
+        icons.io().din2 <<= io().din;
+        io().dout <<= icons.io().dout;
+    }
+};
+
 // ── DUT ⑪：同一子输出被**不同 LCA** 的两个兄弟消费（R21-A 负向对照 b）
 //    `mid.a.dout` 既喂 `mid.d`（LCA = `mid`）又喂 `top.b`（LCA 应是 `top`）
 //    ⇒ ⇒ 后者**不是**「同一父的两个直接子」⇒ ⇒ MUST **仍 fail-closed** 且消息点名
@@ -3840,5 +3905,107 @@ TEST_CASE("hierarchical emission: parent-side landing boundaries (ADR-066)",
         INFO("error: " << r.error);
         REQUIRE_FALSE(r.ok);
         REQUIRE_FALSE(r.error.empty());
+    }
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// ★ A1（2026-12-13）：「**成层** `ch_out` → **父侧 inline** `ch_in`」整类连接
+// ═════════════════════════════════════════════════════════════════════════
+// ⚠️ **背景**：裁决记录 §2.8（M19）闭合了「层次化形态下该整类连接**全部缺失**」
+//    （mini 线 flat 19 条 / hier 0 条）⇒ ⇒ 修复前父侧 inline 消费者**拿不到**
+//    layered 输出 ⇒ ⇒ D 侧 load 挂死（SV TB `checks=8 fails=4`）。
+// ⚠️ **判别力**：本用例的 ② 在**修复前 MUST 红**（那根 `assign` 不存在）⇒ ⇒
+//    它是「这一类连接缺失」的**根因级**判据（产品级 19 条判据只覆盖症状）。
+// ⚠️ **阳性对照**（①）：inline producer → 成层 `ch_in`（父 → 子方向）⇒ ⇒
+//    修复前后都成立 ⇒ ⇒ 证明判据不是「碰巧红」。
+TEST_CASE("hierarchical emission: a layered output drives a parent-side inline input (A1)",
+          "[hierarchy][emit][inline-input][a1]") {
+    ch::ch_device<A1InlineInputTop> dev;
+    const std::string path = kOutDir() + "/a1_inline_input.v";
+    std::remove(path.c_str());
+    auto r = ch::toVerilogHierarchical(path, dev.instance());
+    INFO("error: " << r.error);
+    REQUIRE(r.ok);
+    REQUIRE(file_exists(path));
+
+    const std::string all = strip_synth_comments(read_file(path));
+    const std::string top = module_text(all, "top");
+    REQUIRE_FALSE(top.empty());
+
+    // ⚠️ ctx 级命名表（**与发射器同一份实现** ⇒ 名字可逐字核对 ⇒ 不手写名字）
+    const auto name_table = ch::build_verilog_name_table(dev.context()->get_eval_list());
+    auto name_of = [&name_table](const ch::core::lnodeimpl *n) -> std::string {
+        const auto it = name_table.find(n);
+        REQUIRE(it != name_table.end());
+        return it->second;
+    };
+    A1InlineInputTop &root = dev.instance();
+    const std::string prod_out = name_of(root.prod.io().dout.impl());
+    const std::string cons_in = name_of(root.icons.io().din.impl());
+    const std::string cons_in2 = name_of(root.icons.io().din2.impl());
+    const std::string iprod_out = name_of(root.iprod.io().dout.impl());
+    const std::string lcons_in = name_of(root.lcons.io().din.impl());
+    INFO("prod_out=" << prod_out << " cons_in=" << cons_in << " cons_in2=" << cons_in2
+                     << " iprod_out=" << iprod_out << " lcons_in=" << lcons_in);
+
+    // ① **阳性对照**（inline producer → 成层 `ch_in`）：成层子 module 的 input pin
+    //    连到**父侧**的 inline 信号 ⇒ ⇒ 该形态**修复前后都成立** ⇒ 判据不空转。
+    REQUIRE(top.find("logic [7:0] " + iprod_out + ";") != std::string::npos);
+    REQUIRE(top.find("." + lcons_in + "(" + iprod_out + ")") != std::string::npos);
+
+    // ② ★ **A1 形态**（成层 `ch_out` → 父侧 inline `ch_in`）：
+    //    父侧落点网（网名 = **驱动端点的 ctx 全局名**）MUST 在**父 module 内**声明
+    REQUIRE(top.find("logic [7:0] " + prod_out + ";") != std::string::npos);
+    //    子 output pin ⇒ **恰好一次**连到那根网（否则 Verilator 报 Duplicate pin）
+    REQUIRE(count_occurrences(top, "." + prod_out + "(") == 1);
+    REQUIRE(top.find("." + prod_out + "(" + prod_out + ")") != std::string::npos);
+    //    ★ 父侧 inline 输入 MUST **被驱动**（= 本次修复的判据；修复前**无**这条 assign）
+    REQUIRE(top.find("assign " + cons_in + " = " + prod_out + ";") != std::string::npos);
+
+    // ③ **每个 inline input 恰好一个驱动**（**不限 RHS** 的 LHS 扫描兜底
+    //    ⇒ ⇒ 「零驱动」与「双驱动」都会转红）
+    REQUIRE(count_occurrences(top, "assign " + cons_in + " = ") == 1);
+    REQUIRE(count_occurrences(top, "assign " + cons_in2 + " = ") == 1);
+
+    // ④ **驱动 RHS 是手推的落点网**（MUST NOT 是子 module 的内部名）
+    //    ⇒ ⇒ 该 RHS 必须在**父 module 内**有 `logic` 声明（= 落点网本身）
+    REQUIRE(top.find("logic [7:0] " + prod_out + ";") != std::string::npos);
+
+    // ⑤ ★ **两形态 `(consumer, producer)` 集合差双向为空**
+    //    ⇒ ⇒ 扁平侧与层次化侧对这两个 inline 输入的驱动关系 MUST **逐条相同**
+    //    （⇒ ⇒ 层次化形态既不「少驱动」也不「多驱动 / 驱动到别处」）
+    {
+        const std::string flat_path = kOutDir() + "/a1_inline_input_flat.v";
+        ch::toVerilog(flat_path, dev.instance());
+        const std::string flat_all = read_file(flat_path);
+        REQUIRE_FALSE(flat_all.empty());
+        auto pairs_of = [](const std::string &text,
+                           const std::vector<std::string> &consumers) {
+            std::set<std::pair<std::string, std::string>> out;
+            for (const auto &c : consumers) {
+                const std::string key = "assign " + c + " = ";
+                std::size_t pos = 0;
+                while ((pos = text.find(key, pos)) != std::string::npos) {
+                    const std::size_t e = text.find(';', pos);
+                    REQUIRE(e != std::string::npos);
+                    out.insert({c, text.substr(pos + key.size(), e - pos - key.size())});
+                    pos = e;
+                }
+            }
+            return out;
+        };
+        const std::vector<std::string> consumers = {cons_in, cons_in2};
+        const auto flat_pairs = pairs_of(flat_all, consumers);
+        const auto hier_pairs = pairs_of(top, consumers);
+        REQUIRE_FALSE(flat_pairs.empty());
+        REQUIRE(flat_pairs == hier_pairs);
+        for (const auto &p : flat_pairs) {
+            INFO("flat pair: " << p.first << " <= " << p.second);
+            REQUIRE(hier_pairs.count(p) == 1);
+        }
+        for (const auto &p : hier_pairs) {
+            INFO("hier pair: " << p.first << " <= " << p.second);
+            REQUIRE(flat_pairs.count(p) == 1);
+        }
     }
 }
