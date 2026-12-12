@@ -1,0 +1,29 @@
+# stream-ip-inventory —— stream 引擎挂载点匹配清单（拓扑驱动 · 非目录驱动）
+#
+# 用途（路径规划 P-IP）：回答「哪些 IP 需要 stream 接口版本」+「哪些挂载点落在
+# 「layered ch_out → 父侧 inline ch_in」这一类缺陷面（= A1 的触发条件）」。
+#
+# ⚠️ **结论（2026-12-12 · planner 梳理）**：已接入的挂载点**全部「直连」**
+#    —— `FullMasterPorts`/`FullSlavePorts` 的成员**就是普通 `ch_in`/`ch_out`**
+#    ⇒ **同名同类型即可直连** ⇒ ⇒ **当前无需新增任何 stream 版 IP**
+#    ⇒ 需要 stream 版的只有**未来**要挂上 stream 腿、且**端口面不匹配**者 ⇒ 用薄 wrapper
+#    （ADR-088 D4 · 端口结构体在 `__io` 内 · **不改 IP 本体**）。
+#    ⇒ `include/cpu/**`（cache / pipeline）**明确不做**（核内结构 · ADR-086 D1 / ADR-087 并行轨边界）。
+#
+# 列：unit | leg | mounted_ip | mount_kind | port_match | conclusion | note
+#   mount_kind   = inline（ch_module）| layered（ch_layer）| root
+#   port_match  = match（同名同类型直连）| mismatch（需薄 wrapper）
+#   conclusion  = direct | wrapper | n/a
+#   a1_exposure = yes（该挂载点的「layered 输出 → inline 输入」面）| no
+#
+# ⚠️ `verified` 列 = 实证级别：prod（产品装配已跑通并有产物/判据）| todo（待核）
+stream-riscv-mini	m0	DCacheSync	inline	match	direct	yes	prod
+stream-riscv-mini	s0	TcmAxiSlave	inline	match	direct	yes	prod
+stream-riscv-mini	axil	AxilMmioMaster	inline	match	direct	no	prod
+stream-full-soc	m0	Rv32iFullCoreTop	layered	match	direct	no	prod
+stream-full-soc	s0	TcmAxiSlave	layered	match	direct	no	todo
+stream-full-soc	itcm_slave	TcmAxiSlave	layered	match	direct	no	todo
+stream-full-soc	srcslave	TcmAxiSlave	layered	match	direct	no	todo
+stream-full-soc	dma	AxiDma	layered	match	direct	no	todo
+stream-full-soc	dma_regs	AxiDmaLiteRegs	layered	match	direct	no	todo
+stream-full-soc	l2	FullSocL2	layered	match	direct	no	todo
