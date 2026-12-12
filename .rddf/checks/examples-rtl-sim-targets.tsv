@@ -52,7 +52,7 @@
 # REGISTERED_HIER: 3       ← 口径 = `kind=hier` 的行数（**3** · 2026-12-10 起：stream-full-rv32i-soc-hier · change `stream-interface-hw-and-soc-2026-12` b4）
 #                             ⚠️ 2026-12-11（b6.5-① 批）：mini 变体的层次化形态**未登记** —— 层次化产物里
 #                             `StreamMiniIc` 的回程腿曾被记为「被声明成 output 且无驱动」⇒ ⇒ **2026-12-12 实测证伪**（方向正确 + 实例映射正确）⇒ ⇒ 真实断点 = D 侧 `lw` 等读回数据 ⇒ 已推进到「`ic.m0` 的 AR 从未被接受」· 机制未定位（裁决记录 `.rddf/reviews/hier-bundle-port-struct-verdict-2026-12.md`）
-#                             ⇒ D 侧读回断 ⇒ SV TB 红 ⇒ **库层缺陷**（层次化分析的方向判定）
+#                             ⇒ D 侧读回断 ⇒ SV TB 红 ⇒ **库层缺陷**（层次化发射的父侧连接）
 #                             ⇒ ⇒ 待缺陷修复后再登记（登记数锚点 3 → 4）
 #   ⚠️ 2026-12-10：2 → 3（新增 stream-full-rv32i-soc-hier · change stream-interface-hw-and-soc-2026-12 b4） 口径 = `kind=hier` 的行数（**层次化形态独立计数** ⇒ 同理不混进）
 #                             ⚠️ 2026-12-01：1 → 2（新增 `riscv-full-rv32i-soc-hier` · change `rv32i-full-soc-assembly-2026-12` C5 批）

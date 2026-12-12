@@ -11,8 +11,8 @@
 |---|---|---|
 | **C1** | **不存在** ADR-062 与 ADR-088 的**语义冲突** —— 二者说的不是同一件事（**术语混用**：ADR-062 §2.6 禁的 bundle = 成员**不是端口**；ADR-088 D4 的「端口结构体」= 成员**本身即** `ch_in`/`ch_out` 节点）⇒ ⇒ 但**叶子口径仍需 addendum 钉死**（ADR-087 D3 才是该形态的原始决策载体）| §2 证据 ① + §4-C |
 | **C2** | 因此**不需要**「冲突裁决型 ADR-089」⇒ ⇒ 术语澄清走 **dated addendum**（ADR-062 / **ADR-087** / ADR-088 + 用户指南；spec 措辞须走 change + MODIFIED + archive）| C1 + §4-C |
-| **C3** | ⚠️ **撤回**：第四刀的「`m0` 腿方向整体反转」**经只读三角核对被证伪**（`FullMasterPorts` 的 `arvalid`=**`ch_in`** · `arready`=**`ch_out`** ⇒ 产物方向**正确**；源码 :313/:329 拓扑自洽）⇒ ⇒ 真实机制 = **父侧 inline 输入零驱动**（flat 有两条驱动 `assign` · hier **无**）⇒ ⇒ **机制仍未完全闭合** | §2.4 / §2.5 / §2.6 |
-| **C4** | 归档 tasks ⑨ 与报告 §12.3 的**原机制归因**（回程腿被声明成 output + 无驱动 / 落点 `owner == mod_c`）**被证伪** ⇒ 需订正（已订正）；⚠️ 其**症状**「D 侧读回断」成立但**成因不同**；⇒ **契约侧已覆盖**（ADR-060 §2.1 矩阵「父 → 子 · 子侧端点是子端口 ⇒ 复用该 `ch_in` 作为 input 端口」+ ADR-066 §2.1/§2.5 的**父侧落点网**契约）⇒ ⇒ **实现缺口，不是契约缺口** ⇒ ⇒ **无需新 ADR** | §2 证据 ③ + §2.4 |
+| **C3** | **整类连接缺失已证实**（`layered ch_out → 父侧 inline ch_in` 连续赋值 = flat **18 条** / hier **0 条**）· ⚠️ **4 红成因仍未闭合**（三候选逐一证伪：① 方向整体反转 ② adapter 路径方向相反 ③ 父侧 inline 输入零驱动 —— ③ 经**产物级补线实验**证伪：补齐全部 18 条后仍 `checks=8 fails=4`）⇒ ⇒ **判别先于修复** | §2.6 / §2.7 |
+| **C4** | 归档 tasks ⑨ 与报告 §12.3 的**原机制归因**（回程腿被声明成 output + 无驱动 / 落点 `owner == mod_c`）**被证伪** ⇒ 需订正（已订正）；⚠️ 其**症状**「D 侧读回断」成立但**成因不同**；⇒ **契约侧已覆盖**（ADR-060 §2.1 矩阵 + ADR-066 §2.1/§2.5 父侧落点网契约）⇒ ⇒ **实现缺口，不是契约缺口** ⇒ ⇒ **无需新 ADR** | §2.6 + §2.7 |
 | **C5** | 术语澄清已落 **dated addendum**（ADR-062 §2.6 / ADR-087 D3 / ADR-088 D4 / 用户指南 D1）⇒ ⇒ **只措辞澄清**（不新增能力承诺）⇒ ⇒ 待 oracle 单审 + 用户批准 | §4-C |
 
 ## 1. 被裁决的问题
@@ -194,11 +194,11 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 
 | # | 动作 | 状态 |
 |---|---|---|
-| A | 机制定位（三刀：逐拍观测 → 响应侧观测 → 产物静态比对 + 扁平阳性对照）| ✅ **完成**（机制 = `m0` 腿方向反转）|
-| B | A1 草稿修订（planner）| ⬜ **可动**（机制已可行动；须先定位到具体代码行 ⇒ 属实施侧第一步）|
+| A | 机制定位（五刀：逐拍观测 → 响应侧观测 → 产物静态比对 + 扁平阳性对照 → **三角核对** → **产物级补线实验**）| ⚠️ **部分闭合**：**整类连接缺失已证实**（18/0）· **4 红成因仍未闭合**（三候选已证伪）⇒ 下一步 = 首个分歧轨迹 |
+| B | A1 草稿修订（planner）| ✅ **已全文重写**（三层分离 · 不预写修法 · 明确禁止清单）⇒ ⬜ 随首个分歧轨迹结论再更新 |
 | C | 术语 addendum（4 处载体）| ✅ **已落**（dated · 只澄清）⇒ ⬜ 待 oracle 单审 + 用户批准 |
 | D | spec 措辞（`rtl-hierarchical-output`）| ⬜ **归 A1 的实施 change 吸收**（若该 change 本就要 MODIFIED 同一 Requirement ⇒ 不另起 spec-only change）|
-| E | 过期定位清理 | ✅ 架构侧（设计文档 + 报告 §12.3-bis + 裁决记录）· ⬜ planner 侧（`phase-6` / feature / 索引 / A1 草稿）|
+| E | 过期定位清理 | ✅ **全部四侧已清**（架构侧：设计文档 + 报告 + 裁决记录 + 台账 · planner 侧：`phase-6` / feature / 索引 / A1 草稿 · builder 侧：登记表 + TSV）|
 | F | 台账未决登记（双载体）+ 口径拆分 + TSV 订正 | ✅ **完成**（id=28 · 状态保持 `未决`）|
 | G | A2 / A3 | ⬜ 可并行（`stream-full` 线 · 纯测试侧）|
 | — | **修复实施 + 回归 + `kind=hier` 登记 + id=28 转 `已收口`** | ⬜ **新增必做项**（缺它则只能宣称「诊断与文档清理完成」，**不能**宣称 A1 闭合）|
@@ -207,8 +207,8 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 
 | # | 动作 | 归属 | 载体 | 前置 |
 |---|---|---|---|---|
-| **A** | **机制定位（诊断轮 · 只读）** —— 用 §2.1 的三把刀区分「观测面」/「取指」/「D 面」；并逐拍对照扁平 vs 层次化的首个分歧信号 | **builder**（诊断）+ architect（复核归因）| 新 improvement（planner 立项）| — |
-| **B** | **A1 草稿修订**：删「ADR 冲突」定性 + 改为「机制未定位 · 待 A 的结论」 | **planner** | `.rddf/improvements/hier-struct-port-member-direction-2026-12.md` | **A** |
+| **A** | **首个分歧轨迹定位**（判别轮 · 只读）：同拍逐项 `dcache.ar_valid → ic.m0.arvalid → ic.m0.arready → dcache.ar_ready` + `ic.dtcm.*` + dslave + 引擎在途状态 ⇒ ⇒ **判读**：`ic.m0.arready=1` 而 `dcache.ar_ready=0` ⇒ 父侧连接丢失；`ic.m0.arready=0` 且内部就绪条件成立 ⇒ 另有引擎侧缺陷或观测口径问题 ⇒ ⇒ **机制结论 MUST 由该轨迹支撑** | **builder**（诊断）+ architect（复核归因）| 新 improvement（planner 立项）| — |
+| **B** | **A1 草稿修订**（全文重写 · 三层分离）| ✅ **已完成**（planner）| `.rddf/improvements/hier-struct-port-member-direction-2026-12.md` | **A** |
 | **C** | **术语 addendum（dated）**：钉「接口白名单按**递归叶子端口节点**判定；聚合容器本身不是 bundle proxy；凡叶子为 `ch_in`/`ch_out` 的聚合适用同一端口规则」⇒ 载体 = ADR-062 §2.6 + **ADR-087 D3** + ADR-088 D4 + 用户指南 `HIERARCHICAL-RTL-AUTHORING-GUIDE.md`（⚠️ **不要只改 ADR-062/088**）| **architect** | ADR addendum（oracle 单审 + 用户批准）| 独立于 A（不阻塞）|
 | **D** | **spec 措辞**：`openspec/specs/rtl-hierarchical-output/spec.md` 的「接口端口类型」措辞 ⇒ **MUST 走 change + MODIFIED + archive**（禁直接编辑主 spec）| planner → builder | openspec change | C |
 | **E** | **同步清理过期定位**：设计文档 `stream-bus-product-line-design.md`（D 侧方向归因）· `.rddf/improvement-suggestions.md` · `feat-stream-bus-product-line.md` · `phase-6.md` P17 · 报告 §12.3-bis | **architect**（设计文档 / roadmap / 报告）+ **planner**（索引）| 各原载体 | 与 C 同批 |
@@ -244,8 +244,8 @@ build/verilator-install/bin/verilator --binary --timing -CFLAGS -fcoroutines \
 
 ## 7. 边界
 
-- **未修改**任何已签批 ADR / spec / 产品代码 / 测试代码（诊断用临时打印**已还原**，`git status` 干净）。
-- **未定位**机制（证据⑤ 只到「未观测到 word 1 的写回」这一层）⇒ ⇒ §4-A 待办。
+- **未修改**任何已签批 ADR / spec / 产品代码 / 测试代码（诊断用临时打印**已还原**，`git status` 干净）· M1 补线实验只发生在 `/tmp` 副本。
+- **机制仍未闭合**：整类连接缺失已证实（§2.6）· **4 红成因未定位**（§2.7 补线实验证伪第三候选）⇒ ⇒ §4-A 待办。
 - **第 1 版被 oracle 判 REJECT** ⇒ ⇒ 本版已按其意见收窄（§8）⇒ ⇒ **复审未做**（预算）⇒
   ⇒ 「审查通过」**不可宣称**。
 

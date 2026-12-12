@@ -160,12 +160,10 @@ TCM 侧（`tcm_addr/write/wdata/strbe/valid/rdata`）+ `ch_mem` 装载/读回逻
   产物 `port_table` 实测 **53** = 框架 2 + 核自有 51 · 期望源 `#stream-mini-rv32i-soc`）。
   ⚠️ **层次化形态未登记** —— **库层缺陷**（⚠️ **2026-12-12 实测订正**：原记「回程腿被声明成 output 且无驱动」
   **已被证伪** —— 方向正确且实例映射正确；**真实机制 = `ic` 的 `m0`（master 腿）端口方向在层次化产物中
-  ⚠️ **2026-12-12 第五刀订正（三角核对）**：上一句的「`m0` 腿端口方向整体反转」**已被证伪并撤回** ——
-  `FullMasterPorts` 的 `arvalid` = **`ch_in`**（← `dcache.ar_valid`，源码 :313）· `arready` = **`ch_out`**
-  （→ `dcache.ar_ready`，:329）⇒ ⇒ **方向无缺陷**；真实机制 = **父侧 inline 输入在层次化产物中零驱动**
-  （层次化产物缺 `assign top_dcache_unnamed_input_8 = top_ic_m0_arready` 与
-  `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid` · **flat 有 · hier 无**）⇒ ⇒ 落点 = 层次化发射层
-  「父侧落点网改接 + 跨模块驱动 `assign` 抑制」组合 ⇒ ⇒ **机制未完全闭合**（M1 判别实验待做）
+  ⚠️ **2026-12-12 第五刀 + M1 定稿**：「`m0` 腿端口方向整体反转」**已被证伪并撤回**（方向**无缺陷**：`m0_arvalid`=`ch_in` ← `dcache.ar_valid` 源码 :313 ·
+  `m0_arready`=`ch_out` → `dcache.ar_ready` :329）⇒ ⇒ 真实事实 = **整类连接缺失**（`layered ch_out → 父侧 inline ch_in` = flat **18 条** / hier **0 条**）
+  ⇒ ⇒ **4 红成因仍未闭合**（补齐 18 条后仍 `checks=8 fails=4` ⇒ 缺线影响消费侧、而 `ic.m0` 响应侧恒 0 是生产侧的值）⇒ ⇒ **判别先于修复**（下一步 = 首个分歧轨迹）
+  ⇒ ⇒ **契约侧已覆盖 ⇒ 无需新 ADR**；整类缺线作为**独立缺陷**单独修复与回归
   ⇒ ⇒ **实现缺口 · 非契约缺口 · 非本 change 引入**
   ⇒ ⇒ `REGISTERED_HIER` 锚点保持 3（修后 3 → 4）· 详见 `.rddf/reviews/stream-interface-hw-and-soc-2026-12-verify.md` §12.3。
   ⇒ ⇒ **用户裁决 2026-12-11：分期** —— 本 change 按「**扁平形态闭合 + 层次化显式登记**」归档
