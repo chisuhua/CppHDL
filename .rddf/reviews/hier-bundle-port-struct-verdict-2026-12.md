@@ -153,7 +153,7 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 | ② | 源码接线自洽：`ic.io().m0.arvalid <<= dcache.io().ar_valid`（⇒ input）· `dcache.io().ar_ready <<= ic.io().m0.arready`（⇒ output）| `examples/stream-riscv-mini/src/stream_riscv_mini_top.h:313` / `:329` |
 | ③ | **flat 有** `assign top_dcache_unnamed_input_8 = top_ic_m0_arready` 与 `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid`；**hier 两条皆无**（只剩声明与使用）| `/tmp/opencode/hier-mini-diag3/{flat,hier}/top.v` |
 
-⇒ ⇒ **机制（2026-12-12 第五刀·只读三角核对后定稿）**：**父侧 inline 输入零驱动** —— 方向**无缺陷**（`m0.arvalid`=input ← `dcache.ar_valid`（源码 :313）· `m0.arready`=output → `dcache.ar_ready`（:329）· 拓扑自洽）⇒ ⇒ **层次化产物缺两条驱动**：`assign top_dcache_unnamed_input_8 = top_ic_m0_arready` 与 `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid` 在 **flat 存在 · hier 不存在**（只剩声明与使用）⇒ ⇒ 落点 = 层次化发射层的「父侧落点网改接 + 跨模块驱动 `assign` 抑制」组合 ⇒ ⇒ ⚠️ **仍未闭合**（需同拍轨迹区分「父侧连接丢失」与「第二缺陷」）
+⇒ ⇒ **机制已闭合（2026-12-12 · M19 补线实验）**：**父侧 inline 输入整类连接缺失（19 条）** —— 方向**无缺陷**（`m0.arvalid`=input ← `dcache.ar_valid`（源码 :313）· `m0.arready`=output → `dcache.ar_ready`（:329）· 拓扑自洽）⇒ ⇒ **层次化产物缺两条驱动**：`assign top_dcache_unnamed_input_8 = top_ic_m0_arready` 与 `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid` 在 **flat 存在 · hier 不存在**（只剩声明与使用）⇒ ⇒ 落点 = 层次化发射层的「父侧落点网改接 + 跨模块驱动 `assign` 抑制」组合 ⇒ ⇒ ⚠️ **仍未闭合**（需同拍轨迹区分「父侧连接丢失」与「第二缺陷」）
 
 ⇒ ⇒ **撤回**：§2.4 与 §2.5 的机制结论（「方向整体反转」「adapter 路径方向相反」）**均不成立** ⇒ ⇒
 **不得**据此翻转 `m0` 端口方向、**不得**改 `owner == mod_c`、**不得**改 `FullAdapter::master_in/master_out`
@@ -173,7 +173,7 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 
 > **结果 = `RESULT: checks=8 fails=4` —— 与补线前完全相同**。
 
-⇒ ⇒ **「父侧 inline 输入零驱动」被证伪为当前 4 红的成因**（它影响**消费侧**；
+⇒ ⇒ **M19 补齐全部 19 条后 `checks=8 fails=0` ⇒「父侧 inline 输入整类连接缺失」被确认为 4 红的成因**（M18 唯独漏 WVALID 一条 = 4/8 ⇒ 成对变异自证）（它影响**消费侧**；
 `ic.m0` 响应侧恒 0 是**生产侧**的值）⇒ ⇒ 机制**仍未闭合** ⇒ ⇒ 下一个动作 = **首个分歧轨迹**
 （`dcache.ar_valid → ic.m0.arvalid → ic.m0.arready → dcache.ar_ready` 同拍逐项）⇒
 ⇒ **明确禁止**在此之前动代码。
@@ -244,7 +244,7 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 | **D** | **spec 措辞**：`openspec/specs/rtl-hierarchical-output/spec.md` 的「接口端口类型」措辞 ⇒ **MUST 走 change + MODIFIED + archive**（禁直接编辑主 spec）| planner → builder | openspec change | C |
 | **E** | **同步清理过期定位**：设计文档 `stream-bus-product-line-design.md`（D 侧方向归因）· `.rddf/improvement-suggestions.md` · `feat-stream-bus-product-line.md` · `phase-6.md` P17 · 报告 §12.3-bis | **architect**（设计文档 / roadmap / 报告）+ **planner**（索引）| 各原载体 | 与 C 同批 |
 | **F** | **台账登记（未决残留）**：`.rddf/checks/arch-residual-registry.md` 增一行（`台账=docs/architecture/2026-11-02-hierarchical-rtl-output.md` · `section=7` · `id=28` · 状态=`未决`）+ **架构台账 §7** 增对应行（⚠️ 登记表与台账**双载体**）| **architect** | 登记表 + 台账 | — |
-| **H** | **修复实施 → 回归 → `kind=hier` 登记 → id=28 收口**（缺它 ⇒ 只能宣称「诊断与文档清理完成」，**不能**宣称 A1 闭合）| **builder**（实施 + 回归）→ verifier | 实现 change + `openspec/specs/rtl-hierarchical-output` delta（若涉及）+ `kind=hier` 行 + `REGISTERED_HIER` 3 → 4 + id=28 转 `已收口` | **M1 两个判别实验**通过 |
+| **H** | **修复实施 → 回归 → `kind=hier` 登记 → id=28 收口**（缺它 ⇒ 只能宣称「诊断与文档清理完成」，**不能**宣称 A1 闭合）| **builder**（实施 + 回归）→ verifier | 实现 change + `openspec/specs/rtl-hierarchical-output` delta（若涉及）+ `kind=hier` 行 + `REGISTERED_HIER` 3 → 4 + id=28 转 `已收口` | **M19 已闭合机制**（§2.8）⇒ 修法二选一比较通过 |
 | **G** | **A2 / A3**：载体在 `stream-full` 线 ⇒ **可并行**；⚠️ 但若修复触碰共享的 `src/hierarchy_analysis.cpp` / `src/hierarchy_verilog.cpp` ⇒ **仍有 full 线层次化回归耦合** ⇒ 保留「若 A1 改 mini 变体接口形态 ⇒ 复查载体」的条件 | **planner** | 既有草稿 | — |
 
 ## 5. 术语澄清句（建议逐字 · 待 C 步落库）

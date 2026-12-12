@@ -414,7 +414,7 @@ grep -rn 'OP_SYSTEM' include/ | wc -l
 ⚠️ **本轮 metis 的最大价值 = 拦下两次「基于二手转述的定位」**：
 ① A1 的初版定位（「`owner == mod_c` ⇒ 方向取错」）来自归档 tasks ⑨ 的**二手转述** ⇒
 ⇒ planner 实测（产物 `top.v` 的 `module StreamMiniIc` 端口表 + `module top` 的 14 个 input）
-⇒ **推翻** ⇒ 真机制 = 「**inline 组件的 `ch_out` 无法驱动成层组件的 `ch_in`**」⇒
+⇒ **推翻** ⇒ 〔⚠️ **2026-12-12 已作废**（历史记录）〕原表述：真机制 = 「**inline 组件的 `ch_out` 无法驱动成层组件的 `ch_in`**」⇒ 现行结论见裁决记录 §2.8：机制 = 层次化形态下「layered `ch_out` → 父侧 inline `ch_in`」**整类连接（19 条）全部缺失**⇒
 ⇒ ⇒ **教训登记**：**deferral / 遗留项落笔前 MUST 先复现**，二手转述不得直接写成「缺陷位置」。
 ② A3 的钩子③ 措辞（per-master）来自覆盖审计的一句话 ⇒ ⇒ 与契约原文（per-leg）冲突 ⇒
 ⇒ **教训登记**：**判据 MUST 引契约原文节号**，不得转述。

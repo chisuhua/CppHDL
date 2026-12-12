@@ -162,8 +162,8 @@ TCM 侧（`tcm_addr/write/wdata/strbe/valid/rdata`）+ `ch_mem` 装载/读回逻
   **已被证伪** —— 方向正确且实例映射正确；**真实机制 = `ic` 的 `m0`（master 腿）端口方向在层次化产物中
   ⚠️ **2026-12-12 第五刀 + M1 定稿**：「`m0` 腿端口方向整体反转」**已被证伪并撤回**（方向**无缺陷**：`m0_arvalid`=`ch_in` ← `dcache.ar_valid` 源码 :313 ·
   `m0_arready`=`ch_out` → `dcache.ar_ready` :329）⇒ ⇒ 真实事实 = **整类连接缺失**（`layered ch_out → 父侧 inline ch_in` = flat **18 条** / hier **0 条**）
-  ⇒ ⇒ **4 红成因仍未闭合**（补齐 18 条后仍 `checks=8 fails=4` ⇒ 缺线影响消费侧、而 `ic.m0` 响应侧恒 0 是生产侧的值）⇒ ⇒ **判别先于修复**（下一步 = 首个分歧轨迹）
-  ⇒ ⇒ **契约侧已覆盖 ⇒ 无需新 ADR**；整类缺线作为**独立缺陷**单独修复与回归
+  ⇒ ⇒ **M19 定稿（2026-12-12）**：成因 = **整类连接缺失（19 条）** ⇒ 补齐后 SV TB `checks=8 fails=0`（M18 漏 WVALID = 4/8 ⇒ 成对变异自证）⇒ ⇒ **机制已闭合**
+  ⇒ ⇒ 整类缺线即**本缺陷的成因**（非独立缺陷）⇒ 修复后 mini 层次化形态可登记（`REGISTERED_HIER` 3 → 4）
   ⇒ ⇒ **实现缺口 · 非契约缺口 · 非本 change 引入**
   ⇒ ⇒ `REGISTERED_HIER` 锚点保持 3（修后 3 → 4）· 详见 `.rddf/reviews/stream-interface-hw-and-soc-2026-12-verify.md` §12.3。
   ⇒ ⇒ **用户裁决 2026-12-11：分期** —— 本 change 按「**扁平形态闭合 + 层次化显式登记**」归档
