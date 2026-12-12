@@ -232,7 +232,7 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 | E | 过期定位清理 | ✅ **全部四侧已清**（架构侧：设计文档 + 报告 + 裁决记录 + 台账 · planner 侧：`phase-6` / feature / 索引 / A1 草稿 · builder 侧：登记表 + TSV）|
 | F | 台账未决登记（双载体）+ 口径拆分 + TSV 订正 | ✅ **完成**（id=28 · 状态保持 `未决`）|
 | G | A2 / A3 | ⬜ 可并行（`stream-full` 线 · 纯测试侧）|
-| — | **修复实施 + 回归 + `kind=hier` 登记 + id=28 转 `已收口`** | ⬜ **新增必做项**（缺它则只能宣称「诊断与文档清理完成」，**不能**宣称 A1 闭合）|
+| — | **修复实施 + 回归 + `kind=hier` 登记 + id=28 转 `已收口`** | ✅ **已完成（2026-12-13 · builder）**：修法①落地（`src/hierarchy_verilog.cpp` 抑制段的**对称豁免**）· 永久 fixture 两侧（`tests/test_hierarchy_verilog.cpp` 结构级 + `tests/test_hierarchy_equivalence.cpp` 混合粒度逐拍）· 两类反向自证（源码级：删豁免 ⇒ 双 fixture 红 ⇒ 原样+全量重建复绿；产物级：M19 副本仅改 WVALID 的 RHS ⇒ 同一组 4/8 ⇒ 还原 8/0）· mini **扁平/层次化均 `checks=8 fails=0`** · 端口表 **53** · `kind=hier` 行 `stream-mini-rv32i-soc-hier` 登记 + `REGISTERED_HIER` 3 → 4 · 台账 id=28 **双载体**转 `已收口` |
 
 ## 4. 后续动作分派
 
@@ -277,6 +277,7 @@ build/verilator-install/bin/verilator --binary --timing -CFLAGS -fcoroutines \
 
 - **未修改**任何已签批 ADR / spec / 产品代码 / 测试代码（诊断用临时打印**已还原**，`git status` 干净）· M1 补线实验只发生在 `/tmp` 副本。
 - **机制仍未闭合**：整类连接缺失已证实（§2.6）· **4 红成因未定位**（§2.7 补线实验证伪第三候选）⇒ ⇒ §4-A 待办。
+  ⚠️ **2026-12-13 订正**：本条已被 §2.8（M19 补线实验）取代 —— 机制**已闭合**且**修复已落地**（见 §3.1 末行与台账 id=28 `已收口`）。保留原文作**历史**（记录当时的认知边界）。
 - **第 1 版被 oracle 判 REJECT** ⇒ ⇒ 本版已按其意见收窄（§8）⇒ ⇒ **复审未做**（预算）⇒
   ⇒ 「审查通过」**不可宣称**。
 
