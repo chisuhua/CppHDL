@@ -49,6 +49,7 @@ G3/G4 全量很贵 ⇒ ⇒ 明确**触发条件**，否则门会因太贵而被�
 | 阶段 | 内容 | 出口判据 | 归属 |
 |---|---|---|---|
 | **P0**（**先做**）| **A1 实施**：修法①（条件化豁免跨模块 `assign` 抑制）+ 永久 fixture + 两类反向自证 + 收口 | fixture 绿 · mini 两形态 `8/0` · 端口表 53 · `REGISTERED_HIER` 3→4 · 台账 id=28 转 `已收口` | builder |
+| **P-IP**（**前置**）| **挂载点匹配清单**（stream **拓扑**驱动 · 非目录驱动）：以引擎的**腿**为单位（`m0`/`m1`/…/`axil`）⇒ 列出每腿的挂载 IP + 其端口面 ⇒ 判定 **直连 / 薄 wrapper / 需新增适配** ⇒ ⇒ 产出 `.rddf/checks/stream-ip-inventory.tsv`（机器可读 · 列：腿 · 挂载 IP · 端口面 · 匹配判定 · 结论 · `return_condition`）⇒ ⇒ **它同时就是「哪些 IP 该有 stream 接口版本」的答案载体**。⚠️ **不普遍做 stream 版 IP** —— `FullMasterPorts`/`FullSlavePorts` 的成员**就是普通 `ch_in`/`ch_out`** ⇒ **同名同类型即可直连**（实证：mini 线 `dslave`（AXI 从口）↔ `ic.s0`（`FullSlavePorts`）**直连**）⇒ ⇒ 只有**端口面不匹配**者才需**薄 wrapper**（ADR-088 D4 · 不改 IP 本体）⇒ ⇒ **`include/cpu/**`（cache / pipeline）明确不做**（核内结构 · ADR-086 D1 / ADR-087 并行轨边界）| planner | 清单 tsv 齐备（每挂载点有结论 + `return_condition`）· `include/cpu/**` 零 stream 版 IP（登记理由）|
 | **P1** | **把 G3 落成护栏**：① `tests/test_hierarchy_verilog.cpp` 的 fanout fixture（复用 `MixLeaf` 作 producer + 双输入 inline consumer，覆盖 `unnamed_input` 与 `unnamed_input_1` + 多消费者扇出 + 单连接不变式）② 产品面投毒 `drop_dtcm_wvalid`（只删一条 ⇒ 转同一组 4/8）③ 驱动守恒 / 边集集合差脚本 | fixture 红绿双向自证 · 投毒必红 · 护栏脚本 PASS | builder |
 | **P2** | **交付门变更**（**(b) 层 · 待批准**）：把「产品线层次化形态**必须两形态全绿**」写入验收口径 | **用户 / architect 批准**后落（⚠️ 未批准前**不得**当既成事实引用）| architect / 用户 |
 | **P3** | **逐 IP 接入**：每个 stream 化 IP 走 G1→G4 ⇒ 接入完成即登记（`kind=target` / `kind=hier` 行 + 期望源节 + 锚点）| 每 IP 的四门判据全绿 + 登记完备 | planner → builder（逐 IP）|
@@ -79,4 +80,5 @@ G3/G4 全量很贵 ⇒ ⇒ 明确**触发条件**，否则门会因太贵而被�
 | G3 成本过高 ⇒ 门被绕过 | **成本闸门**（§2.1）+ 判据落成脚本后日常跑子集 |
 | 「整类」结论再次靠计数得出 | 判据一律用 **(LHS,RHS) 集合差** + 过滤口径覆盖**无编号**信号 |
 | 逐 IP 接入 ⇒ 接口不兼容问题推迟到最后一处 | 每 IP 接入即过 G1（接口契约）+ G2（装配级）⇒ 不兼容当场暴露 |
+| **普遍做 stream 版 IP** ⇒ 造出无人使用的接口面（Zero-Debt 禁止）⇒ 成本与维护面双增 | **P-IP 先出匹配清单** ⇒ 只对**端口面不匹配**的挂载点做薄 wrapper ⇒ ⇒ 清单本身即「谁需要」的答案 |
 | 层次化形态长期 PARTIAL ⇒ 能力差距扩大 | **P2 的交付门变更**（待批准）+ P1 把 G3 落成护栏 ⇒ 形态缺口**可见且可回归** |
