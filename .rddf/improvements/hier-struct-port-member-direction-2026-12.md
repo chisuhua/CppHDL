@@ -10,7 +10,7 @@ source: >-
 phase: phase-6
 category: framework
 type: capability-gap
-状态: "draft · 机制未闭合（2026-12-12 · planner 重写）· 待首个分歧轨迹"
+状态: "draft · 机制已闭合（2026-12-12 · M19 补线实验）· 待实施（修法二选一待比较）"
 created_at: 2026-12-12
 evidence: unmeasured
 ---
@@ -30,13 +30,13 @@ evidence: unmeasured
 
 ## 架构依据
 
-### ① 结构事实（已证实 · 可复算）
+### ① 结构事实（已定位 · 可复算）
 
 - **现象**：stream mini 变体的**层次化**产物 SV TB = `checks=8 fails=4`（同设计**扁平**产物 = `checks=8 fails=0`
   ⇒ **阳性对照成立** ⇒ 缺陷仅存在于层次化形态）。
 - **断点**：逐拍观测（前 40 拍）显示 PC **恒停在 word 5**（`lw x4, 0(x2)`）· 取指逐拍正确 · 写回观测面逐拍正常
   · 无陷阱 ⇒ 核**卡在 D 侧 load 上等读回数据**。
-- **整类连接缺失**（完整边集复算，非抽样）：形如 `assign top_dcache_unnamed_input_N = top_ic_m0_*;` 的
+- **整类连接缺失（19 条 · 完整边集复算）**：形如 `assign top_dcache_unnamed_input_N = top_ic_m0_*;` 的
   「layered `ch_out` → 父侧 inline `ch_in`」连续赋值 ⇒ **flat = 18 条 · hier = 0 条**
   ⇒ ⇒ **整类连接**在层次化产物中**全部缺失**；每条在 hier 侧：落点网声明 0/1 · **实例连接 1**
   （子 output 已连落点网）· **驱动 assign 0**（父侧 inline input 零驱动）。
@@ -52,11 +52,9 @@ evidence: unmeasured
 | 1 | 「回程腿被声明成 output 且无驱动」（归档 tasks ⑨ 的转述）| 产物逐行：`m0`/`s0` 腿方向**正确**（`FullMasterPorts` 的 `arvalid`=`ch_in` :54 · `arready`=`ch_out` :55）| ❌ 不成立 |
 | 2 | 「inline 输出无法驱动成层输入」| 实例映射实测**正确**（`.top_ic_dtcm_rdata(top_dslave_unnamed_output_10)`）| ❌ 不成立 |
 | 3 | 「`m0` 腿端口方向整体反转」| 源码 :313/:329 拓扑自洽 · 产物方向与声明一致 | ❌ 不成立 |
-| 4 | 「父侧 inline 输入零驱动」是 4 红的成因 | **产物级补线实验**：在 `/tmp` 副本补齐**全部 18 条**缺失 assign ⇒ 同一 SV TB 复跑 ⇒ **仍 `checks=8 fails=4`** | ❌ **不足以解释 4 红**（缺线影响**消费侧**；`ic.m0` 响应侧恒 0 是**生产侧**的值）|
+| 4 | 「父侧 inline 输入零驱动」是 4 红的成因 | **产物级补线实验**：在 `/tmp` 副本补齐**全部 19 条**缺失 assign ⇒ 同一 SV TB 复跑 ⇒ **`checks=8 fails=0`** ⇒ ⇒ **成立**（⚠️ 首轮 M18 只补 18 条 · 唯独漏 WVALID ⇒ 实验前提不成立 ⇒ 结论已撤回重做）| 
 
-⇒ ⇒ **4 红的成因仍未闭合** ⇒ ⇒ 下一步 = **首个分歧轨迹**（同拍逐项：
-`dcache.ar_valid → ic.m0.arvalid → ic.m0.arready → dcache.ar_ready`，并同时记录 `ic.dtcm.arvalid/arready`、
-dslave 对应端口、引擎在途状态）⇒ ⇒ **判读**：`ic.m0.arready=1` 而 `dcache.ar_ready=0` ⇒ 父侧连接丢失；
+⇒ ⇒ **4 红的成因已闭合**（M19：`checks=8 fails=0`）⇒ ⇒ M18（少 WVALID 一条）= 4/8 ⇒ **成对变异自证** ⇒ ⇒ **下一步 = 修法二选一比较**（保留补偿 `assign` vs 直接 `.port(inline_input_net)`）⇒ ⇒ **判读**：`ic.m0.arready=1` 而 `dcache.ar_ready=0` ⇒ 父侧连接丢失；
 `ic.m0.arready=0` 且其内部就绪条件成立 ⇒ ⇒ 另有引擎侧缺陷或观测口径问题。
 
 ### ③ 未闭合边界（明确写下来）
