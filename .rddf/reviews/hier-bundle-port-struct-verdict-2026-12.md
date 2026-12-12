@@ -160,6 +160,28 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 （现有证据不支持这三个落点）⇒ ⇒ 下一刀 = oracle 要求的**两个判别实验**（最小双向 fixture +
 同拍首个分歧轨迹 `dcache.ar_valid → ic.m0.arvalid → ic.m0.arready → dcache.ar_ready`）⇒ ⇒ 落库 §2.6。
 
+### 2.7 M1 产物级补线实验（2026-12-12 · builder）—— **第三个机制候选被证伪**
+
+**完整边集复算**（不只复核两条）：`layered ch_out → 父侧 inline ch_in` 的连续赋值
+（形如 `assign top_dcache_unnamed_input_N = top_ic_m0_*;`）⇒ **flat = 18 条 · hier = 0 条**
+⇒ ⇒ **整类连接**在层次化产物中**全部缺失**（不止两条）；每条在 hier 侧：落点网声明 0/1 ·
+实例连接 **1**（子 output 已连落点网）· 驱动 assign **0**（父侧 inline input 零驱动）。
+
+**产物级补线实验**（只改 `/tmp` 副本 · **不改端口方向 / 不改 adapter / 不改产品源码**）：
+把 hier 的 `top.v` 复制到 `/tmp/opencode/hier-mini-m1/` ⇒ 补齐**全部 18 条**缺失 assign
+（声明 0 条 ⇒ 所有 RHS net 已在）⇒ ⇒ 用**同一独立 SV TB** 复跑：
+
+> **结果 = `RESULT: checks=8 fails=4` —— 与补线前完全相同**。
+
+⇒ ⇒ **「父侧 inline 输入零驱动」被证伪为当前 4 红的成因**（它影响**消费侧**；
+`ic.m0` 响应侧恒 0 是**生产侧**的值）⇒ ⇒ 机制**仍未闭合** ⇒ ⇒ 下一个动作 = **首个分歧轨迹**
+（`dcache.ar_valid → ic.m0.arvalid → ic.m0.arready → dcache.ar_ready` 同拍逐项）⇒
+⇒ **明确禁止**在此之前动代码。
+
+⇒ ⇒ 但那 **18 条缺线本身是独立的真实缺陷**（父侧 inline 消费者拿不到 layered 输出）
+⇒ ⇒ 值得**单独修复 + 单独回归**（它不解释本次 4 红，但同样让层次化形态不可用）⇒
+⇒ 建议**独立立项**（或作为 A1 的独立子项，但判据与本次 4 红**分开**）。
+
 ## 3. 对既有记录的订正（**只订正被证伪的部分**）
 
 | 位置 | 处理 |
