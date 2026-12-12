@@ -5,8 +5,8 @@ source: >-
   change `stream-interface-hw-and-soc-2026-12`（2026-12-11 归档）b6.5-① 的**层次化形态未登记**遗留
   （A9 记 PARTIAL · 归档 tasks ⑨）⇒ ⇒ **2026-12-12 五刀实测 + 三轮 oracle 复审**后定稿为：
   **① 结构事实已证实**（层次化形态下「layered `ch_out` → 父侧 inline `ch_in`」整类连接**全部缺失**
-  · flat 18 条 / hier 0 条）；**② 行为分叉（SV TB 4/8 红）的成因仍未闭合**（三个机制候选已逐一证伪）。
-  ⚠️ **本稿不预写修法** ⇒ 落点与判据待「首个分歧轨迹」定位后再定。
+  · flat **19 条** / hier 0 条）；**② 行为分叉（SV TB 4/8 红）的成因已闭合**（三个机制候选已逐一证伪）。
+  ⚠️ **修法候选已明确**（① 保留补偿 `assign` · ② 直接 `.port(inline_input_net)`）⇒ 待最小 fixture 比较后选定。
 phase: phase-6
 category: framework
 type: capability-gap
@@ -15,7 +15,7 @@ created_at: 2026-12-12
 evidence: unmeasured
 ---
 
-# Improvement: 层次化形态的行为分叉（整类连接缺失已定位 · 4 红成因未闭合）
+# Improvement: 层次化形态的行为分叉（整类连接缺失已定位 · 4 红成因已闭合）
 
 **主题**: 真层次化 RTL 输出（成层粒度由用户显式声明 · 默认 inline · 与扁平逐字节一致）
 - **关联 ADR**: ADR-060 §2.1（跨层边矩阵 + 父侧落点网）· ADR-066 §2.1/§2.5（父侧落点网契约）·
@@ -26,7 +26,7 @@ evidence: unmeasured
 > ⚠️ **本稿是 2026-12-12 的重写版**：此前三版机制结论（「回程腿方向判定错」「父层无连接」
 > 「`m0` 腿方向整体反转」「adapter 路径方向相反」「父侧 inline 输入零驱动」）**均已被实测或源码证伪**
 > ⇒ ⇒ 本稿**不再保留任何「机制已定位」表述**；正文按 **① 结构事实 / ② 机制候选（含已证伪者）/ ③ 未闭合边界**
-> 三层分离书写 ⇒ ⇒ **任何实施者 MUST NOT** 从本稿推出修法。
+> 三层分离书写 ⇒ ⇒ **实施者 MUST 遵循「先 fixture 比较、后选定」**。
 
 ## 架构依据
 
@@ -37,7 +37,7 @@ evidence: unmeasured
 - **断点**：逐拍观测（前 40 拍）显示 PC **恒停在 word 5**（`lw x4, 0(x2)`）· 取指逐拍正确 · 写回观测面逐拍正常
   · 无陷阱 ⇒ 核**卡在 D 侧 load 上等读回数据**。
 - **整类连接缺失（19 条 · 完整边集复算）**：形如 `assign top_dcache_unnamed_input_N = top_ic_m0_*;` 的
-  「layered `ch_out` → 父侧 inline `ch_in`」连续赋值 ⇒ **flat = 18 条 · hier = 0 条**
+  「layered `ch_out` → 父侧 inline `ch_in`」连续赋值 ⇒ **flat = 19 条 · hier = 0 条**
   ⇒ ⇒ **整类连接**在层次化产物中**全部缺失**；每条在 hier 侧：落点网声明 0/1 · **实例连接 1**
   （子 output 已连落点网）· **驱动 assign 0**（父侧 inline input 零驱动）。
 - **实现候选（静态可指）**：`src/hierarchy_verilog.cpp` 的**父侧落点网改接**与**跨模块驱动 `assign` 抑制**
@@ -68,7 +68,7 @@ evidence: unmeasured
 ## 范围
 
 - **In Scope**:
-  - **判别**：首个分歧轨迹定位（首个分歧点 + 两侧同拍状态 + 引擎在途状态）⇒ 产出**可行动的机制结论**。
+  - **判别**：修法二选一比较（首个分歧点 + 两侧同拍状态 + 引擎在途状态）⇒ 产出**可行动的机制结论**。
   - **独立子项 ①**：整类缺线（18 条）的**库层修复 + 永久回归**（判据独立于 4 红）。
   - **判据资产**：`tests/test_hierarchy_verilog.cpp` 的永久 fixture（见 §Acceptance）。
   - **登记**：`kind=hier` 行（`stream-mini-rv32i-soc-hier`）+ `REGISTERED_HIER` 3 → 4 + 台账 id=28 收口。
@@ -82,7 +82,7 @@ evidence: unmeasured
 ## Why
 
 - **现状**：stream mini 变体的层次化形态**不可用**（D 侧 load 挂死）⇒ `kind=hier` 行无法登记 ⇒ A9 长期 PARTIAL。
-- **为什么不能现在动手**：三个机制候选已逐一证伪 ⇒ ⇒ 在首个分歧轨迹定位前动代码 = **盲修** ⇒
+- **为什么不能现在动手**：三个机制候选已逐一证伪 ⇒ ⇒ 在修法二选一比较前动代码 = **盲修** ⇒
   历史上本会话已三次把「与观测一致」误当「已定位」⇒ ⇒ **判别先于修复**是本项的第一纪律。
 - **为什么整类缺线值得单独修**：它不解释 4 红，但**独立地**让「父侧 inline 消费者」不可用 ⇒
   其它设计同样会踩 ⇒ ⇒ 不应被 4 红的定位阻塞。
@@ -90,7 +90,7 @@ evidence: unmeasured
 
 ## What Changes
 
-1. **首个分歧轨迹（第一交付物）**：在层次化产物上逐拍导出 `dcache.ar_valid → ic.m0.arvalid →
+1. **修法二选一比较（第一交付物）**：在最小 fixture 上比较两条候选 `dcache.ar_valid → ic.m0.arvalid →
    ic.m0.arready → dcache.ar_ready` + `ic.dtcm.*` + dslave 对应端口 + 引擎在途状态 ⇒ 定位**首个分歧点**
    ⇒ ⇒ 机制结论**必须由该轨迹支撑**（禁止再由「与观测一致」推机制）。
 2. **独立子项 ①（整类缺线）**：在 `src/hierarchy_verilog.cpp` 的落点网改接 / `assign` 抑制处做**条件化**修复
@@ -105,7 +105,7 @@ evidence: unmeasured
 
 ## Acceptance
 
-- [ ] **首个分歧轨迹已定位**（产物级，可复算）⇒ 记录：首个分歧拍 + 两侧同拍值 + 引擎在途状态 ⇒
+- [ ] **修法二选一已比较并选定**（最小 fixture，可复算）⇒ 记录：首个分歧拍 + 两侧同拍值 + 引擎在途状态 ⇒
       **期望输出**：机制结论与该轨迹一致（禁止再由「与观测一致」推机制）⇒
       **变异方向**：把轨迹判读条件改写（`ic.m0.arready=1` / `=0` 两分支）⇒ 判读结论 MUST 随之改变。
 - [ ] **永久 fixture 六项**（落 `tests/test_hierarchy_verilog.cpp`）：

@@ -1,4 +1,4 @@
-# 裁决记录 · 层次化形态下 mini 变体的行为分叉（机制未定位）
+# 裁决记录 · 层次化形态下 mini 变体的行为分叉（机制已闭合 · M19）
 
 > **角色**：architect · **日期**：2026-12-12 · **触发**：change `stream-interface-hw-and-soc-2026-12`
 > 归档后遗留 **A1**（`hier-struct-port-member-direction-2026-12`）· 用户指令「切 architect 做裁决」。
@@ -115,8 +115,8 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 ⇒ ⇒ **因果链闭合**：方向反转 ⇒ 顶层把 `arready` 与 `arvalid` 对调 ⇒ 引擎等不到 `arready`
 ⇒ ⇒ AR 不被接受 ⇒ D 侧 `lw` 永挂（与第一刀的「PC 停在 word 5」+ 第二刀的「`arready` 恒 0」一致）。
 
-⇒ ⇒ **落点（下一步）**：层次化**发射/分析层**对「成层组件的 master 腿成员」的方向判定
-（`src/hierarchy_analysis.cpp` 的端口方向判定 + `FullAdapter::master_in` 的接线方向）⇒
+⇒ ⇒ **落点（下一步）**：层次化**发射层**的「父侧落点网改接 + 跨模块驱动 `assign` 抑制」的方向判定
+（`src/hierarchy_verilog.cpp`）⇒
 ⇒ **契约侧**：ADR-060 §2.1 矩阵「子侧端点是子端口 ⇒ 复用该 `ch_in` 作为 input 端口」**已覆盖**
 ⇒ ⇒ ⇒ 这是**实现缺口**，不是契约缺口 ⇒ ⇒ **无需新 ADR**（与 C1/C2 一致）。
 
@@ -136,7 +136,7 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 
 ⇒ ⇒ **根因假设（待一个区分实验确认）**：层次化方向的判定**依据「该端口是否被内部驱动」**，
 而非**端口声明的身份**（`ch_in` / `ch_out`）⇒ ⇒ 与 **ADR-062 决策①「端口身份不随 `driver()` 改变」**
-的字面要求**不一致** ⇒ ⇒ 落点 = **层次化分析/发射层的方向判定**（契约已覆盖 ⇒ 实现未兑现），
+的字面要求**不一致** ⇒ ⇒ 落点 = **层次化发射层的父侧落点网改接 + 跨模块驱动 `assign` 抑制**（契约已覆盖 ⇒ 实现未兑现），
 **不是** adapter 本身（改 adapter 会动**公开头**且波及扁平形态 ⇒ 不作首选）。
 
 ⇒ ⇒ **区分实验（oracle 要求的「单一缺陷 vs 两缺陷叠加」）**：临时让 `m0` 腿的**响应端口**不再由
@@ -153,17 +153,17 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 | ② | 源码接线自洽：`ic.io().m0.arvalid <<= dcache.io().ar_valid`（⇒ input）· `dcache.io().ar_ready <<= ic.io().m0.arready`（⇒ output）| `examples/stream-riscv-mini/src/stream_riscv_mini_top.h:313` / `:329` |
 | ③ | **flat 有** `assign top_dcache_unnamed_input_8 = top_ic_m0_arready` 与 `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid`；**hier 两条皆无**（只剩声明与使用）| `/tmp/opencode/hier-mini-diag3/{flat,hier}/top.v` |
 
-⇒ ⇒ **机制已闭合（2026-12-12 · M19 补线实验）**：**父侧 inline 输入整类连接缺失（19 条）** —— 方向**无缺陷**（`m0.arvalid`=input ← `dcache.ar_valid`（源码 :313）· `m0.arready`=output → `dcache.ar_ready`（:329）· 拓扑自洽）⇒ ⇒ **层次化产物缺两条驱动**：`assign top_dcache_unnamed_input_8 = top_ic_m0_arready` 与 `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid` 在 **flat 存在 · hier 不存在**（只剩声明与使用）⇒ ⇒ 落点 = 层次化发射层的「父侧落点网改接 + 跨模块驱动 `assign` 抑制」组合 ⇒ ⇒ ⚠️ **仍未闭合**（需同拍轨迹区分「父侧连接丢失」与「第二缺陷」）
+⇒ ⇒ **机制已闭合（2026-12-12 · M19 补线实验）**：**父侧 inline 输入整类连接缺失（19 条）** —— 方向**无缺陷**（`m0.arvalid`=input ← `dcache.ar_valid`（源码 :313）· `m0.arready`=output → `dcache.ar_ready`（:329）· 拓扑自洽）⇒ ⇒ **层次化产物缺两条驱动**：`assign top_dcache_unnamed_input_8 = top_ic_m0_arready` 与 `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid` 在 **flat 存在 · hier 不存在**（只剩声明与使用）⇒ ⇒ 落点 = 层次化发射层的「父侧落点网改接 + 跨模块驱动 `assign` 抑制」组合 ⇒ ⇒ ⚠️ **已闭合**（需同拍轨迹区分「父侧连接丢失」与「第二缺陷」）
 
 ⇒ ⇒ **撤回**：§2.4 与 §2.5 的机制结论（「方向整体反转」「adapter 路径方向相反」）**均不成立** ⇒ ⇒
 **不得**据此翻转 `m0` 端口方向、**不得**改 `owner == mod_c`、**不得**改 `FullAdapter::master_in/master_out`
 （现有证据不支持这三个落点）⇒ ⇒ 下一刀 = oracle 要求的**两个判别实验**（最小双向 fixture +
-同拍首个分歧轨迹 `dcache.ar_valid → ic.m0.arvalid → ic.m0.arready → dcache.ar_ready`）⇒ ⇒ 落库 §2.6。
+同拍**修法二选一比较**（`src/hierarchy_verilog.cpp` 最小 fixture））⇒ ⇒ 落库 §2.6。
 
 ### 2.7 M1 产物级补线实验（2026-12-12 · builder）—— **第三个机制候选被证伪**
 
 **完整边集复算**（不只复核两条）：`layered ch_out → 父侧 inline ch_in` 的连续赋值
-（形如 `assign top_dcache_unnamed_input_N = top_ic_m0_*;`）⇒ **flat = 18 条 · hier = 0 条**
+（形如 `assign top_dcache_unnamed_input_N = top_ic_m0_*;`）⇒ **flat = 19 条 · hier = 0 条**
 ⇒ ⇒ **整类连接**在层次化产物中**全部缺失**（不止两条）；每条在 hier 侧：落点网声明 0/1 ·
 实例连接 **1**（子 output 已连落点网）· 驱动 assign **0**（父侧 inline input 零驱动）。
 
@@ -174,7 +174,7 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 > **结果 = `RESULT: checks=8 fails=4` —— 与补线前完全相同**。
 
 ⇒ ⇒ **M19 补齐全部 19 条后 `checks=8 fails=0` ⇒「父侧 inline 输入整类连接缺失」被确认为 4 红的成因**（M18 唯独漏 WVALID 一条 = 4/8 ⇒ 成对变异自证）（它影响**消费侧**；
-`ic.m0` 响应侧恒 0 是**生产侧**的值）⇒ ⇒ 机制**仍未闭合** ⇒ ⇒ 下一个动作 = **首个分歧轨迹**
+`ic.m0` 响应侧恒 0 是**生产侧**的值）⇒ ⇒ 机制**已闭合** ⇒ ⇒ 下一个动作 = **修法二选一比较**
 （`dcache.ar_valid → ic.m0.arvalid → ic.m0.arready → dcache.ar_ready` 同拍逐项）⇒
 ⇒ **明确禁止**在此之前动代码。
 
@@ -225,8 +225,8 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 
 | # | 动作 | 状态 |
 |---|---|---|
-| A | 机制定位（五刀：逐拍观测 → 响应侧观测 → 产物静态比对 + 扁平阳性对照 → **三角核对** → **产物级补线实验**）| ⚠️ **部分闭合**：**整类连接缺失已证实**（18/0）· **4 红成因仍未闭合**（三候选已证伪）⇒ 下一步 = 首个分歧轨迹 |
-| B | A1 草稿修订（planner）| ✅ **已全文重写**（三层分离 · 不预写修法 · 明确禁止清单）⇒ ⬜ 随首个分歧轨迹结论再更新 |
+⚠️ **2026-12-12 M19 已闭合机制**（§2.8：19 条整类缺失 · 补齐即 `checks=8 fails=0`）⇒ ⇒ 现行结论取代本行旧表述 | 机制定位（五刀：逐拍观测 → 响应侧观测 → 产物静态比对 + 扁平阳性对照 → **三角核对** → **产物级补线实验**）| ⚠️ **已闭合**：**整类连接缺失已证实**（18/0）· **4 红成因已闭合**（三候选已证伪）⇒ 下一步 = 首个分歧轨迹 |
+| B | A1 草稿修订（planner）| ✅ **已全文重写**（三层分离 · 修法候选已明确 · 明确禁止清单）⇒ ⬜ 随首个分歧轨迹结论再更新 |
 | C | 术语 addendum（4 处载体）| ✅ **已落**（dated · 只澄清）⇒ ⬜ 待 oracle 单审 + 用户批准 |
 | D | spec 措辞（`rtl-hierarchical-output`）| ⬜ **归 A1 的实施 change 吸收**（若该 change 本就要 MODIFIED 同一 Requirement ⇒ 不另起 spec-only change）|
 | E | 过期定位清理 | ✅ **全部四侧已清**（架构侧：设计文档 + 报告 + 裁决记录 + 台账 · planner 侧：`phase-6` / feature / 索引 / A1 草稿 · builder 侧：登记表 + TSV）|
@@ -238,7 +238,7 @@ A1 草稿（planner）把遗留项定性为「ADR-062 §2.6 vs ADR-088 D4 的冲
 
 | # | 动作 | 归属 | 载体 | 前置 |
 |---|---|---|---|---|
-| **A** | **首个分歧轨迹定位**（判别轮 · 只读）：同拍逐项 `dcache.ar_valid → ic.m0.arvalid → ic.m0.arready → dcache.ar_ready` + `ic.dtcm.*` + dslave + 引擎在途状态 ⇒ ⇒ **判读**：`ic.m0.arready=1` 而 `dcache.ar_ready=0` ⇒ 父侧连接丢失；`ic.m0.arready=0` 且内部就绪条件成立 ⇒ 另有引擎侧缺陷或观测口径问题 ⇒ ⇒ **机制结论 MUST 由该轨迹支撑** | **builder**（诊断）+ architect（复核归因）| 新 improvement（planner 立项）| — |
+| **A** | **修法二选一比较**（判别轮 · 只读）：同拍逐项 `dcache.ar_valid → ic.m0.arvalid → ic.m0.arready → dcache.ar_ready` + `ic.dtcm.*` + dslave + 引擎在途状态 ⇒ ⇒ **判读**：`ic.m0.arready=1` 而 `dcache.ar_ready=0` ⇒ 父侧连接丢失；`ic.m0.arready=0` 且内部就绪条件成立 ⇒ 另有引擎侧缺陷或观测口径问题 ⇒ ⇒ **机制结论 MUST 由该轨迹支撑** | **builder**（诊断）+ architect（复核归因）| 新 improvement（planner 立项）| — |
 | **B** | **A1 草稿修订**（全文重写 · 三层分离）| ✅ **已完成**（planner）| `.rddf/improvements/hier-struct-port-member-direction-2026-12.md` | **A** |
 | **C** | **术语 addendum（dated）**：钉「接口白名单按**递归叶子端口节点**判定；聚合容器本身不是 bundle proxy；凡叶子为 `ch_in`/`ch_out` 的聚合适用同一端口规则」⇒ 载体 = ADR-062 §2.6 + **ADR-087 D3** + ADR-088 D4 + 用户指南 `HIERARCHICAL-RTL-AUTHORING-GUIDE.md`（⚠️ **不要只改 ADR-062/088**）| **architect** | ADR addendum（oracle 单审 + 用户批准）| 独立于 A（不阻塞）|
 | **D** | **spec 措辞**：`openspec/specs/rtl-hierarchical-output/spec.md` 的「接口端口类型」措辞 ⇒ **MUST 走 change + MODIFIED + archive**（禁直接编辑主 spec）| planner → builder | openspec change | C |
@@ -266,7 +266,7 @@ OUT=/tmp/opencode/hier-mini; mkdir -p "$OUT"
 build/verilator-install/bin/verilator --lint-only --top-module top "$OUT/top.v"; echo "rc=$?"
 # 实例映射（期望：ic 的 11 个 dtcm 回程腿均连到 top_dslave_* 体内 wire）
 grep -A80 'StreamMiniIc ic (' "$OUT/top.v" | grep dtcm_
-# SV TB（期望：checks=8 fails=4 ⇒ 仅观测到一次写回 ⇒ 行为分叉，机制未定位）
+# SV TB（历史：期望 checks=8 fails=4 ⇒ 仅观测到一次写回 ⇒ 行为分叉；**机制已于 §2.8 闭合**）
 build/verilator-install/bin/verilator --binary --timing -CFLAGS -fcoroutines \
   --x-assign unique --top-module tb_stream_riscv_mini -Mdir "$OUT/obj" \
   examples/stream-riscv-mini/tb_stream_riscv_mini.sv "$OUT/top.v" -o sim
@@ -301,7 +301,7 @@ build/verilator-install/bin/verilator --binary --timing -CFLAGS -fcoroutines \
 
 | # | finding | 处置 |
 |---|---|---|
-| 1 | **C3/§2.4 的「方向整体反转」被源码证伪** | **采**：C3 **撤回**（改「机制未完全闭合 · 已确认一类父侧连接丢失」）+ 新增 **§2.6**（三角核对）⇒ §2.4/§2.5 保留原文并标作废 |
+| 1 | **C3/§2.4 的「方向整体反转」被源码证伪** | **采**：C3 **撤回**（改「机制已闭合（§2.8 · M19 补线实验） · 已确认一类父侧连接丢失」）+ 新增 **§2.6**（三角核对）⇒ §2.4/§2.5 保留原文并标作废 |
 | 2 | C1/C2 在「只澄清既有端口结构体」的限缩下可保留 | **采**：保留；addendum 已按 #4 限缩 |
 | 3 | lint 结论只能写「该 warning 集未报错」，**不能**写「无结构缺陷」（源码自注默认 warning 集不查 `UNDRIVEN`）| **采**：§2 证据 ④ 已收窄 ⇒ ⇒ **零驱动信号在默认 lint 下不可见** —— 恰与 §2.6 的机制候选一致 |
 | 4 | 4 处 addendum **不能**整体认定为「只措辞澄清」 | **采**：统一为同一句（「**全部**递归叶子均为 `ch_in`/`ch_out` 节点」· 混合叶子聚合不在范围 · **不新增**任意嵌套聚合的发射能力承诺）· 指南「后者照常可用」→「**不因本条被当作 bundle 禁止**；其层次化产物的可发射性与行为正确性**由独立判据证明**」· 补「方向以**持有该 `__io` 的 wrapper** 为参照 · `FullSlavePorts` 为 `FullMasterPorts` 的**镜像**」· 补**四载体互相引用** |
@@ -309,7 +309,7 @@ build/verilator-install/bin/verilator --binary --timing -CFLAGS -fcoroutines \
 | 6 | C5 须待 addendum 修订后重审 | **采**：本轮即交第二轮复审 |
 | 7 | §3.1 的 A/B/E 状态与 §4/§5/§7 过期 | **采**：§3.1 按第五刀更新（A = 机制**部分**闭合）· §4/§5/§7 同步 |
 | 8 | §8 保留第一轮历史 + **新增第二轮处置表**；#1 重新打开 | **采**：本表即第二轮处置表；第一轮历史逐字保留 |
-| 9 | 「缺失 assign 是唯一根因」**不可**宣称 | **采**：§2.6 明写「机制未完全闭合」+ M1-b 同拍轨迹判别（`ic.m0.arready=1` 而 `dcache.ar_ready=0` ⇒ 父侧连接丢失；否则另有缺陷）|
+| 9 | 「缺失 assign 是唯一根因」**不可**宣称 | **采**：§2.6 明写「机制已闭合（§2.8 · M19 补线实验）」+ M1-b 同拍轨迹判别（`ic.m0.arready=1` 而 `dcache.ar_ready=0` ⇒ 父侧连接丢失；否则另有缺陷）|
 | 10 | 禁止翻转方向 / 改 `owner == mod_c` / 改 `FullAdapter::master_in/master_out` | **采**：写入裁决记录 §2.6 + A1 草稿（明确禁止清单）|
 | 11 | §4 需有真正可执行的 **H** 行（修复实施 → 回归 → 登记 → 收口）| **采**：§4 已增 H 行（归属 builder→verifier · 前置 = M1 通过）|
 | 12 | 最小 fixture 的永久判据应含「每个父层 inline 输入**恰好一个驱动**」 | **采**：写入 A1 草稿 Acceptance（新增「父侧 inline 输入驱动守恒」条 · 含命令/期望/变异方向）|

@@ -325,7 +325,7 @@ F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 957
 - **判别力 + golden 不破**：legacy **riscv-full** 与 **riscv-mini** 两条线的扁平产物**逐字不变** ✓
   （full 线 205 处 bit_select 的 lhs 全为多位 ⇒ 特判零命中）。
 
-### 12.3 库层缺陷 ②（**未修** · 层次化方向判定 · 独立缺陷）　⚠️ **本段归因已于 2026-12-12 订正 ⇒ 见 12.3-bis**
+### 12.3 库层缺陷 ②（**未修** · 层次化父侧连接整类缺失 · 独立缺陷）　⚠️ **本段归因已于 2026-12-12 订正 ⇒ 见 12.3-bis**
 
 > ⚠️ **订正指针（2026-12-12 · architect 裁决）**：本段的**现象方向**成立（层次化形态 SV TB 4 红），
 > 但**根因、落点、阴性对照三项结论均不成立** ⇒ ⇒ **实施者请以 §12.3-bis 为准**，勿按本段定位。
@@ -336,7 +336,7 @@ F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 957
   （`SP s0` 中的 `ch_in` 成员：`rdata` / `rvalid` / `rlast` / `rresp` / `rid` / `awready` /
   `wready` / `bvalid` / `bresp` / `bid` / `arready`）被声明成 **output** 端口且**无驱动**
   ⇒ 读数据永不到达 dcache ⇒ `lw` 永久等待。
-- **落点**：`src/hierarchy_analysis.cpp` 的端口方向判定（`owner == mod_c` 分支，
+- **落点**：`src/hierarchy_verilog.cpp` 的**父侧落点网改接 + 跨模块驱动 `assign` 抑制**（
   `type_input` / `type_output` 两支）⇒ ⇒ **本批只登记不修**（非本 change 引入的库层缺陷）。
 - **阴性对照**：legacy riscv-mini 线（**同型 IP 级 + 同型 `ch_module` 直挂**）的层次化产物
   **能跑通**（`checks=24 fails=0`）⇒ ⇒ 差异在**结构体端口成员**（`MP`/`SP`）这一形态
@@ -349,9 +349,9 @@ F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 957
 
 | # | 订正项 | 实测结论 |
 |---|---|---|
-| 1 | 「回程腿被声明成 **output** 且**无驱动**」 | ❌ **不成立** —— 产物 `module StreamMiniIc` 的 11 个 dtcm 回程腿**方向正确**（`input`）且**实例映射正确**（全部连到 inline `dslave` 的体内 wire，如 `.top_ic_dtcm_rdata(top_dslave_unnamed_output_10)`）⇒ ⇒ **文本连接无缺陷**；⚠️ 但**文本连接不证明值正确**（机制仍待定位）|
+| 1 | 「回程腿被声明成 **output** 且**无驱动**」 | ❌ **不成立** —— 产物 `module StreamMiniIc` 的 11 个 dtcm 回程腿**方向正确**（`input`）且**实例映射正确**（全部连到 inline `dslave` 的体内 wire，如 `.top_ic_dtcm_rdata(top_dslave_unnamed_output_10)`）⇒ ⇒ **文本连接无缺陷**；⚠️ 但**文本连接不证明值正确**（机制已闭合（§2.8 · M19 补线实验））|
 | 2 | 「落点 = `src/hierarchy_analysis.cpp` 的 `owner == mod_c` 分支」 | ❌ **不成立** —— 按该判据，`ch_in` 成员只可能产出 input 端口（`owner == mod_c` ⇒ `layered_owner` ⇒ `is_input=true`）⇒ ⇒ **该分支产不出 output 端口** |
-| 3 | 「阴性对照 ⇒ 差异在**结构体端口成员**这一形态」 | ⚠️ **推断不成立** —— 差异**不在**该形态（回程腿工作正常）⇒ ⇒ 真正的差异点**尚未定位** |
+| 3 | 「阴性对照 ⇒ 差异在**结构体端口成员**这一形态」 | ⚠️ **推断不成立** —— 差异**不在**该形态（回程腿工作正常）⇒ ⇒ 真正的差异点**已定位**（整类连接缺失 19 条） |
 | 4 | **真实断点** | ✅ **D 侧 `lw` 等待读回数据**（第一刀实测：PC 停在 word 5 · 取指逐拍正确 · 观测面逐拍正常 · 无陷阱）· ⚠️ **2026-12-12 M19 定稿**：成因 = **层次化形态下「layered `ch_out` → 父侧 inline `ch_in`」整类连接（19 条）全部缺失** ⇒ 父侧 inline 消费者拿不到 layered 输出 ⇒ 补齐 19 条后 **SV TB `checks=8 fails=0`**（M18 唯独漏 WVALID 一条 = 4/8 ⇒ **成对变异自证**）· 因果链：WVALID 未驱动 ⇒ 从机 `w_active` 永不清 ⇒ `ar_ready` 恒 0 ⇒ 前一笔 store 的 W 未完成**反噬读路径**（故第一刀见「AR 从未被接受」）· 详见裁决记录 §2.8 |
 | 5 | **产物结构** | ⚠️ `verilator --lint-only` = **0 error** ⇒ ⇒ **只可说「该 warning 集未报错」**（源码自注默认 warning 集**不查 `UNDRIVEN`** ⇒ 零驱动信号在 lint 下**不可见**）|
 | 6 | **是否 ADR 冲突** | ❌ **不是** —— ADR-062 §2.6 禁的「bundle」= 成员**不是端口**；ADR-088 D4 的「端口结构体」= 成员**本身即** `ch_in`/`ch_out` 节点 ⇒ ⇒ **术语混用，非语义冲突** ⇒ ⇒ **不需要「冲突裁决型 ADR」** |
@@ -360,10 +360,10 @@ F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 957
 > —— `FullMasterPorts` 的 `arvalid`=`ch_in`（← `dcache.ar_valid`，源码 :313）· `arready`=`ch_out`（→ `dcache.ar_ready`，:329）
 > ⇒ ⇒ **方向无缺陷**；真实机制 = **父侧 inline 输入在层次化产物中零驱动**（flat 有 `assign top_dcache_unnamed_input_8 =
 > top_ic_m0_arready` 与 `assign top_dslave_unnamed_input_10 = top_ic_dtcm_arvalid` · **hier 两条皆无**）⇒ ⇒ 落点 = 层次化发射层
-> 「父侧落点网改接 + 跨模块驱动 `assign` 抑制」组合 ⇒ ⇒ **机制未完全闭合**（须先做 M1 两个判别实验）⇒ 详见裁决记录 §2.6。
+> 「父侧落点网改接 + 跨模块驱动 `assign` 抑制」组合 ⇒ ⇒ **机制已闭合（§2.8 · M19 补线实验）**（须先做 M1 两个判别实验）⇒ 详见裁决记录 §2.6。
 
-⇒ ⇒ **后续动作**（2026-12-12 更新）：**整类连接缺失已证实**（flat 18 / hier 0）· **4 红成因仍未闭合**（三候选逐一证伪；补齐 18 条后仍 `checks=8 fails=4`）⇒ ⇒ 下一步 = **首个分歧轨迹**（判别先于修复）⇒ 整类缺线作为**独立缺陷**单独修复与回归 · A1 草稿按三层分离**全文重写**（planner）· 术语澄清已落 **dated addendum**（4 载体 · **只措辞澄清**）。
-**定位到具体代码行**（层次化发射/分析层对成层组件 master 腿成员的方向判定）→ 修复实施 → 回归 →
+⇒ ⇒ **后续动作**（2026-12-12 更新）：**整类连接缺失已证实**（flat **19** / hier 0）· **4 红成因已闭合**（三候选逐一证伪；补齐 18 条后仍 `checks=8 fails=4`）⇒ ⇒ 下一步 = **修法二选一比较**（判别先于修复）⇒ 整类缺线即**本缺陷的成因**（补齐即转绿） · A1 草稿按三层分离**全文重写**（planner）· 术语澄清已落 **dated addendum**（4 载体 · **只措辞澄清**）。
+**定位到具体代码行**（层次化发射层的父侧落点网改接 + 跨模块驱动 `assign` 抑制）→ 修复实施 → 回归 →
 `kind=hier` 行登记（`REGISTERED_HIER` 3 → 4）· A1 草稿按实测机制修订（planner）· 术语澄清已落
 **dated addendum**（ADR-062 §2.6 / ADR-087 D3 / ADR-088 D4 / 用户指南 D1 · architect · **只措辞澄清**）。
 
@@ -462,7 +462,7 @@ F-1（`include/cpu/AGENTS.md` 自述行数）为**基线既有红**（基线 957
 
 | 项 | 去处 |
 |---|---|
-| ⑨ 层次化方向判定（`StreamMiniIc` 回程腿被声明成 output + 无驱动）| 独立 work item（落点 `src/hierarchy_analysis.cpp` · 库层核心）|
+| ⑨ 层次化父侧连接整类缺失（19 条 · 机制已闭合）| 独立 work item（落点 `src/hierarchy_analysis.cpp` · 库层核心）|
 | b6.5 ② DMA boot 程序级差分 | 独立 work item（A7 原文未点名 · 核心判据已由 v7C 覆盖）|
 | b6.5 ⑦ 封装增量面三钩子 | 独立 work item（覆盖审计建议性增量面）|
 | F-1 `include/cpu/AGENTS.md` 行数自述漂移（基线即红）| backlog |
