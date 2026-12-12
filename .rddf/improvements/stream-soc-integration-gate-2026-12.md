@@ -35,13 +35,31 @@ evidence: unmeasured
   `tests/test_hierarchy_equivalence.cpp`（逐拍等价）· `examples/stream-full-soc/tests/test_stream_full_diff.cpp`（双线差分）。
 - **治理前提**：层次化形态的产物面**静态判据目前缺口**（默认 lint 不查 `UNDRIVEN` ⇒ 零驱动不可见）⇒ ⇒
   必须由**自建**判据覆盖 ⇒ ⇒ 这是本提案的**能力缺口**，不是流程偏好。
+- ⚠️ **技术路线（写死 · 禁自研 Verilog 解析器）**：**先用 verilator** —— 封闭禁用清单
+  （`DECLFILENAME` / `PINCONNECTEMPTY` / `UNUSEDSIGNAL`）+ **显式启用 `UNDRIVEN` 与 `MULTIDRIVEN`**
+  ⇒ ⇒ 「声明了但无驱动」= `UNDRIVEN` · 「一根 wire 两条驱动」= `MULTIDRIVEN` ⇒ ⇒ 成本比自研解析器低一个量级，
+  且**独立于发射器**（解析器与发射器共享底座 ⇒ 同源互证 ⇒ 恰是 AGENTS「两后端一致不是正确性证据」的坑）。
+  ⇒ ⇒ **仅当实测误报率 > 0 且无法收敛时**，才回落自研脚本（⇒ 且必须登记误报清单）。
+
+### 2.1 既有语料与新判据的分工（**不重复发明**）
+
+| 判据类型 | 载体 | 理由 |
+|---|---|---|
+| 文本 / 结构（端口表 · 驱动守恒 · 集合差）| `tests/test_hierarchy_verilog.cpp`（既有发射层语料与写法）| 文本测试**判不了行为** ⇒ 不塞行为判据 |
+| **行为 / 逐拍**（混合粒度：层内 inline 子消费层外 layered 输出）| `tests/test_hierarchy_equivalence.cpp`（新增混合粒度 DUT）| 现有用例全是**全局粒度**模式（`RespectDeclarations` / `ForceInline` / `ForceLayer`）⇒ **本形态缺席**（= A1 的盲区形态）|
+| 新 DUT 是否进 `tests/hier_corpus_registry.md` | **必须给结论**（进 / 不进 + 理由）| 语料登记有守恒判据 ⇒ 不能悬空 |
 
 ## 范围
 
 - **In Scope**:
-  - **G1** IP 级：stream 接口版本 + **双后端**单测（判据手推）· **G2** 装配级：SoC 级端到端（终值等式）
-    · **G3** 产物面 **两形态**（驱动守恒 + **(LHS,RHS) 集合差**双向为空 + 顶层端口表 == 手推期望集）
-    · **G4** 存量零回归（共享发射层变更时）。
+  - **per-IP 门 = G1 / G2 / G3**：G1 IP 级（stream 接口版本 + 双后端单测 · 判据**手推**）·
+    G2 装配级（SoC 级端到端终值等式）· G3 产物面**两形态**（驱动守恒 + (LHS,RHS) 集合差双向为空 +
+    顶层端口表 == **机器可读**手推期望表）。
+  - **跨切面回归门 = G4**（**触发条件是 diff，不是「哪个 IP」** ⇒ 单列，不与 per-IP 门并列）。
+  - **N/A 规则（每门必带）**：① G2 在**无独立 SoC 层**的 IP 级单元（`stream-riscv-mini` 顶层即核本身）⇒ N/A
+    ② G3 在**全 inline**（退化为「hier ≡ flat 逐字节相等」）· **结构体端口 IP**（`rtl-hierarchical-output` 的
+    「接口类型白名单」与「matrix-out 响亮拒绝」⇒ 该形态可能根本出不了层次化产物）· **持 `ch_mem` 的 IP**
+    （跨模块 `ch_mem` 被 R5 拒绝）⇒ ⇒ N/A 或**登记豁免**（须带 `reason` + `return_condition`，复用落选表模式）。
   - **成本闸门**：按变更面决定必跑集合（§范围外「不做」第 2 条的反面）——避免门因太贵而被绕过。
   - **判据资产**：`tests/test_hierarchy_verilog.cpp` 的 **fanout fixture**（复用 `MixLeaf` 作 producer +
     双输入 inline consumer ⇒ 一份覆盖 `unnamed_input` 与 `unnamed_input_1` 两种命名 + 多消费者扇出 +
