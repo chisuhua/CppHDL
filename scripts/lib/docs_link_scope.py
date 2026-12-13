@@ -57,6 +57,12 @@ def _scan():
         parts = set(rel.split("/")[:-1])
         if parts & SKIP_DIR_PARTS:
             continue
+        # `.rddf/state/` = 运行期簿记（gitignored · 机器写）⇒ 不是文档
+        # ⚠️ 必须在名字索引之前排除：归档会在 `.rddf/state/spec-backup/<change>/<cap>/spec.md`
+        #    留一份备份，裸文件名引用（`spec.md:492`）就会解析到它 ⇒ 行号越界假红
+        #    （2026-12-13 实测：change hier-delivery-evidence-2026-12 归档后触发）
+        if rel.startswith(".rddf/state/"):
+            continue
         by_name.setdefault(p.name, []).append(p)
         if p.name in SKIP_FILE_NAMES:
             continue
