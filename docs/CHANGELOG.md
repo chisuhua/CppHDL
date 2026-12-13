@@ -1,3 +1,23 @@
+## 2026-12-13 — **层次化两形态交付的证据义务落地**（ADR-089 · change `hier-delivery-evidence-2026-12`）
+
+判据面 + 门义务载体。**公开 API 零变化**（只改护栏、检查脚本、文档与 spec）。
+
+- **R8′ 扩到 4 个交付单元**：`scripts/verify_hierarchical_rtl.sh` 的「顶层端口表 == 手推期望集」
+  从 **1**（`riscv-mini`）扩到 **4 个 `kind=hier` 单元**（+ `riscv-full-soc` / `stream-full-soc` /
+  `stream-mini`）；手推 tuple 落 `scripts/lib/hier_r8p_expectations.py`（每条带推导指针），
+  比对器 `scripts/lib/hier_r8p_compare.py`（未知 target fail-closed）。
+- **覆盖守恒 + 路由自证**：tuple 键集合 == tsv `kind=hier` 行集合（**双向**）+ `REGISTERED_HIER`
+  锚点等值；每个单元各有一条判定输出（新增单元不写 tuple ⇒ 当场红，不静默跳过）。
+- **判别力**：`--self-test` **11 → 16** 条投毒（新增：tsv 删行 / 发射器缺失点名 / 单单元宽度被改）。
+- **成本**：`verify_hierarchical_rtl.sh` **14 s → 25 s**（多 3 个 emitter）。
+- **门义务载体**：`.rddf/checks/stream-soc-integration-gates.md` 增 `GATE: G3c` + `EVIDENCE:` 行；
+  发射层路径（`src/hierarchy_*.cpp` / `codegen_verilog.cpp`）命中 **G3b + G3c**（分类器 self-test 6 → 7）。
+  人读模板 = `docs/developer_guide/patterns/HIERARCHICAL-DELIVERY-EVIDENCE.md`。
+- **spec**：`openspec/specs/examples-rtl-sim-coverage/spec.md` 新增交付证据 Requirement（生效 2026-12-13）。
+- **Fixed（guard 假红）**：`scripts/lib/docs_link_scope.py` 的文档扫描排除 `.rddf/state/` ——
+  归档留下的 `.rddf/state/spec-backup/<change>/<cap>/spec.md` 是仓外**唯一**份 `spec.md` ⇒
+  裸文件名引用（如 `spec.md:492`）会解析到它 ⇒ 行号越界**假红**（本地态；CI 不受影响，但会卡本地跑门）。
+
 ## 2026-12-06 — **full 线 SoC 接入 SoC 级 L2 + 私有 DRAM**（C-B6 b2/b3）
 
 change `rv32i-full-l2-dram-2026-12`（**b2/b3** 批）。**功能新增**（内存段可达）
