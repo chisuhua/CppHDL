@@ -1,0 +1,15 @@
+{
+  "verify_commands": [
+    ["bash", "scripts/verify_docs_links.sh"],
+    ["bash", "scripts/verify_guard_reachability.sh"],
+    ["bash", "scripts/verify_openspec_delta.sh"],
+    ["bash", "scripts/verify_openspec_purpose.sh"],
+    ["bash", "scripts/verify_improvement_index.sh"],
+    ["bash", "scripts/verify_improvement_status_truth.sh"],
+    ["bash", "scripts/verify_arch_ledger_residuals.sh"],
+    ["bash", "scripts/verify_product_lines.sh"],
+    ["bash", "scripts/verify_roadmap_fragments.sh"],
+    ["bash", "scripts/verify_test_counts.sh"]
+  ],
+  "timeout_ms": 600000
+}

@@ -21,7 +21,7 @@
 | `CTEST_TOTAL` | `lib=291, riscv-mini=3, riscv-full=12` | 已归组 |
 | `VERILATOR_E2E_TOTAL` | `lib=87, riscv-mini=1, riscv-full=1` | 已归组 |
 | `DUAL_BACKEND_PARITY_TOTAL` | `riscv-mini=74, riscv-full=1` | 已归组 |
-| `DUAL_BACKEND_PARITY_PAIRS` | `riscv-mini=340, riscv-full=0` | 已归组 |
+| `DUAL_BACKEND_PARITY_PAIRS` | `riscv-mini=341, riscv-full=0` | 已归组 |
 | `EXAMPLES_TEST_SOURCES` | `riscv-mini=27, riscv-full=12` | 已归组 |
 
 ## 3. 脚本处置表

@@ -42,7 +42,7 @@
 # 用法：
 #   scripts/verify_examples_rtl_sim.sh                     # 严格（CI 用）
 #   scripts/verify_examples_rtl_sim.sh --list              # 只列清单
-#   scripts/verify_examples_rtl_sim.sh --self-test         # 21 条投毒 + 2 条必绿自检
+#   scripts/verify_examples_rtl_sim.sh --self-test         # 24 条投毒 + 2 条必绿自检
 #   scripts/verify_examples_rtl_sim.sh --allow-pending --budget=6
 #        # 允许 `pending` 的行数 ≤ 6（**E6 接 CI 的过渡形态**：
 #        #  预算 MUST 随进度**单调下降** ⇒ ⇒ 忘更新就从「预算超额」变红）
