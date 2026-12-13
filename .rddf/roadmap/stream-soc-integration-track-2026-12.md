@@ -23,14 +23,29 @@ A1 缺陷的三条实测事实，**共同否定了「先建完所有 IP 的 stre
 ⇒ ⇒ 但**「每个 IP 先有 stream 接口版本 + 双后端单测」这一步仍然必要**（它保证接口契约正确）⇒
 ⇒ ⇒ 改的是**验收时机与门集合**，不是**放弃前置**。
 
+> ⚠️ **2026-12-13 订正（上表三条事实的「当前态」）**：三条**触发事实**本身不变（它们是本轨道改制的**理由**，保留原文），
+> 但 **A1 已于 2026-12-13 实施并收口**（修复 `82fc96d4` · 收口 `2e7bc5d9` · 台账 id=28 转「已收口」）
+> ⇒ ⇒ **当前态**：mini 变体层次化产物 = `checks=8 fails=0`（修复前 4/8）· 整类缺失的 **19 条**已补齐（与 M19 手工补线**逐字相同**）
+> ⇒ ⇒ ⇒ 本轨道现存的价值 = **把这次教训固化成制度**（四门 + 成本闸门 + 逐 IP 增量），而非「修那个 bug」。
+
 ## 2. 四道门（每个 IP 接入时逐个满足）
+
+> ⚠️ **2026-12-13 · metis 第 1 轮订正（三处）**：
+> ① **G1 的「手推」不属于机械判据** ⇒ 移出本列（手推属**期望值来源**登记）⇒ G1 改为「**引用既有护栏**」
+> （`verify_dual_backend_parity.sh` + `DUAL_BACKEND_PARITY_*` 锚点）⇒ **不新建口径**。
+> ② **G3 与 G4 原本重叠**（G3 ④ 就是 G4 的内容）⇒ ⇒ **G3 = 形态判据**（静态 · 两形态产物面）·
+> **G4 = 跑存量**（零回归）⇒ 两者的分界 = 「**判形态**」vs「**跑存量**」。
+> ③ **本表不再写字面数字**（测试数 / 断言数 / 端口数）⇒ ⇒ 一律**引用 `AGENTS.md` 的 CI 锚点**
+> （`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*`）⇒ ⇒ 数字漂移不再靠人同步。
+> ④ **G3 拆两级**（G3a 静态 · 秒级 ⇒ 常跑 / G3b 两形态 TB 跑 ⇒ 只在改跨层形态/发射层时跑）⇒
+> ⇒ 见提案 `stream-soc-integration-gate-2026-12` §范围。
 
 | 门 | 内容 | 判据形态（机械可判） | 挡什么 |
 |---|---|---|---|
-| **G1 · IP 级** | 该 IP 的 **stream 接口版本** + **双后端**单测 | 判据**手推**（禁抄仿真）· 双后端 parity（`DUAL_BACKEND_PARITY_*` 锚点守恒）· 新增/改动 parity 源 ⇒ 同步 `DUAL_BACKEND_PARITY_PAIRS` / `TOTAL` | 接口契约错 · 同构缺陷 |
+| **G1 · IP 级** | 该 IP 的 **stream 接口版本** + **双后端**单测 | **引用既有护栏**：双后端 parity（`DUAL_BACKEND_PARITY_*` 锚点守恒）· 新增/改动 parity 源 ⇒ 同步 `DUAL_BACKEND_PARITY_PAIRS` / `TOTAL`（⚠️ 判据值**手推** ⇒ 属**期望值来源**，不是机械判据）| 接口契约错 · 同构缺陷 |
 | **G2 · 装配级** | 该 IP 接入后的 **SoC 级端到端** | `examples/stream-full-soc/tests/test_stream_full_diff.cpp` 等的**终值等式**（store/writeback 逐值）· `RESULT: checks=N fails=0` | 接线语义错 · 响应错配 |
-| **G3 · 产物面 · 两形态** | **扁平与层次化都验** | ① **驱动守恒**：每个父层 inline input **恰好一个**驱动（不限 RHS 的 LHS 扫描）② **边集守恒**：两形态的 `(consumer, producer)` **集合差双向为空**（`unnamed_input` **与** `unnamed_input_N` 都要覆盖）③ **顶层端口表 == 手推期望集** ④ **回归对照**：legacy mini hier `checks=24 fails=0` · stream full hier 17 module `8/0` | **A1 这一类**（只在层次化暴露）|
-| **G4 · 存量零回归** | 共享发射层被触碰时的存量线 | `ctest -L base`（270）· `bash scripts/verify_hierarchical_rtl.sh`（R1–R8）· `tests/test_hierarchy_equivalence.cpp`（9 用例 / 414 断言）· `bash scripts/verify_examples_rtl_sim.sh` | 改坏存量 |
+| **G3 · 产物面 · 两形态** | **扁平与层次化都验**（⚠️ = **形态判据**，不含跑存量 ⇒ 存量归 G4）| ① **驱动守恒**：每个父层 inline input **恰好一个**驱动（**多重集计数** ⇒ 重复 `assign` 可见）② **边集守恒**：两形态的 `(consumer, producer)` **集合差双向为空**（`unnamed_input` **与** `unnamed_input_N` 都要覆盖）**且两侧非空 + 每个 consumer 两侧都出现**（空集即红）③ **顶层端口表 == 手推期望集**（**复用 R8′ 的既有手推机制**按期扩面 ⇒ 不新建第二真相源）④ **产品级零驱动**：`verilator --lint-only -Wno-fatal -Werror-UNDRIVEN` ⇒ 零 `UNDRIVEN`（⚠️ 独立于 R1 的调用 ⇒ R1/R1a 不动）| **A1 这一类**（只在层次化暴露）|
+| **G4 · 存量零回归** | 共享发射层被触碰时的存量线（⚠️ = **跑存量**）| `ctest -L base`（**数量引用 `AGENTS.md` 的 `CTEST_TOTAL` 锚点**）· `bash scripts/verify_hierarchical_rtl.sh`（R1–R8）· `tests/test_hierarchy_equivalence.cpp`（**用例/断言数引用 `AGENTS.md` 锚点**）· `bash scripts/verify_examples_rtl_sim.sh` | 改坏存量 |
 
 ### 2.1 成本闸门（**防止门被绕过**）
 
@@ -44,14 +59,24 @@ G3/G4 全量很贵 ⇒ ⇒ 明确**触发条件**，否则门会因太贵而被�
 
 ⇒ ⇒ **G3 的「集合差」判据一旦落地为脚本 ⇒ 日常增量只跑受影响子集**（成本可控 ⇒ 门才守得住）。
 
+> ⚠️ **2026-12-13 · metis 第 1 轮订正：成本闸门 MUST 是「机械分类器」而非「交给人判」**
+> （交给人判 = 自证 ⇒ 门会被绕过 ⇒ 正是「过重 ⇒ 被跳过」的根因）：
+> · **分类器** = `git diff --name-only <base>` 的**路径 glob → 门集合**（实现落 `scripts/select_integration_gates.sh` 或等价）
+> · **未命中任何规则 ⇒ 全量（fail-closed）**
+> · 「跨层形态」判定 MUST 含：**新增/删除 `ch_in`/`ch_out`** · **改 `CH_HIERARCHY_LAYER`** · **改 `ch_mem` 用法**
+>   （只写「`__io` / 接线」**过宽** ⇒ 会被绕过）
+> · 分类器的**输出 MUST 进登记行**（可复核 ⇒ ⇒ 不靠「谁记得跑什么」）
+> ⇒ ⇒ 配套：**G3 拆两级**（**G3a 静态 · 秒级** ⇒ 任何触碰 stream 产品的改动都跑；
+> **G3b 两形态 TB 跑** ⇒ 只在「改跨层形态 / 改共享发射层」时跑）⇒ ⇒ 成本闸门才**守得住**。
+
 ## 3. 阶段划分（每阶段的出口判据都机械可判）
 
 | 阶段 | 内容 | 出口判据 | 归属 |
 |---|---|---|---|
-| **P0**（**先做**）| **A1 实施**：修法①（条件化豁免跨模块 `assign` 抑制）+ 永久 fixture + 两类反向自证 + 收口 | fixture 绿 · mini 两形态 `8/0` · 端口表 53 · `REGISTERED_HIER` 3→4 · 台账 id=28 转 `已收口` | builder |
+| **P0**（**先做**）| **A1 实施**：修法①（条件化豁免跨模块 `assign` 抑制）+ 永久 fixture + 两类反向自证 + 收口 | fixture 绿 · mini 两形态 `8/0` · 端口表 53 · `REGISTERED_HIER` 3→4 · 台账 id=28 转 `已收口` · ✅ **2026-12-13 已完成**（修复 `82fc96d4` + 收口 `2e7bc5d9` · 出口判据逐条成立）| builder |
 | **P-IP**（**前置**）| **挂载点匹配清单**（stream **拓扑**驱动 · 非目录驱动）：以引擎的**腿**为单位（`m0`/`m1`/…/`axil`）⇒ 列出每腿的挂载 IP + 其端口面 ⇒ 判定 **直连 / 薄 wrapper / 需新增适配** ⇒ ⇒ 产出 `.rddf/checks/stream-ip-inventory.tsv`（机器可读 · 列：腿 · 挂载 IP · 端口面 · 匹配判定 · 结论 · `return_condition`）⇒ ⇒ **它同时就是「哪些 IP 该有 stream 接口版本」的答案载体**。⚠️ **不普遍做 stream 版 IP** —— `FullMasterPorts`/`FullSlavePorts` 的成员**就是普通 `ch_in`/`ch_out`** ⇒ **同名同类型即可直连**（实证：mini 线 `dslave`（AXI 从口）↔ `ic.s0`（`FullSlavePorts`）**直连**）⇒ ⇒ 只有**端口面不匹配**者才需**薄 wrapper**（ADR-088 D4 · 不改 IP 本体）⇒ ⇒ **`include/cpu/**`（cache / pipeline）明确不做**（核内结构 · ADR-086 D1 / ADR-087 并行轨边界）| planner | 清单 tsv 齐备（每挂载点有结论 + `return_condition`）· `include/cpu/**` 零 stream 版 IP（登记理由）|
-| **P1** | **把 G3 落成护栏**：① `tests/test_hierarchy_verilog.cpp` 的 fanout fixture（复用 `MixLeaf` 作 producer + 双输入 inline consumer，覆盖 `unnamed_input` 与 `unnamed_input_1` + 多消费者扇出 + 单连接不变式）② 产品面投毒 `drop_dtcm_wvalid`（只删一条 ⇒ 转同一组 4/8）③ 驱动守恒 / 边集集合差脚本 | fixture 红绿双向自证 · 投毒必红 · 护栏脚本 PASS | builder |
-| **P2** | **交付门变更**（**(b) 层 · 待批准**）：把「产品线层次化形态**必须两形态全绿**」写入验收口径 | **用户 / architect 批准**后落（⚠️ 未批准前**不得**当既成事实引用）| architect / 用户 |
+| **P1** | **防复发的四件事**（2026-12-13 · metis 第 1 轮**大幅收窄**：原「把四门落成护栏」过重 ⇒ 6 个机制解 1 类缺陷 ⇒ 门越重越会被绕过）：① **产品级零驱动门**（`-Werror-UNDRIVEN` · 落 `verify_examples_rtl_sim.sh` 的**新检查字母** ⇒ **不新建入口**）② **结构 fixture 补「多消费者扇出」**（A1 实施时已落的 fixture 覆盖 6 项中的 5 项）③ **tsv 加 `return_condition` 列 + 列定义对齐 + 守恒 guard** ④ **成本闸门的机械分类器**（路径 glob → 门 · 未命中 ⇒ 全量 · fail-closed） | 产品级 lint 零 `UNDRIVEN` · fixture 红绿双向自证 · 集合差**两侧非空**（空集即红）· 分类器 fail-closed · 新检查登记义务齐（ci.yml / guard-reachability / runtime_budget） | builder |
+| **P2** | **交付门变更**（**(b) 层 · 待批准**）：把「产品线层次化形态**必须两形态全绿**」写入验收口径 | **用户 / architect 批准**后落（⚠️ 未批准前**不得**当既成事实引用）⇒ ⇒ ⚠️ **P1 的出口判据 MUST NOT 含任何交付门口径** ⇒ ⇒ **P2 被否时 P1 仍然成立** | architect / 用户 |
 | **P3** | **逐 IP 接入**：每个 stream 化 IP 走 G1→G4 ⇒ 接入完成即登记（`kind=target` / `kind=hier` 行 + 期望源节 + 锚点）| 每 IP 的四门判据全绿 + 登记完备 | planner → builder（逐 IP）|
 | **P4** | **SoC 级收口**：stream 版 SoC 的顶层端口面 / 行为面判据 + legacy 替换前置条件评估 | stream SoC 两形态全绿 · 替换前置条件清单 | planner → builder |
 
@@ -59,7 +84,7 @@ G3/G4 全量很贵 ⇒ ⇒ 明确**触发条件**，否则门会因太贵而被�
 
 | 提案 | 轨道位置 | 状态 |
 |---|---|---|
-| `hier-struct-port-member-direction-2026-12`（A1）| **P0**（本次缺陷本体）| 机制已闭合（§2.8）· 待实施 |
+| `hier-struct-port-member-direction-2026-12`（A1）| **P0**（本次缺陷本体）| 机制已闭合（§2.8）· **已实施**（2026-12-13 · 修复 `82fc96d4` + 收口 `2e7bc5d9`）· 台账 id=28 **已收口** ⇒ ⇒ 本提案只继承其**验收制度**部分 |
 | `stream-dma-boot-program-diff-2026-12`（A2）| **P2**（DMA boot 链的同程序差分 · 载体在 `stream-full` 线 ⇒ 与 A1 **无耦合**）| draft · 可并行 |
 | `stream-wrapper-incremental-hooks-2026-12`（A3）| **P2**（封装三钩子 D6 用例）| draft · 可并行 |
 | `stream-soc-integration-gate-2026-12`（**本轨道的提案**）| **P1 + P3**（把四道门落成护栏 + 逐 IP 增量验收）| **本批新起草** |
