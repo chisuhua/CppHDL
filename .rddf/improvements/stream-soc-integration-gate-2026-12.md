@@ -11,9 +11,13 @@ source: >-
 phase: phase-6
 category: axi4
 type: process
-状态: draft
+状态: partial
+残余: >-
+  **P2** = 「层次化形态升为**交付硬门**」的决策（**待用户 / architect 批准**）·
+  **P3** = ① A1 fixture 的**第二个根输出**手推行为（AC ⑤ 的原 ⑥ 子项 · §In Scope 已明示可后置）
+  ② 逐 IP 接入登记（人口为零 · 首次真实接入时判定）③ 四门的**责任矩阵**（P1 只交付判据资产）
+evidence: probe:scripts/verify_examples_rtl_sim.sh
 created_at: 2026-12-12
-evidence: unmeasured
 ---
 
 # Improvement: stream 产品线把 SoC 集成验收改为**逐 IP 增量过门**（四门 + 成本闸门）
@@ -39,21 +43,24 @@ evidence: unmeasured
 - **治理前提**：层次化形态的产物面**静态判据目前缺口**（默认 lint 不查 `UNDRIVEN` ⇒ 零驱动不可见）⇒ ⇒
   必须由**自建**判据覆盖 ⇒ ⇒ 这是本提案的**能力缺口**，不是流程偏好。
 - ⚠️ **技术路线（写死 · 禁自研 Verilog 解析器）**：**先用 verilator** ——
-  ⇒ ⇒ **零驱动** = `-Werror-UNDRIVEN`（verilator 默认**关闭** ⇒ 必须**显式启用**）⇒ ⇒ 成本比自研解析器低一个量级，
+  ⇒ ⇒ **零驱动** = `-Wno-fatal -Wwarn-UNDRIVEN` + **扫日志** `%Warning-UNDRIVEN`
+  （⚠️ **不是** `-Werror-UNDRIVEN` —— 见下「口径纪律 ④」的实测）⇒ ⇒ 成本比自研解析器低一个量级，
   且**独立于发射器**（解析器与发射器共享底座 ⇒ 同源互证 ⇒ 恰是 AGENTS「两后端一致不是正确性证据」的坑）。
   ⇒ ⇒ **仅当实测误报率 > 0 且无法收敛时**，才回落自研脚本（⇒ 且必须登记误报清单）。
-  ⚠️ **口径纪律（2026-12-13 · metis 第 1 轮订正 + 第 2 轮补正）**：
+  ⚠️ **口径纪律（2026-12-13 · metis 第 1 轮订正 + 第 2 轮补正 + P1 实测订正）**：
   ① **删掉**「一根 wire 两条驱动 = `MULTIDRIVEN`」—— `MULTIDRIVEN` 判的是「同一信号来自**多个不同 clocking
   的 always 块**」，**不是**「一根 wire 两条连续 `assign`」⇒ ⇒ **双驱动 MUST 由脚本的多重集计数判**
   （`assign` 文本重复 ⇒ set 语义看不见 ⇒ ⇒ 判据用**多重集**）。
   ② 本 lint 调用与 `verify_hierarchical_rtl.sh` 的 **R1 分开**（R1 明文**禁** `-Wno-fatal` ⇒ R1/R1a **不动**）⇒ ⇒
-  本门用 `-Wno-fatal -Werror-UNDRIVEN`（同时指定 ⇒ **比 R1 更强**：只有指定 code 影响退出码）⇒ ⇒ 独立调用。
+  本门是**独立**的一次 lint 调用（⇒ 不与 R1 的 flag 组合共用）。
   ③ **UNDRIVEN 的已知宽松面（如实登记）**：`public` 信号 / 单元素写入会被 verilator 视为「已驱动」⇒ ⇒
   本门**不覆盖**「被优化掉的消费者」⇒ ⇒ 那部分仍靠脚本的**驱动守恒**判据兜底 ⇒ ⇒ **两判据互补，不可互相替代**。
-  ④ ⚠️ **第 2 轮订正（唯一「照抄即假绿」的字面矛盾）**：**禁用 `-Wwarn-UNDRIVEN`** —— 它只**打开告警**、
-  **不改变退出码** ⇒ ⇒ 一个只写 `-Wwarn-` 的门**恒绿** ⇒ ⇒ **全稿口径统一为 `-Werror-UNDRIVEN`**，
-  且 MUST 有**退出码见证**（§Acceptance「flag 探针」条：3 行 Verilog 探针证明
-  `-Wno-fatal -Werror-UNDRIVEN` ⇒ `rc≠0`，且 `-Wwarn-UNDRIVEN` ⇒ `rc==0` ⇒ ⇒ 用**实测**而非论证定案）。
+  ④ ⚠️ **P1 实测订正（2026-12-13 · verilator 5.048 · 本稿此前的说法是反的）**：
+  · `-Wwarn-UNDRIVEN` ⇒ **会报**该告警（默认「告警即致命」⇒ `rc≠0`）
+  · `-Werror-UNDRIVEN` ⇒ **抑制该告警**（既不报也不改 `rc`）⇒ ⇒ **用它做的门恒绿 = 假绿 ⇒ 禁用**
+  · `-Wno-fatal` 之后 `rc` **不可用** ⇒ ⇒ **唯一可靠的判据 = 扫日志里 `%Warning-UNDRIVEN` 的条数**
+  ⇒ ⇒ 该语义由 `scripts/lib/rtl_undriven_check.py --probe` **每次调用自证**（flag 语义探针）
+  ⇒ ⇒ 若哪天 verilator 改了语义 ⇒ ⇒ 探针转红 ⇒ ⇒ 本门 MUST 改实现（fail-closed）。
 
 ### 2.1 既有语料与新判据的分工（**不重复发明**）
 
@@ -62,7 +69,7 @@ evidence: unmeasured
 | 文本 / 结构（端口表 · 驱动守恒 · 集合差）| `tests/test_hierarchy_verilog.cpp`（既有发射层语料与写法）| 文本测试**判不了行为** ⇒ 不塞行为判据 |
 | **行为 / 逐拍**（混合粒度：层内 inline 子消费层外 layered 输出）| `tests/test_hierarchy_equivalence.cpp`（既有混合粒度 DUT · A1 实施时已落）| 既有全局粒度用例判不了混合粒度形态（= A1 的盲区形态）|
 | 新 DUT 是否进 `tests/hier_corpus_registry.md` | **必须给结论**（进 / 不进 + 理由）| 语料登记有守恒判据 ⇒ 不能悬空 |
-| **产品级零驱动**（静态 · 秒级）| `scripts/verify_examples_rtl_sim.sh` 的**新检查字母**（不新建入口）| verilator `-Werror-UNDRIVEN` ⇒ 覆盖**产品规模**，而非只在单测语料里覆盖 |
+| **产品级零驱动**（静态 · 秒级）| `scripts/verify_examples_rtl_sim.sh` 的**新检查字母**（不新建入口）| verilator `-Wno-fatal -Wwarn-UNDRIVEN` + 扫日志（⚠️ 非 `-Werror-`，见 §架构依据④）⇒ 覆盖**产品规模**，而非只在单测语料里覆盖 |
 
 ### 2.2 本提案**现在**的直接受益者（**必须先解决 · metis 隐藏意图 4**）
 
@@ -77,7 +84,7 @@ evidence: unmeasured
 
 - **In Scope**:
   - **P1 的交付物 = 四件事**（**刻意做少** —— metis「AI slop 风险」第 1 条）：
-    ① **产品级零驱动门 + 门定义文件**（`-Werror-UNDRIVEN` · 落 `verify_examples_rtl_sim.sh` 的**新检查字母** ·
+    ① **产品级零驱动门 + 门定义文件**（`-Wno-fatal -Wwarn-UNDRIVEN` + 扫日志 · 落 `verify_examples_rtl_sim.sh` 的**新检查字母** ·
        实现落 `scripts/lib/*.py` 辅助 ⇒ ⇒ **不新建** `scripts/verify_*.sh` 入口 ⇒ ⇒ 免掉新入口的
        `verify_guard_reachability.sh`（双向 1:1）+ `ci.yml` + 可执行位 + `verify_runtime_budget_registry.sh`
        登记成本；**门定义文件** = `.rddf/checks/stream-soc-integration-gates.md`（机器可读的门定义 + 命令 + N/A 规则
@@ -113,7 +120,7 @@ evidence: unmeasured
     + ③ 该行**进入覆盖表**（`kind=target` / `kind=hier` 行 + 期望源节 + 锚点）。
     ⇒ ⇒ **无此三者 ⇒ 不构成一次「接入」** ⇒ ⇒ 门因此**有触发点**。
   - **G3 拆两级（**必须先解决** · metis 建议 6）**：**G3a = 静态**（端口表 + 驱动守恒 + 集合差 +
-    `-Werror-UNDRIVEN` lint ⇒ **秒级** ⇒ **任何触碰 stream 产品的改动都跑**）；**G3b = 两形态 TB 跑**
+    `-Wno-fatal -Wwarn-UNDRIVEN` + 扫日志的 lint ⇒ **秒级** ⇒ **任何触碰 stream 产品的改动都跑**）；**G3b = 两形态 TB 跑**
     （≈ 编译级 ⇒ 只在「改跨层形态 / 改共享发射层」时跑）⇒ ⇒ 成本闸门才守得住。
   - **四门（G1–G4）= P3 的叙述性清单**：G1 改为「**引用既有护栏**」（`verify_dual_backend_parity.sh` +
     `DUAL_BACKEND_PARITY_*` 锚点 ⇒ **不新建口径**）· G2 = 既有 SoC 级等式 · G3 = 上面两级 · G4 = 存量零回归。
@@ -152,7 +159,7 @@ evidence: unmeasured
 ## What Changes
 
 1. **产品级零驱动门**：`verify_examples_rtl_sim.sh` 新增一个检查字母 ⇒ 发射层次化产物 ⇒
-   `verilator --lint-only -Wno-fatal -Werror-UNDRIVEN` ⇒ **零 `UNDRIVEN`** ⇒ ⇒ 覆盖**产品规模**（A1 形态
+   `verilator --lint-only -Wno-fatal -Wwarn-UNDRIVEN` + **扫日志** `%Warning-UNDRIVEN` ⇒ **零未登记 UNDRIVEN** ⇒ ⇒ 覆盖**产品规模**（A1 形态
    恰在此面：父侧 inline `logic` 声明了但无 `assign`）⇒ ⇒ 判据来自**verilator**（**独立于发射器**）。
 2. **结构 fixture 补齐 + 脚本化**：① `tests/test_hierarchy_verilog.cpp` 的 fixture 补「**多消费者扇出**」
    （同一 layered output 被两个 inline consumer 消费 ⇒ 两个 consumer 各自**恰好一个**驱动 ⇒ 两侧集合差为空）
@@ -218,57 +225,87 @@ evidence: unmeasured
 > ⇒ ⇒ **不在此列**的（逐 IP 接入登记 · 交付门变更）⇒ 见本节末「**非 P1 验收项**」⇒ ⇒
 > ⇒ ⇒ **P2 被否时 P1 仍然成立**（metis 第 2 轮：前稿把这两条**放进了勾选列** ⇒ 字面上就在 P1 出口内 ⇒ 自相矛盾）。
 
-- [ ] **① flag 探针（退出码见证 · 第 2 轮新增）**：3 行 Verilog 探针 ⇒ 证明
-      `--lint-only -Wno-fatal -Werror-UNDRIVEN` ⇒ **`rc≠0`** ⇒ 且 `-Wwarn-UNDRIVEN` ⇒ **`rc==0`**
-      ⇒ ⇒ **用实测定案**（⇒ ⇒ 全稿口径统一为 `-Werror-` · 禁 `-Wwarn-` ⇒ ⇒ 防「照抄即假绿」）。
-- [ ] **② 产品级零驱动门绿**：`verify_examples_rtl_sim.sh` 新检查字母 ⇒ 层次化产物
-      `verilator --lint-only -Wno-fatal -Werror-UNDRIVEN` ⇒ **零 `UNDRIVEN`** ⇒ ⇒ **命令**：脚本自身 `--self-test` 全绿。
-      ⚠️ **口径**：与 R1 **分开**的独立调用（R1/R1a 不动）⇒ ⇒ 与 R1 的兼容 MUST 写进脚本头注释。
-      ⚠️ **作用面（第 2 轮）**：覆盖 `kind ∈ {hier, soc}`（与 ⑧′ 同口径 ⇒ ⇒ `kind=soc` 行**不漏检**）。
-- [ ] **③ 存量基线 + `lint_off UNDRIVEN` 禁令（第 2 轮新增）**：① 登记 4 条 `kind=hier`（+ `kind=soc`）行在引入当天的
-      **UNDRIVEN 实测数**（⇒ ⇒ 门一开就红时**有基线可对**，而不是靠「往产物里加 `lint_off UNDRIVEN`」把门弄绿）
-      ② 产物文本出现 `verilator lint_off UNDRIVEN` ⇒ **判红**（或剥掉 `lint_off` 后重 lint · 形态同 R3）。
-- [ ] **④ A1 形态的直投毒（第 2 轮新增 · 本稿最缺的一条）**：把 `src/hierarchy_verilog.cpp` 抑制段豁免的**条件①**
-      关掉 ⇒ 重新发射 ⇒ 对**新门**跑 lint ⇒ **必红** ⇒ ⇒ 现有投毒 `drop_dtcm_wvalid` 的红因被指定为
-      「SV TB `fails=`」⇒ ⇒ **恰绕开了新门** ⇒ ⇒ 整条因果链（「这个门抓得住 A1」）**目前没有机械证据**。
-- [ ] **⑤ 结构 fixture 绿**（落 `tests/test_hierarchy_verilog.cpp` · **只加 TEST_CASE** ⇒ 不新增源/target ⇒
-      `CTEST_TOTAL` 等锚点**不变**）：① **至少一个**匹配 `unnamed_input` **且** **至少一个**匹配
-      `unnamed_input_[0-9]+`（**不硬编码具体数字** · B20/B5）
-      ② **同一 layered output 的多消费者扇出**（两个 consumer 各**恰好一个**驱动）
-      ③ 每个 inline input **恰好一个**驱动（**多重集计数** ⇒ 重复 `assign` 可见）
-      ④ 驱动 RHS 是**手推的** layered output 落点网 ⑤ 两形态 `(consumer, producer)` **集合差双向为空**
-      **且两侧非空 + 每个 consumer 两侧都出现**（空集即红）⑥ **两个根输出**的手推行为均等于输入（**独立小步**）
-      ⇒ ⇒ **命令**：`ctest --test-dir build -R test_hierarchy_verilog`。
-      ⚠️ **口径统一（B21）**：fixture 与 `scripts/lib/*.py` **必须同一 RHS 规范化**（叶网标识符集合）⇒ ⇒
-      ⇒ 否则 fixture 的「已落」**不自动等于**新判据的「已落」⇒ ⇒ 本条含「两侧口径一致」的验收。
-- [ ] **⑥ 反向变异（逐条件 · + 纪律）**：豁免的三条条件（① `type_input` 判定 · ② 索引命中 · ③ 名字相等）**各投一次**
-      ⇒ ⇒ 期望：①/③ ⇒ fixture 红（RHS 不是落点网 / 全局放行）；② ⇒ 集合差红
-      ⇒ ⇒ **纪律**：每条变异 MUST ① **先确认仍能编译** ② **期望红因先测后写** ③ 还原后**全量重建**再复绿
-      ④ **无效变异如实登记**
-      ⇒ ⇒ **命令**：`cmake --build build -j$(nproc)` + `ctest -R 'test_hierarchy_(verilog|equivalence)'`。
-- [ ] **⑦ 产品面投毒（先测后写 + 钉位置）**：`bash scripts/verify_examples_rtl_sim.sh --self-test` ⇒ `drop_dtcm_wvalid`
-      ⇒ 期望 = **编译成功 + 红因恰为 SV TB `fails=<首次实测值>`**（首次实测后**写死**）⇒ ⇒ MUST 钉
-      「**投在哪一行 / 哪个 module 的 assign**」（B19）⇒ ⇒ **新检查 MUST 排在既有 21 条投毒之后**（B17）
-      ⇒ ⇒ 且登记该投毒的**增量墙钟** + **CI step 的 `timeout-minutes` 余量 ≥ 实测增量**（B18）。
-- [ ] **⑧ 成本闸门可机判（两条通道 + fail-closed + docs 豁免）**：`scripts/select_integration_gates.sh --diff-base <ref>`
-      （或等价）输出「必跑门集合」⇒ **通道 A（路径 glob）+ 通道 B（diff 内容）** ⇒ 「新增/删除 `ch_in`/`ch_out`」
-      「改 `CH_HIERARCHY_LAYER`」「改 `ch_mem` 用法」判为跨层形态 ⇒ ⇒ **未命中 ⇒ 全量（fail-closed）**
-      ⇒ ⇒ **只改文档 / `.rddf/**` ⇒ 无门**（B14）⇒ ⇒ 输出 MUST 进登记行 ⇒ ⇒ **命令**（脚本自身 `--self-test`）全绿。
-- [ ] **⑨ N/A 载体与列守恒（**不新建入口** · 第 2 轮改写）**：tsv **加 `reason` + `return_condition` 两列** +
-      **列声明与数据对齐**（现声明 7 列 / 数据 8 字段）+ **列守恒并入 `verify_examples_rtl_sim.sh` 的新检查字母**
-      ⇒ 每个 `n/a` 必有 `reason` + `return_condition` · 每个 `a1_exposure=yes` 必有 G3 记录 ·
-      **每个 `verified=todo` 行 MUST 带 `return_condition`**（B16）
-      ⇒ ⇒ **命令**：既有脚本的 `--self-test` 全绿（**不新建** `verify_stream_ip_inventory.sh`）。
-- [ ] **⑩ 门定义文件 + 登记义务**：`.rddf/checks/stream-soc-integration-gates.md` **被创建**（门定义 + 命令 + N/A 规则
-      + 人读指针）⇒ ⇒ 且**登记义务**齐：脚本头注释 + `--self-test` 计数注释（21 → 22）+ `ci.yml` 引用 +
-      **CI step 的 `timeout-minutes` 余量**（⚠️ `guard-reachability.md` 是**脚本级**、`runtime_budget` 是
-      **ctest 级** ⇒ ⇒ 对「既有脚本新增检查字母」**二者都管不到** ⇒ ⇒ 真正义务 = 脚本头 + 自检计数 + CI 余量）
-      ⇒ ⇒ **命令**：`bash scripts/verify_guard_reachability.sh` 绿 + 新文件存在且被索引。
+- [x] **① flag 探针（P1 实测订正：语义与第 2 轮写法相反）**：探针实测（verilator 5.048）
+      · `-Wwarn-UNDRIVEN` ⇒ **报** UNDRIVEN（默认「告警即致命」⇒ `rc≠0`）
+      · `-Werror-UNDRIVEN` ⇒ **抑制该告警**（既不报也不改 `rc`）⇒ ⇒ 用它做的门**恒绿** ⇒ **禁用**
+      · `-Wno-fatal -Wwarn-` ⇒ 报，但 `rc==0` ⇒ ⇒ **判据 = 扫日志 `%Warning-UNDRIVEN`**
+      ⇒ ⇒ **证据**：`python3 scripts/lib/rtl_undriven_check.py --probe build/verilator-install/bin/verilator`
+      ⇒ **rc=0**；且每次 `verify_examples_rtl_sim.sh` 以 **⑩-a** 自证（语义变了即转红 · fail-closed）。
+- [x] **② 产品级零驱动门绿**：`verify_examples_rtl_sim.sh` 新检查字母 **⑩**（⑩-a 探针 / ⑩-b 禁令 / ⑩-c 基线等式）
+      ⇒ 层次化/SoC 产物 `verilator --lint-only -Wno-fatal -Wwarn-UNDRIVEN` + 扫日志 ⇒ **零「未登记」UNDRIVEN**。
+      ⚠️ **口径**：与 R1 **分开**的独立调用（R1/R1a 不动）⇒ ⇒ 兼容性已写进脚本头注释。
+      ⚠️ **作用面**：覆盖 `kind ∈ {hier, soc}` 共 **6 个** target（`kind=soc` 行不漏检）。
+      ⇒ ⇒ **证据**：`verify_examples_rtl_sim.sh --self-test` PASS（24 条投毒）+ 全量门 PASS（24 项 · 5m29s）。
+- [x] **③ 存量基线 + `lint_off UNDRIVEN` 禁令**：① 基线落 `.rddf/checks/rtl-undriven-baseline.tsv`
+      ⇒ 6 个 target 中**只有 2 个**各 1 条 `top_src_mem`（源记忆体按设计只读 ⇒ 合法例外，逐条写了理由）
+      ⇒ ⇒ 判据 = **双向等式**（新增即红 · 失效也红）；② ⑩-b：产物文本出现 `lint_off UNDRIVEN` ⇒ **判红**。
+      ⇒ ⇒ **证据**：投毒 23（注入 `lint_off`）⇒ 红；投毒 22（注入未驱动信号）⇒ 红；基线文件已随 C1 提交。
+- [x] **④ A1 形态的直投毒**（**两条证据**，比原稿要求的「只关条件①」更强）：
+      · **产物级（永久 · 自检投毒 24）**：删掉一条「驱动父侧 inline 输入」的 `assign` ⇒ 该输入零驱动
+      ⇒ ⑩ 必红（实测：1 个未登记的未驱动信号）。
+      · **源码级（一次性复算 · 非 CI）**：抑制段豁免的**三条条件各关一次**（`type_input` 判定 /
+      `landing_by_driver` 命中 / 落点网名相等）⇒ 重建 ⇒ 重发射 mini 层次化产物 ⇒
+      **UNDRIVEN = 20** + fixture **2 failed** ⇒ 还原 + 全量重建 ⇒ 复绿。
+      ⇒ ⇒ 幂等记录见 `.rddf/checks/stream-soc-integration-gates.md` 的「A1 形态直投毒」节。
+- [x] **⑤ 结构 fixture 绿**（落 `tests/test_hierarchy_verilog.cpp` · **只加 TEST_CASE** ⇒ 锚点不变）：
+      ① 名字由 **`build_verilog_name_table`** 派生（⇒ **不硬编码 `_N` 后缀**，比原稿「各匹配一个」更强：
+      任何后缀形态都被覆盖）；② **多消费者扇出**（两个 consumer 各**恰好一个**驱动 · 19 断言）；
+      ③ 每个 inline input **恰好一个**驱动（多重集计数 ⇒ 重复 `assign` 可见）；④ RHS = **手推**的落点网
+      （`name_of(prod.io().dout.impl())`）；⑤ 两形态 `(consumer, producer)` **集合差双向为空** +
+      两侧非空 + 扇出同一根网（ADR-066 决策 ⑤）。
+      ⇒ ⇒ **证据**：`ctest -R test_hierarchy_verilog` 全绿（A1 两用例共 **47 断言**，其中扇出用例 **19** 条）。
+      ⚠️ **⑥「两个根输出的手推行为」未做** ⇒ ⇒ §In Scope ① 已明示「独立成小步（可后置）」
+      ⇒ ⇒ 明确移入**非 P1 验收项**（不是静默丢项）。
+- [x] **⑥ 反向变异（逐条件 + 纪律）**：三条条件**各投一次** ⇒ 期望红因**实测**：每次 `UNDRIVEN = 20`
+      （⇒ 新门红）+ fixture **2 failed**（⇒ 结构判据红）。
+      **纪律**：① 每次变异后**先确认仍能编译**（构建失败即还原，不当证据）；② 红因**先测后写**；
+      ③ 还原后**全量重建**（`cmake --build build -j4`）再复绿；④ **无无效变异**（三条全部命中，无需登记豁免）。
+      ⇒ ⇒ **命令（一次性 · 不进 CI · 脚本不随仓提交）**：逐条执行，**每条之后还原 + 全量重建**：
+      ```bash
+      cp src/hierarchy_verilog.cpp /tmp/opencode/a1-backup.cpp
+      # 逐条改一处 → 重建 → 发射 → lint，期望 UNDRIVEN = 20 且 fixture 2 failed
+      cmake --build build --target tb_stream_riscv_mini test_hierarchy_verilog -j"$(nproc)"
+      ./build/examples/stream-riscv-mini/tb_stream_riscv_mini --emit-rtl --hierarchical --out /tmp/opencode/a1
+      build/verilator-install/bin/verilator --lint-only --top-module top \
+          -Wno-fatal -Wwarn-UNDRIVEN /tmp/opencode/a1/top.v 2>&1 | grep -c '%Warning-UNDRIVEN'
+      ./build/tests/test_hierarchy_verilog '[a1]'
+      # 三处改点：① 豁免里的 `type_input` → `type_output`
+      #           ② `landing_by_driver.find(m.key)` → 不存在的 key
+      #           ③ 落点网名比较 `==` → `!=`
+      cp /tmp/opencode/a1-backup.cpp src/hierarchy_verilog.cpp && cmake --build build -j"$(nproc)"
+      ```
+      ⇒ ⇒ 布局与判据同 `.rddf/checks/stream-soc-integration-gates.md` 的「A1 形态直投毒」节。
+- [x] **⑦ 产品面投毒（先测后写 + 钉位置）**：`verify_examples_rtl_sim.sh --self-test` 现为 **24 条**投毒
+      ⇒ 本提案新增的 **22 / 23 / 24** 三条**只打新门**（红因 = 「未登记的未驱动信号」/「`lint_off UNDRIVEN`」），
+      不再借道 SV TB 的 `fails=` ⇒ ⇒ 因果链（「这个门抓得住 A1」）**有机械证据**。
+      ⇒ **钉位置**：三条都由 `scripts/lib/rtl_undriven_inject.py` **按模式定位**
+      （注入 `module top` 尾部 / 注入 `lint_off` 行前缀 / 删第一条驱动父侧 inline 输入的 `assign`）
+      ⇒ ⇒ 夹具形态变了会**显式失败**（不是静默落空）。
+      ⇒ ⇒ **排序（B17）**：22–24 排在既有 21 条之后 ✅。**成本（B18）**：⑩ 的 lint 单项 **0.57s** × 6 target
+      ≈ **3.4s**，全量门 **5m29s** 仍在 CI step 的 job 级 30 分钟上限内 ✅。
+      ⚠️ **原稿的 `drop_dtcm_wvalid` 已由上述三条取代**（它的红因定为「SV TB fails=」⇒ 恰**绕开**新门）。
+- [x] **⑧ 成本闸门可机判（两条通道 + fail-closed + docs 豁免）**：`scripts/select_integration_gates.sh`
+      ⇒ 通道 A（路径）+ 通道 B（diff 内容：`ch_in` / `ch_out` / `CH_HIERARCHY_LAYER` / `ch_mem`）
+      ⇒ 未命中任何规则 ⇒ **全量（fail-closed）**；只改文档 / `.rddf/**.md` ⇒ **无门**；
+      `.rddf/checks/*.tsv` ⇒ G3a；输出可直接消费（`--json` 为合法数组）。
+      ⇒ ⇒ **证据**：脚本 `--self-test` **6/6 PASS**；实跑对照：发射层改动 ⇒ 命中 **G3a+G3b+G4**。
+- [x] **⑨ N/A 载体与列守恒（不新建入口）**：tsv 加 `reason` + `return_condition`（**10 列**）+ 列声明与数据对齐
+      （原「声明 7 列 / 数据 8 字段」的漂移**已修**）+ 列守恒并入 `verify_examples_rtl_sim.sh` 的 **⑪**
+      ⇒ 判据：① 列声明 == 数据列数 ② 每个 `n/a` 带 `reason` + `return_condition` ③ `verified=todo` 带 `return_condition`
+      ④ `a1_exposure=yes` 的 unit 在期望源清单里有登记行（**unit 由 `source` 目录名派生** ⇒ 新 unit 自动覆盖）。
+      ⇒ ⇒ **证据**：`--self-test` + 全量门全绿；反向自证：ghost unit ⇒ 红、新 unit（目录名派生）⇒ 绿。
+      ⚠️ **如实登记**：`verified=todo` 仍有 **6 行**（端口面未逐条核对）⇒ 「人口为零」**尚未被核**。
+- [x] **⑩ 门定义文件 + 登记义务**：`.rddf/checks/stream-soc-integration-gates.md` **已创建**（`GATE:` / `RULE:` /
+      `N/A:` 机器可读 + 人读指针 + 实现记录）⇒ 被 `scripts/select_integration_gates.sh` 直接读取（单一真相）。
+      **登记义务**：脚本头注释 ✅ · `--self-test` 计数注释 **21 → 24**（原稿写的 22 是当时的预估）✅ ·
+      **无需改 `ci.yml`**（⑩/⑪ 落在**既有** step 内 ⇒ 不新增入口 ⇒ `guard-reachability` 与 `runtime_budget` 均不适用）。
+      ⇒ ⇒ **证据**：`verify_guard_reachability.sh` PASS；文件被分类器与提案双向引用。
 
 ### 非 P1 验收项（**不计入 P1 出口** · 第 2 轮移出勾选列）
 
 | 项 | 归属 | 为什么不在 P1 出口 |
 |---|---|---|
+| **A1 fixture 的「两个根输出」手推行为**（AC ⑤ 的原 ⑥ 子项）| **P3**（后置小步）| §In Scope ① 已明示「独立成小步（**可后置**）」⇒ ⇒ P1 的逐拍判据已**手推**（`dout = din ^ din2`，4 组激励逐值断言）⇒ ⇒ 第二个根输出是**增量加严**，不是 A1 的判别力缺口 ⇒ ⇒ 不静默丢项，在此登记 |
 | **逐 IP 接入登记**（下一个 stream 化 IP 接入时四门判据逐条可查 + `kind` 行 + 期望源节 + 锚点）| **P3** | 人口为零（§2.2 · 按当前表）⇒ ⇒ 今天**恒真**（两条命令现在就是绿的）⇒ ⇒ **假 AC** ⇒ ⇒ 留待 P3 首次真实接入时判定 |
 | **交付门变更**（层次化形态升为**交付硬门**的口径）| **P2**（architect / 用户批准）| 属**决策** ⇒ ⇒ 未批准前**不得**写成既成事实 ⇒ ⇒ **且 P1 的价值 MUST 独立于它**（P2 被否时 P1 仍成立）|
 
@@ -298,7 +335,8 @@ evidence: unmeasured
   ② **wrapper**（端口面不匹配 ⇒ 薄 wrapper · ADR-088 D4 · **不改 IP 本体**）⇒ 修 wrapper；
   ③ **共享发射层**（`src/hierarchy_analysis.cpp` / `src/hierarchy_verilog.cpp` / `src/codegen_verilog.cpp`）
   ⇒ ⇒ 修发射层 **+ MUST 跑 G4 全量**（存量零回归）。
-  ⇒ ⇒ **分诊顺序 = ① → ② → ③**（先排除「是 IP 自己的问题」）⇒ ⇒ 责任矩阵随 P1 实施时补（**登记为 P1 待办**）。
+  ⇒ ⇒ **分诊顺序 = ① → ② → ③**（先排除「是 IP 自己的问题」）⇒ ⇒ 责任矩阵随 **P3** 的四门清单实施时补
+  （P1 只交付判据资产 ⇒ 不承担门执行职责 ⇒ ⇒ 该矩阵**不属 P1 出口**）。
 - **收益**：装配类与层次化类缺陷**在接入当场**暴露（不再潜伏到归档后）⇒ A9 的 PARTIAL 状态有了**可执行的收口路径**；
   「逐 IP 接入完成即登记」使覆盖登记与产品交付进度**同一口径**。
 
@@ -341,7 +379,7 @@ evidence: unmeasured
 | — | **缺失 AC · 成本闸门的机械分类器**（未命中 ⇒ 全量 fail-closed + 输出进登记行）| **必须先解决** | **采**：§范围「成本闸门」+ §What Changes 第 3 条 + §Acceptance「成本闸门可机判」条 |
 | — | **缺失 AC · 空集/名缺失的 fail-closed**（两侧都空 ⇒ 恒真）| **必须先解决** | **采**：§范围「G3 的可机判定义」（**两侧非空 + 每个 consumer 两侧都出现**）+ §Acceptance 第 2 条 ⑤ |
 | — | **缺失 AC · 多重集而非集合**（重复 `assign` 在 set 语义下不可见）| **必须先解决** | **采**：同上位（「恰好一个驱动」= **多重集计数**）|
-| — | **缺失 AC · verilator 口径**（与 R1 兼容 + `MULTIDRIVEN` 语义误用 + UNDRIVEN 宽松面）| **必须先解决** | **采**：§架构依据「口径纪律」三条（删 MULTIDRIVEN 误用 · 独立 lint 调用 `-Wno-fatal -Werror-UNDRIVEN` · 登记 UNDRIVEN 宽松面）|
+| — | **缺失 AC · verilator 口径**（与 R1 兼容 + `MULTIDRIVEN` 语义误用 + UNDRIVEN 宽松面）| **必须先解决** | **采**：§架构依据「口径纪律」三条（删 MULTIDRIVEN 误用 · 独立 lint 调用 · 登记 UNDRIVEN 宽松面）⇒ ⚠️ **P1 实测后** flag 组合订正为 `-Wno-fatal -Wwarn-UNDRIVEN` + 扫日志（原「`-Werror-`」写法被实测证伪，见 §架构依据④）|
 | — | **缺失 AC · 新检查的登记义务**（投毒 / ci.yml / guard-reachability / runtime_budget）| **必须先解决** | **采**：§Acceptance「新检查的登记义务齐」条 |
 | — | **缺失 AC · N/A 的载体与机器判据**（tsv **没有** `return_condition` 列）| **必须先解决** | **采**：§范围 In Scope 第 1 条 ③ + §What Changes 第 4 条 + §Acceptance「N/A 载体与守恒」条 |
 | — | **缺失 AC · G3 的墙钟预算**（冷 Verilator 编译）| **必须先解决** | **采**：§Impact 风险 ④⑤ + §Acceptance「产品面投毒（先测后写）」条（登记增量墙钟）|
@@ -433,3 +471,23 @@ evidence: unmeasured
 >    ③ **P1 实施时由门判据自证**（护栏 + fixture + 投毒）⇒ ⇒ 而非「再审一轮」。
 > ② §范围 In Scope 的**四件事**尚未实施（P1 · builder）⇒ ⇒ 本提案的 `evidence:` 保持 `unmeasured`。
 > ③ **P1 的实施需要一次 builder 回合**（四件事 + 10 条 AC）⇒ ⇒ 归属见 roadmap 的 P1 行。
+
+---
+
+## P1 实施回填（2026-12-13 · builder · 已 push）
+
+> ⚠️ **上面两处「待办」是当时的快照** —— **保留原文不改写**（metis 处置表是记录，不是现状）。
+> ⇒ ⇒ **现状**：§范围 In Scope 的四件事**已实施并验收**
+> （`a03eb5f1` 护栏 + 登记面 · `26846bb3` fixture）⇒ ⇒ AC ①–⑩ **全部勾选**（每条附证据）。
+> ⇒ ⇒ frontmatter：`evidence:` 由 `unmeasured` → `probe:scripts/verify_examples_rtl_sim.sh`；
+> `状态:` 由 `draft` → `partial`（残余 = P2 交付门 + P3 三项，见 frontmatter `残余:`）。
+> ⇒ ⇒ **验收实测**：`ctest -L base` **270/270** · `run_all_ported_tests` **32/32** ·
+> `verify_examples_rtl_sim.sh --self-test` **24 条投毒全红 + 2 条必绿 + 还原复绿** ·
+> 全量门 **24 项 PASS** · `verify_hierarchical_rtl.sh` **R1–R9 PASS** ·
+> `verify_guard_reachability` / `verify_docs_links` / `verify_improvement_index` /
+> `verify_improvement_status_truth` / `verify_ledger_evidence` / `verify_test_counts` /
+> `verify_examples_rtl_sim_coverage` / `verify_example_test_wiring` 全 PASS。
+> ⚠️ **P1 实施时订正的一条事实**：第 2 轮把 `-Werror-UNDRIVEN` 写成正确用法 —— 实测（5.048）**相反**
+> （`-Wwarn-` 才报 · `-Werror-` **抑制**）⇒ ⇒ 全稿已按 §架构依据④ 订正，AC ① 即该语义的**永久见证**（⑩-a 探针）。
+> ⚠️ **仍未决**：**P2**（层次化形态升为交付硬门 · 待用户 / architect 批准）
+> ⇒ ⇒ 本提案**不**因 P1 完成而转终态。
