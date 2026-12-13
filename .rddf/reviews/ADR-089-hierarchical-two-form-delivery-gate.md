@@ -148,4 +148,13 @@ bash scripts/verify_hierarchical_rtl.sh     # R1–R9（R8′ 仅 riscv-mini）
 - 把 D4 扩到全部共享实现 ⇒ ❌ 等于「几乎所有 change 都要交两形态证据」，成本不成比例（已登记为残留）。
 - 把载体改为 `examples-rtl-sim-coverage` 之外再保留 `rtl-hierarchical-output` ⇒ 已采纳载体迁移（F4）。
 
-**结论**：0 BLOCKER + SHOULD_FIX 全部吸收 ⇒ Status 由 Draft 转 **Proposed**（未签批 ⇒ 不写 Accepted）。
+**结论**：0 BLOCKER + SHOULD_FIX 全部吸收 ⇒ Status 由 Draft 转 **Proposed**。
+
+## 6. 签批（2026-12-13）
+
+- **用户签批**：Status `Proposed` → **`Accepted`**（2026-12-13 · 用户明示）。
+- ADR 完成标志 5 条：四要素齐 ✅ · oracle+critic 双审完成且 0 BLOCKER ✅ · Status 已决 ✅ ·
+  关联 change = `backlog: stream-soc-integration-gate-2026-12` ✅ · 审稿报告本文件 ✅（AC 映射待立项回填）。
+- **生效前提**：本 ADR 是**口径**；capability Requirement 的落地属 openspec change（planner 立项 → builder 交付）。
+  在 Requirement 落盘前，本 ADR 不产生任何判据行为。
+

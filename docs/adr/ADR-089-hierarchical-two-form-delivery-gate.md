@@ -1,6 +1,6 @@
 # ADR-089 —— 层次化形态的**交付证据义务**：两形态产物面 MUST 有可审计证据
 
-- **Status**: **Proposed**（2026-12-13 起草 · oracle ×2（首轮 REJECT 6B → 复审判定 APPROVE）· critic ×1（APPROVE_WITH_CONDITIONS · 0 BLOCKER · 7 SF + 2 NIT 已全部吸收）⇒ 待签批；**未签批 ⇒ 不是 Accepted**）
+- **Status**: **Accepted**（2026-12-13 **用户签批** · 起草同日完成 oracle ×2（首轮 REJECT 6B → 复审 APPROVE）· critic ×1（APPROVE_WITH_CONDITIONS · 0 BLOCKER · 7 SF + 2 NIT 全部吸收））
 - **Date**: 2026-12-13
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-061（两作用域端口表）· ADR-066（父侧落点 / 扇出）· ADR-072 D1-c（manifest 只覆盖顶层端口表）· ADR-074（RTL 验证单一真相）· ADR-077 V5（riscv-soc 34 端口契约）· ADR-078（双产品线划分）· ADR-088（stream 产品线）
