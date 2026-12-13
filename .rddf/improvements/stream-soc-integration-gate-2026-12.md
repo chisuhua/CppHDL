@@ -13,9 +13,11 @@ category: axi4
 type: process
 状态: partial
 残余: >-
-  **P2** = 「层次化形态升为**交付硬门**」的决策（**待用户 / architect 批准**）·
-  **P3** = ① A1 fixture 的**第二个根输出**手推行为（AC ⑤ 的原 ⑥ 子项 · §In Scope 已明示可后置）
-  ② 逐 IP 接入登记（人口为零 · 首次真实接入时判定）③ 四门的**责任矩阵**（P1 只交付判据资产）
+  **P2 已决**（ADR-089 **Accepted** · 2026-12-13 · 交付证据义务）⇒ 其落地 = ① spec Requirement（ADR-089 V1）
+  ② R8′ 参数化为「每单元 (emitter, tuple)」表 + 3 个单元的手推端口表（V2）⇒ **均由 openspec change 承载**
+  （待立项 · 提案由 builder P0 从本 improvement 生成）·
+  **P3** = ① A1 fixture 的**第二个根输出**手推行为（AC ⑤ 的原 ⑥ 子项）② 逐 IP 接入登记（人口为零 · 首次真实接入时判定）
+  ③ 四门的**责任矩阵**（P1 只交付判据资产）
 evidence: probe:scripts/verify_examples_rtl_sim.sh
 created_at: 2026-12-12
 ---
@@ -24,7 +26,7 @@ created_at: 2026-12-12
 
 **主题**: stream-bus 产品线并行轨（ADR-088 · FullAdapter · stream SoC · golden 差分）
 - **路径规划**: `.rddf/roadmap/stream-soc-integration-track-2026-12.md`（本提案是其**提案载体**）
-- **关联**: ADR-088 · capability `stream-bus-product-line` · `rtl-hierarchical-output`（共享发射语义）
+- **关联**: ADR-088 · **ADR-089（Accepted · 2026-12-13 · 交付证据义务）** · capability `stream-bus-product-line` · `rtl-hierarchical-output`（共享发射语义）· `examples-rtl-sim-coverage`（交付证据的载体）
 - **上游**: A1（`hier-struct-port-member-direction-2026-12`）—— 机制已闭合（§2.8 · M19 补线实验）·
   **已实施并收口**（2026-12-13 · 修复 `82fc96d4` + 收口 `2e7bc5d9` · 台账 id=28「已收口」·
   mini 扁平与层次化**均 `checks=8 fails=0`**）⇒ ⇒ 本提案只继承其**验收制度**部分
