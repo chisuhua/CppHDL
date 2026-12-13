@@ -22,10 +22,18 @@
 #   ⑧' **层次化形态判据**（`kind=hier`）—— 产物 MUST 含 **≥ 2** 个 module
 #      且含根 module `top` ⇒ ⇒ 否则「层次化」已静默退化成扁平
 #      （⚠️ ⑧ 对这条**结构性失明**：退化后端口表**照样相同**）
-#   ⑦ `--self-test`：**21 条**投毒**各自**必红 + **2 条**必绿（2026-11-19 · 计数会漂，
+#   ⑩ **产品级零驱动门**（`kind ∈ {hier, soc}` · 2026-12-13 · A1 复发防护）
+#      —— 产物里**声明了但无驱动**的信号（verilator `UNDRIVEN`）⇒ ⇒ 读 0 ⇒ ⇒ **静默错值**
+#      （A1 的形态：父侧 inline `logic` 声明了却无 `assign`）⇒ ⇒ 判据 = **实测未驱动信号集合
+#      == 基线**（`.rddf/checks/rtl-undriven-baseline.tsv` · **双向等式** ⇒ 新增即红 · 失效也红）
+#      ⚠️ **flag 语义 = 实测**（`⑩-a` 探针每次调用自证）：`-Wwarn-UNDRIVEN` **报** ·
+#        `-Werror-UNDRIVEN` **抑制**（用它做的门**恒绿** ⇒ 禁用）· `-Wno-fatal` 后 rc 不可用
+#        ⇒ ⇒ **唯一可靠的判据 = 扫日志**
+#   ⑦ `--self-test`：**24 条**投毒**各自**必红 + **2 条**必绿（2026-11-19 · 计数会漂，
 #      以本注释与末尾 PASS 行为准）。其中 ⑧ 的**正负成对**两向（篡改 `port_table`
 #      一个名字 / 产物多插一个下沉端口）+ ⑧' 的**两向**（`kind=hier` 压成单 module ·
-#      `kind=soc` 压成单 module ⇒ 2026-11-18 起 ⑧' 也覆盖 soc）
+#      `kind=soc` 压成单 module ⇒ 2026-11-18 起 ⑧' 也覆盖 soc）+
+#      **⑩ 的两向**（注入未驱动信号 / 注入 `lint_off UNDRIVEN`）
 #
 # ⚠️ **禁**自研 Verilog 静态分析器判「断言非空」
 #   （草案 metis 订正：仓内那个自研 C 子集分析器在第 4/5/6 轮对抗审稿里
@@ -694,6 +702,54 @@ PY
         ok "⑧' 层次化形态成立（module 数 $n_mods · 根 = top）"
     fi
 
+    # ── ⑩ **产品级零驱动门**（`kind ∈ {hier, soc}` · 2026-12-13 · A1 复发防护）──
+    #   ⚠️ **flag 语义 = 实测，不是假设**（见 `scripts/lib/rtl_undriven_check.py --probe`）：
+    #     ① `-Wwarn-UNDRIVEN` ⇒ **会报** UNDRIVEN（默认「告警即致命」⇒ rc=1）
+    #     ② `-Werror-UNDRIVEN` ⇒ **抑制该告警**（既不报也不改 rc）⇒ ⇒ **用它做的门恒绿** ⇒ **禁用**
+    #     ③ 加 `-Wno-fatal` 后 rc 不可用 ⇒ ⇒ **唯一可靠的判据 = 日志里 `%Warning-UNDRIVEN` 的条数**
+    #   ⇒ ⇒ 本门 = `-Wno-fatal -Wwarn-UNDRIVEN` + **扫日志** + **基线双向等式**
+    #     （基线 = `.rddf/checks/rtl-undriven-baseline.tsv` ⇒ 登记「按设计未驱动」的合法例外）。
+    #   ⚠️ **与 R1 分开**（R1 明文**禁** `-Wno-fatal` ⇒ R1/R1a **不动**）⇒ ⇒ 本门是**独立**的 lint 调用。
+    if [ "$kind" = "hier" ] || [ "$kind" = "soc" ]; then
+        # ⚠️ **仅供 `--self-test` 的判别力自证**（生产路径恒空）：往产物里注入
+        #    ① 一个**自带未驱动信号**的子 module（⇒ ⑩-c 必红：未登记的未驱动信号）
+        #    ② 一行 `lint_off UNDRIVEN`（⇒ ⑩-b 必红：门被自我豁免）
+        #    ⇒ 两者都**不动端口表**（只加内部声明 + 一条实例语句）⇒ ⇒ ⑧ 不受影响 ⇒
+        #    ⇒ 红因唯一 ⇒ 判别力自证成立。
+        case "${RTL_SIM_TAMPER:-}" in
+        undriven_inject | undriven_lint_off | drop_inline_input_assign)
+            # ⚠️ **不许 `|| true`**：注入失败 ⇒ 本类投毒会「绿着没被抓」⇒ ⇒
+            #    自检会报「未被抓住」但**看不出原因** ⇒ ⇒ 当场红（fail-closed）。
+            if ! python3 "$REPO_ROOT/scripts/lib/rtl_undriven_inject.py" "$dut_v" \
+                    "${RTL_SIM_TAMPER}" >>"$work/emit.log" 2>&1; then
+                fail "⑩ 自检注入失败（kind=${RTL_SIM_TAMPER}）⇒ 见 $work/emit.log"
+                return 1
+            fi
+            ;;
+        esac
+
+        # ⑩-b **`lint_off UNDRIVEN` 禁令**（产物文本层 ⇒ 加一行注释即可让门永久绿）
+        if grep -qE 'lint_off[[:space:]]+UNDRIVEN' "$dut_v"; then
+            fail "⑩ 产物含 \`lint_off UNDRIVEN\` ⇒ ⇒ 零驱动门被自我豁免（必须判红）"
+            return 1
+        fi
+
+        # ⑩-c **零驱动门**（扫日志 ⇒ rc 不可用 ⇒ 见上面的 flag 语义 ③）
+        local und_log="$work/undriven_lint.log"
+        "$VERILATOR" --lint-only --top-module top -Wno-fatal -Wwarn-UNDRIVEN \
+            "$dut_v" >"$und_log" 2>&1 || true
+        local und_rc=0
+        python3 "$REPO_ROOT/scripts/lib/rtl_undriven_check.py" --log "$und_log" \
+            --baseline "$REPO_ROOT/.rddf/checks/rtl-undriven-baseline.tsv" \
+            --target "$tgt" >"$work/undriven_check.log" 2>&1 || und_rc=$?
+        if [ "$und_rc" -ne 0 ]; then
+            sed 's/^/      /' "$work/undriven_check.log"
+            fail "⑩ 零驱动门红（见 $work/undriven_check.log）"
+            return 1
+        fi
+        ok "⑩ 零驱动门（未驱动信号集合 == 基线 · 见 $und_log）"
+    fi
+
     # ── ④' **产物级**结构判据（`memory-timing-contract` T1 · D-TCM 读口）─────
     #   ⚠️ 为什么必须是**产物级**：C++ 侧的 `sread(...)` 只证明「源码这么写」
     #   ⇒ ⇒ 产物里它到底落成了**寄存器**（1 拍）还是**组合 mux**（0 拍），
@@ -890,6 +946,45 @@ PY
 
 # ── 主循环（check）──────────────────────────────────────────────────
 if [ "$MODE" = "check" ]; then
+    # ── ⑩-a **flag 语义探针**（每次调用一次 · 约 0.3s）─────────────────────────
+    #   ⚠️ ⑩ 依赖 verilator 的**三条 flag 语义**（**实测** 2026-12-13 · 非假设）：
+    #     ① `-Wwarn-UNDRIVEN` ⇒ **会报** UNDRIVEN（默认「告警即致命」⇒ rc=1）
+    #     ② `-Werror-UNDRIVEN` ⇒ **抑制该告警**（既不报也不改 rc）⇒ ⇒ 用它做的门**恒绿**
+    #     ③ `-Wno-fatal` 后 rc 不可用 ⇒ ⇒ **唯一可靠的判据 = 日志扫描**
+    #   ⇒ ⇒ 若哪天 verilator 改了语义 ⇒ ⇒ **本门必须改实现** ⇒ ⇒ 探针当场转红（fail-closed）。
+    mkdir -p "$WORK_ROOT"
+    if ! python3 "$REPO_ROOT/scripts/lib/rtl_undriven_check.py" --probe "$VERILATOR" \
+            --probe-dir "$WORK_ROOT/_undriven_probe" >"$WORK_ROOT/undriven_probe.log" 2>&1; then
+        sed 's/^/      /' "$WORK_ROOT/undriven_probe.log"
+        fail "⑩-a flag 语义探针红（⇒ verilator 的 UNDRIVEN flag 语义已变 ⇒ 本门实现 MUST 复核）"
+    else
+        ok "⑩-a flag 语义探针（-Wwarn- 报 / -Werror- 抑制 ⇒ 判据扫日志）"
+    fi
+
+    # ── ⑪ **挂载点清单的列守恒**（2026-12-13 · 提案 `stream-soc-integration-gate-2026-12` AC ⑨）──
+    #   ⚠️ **为什么在**本脚本**里**（不新建入口）：新增 `scripts/verify_*.sh` 要付
+    #     `verify_guard_reachability.sh`（双向 1:1）+ `ci.yml` + 可执行位 + `runtime_budget`
+    #     的登记成本 ⇒ ⇒ 门落既有脚本的新检查字母 ⇒ ⇒ 免掉入口成本。
+    #   ⚠️ 判据 = ① 列声明 == 数据列数 ② `conclusion=n/a` MUST 带 `reason` + `return_condition`
+    #     ③ `verified=todo` MUST 带 `return_condition` ④ `a1_exposure=yes` 的 `unit`
+    #     MUST 在期望源清单里有登记行（⇒ 落在 A1 缺陷面上的挂载点必有产品面判据载体）。
+    # ⚠️ **顶层**（不在函数里）⇒ ⇒ 禁用 `local`（bash 会报 "can only be used in a function"）
+    # ⚠️ **用 canonical 期望源清单**（不用 `$LIST`）⇒ ⇒ ⑪ 是**仓级**判据（挂载点清单的
+    #   参照物是仓内的那份清单）⇒ ⇒ `--self-test` 的**临时清单**不会把它变成红 ⇒ ⇒
+    #   否则「自检基线」与「还原后复绿」会被本条误伤。
+    inv_tsv="$REPO_ROOT/.rddf/checks/stream-ip-inventory.tsv"
+    inv_exp="$REPO_ROOT/.rddf/checks/examples-rtl-sim-targets.tsv"
+    inv_rc=0
+    python3 "$REPO_ROOT/scripts/lib/stream_ip_inventory_check.py" --inventory "$inv_tsv" \
+        --expectations "$inv_exp" >"$WORK_ROOT/inventory_check.log" 2>&1 || inv_rc=$?
+    if [ "$inv_rc" -ne 0 ]; then
+        sed 's/^/      /' "$WORK_ROOT/inventory_check.log"
+        fail "⑪ 挂载点清单列守恒红（见 $WORK_ROOT/inventory_check.log）"
+    else
+        sed 's/^/  /' "$WORK_ROOT/inventory_check.log"
+        ok "⑪ 挂载点清单列守恒"
+    fi
+
     while IFS= read -r row; do
         split_row "$row" || exit 2
         check_one "${F[$((C_TARGET - 1))]}" "${F[$((C_KIND - 1))]}" \
@@ -1241,6 +1336,21 @@ PY
         run_case "投毒21（SoC 的 C++ 侧条数与登记不等）" "⑨ 解释器条数不等" "" "$st_soc_bad"
     fi
 
+    # ── 投毒 22：往产物里注入**未驱动信号** ⇒ ⑩-c 必红（未登记的未驱动信号）────
+    #   ⚠️ 这是「**这个门抓得住 A1 那一类**」的**机械证据**：A1 的形态就是
+    #   「父侧 inline `logic` 声明了却无 `assign`」⇒ ⇒ 与本注入**同形态**。
+    run_case "投毒22（注入未驱动信号）" "未登记.*未驱动信号" "RTL_SIM_TAMPER=undriven_inject"
+
+    # ── 投毒 23：往产物里塞 `lint_off UNDRIVEN` ⇒ ⑩-b 必红（门被自我豁免）────
+    run_case "投毒23（注入 lint_off UNDRIVEN）" "lint_off UNDRIVEN" "RTL_SIM_TAMPER=undriven_lint_off"
+
+    # ── 投毒 24：**产物级** A1 形态 ⇒ 删掉一条「驱动父侧 inline 输入」的 `assign`
+    #   ⇒ ⇒ 该输入**零驱动** ⇒ ⇒ 与 A1 的缺陷**同形态**（声明了却无驱动）
+    #   ⇒ ⇒ 期望：新门（⑩）**必红**（「未登记的未驱动信号」）⇒ ⇒ 这是
+    #   「**这个门抓得住 A1 那一类**」的**产物级**机械证据（源码级见 §A1 复算路径）。
+    run_case "投毒24（删掉父侧 inline 输入的驱动）" "未登记.*未驱动信号" \
+        "RTL_SIM_TAMPER=drop_inline_input_assign"
+
     # ── 还原 ─────────────────────────────────────────────────────
     cp "$golden_tb" "$REPO_ROOT/$st_tb_rel"
     rm -f "$REPO_ROOT/$st_tb_rel.st_orig"
@@ -1257,7 +1367,7 @@ PY
         echo "❌ verify_examples_rtl_sim --self-test: $FAILED 条投毒未被抓住"
         exit 1
     fi
-    echo "✅ verify_examples_rtl_sim --self-test: PASS（基线绿 · 21 条投毒各自转红 · 2 条必绿用例仍绿 · 还原复绿）"
+    echo "✅ verify_examples_rtl_sim --self-test: PASS（基线绿 · 24 条投毒各自转红 · 2 条必绿用例仍绿 · 还原复绿）"
     exit 0
 }
 

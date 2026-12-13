@@ -9,21 +9,33 @@
 #    ⇒ 需要 stream 版的只有**未来**要挂上 stream 腿、且**端口面不匹配**者 ⇒ 用薄 wrapper
 #    （ADR-088 D4 · 端口结构体在 `__io` 内 · **不改 IP 本体**）。
 #    ⇒ `include/cpu/**`（cache / pipeline）**明确不做**（核内结构 · ADR-086 D1 / ADR-087 并行轨边界）。
+#    ⚠️ **限定（2026-12-13 · metis 第 2 轮 · B16）**：本结论建立在**当前表**上 ⇒ ⇒
+#    而其中 **6 行仍是 `verified=todo`**（端口面未逐条核对）⇒ ⇒ 「人口为零」**尚未被核**
+#    ⇒ ⇒ `return_condition` 列**最该绑 `todo`**（⇒ 见下）。
 #
-# 列：unit | leg | mounted_ip | mount_kind | port_match | conclusion | note
+# 列：unit | leg | mounted_ip | mount_kind | port_match | conclusion | a1_exposure | verified | reason | return_condition
 #   mount_kind   = inline（ch_module）| layered（ch_layer）| root
 #   port_match  = match（同名同类型直连）| mismatch（需薄 wrapper）
 #   conclusion  = direct | wrapper | n/a
 #   a1_exposure = yes（该挂载点的「layered 输出 → inline 输入」面）| no
+#   verified    = prod（产品装配已跑通并有产物/判据）| todo（**端口面待逐条核对**）
+#   reason      = 该行为何是 `n/a` / `todo`（**非占位符** ⇒ 说明具体原因）
+#   return_condition = 该行**在什么条件下**可以脱离 `n/a` / `todo`（**非占位符**）
+#   ⚠️ **G3 记录**（`a1_exposure=yes` 的行必须有）：判据 = 该 `unit` 在
+#      `.rddf/checks/examples-rtl-sim-targets.tsv` 里有登记行（`kind ∈ {target, hier}`）
+#      ⇒ ⇒ 机械判据由 `scripts/verify_examples_rtl_sim.sh` 的 **⑪**（列守恒）承担。
+# ⚠️ **2026-12-13 订正**：原「列」行写的是 `… | conclusion | note` ⇒ ⇒ **与数据不同步**
+#    （数据实际是 8 列 ⇒ 第 7 列 = `a1_exposure` · 第 8 列 = `verified`）⇒ ⇒ 已按数据订正；
+#    同批按提案 `stream-soc-integration-gate-2026-12` 的 AC ⑨ **加 `reason` + `return_condition` 两列**
+#    ⇒ ⇒ **10 列**（本批的「列守恒」判据按 10 列判 ⇒ ⇒ 数据与声明**必须**一致）。
 #
-# ⚠️ `verified` 列 = 实证级别：prod（产品装配已跑通并有产物/判据）| todo（待核）
-stream-riscv-mini	m0	DCacheSync	inline	match	direct	yes	prod
-stream-riscv-mini	s0	TcmAxiSlave	inline	match	direct	yes	prod
-stream-riscv-mini	axil	AxilMmioMaster	inline	match	direct	no	prod
-stream-full-soc	m0	Rv32iFullCoreTop	layered	match	direct	no	prod
-stream-full-soc	s0	TcmAxiSlave	layered	match	direct	no	todo
-stream-full-soc	itcm_slave	TcmAxiSlave	layered	match	direct	no	todo
-stream-full-soc	srcslave	TcmAxiSlave	layered	match	direct	no	todo
-stream-full-soc	dma	AxiDma	layered	match	direct	no	todo
-stream-full-soc	dma_regs	AxiDmaLiteRegs	layered	match	direct	no	todo
-stream-full-soc	l2	FullSocL2	layered	match	direct	no	todo
+stream-riscv-mini	m0	DCacheSync	inline	match	direct	yes	prod	-	-
+stream-riscv-mini	s0	TcmAxiSlave	inline	match	direct	yes	prod	-	-
+stream-riscv-mini	axil	AxilMmioMaster	inline	match	direct	no	prod	-	-
+stream-full-soc	m0	Rv32iFullCoreTop	layered	match	direct	no	prod	-	-
+stream-full-soc	s0	TcmAxiSlave	layered	match	direct	no	todo	端口面未逐条核对（`TcmAxiSlave` 的 `FullSlavePorts` 成员面）	逐条核对 `FullSlavePorts` 成员（名 × 方向 × 位宽）与 s0 腿一致 ⇒ ⇒ 改 `verified=prod`
+stream-full-soc	itcm_slave	TcmAxiSlave	layered	match	direct	no	todo	端口面未逐条核对（`TcmAxiSlave` 的 `FullSlavePorts` 成员面）	逐条核对 `FullSlavePorts` 成员（名 × 方向 × 位宽）与 itcm_slave 腿一致 ⇒ ⇒ 改 `verified=prod`
+stream-full-soc	srcslave	TcmAxiSlave	layered	match	direct	no	todo	端口面未逐条核对（`TcmAxiSlave` 的 `FullSlavePorts` 成员面）	逐条核对 `FullSlavePorts` 成员（名 × 方向 × 位宽）与 srcslave 腿一致 ⇒ ⇒ 改 `verified=prod`
+stream-full-soc	dma	AxiDma	layered	match	direct	no	todo	端口面未逐条核对（`AxiDma` 的端口面）	逐条核对 `AxiDma` 端口面（名 × 方向 × 位宽）与 dma 腿一致 ⇒ ⇒ 改 `verified=prod`
+stream-full-soc	dma_regs	AxiDmaLiteRegs	layered	match	direct	no	todo	端口面未逐条核对（`AxiDmaLiteRegs` 的端口面）	逐条核对 `AxiDmaLiteRegs` 端口面（名 × 方向 × 位宽）与 dma_regs 腿一致 ⇒ ⇒ 改 `verified=prod`
+stream-full-soc	l2	FullSocL2	layered	match	direct	no	todo	端口面未逐条核对（`FullSocL2` 的端口面）	逐条核对 `FullSocL2` 端口面（名 × 方向 × 位宽）与 l2 腿一致 ⇒ ⇒ 改 `verified=prod`
