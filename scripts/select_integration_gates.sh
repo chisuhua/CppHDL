@@ -246,8 +246,18 @@ self_test() {
     else
         echo "  ❌ 自检 ⑥（登记面 ⇒ G3a）实际 = $gates"; fails=$((fails + 1))
     fi
+    # ⑦ 发射层路径 ⇒ G3b + G3c（G3c = 交付证据义务的第二支护栏）
+    CLASS_GATES=""
+    CLASS_RULES=""
+    classify $'src/hierarchy_verilog.cpp\n' ""
+    gates="$CLASS_GATES"
+    if has_gate "$gates" G3b && has_gate "$gates" G3c; then
+        :
+    else
+        echo "  ❌ 自检 ⑦（发射层 ⇒ G3b+G3c）实际 = $gates"; fails=$((fails + 1))
+    fi
     if [ "$fails" -eq 0 ]; then
-        echo "✅ select_integration_gates --self-test: PASS（6 项）"
+        echo "✅ select_integration_gates --self-test: PASS（7 项）"
         return 0
     fi
     echo "❌ select_integration_gates --self-test: $fails 项失败"

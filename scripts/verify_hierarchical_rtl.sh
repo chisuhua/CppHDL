@@ -568,145 +568,159 @@ PY
     return "$bad"
 }
 
-# ── gen_rv32i_hier：发射 RV32I 产品级层次化产物（R8′ 的语料）─────────────────
-gen_rv32i_hier() {  # $1 = out dir · $2 = log
-    local dir="$1" log="$2"
-    rm -rf "$dir"; mkdir -p "$dir"
-    # ⚠️ **`--emit-rtl --hierarchical`** = TB 自身的发射模式（两个标记分别是
-    #   「进入发射模式」与「库层 CLI 的层次化选项」⇒ ⇒ 位置无关）
-    "$RV32I_HIER_EMITTER" --emit-rtl --hierarchical --out "$dir" --emit-hygiene >"$log" 2>&1
+# ── R8′ 的语料：**从 tsv 派生**（单一真相 + 覆盖守恒）───────────────────────
+#    ⚠️ **emitter / emitter_args / source 从 tsv 取**（按 `#COLUMNS` 推导列号）
+#       ⇒ ⇒ 不写第二份参数副本（与「不内联 min_checks」同构）。
+#    ⚠️ **覆盖守恒**：手推表的键集合 MUST == tsv 的 kind=hier 集合（**双向**）
+#       ⇒ 缺 tuple ⇒ 红（新单元不会静默不受检）；多余 ⇒ 红（删行后残留可见）。
+#    ⚠️ **路由自证**：每个单元 MUST 各被判一次（计数 == 单元数）。
+R8P_TARGETS_TSV="$REPO_ROOT/.rddf/checks/examples-rtl-sim-targets.tsv"
+
+r8p_tsv_field() {  # $1 = target · $2 = 列名 ⇒ stdout 该格
+    python3 - "$R8P_TARGETS_TSV" "$1" "$2" <<'PY'
+import sys
+path, target, want = sys.argv[1], sys.argv[2], sys.argv[3]
+cols = None
+for raw in open(path, encoding="utf-8"):
+    line = raw.rstrip("\n")
+    if not line.strip():
+        continue
+    if line.startswith("#COLUMNS:"):
+        cols = [c.strip() for c in line.split(":", 1)[1].split()]
+        continue
+    if line.lstrip().startswith("#"):
+        continue
+    if cols is None:
+        sys.exit("tsv 缺 #COLUMNS 表头")
+    fields = line.split("\t")
+    if len(fields) != len(cols):
+        sys.exit(f"tsv 列数不符：{len(fields)} != {len(cols)}")
+    row = dict(zip(cols, fields))
+    if row.get("target") == target:
+        print(row.get(want, ""))
+        sys.exit(0)
+sys.exit(f"tsv 里没有 target={target}")
+PY
 }
 
-# ── R8′：RV32I **产品级**层次化语料的顶层端口表 == **手推期望集** ────────────
-#    ⚠️ **与 R8 的关系**：机制同源（`verilator --json-only` + 提取器 `--ports`），
-#       但**语料与发射器都不同** ⇒ ⇒ 独立块 + 独立前置（见文件头）。
-#    ⚠️ **为什么必须有这一条**（台账 id=25 · 选项 B · 2026-11-21）：
-#       RV32I 现有的两条顶层端口面判据（层次化 == **扁平**根端口段前缀 ·
-#       == `manifest.port_table[]`）**都与产物同源**（扁平与 manifest 都来自
-#       同一次发射）⇒ ⇒ 「发射底座算错」时**两侧一起错** ⇒ ⇒ **抓不到**
-#       ⇒ ⇒ R8′ 是**唯一独立于产物**的顶层端口面判据。
-#    ⚠️ **期望集 = 手推**（推导源 = `examples/riscv-mini/src/rv32i_core_top.h`
-#       的 `__io`：**12 in + 39 out**（S4a 起 +19 根 `axil_*`）⇒ **声明顺序即端口顺序**；端口名 = `top_<C++ 成员名>`
-#       （ADR-075 E1）⇒ + 框架 2（`default_clock` · `default_reset`）⇒ 共 **53** 根）
-#       ⇒ ⇒ **禁**从产物输出抄（抄了就是判据自证 ⇒ 恒绿）。
-r8p_rv32i_port_set() {  # $1 = 产品目录（内含 top.v）
-    local dir="$1" f name json bad=0
-    for f in "$dir"/*.v; do
-        [ -f "$f" ] || continue
-        name="$(basename "$f" .v)"
-        if [ "$name" != "top" ]; then
-            fail "R8′ 产物文件名 MUST 为 top.v（实际 $name）"
-            bad=1
-            continue
-        fi
-        rm -rf "$WORK/json8p/$name"
-        mkdir -p "$WORK/json8p/$name"
-        "$VERILATOR" --json-only --Mdir "$WORK/json8p/$name" "$f" \
-            >"$WORK/logs/$name-r8p.json.log" 2>&1
-        if [ $? -ne 0 ]; then
-            fail "R8′ verilator --json-only 失败：$name"
-            sed -n '1,20p' "$WORK/logs/$name-r8p.json.log" >&2
-            bad=1
-            continue
-        fi
-        json="$(find "$WORK/json8p/$name" -name '*.tree.json' ! -name '*.meta.json' | head -1)"
-        if [ -z "$json" ]; then
-            fail "R8′ 未产出 .tree.json：$name"
-            bad=1
-            continue
-        fi
-        python3 "$EXTRACTOR" "$json" --ports | awk -F'\t' '$1 == "top"' \
-            >"$WORK/logs/$name-r8p-ports.tsv"
-        if ! python3 - "$WORK/logs/$name-r8p-ports.tsv" <<'PY'
+r8p_hier_targets() {  # stdout：每行一个 kind=hier target（tsv 顺序）
+    python3 - "$R8P_TARGETS_TSV" <<'PY'
 import sys
-
-# ★ **手推期望集**（53 根）—— 推导源 = `examples/riscv-mini/src/rv32i_core_top.h`
-#   的 `__io`（12 in + 39 out · **声明顺序即端口顺序**）+ 框架 2（clock/reset）
-#   ⇒ ⇒ **禁**从产物输出抄（抄了 = 判据自证 ⇒ 恒绿）。
-EXPECTED = [
-    # 框架基础设施（2）
-    ("default_clock", "INPUT", 1),
-    ("default_reset", "INPUT", 1),
-    # 根自有输入（4 · `__io` 声明顺序）
-    ("top_ext_rst", "INPUT", 1),
-    ("top_prog_we", "INPUT", 1),
-    ("top_prog_addr", "INPUT", 32),
-    ("top_prog_data", "INPUT", 32),
-    # 根自有**输入**（S4a 追加 8 根 · `axil_*` 的 in 面 · `__io` 声明顺序）
-    ("top_axil_awready", "INPUT", 1),
-    ("top_axil_wready", "INPUT", 1),
-    ("top_axil_bresp", "INPUT", 2),
-    ("top_axil_bvalid", "INPUT", 1),
-    ("top_axil_arready", "INPUT", 1),
-    ("top_axil_rdata", "INPUT", 32),
-    ("top_axil_rresp", "INPUT", 2),
-    ("top_axil_rvalid", "INPUT", 1),
-    # 根自有输出（28 · `__io` 声明顺序）
-    ("top_obs_instr_addr", "OUTPUT", 32),
-    ("top_obs_data_addr", "OUTPUT", 32),
-    ("top_obs_data_write_data", "OUTPUT", 32),
-    ("top_obs_data_write_en", "OUTPUT", 1),
-    ("top_obs_perf_cycles", "OUTPUT", 48),
-    ("top_obs_perf_instructions", "OUTPUT", 48),
-    ("top_obs_perf_branch_count", "OUTPUT", 32),
-    ("top_obs_perf_branch_mispredict", "OUTPUT", 32),
-    ("top_obs_perf_load_use_stalls", "OUTPUT", 32),
-    ("top_obs_perf_control_stalls", "OUTPUT", 32),
-    ("top_dbg_id_instr", "OUTPUT", 32),
-    ("top_dbg_id_pc", "OUTPUT", 32),
-    ("top_dbg_id_valid", "OUTPUT", 1),
-    ("top_dbg_id_is_branch", "OUTPUT", 1),
-    ("top_dbg_id_is_load", "OUTPUT", 1),
-    ("top_dbg_id_is_store", "OUTPUT", 1),
-    ("top_dbg_branch_taken", "OUTPUT", 1),
-    ("top_dbg_wb_write_en", "OUTPUT", 1),
-    ("top_dbg_wb_write_data", "OUTPUT", 32),
-    ("top_dbg_wb_rd_addr", "OUTPUT", 5),
-    ("top_dbg_exmem_alu_result", "OUTPUT", 32),
-    ("top_dbg_exmem_imm", "OUTPUT", 32),
-    ("top_dbg_exmem_rs2_data", "OUTPUT", 32),
-    ("top_obs_data_rdata", "OUTPUT", 32),
-    ("top_dbg_exmem_valid", "OUTPUT", 1),
-    ("top_dbg_mem_valid_out", "OUTPUT", 1),
-    ("top_dbg_load_use_detected", "OUTPUT", 1),
-    ("top_dbg_illegal_reason", "OUTPUT", 2),
-    # 根自有**输出**（S4a 追加 11 根 · `axil_*` 的 out 面 · `__io` 声明顺序）
-    ("top_axil_awaddr", "OUTPUT", 32),
-    ("top_axil_awprot", "OUTPUT", 2),
-    ("top_axil_awvalid", "OUTPUT", 1),
-    ("top_axil_wdata", "OUTPUT", 32),
-    ("top_axil_wstrb", "OUTPUT", 4),
-    ("top_axil_wvalid", "OUTPUT", 1),
-    ("top_axil_bready", "OUTPUT", 1),
-    ("top_axil_araddr", "OUTPUT", 32),
-    ("top_axil_arprot", "OUTPUT", 2),
-    ("top_axil_arvalid", "OUTPUT", 1),
-    ("top_axil_rready", "OUTPUT", 1),
-]
-
-rows = [
-    (parts[1], parts[2], int(parts[3]))
-    for parts in (line.split("\t") for line in
-                  open(sys.argv[1], encoding="utf-8").read().splitlines() if line.strip())
-    if len(parts) == 4
-]
-if rows != EXPECTED:
-    print("R8′ 的顶层端口表与手推期望不一致", file=sys.stderr)
-    for i, (got, want) in enumerate(zip(rows + [None] * len(EXPECTED), EXPECTED)):
-        if got != want:
-            print(f"  第 {i + 1} 项：期望 {want} · 实际 {got}", file=sys.stderr)
-    if len(rows) != len(EXPECTED):
-        print(f"  条数：期望 {len(EXPECTED)} · 实际 {len(rows)}", file=sys.stderr)
-    sys.exit(1)
-sys.exit(0)
+cols = None
+for raw in open(sys.argv[1], encoding="utf-8"):
+    line = raw.rstrip("\n")
+    if not line.strip():
+        continue
+    if line.startswith("#COLUMNS:"):
+        cols = [c.strip() for c in line.split(":", 1)[1].split()]
+        continue
+    if line.lstrip().startswith("#"):
+        continue
+    if cols is None:
+        sys.exit("tsv 缺 #COLUMNS 表头")
+    f = line.split("\t")
+    if len(f) != len(cols):
+        sys.exit(f"tsv 列数不符：{len(f)} != {len(cols)}")
+    d = dict(zip(cols, f))
+    if d.get("kind") == "hier":
+        print(d["target"])
 PY
-        then
-            fail "R8′ 顶层端口表判据失败：$name"
-            bad=1
-        fi
+}
+
+r8p_expectation_keys() {  # stdout：手推表的键（每行一个）
+    python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from hier_r8p_expectations import EXPECTED; print("\n".join(EXPECTED))' \
+        "$REPO_ROOT/scripts/lib"
+}
+
+r8p_check_coverage() {
+    local -a impl=() want=()
+    mapfile -t impl < <(r8p_expectation_keys) || return 1
+    mapfile -t want < <(r8p_hier_targets) || return 1
+    if [ "${#want[@]}" -eq 0 ]; then
+        fail "R8′ tsv 里没有 kind=hier 行（fail-closed）"
+        return 1
+    fi
+    local missing=() extra=() t
+    for t in "${want[@]}"; do
+        case " ${impl[*]} " in *" $t "*) ;; *) missing+=("$t") ;; esac
     done
-    [ "$bad" -eq 0 ] && ok "R8′ RV32I 产品语料的顶层端口表 == 手推期望集（53 根 · 独立于产物）"
-    return "$bad"
+    for t in "${impl[@]}"; do
+        case " ${want[*]} " in *" $t "*) ;; *) extra+=("$t") ;; esac
+    done
+    if [ "${#missing[@]}" -gt 0 ] || [ "${#extra[@]}" -gt 0 ]; then
+        fail "R8′ 覆盖不守恒：缺 tuple=[${missing[*]:-}] 多余=[${extra[*]:-}]"
+        return 1
+    fi
+    local anchor=""
+    anchor="$(grep -m1 -oE '^# REGISTERED_HIER:[[:space:]]*[0-9]+' "$R8P_TARGETS_TSV" | grep -oE '[0-9]+$' || true)"
+    if [ -n "$anchor" ] && [ "$anchor" -ne "${#want[@]}" ]; then
+        fail "R8′ REGISTERED_HIER 锚点=${anchor} ≠ tsv kind=hier 行数=${#want[@]}（登记面缩面）"
+        return 1
+    fi
+    ok "R8′ 覆盖守恒（${#want[@]} 个 kind=hier 单元 · 双向相等 · 锚点=${anchor:-（缺）}）"
+}
+
+# ── 发射一个单元（emitter / 参数由 tsv 派生）────────────────────────────────
+r8p_gen_unit() {  # $1 = target · $2 = out dir · $3 = log
+    local t="$1" dir="$2" log="$3" src emitter args rel bin
+    src="$(r8p_tsv_field "$t" source)" || return 1
+    emitter="$(r8p_tsv_field "$t" emitter)" || return 1
+    args="$(r8p_tsv_field "$t" emitter_args)" || return 1
+    if [ -z "$src" ] || [ -z "$emitter" ]; then
+        fail "R8′[$t] tsv 缺 source/emitter"
+        return 1
+    fi
+    rel="${src%.cpp}"; rel="${rel%/*}"
+    bin="$REPO_ROOT/build/$rel/$emitter"
+    if [ ! -x "$bin" ]; then
+        fail "R8′[$t] 发射器缺失/不可执行：$bin（先构建该 example）"
+        return 1
+    fi
+    rm -rf "$dir"; mkdir -p "$dir"
+    # shellcheck disable=SC2086
+    if ! "$bin" $args --out "$dir" --emit-hygiene >"$log" 2>&1; then
+        fail "R8′[$t] 发射失败（见 $log）"
+        sed -n '1,20p' "$log" >&2
+        return 1
+    fi
+}
+
+# ── 比对一个单元的产物端口表（top.v vs 手推 tuple）──────────────────────────
+r8p_compare_dir() {  # $1 = target · $2 = 目录（内含 top.v）
+    local t="$1" dir="$2" json
+    local vfile="$dir/top.v"
+    if [ ! -f "$vfile" ]; then
+        fail "R8′[$t] 产物缺 top.v（$dir）"
+        return 1
+    fi
+    rm -rf "$WORK/json8p/$t"; mkdir -p "$WORK/json8p/$t"
+    if ! "$VERILATOR" --json-only --Mdir "$WORK/json8p/$t" "$vfile" \
+        >"$WORK/logs/$t-r8p.json.log" 2>&1; then
+        fail "R8′[$t] verilator --json-only 失败"
+        sed -n '1,20p' "$WORK/logs/$t-r8p.json.log" >&2
+        return 1
+    fi
+    json="$(find "$WORK/json8p/$t" -name '*.tree.json' ! -name '*.meta.json' | head -1)"
+    if [ -z "$json" ]; then
+        fail "R8′[$t] 未产出 .tree.json"
+        return 1
+    fi
+    python3 "$EXTRACTOR" "$json" --ports | awk -F'\t' '$1 == "top"' \
+        >"$WORK/logs/$t-r8p-ports.tsv"
+    if ! python3 "$REPO_ROOT/scripts/lib/hier_r8p_compare.py" \
+        "$WORK/logs/$t-r8p-ports.tsv" "$t"; then
+        fail "R8′[$t] 顶层端口表判据失败"
+        return 1
+    fi
+    ok "R8′[$t] 顶层端口表 == 手推期望集（独立于产物）"
+}
+
+# ⚠️ **兼容包装**（自检投毒 11 仍按旧签名调用；语义 = 对 mini 单元做比对）
+gen_rv32i_hier() {  # $1 = out dir · $2 = log
+    r8p_gen_unit riscv-mini-rv32i-soc-hier "$1" "$2"
+}
+r8p_rv32i_port_set() {  # $1 = 产品目录（内含 top.v）
+    r8p_compare_dir riscv-mini-rv32i-soc-hier "$1"
 }
 
 # ── R9：父侧落点产物（族 ①/③ + 路径 B）过 lint 门 ───────────────────────────
@@ -772,15 +786,23 @@ run_all() {
     r7_path_separation "$REPO_ROOT" || return 1
     r8_port_set "$products" || return 1
 
-    # ⚠️ R8′：RV32I **产品级**层次化语料（**独立驱动** · examples 侧 emitter）
-    #    ⇒ ⇒ 与 R8 的语料不同 ⇒ ⇒ 独立块（见块头注释）
-    local rvdir="$WORK/rv32i"
-    if ! gen_rv32i_hier "$rvdir" "$WORK/logs/rv32i-gen.log"; then
-        fail "R8′ RV32I 层次化产物生成失败（见 $WORK/logs/rv32i-gen.log）"
-        sed -n '1,20p' "$WORK/logs/rv32i-gen.log" >&2
+    # ⚠️ R8′：**所有** kind=hier 交付单元（语料与 emitter 由 tsv 派生）
+    #    ⇒ ⇒ 覆盖守恒（缺 tuple 即红）+ 路由自证（单元数 == 判定数）
+    r8p_check_coverage || return 1
+    local -a r8p_units=()
+    mapfile -t r8p_units < <(r8p_hier_targets) || return 1
+    local r8p_target r8p_seen=0
+    for r8p_target in "${r8p_units[@]}"; do
+        r8p_gen_unit "$r8p_target" "$WORK/r8p/$r8p_target" \
+            "$WORK/logs/$r8p_target-r8p-gen.log" || return 1
+        r8p_compare_dir "$r8p_target" "$WORK/r8p/$r8p_target" || return 1
+        r8p_seen=$((r8p_seen + 1))
+    done
+    if [ "$r8p_seen" -ne "${#r8p_units[@]}" ]; then
+        fail "R8′ 路由自证失败：判定 $r8p_seen / ${#r8p_units[@]}"
         return 1
     fi
-    r8p_rv32i_port_set "$rvdir" || return 1
+    ok "R8′ 路由自证（${r8p_seen}/${#r8p_units[@]} 个单元各判定一次）"
 
     # ⚠️ R9：父侧落点 fixture 走**独立目录**（主产物目录 MUST 保持「恰好 3 个 .v」）
     local psdir="$WORK/parent_side"
@@ -836,7 +858,7 @@ self_test() {
     }
 
     # ---- 投毒 1：R1 —— 未声明标识符 -------------------------------------
-    echo "[self-test] 1/11 R1：未声明标识符"
+    echo "[self-test] 1 R1：未声明标识符"
     reset_products
     python3 - "$products/three_layers.v" <<'PY'
 import sys
@@ -849,7 +871,7 @@ PY
     expect_red "R1 未声明标识符" r1_lint_gate "$products"
 
     # ---- 投毒 2：R2 —— 改 pin 名 ---------------------------------------
-    echo "[self-test] 2/11 R2：实例 pin 名不在目标端口集"
+    echo "[self-test] 2 R2：实例 pin 名不在目标端口集"
     reset_products
     python3 - "$products/row1_implicit.v" <<'PY'
 import sys
@@ -861,7 +883,7 @@ PY
     expect_red "R2 pin 名不存在" r2_pin_names "$products"
 
     # ---- 投毒 3：R3 —— 改端口宽度（R1 必须仍绿 ⇒ 证明 R3 不是 R1 的重复）----
-    echo "[self-test] 3/11 R3：端口宽度不一致（lint_off 生效 ⇒ R1 看不见）"
+    echo "[self-test] 3 R3：端口宽度不一致（lint_off 生效 ⇒ R1 看不见）"
     reset_products
     python3 - "$products/row1_implicit.v" <<'PY'
 import sys
@@ -874,13 +896,13 @@ PY
     expect_red "R3 剥掉 lint_off 后转红" r3_widths "$products"
 
     # ---- 投毒 4：R4 —— 改一份产物（确定性）-----------------------------
-    echo "[self-test] 4/11 R4：产物被外部篡改"
+    echo "[self-test] 4 R4：产物被外部篡改"
     reset_products
     printf '\n// tampered\n' >>"$products/two_siblings.v"
     expect_red "R4 产物不一致" r4_determinism "$GENERATOR" "$products"
 
     # ---- 投毒 5：R5 —— 假工具输出错消息 --------------------------------
-    echo "[self-test] 5/11 R5：生成器假成功（不拒绝跨模块 mem）"
+    echo "[self-test] 5 R5：生成器假成功（不拒绝跨模块 mem）"
     cat >"$WORK/fake_gen" <<'SH'
 #!/usr/bin/env bash
 echo "products-ok: pretend"
@@ -890,7 +912,7 @@ SH
     expect_red "R5 假成功" r5_reject_mem "$WORK/fake_gen" "$WORK/reject_fake"
 
     # ---- 投毒 6：R6 —— 删一条实例化语句 --------------------------------
-    echo "[self-test] 6/11 R6：删掉一条实例化语句（Verilog 仍合法）"
+    echo "[self-test] 6 R6：删掉一条实例化语句（Verilog 仍合法）"
     reset_products
     python3 - "$products/three_layers.v" <<'PY'
 import sys
@@ -910,7 +932,7 @@ PY
     expect_red "R6 树形同构（少一条边）" r6_tree "$products"
 
     # ---- 投毒 7：R7 —— 造同路径调用点 ----------------------------------
-    echo "[self-test] 7/11 R7：同一文件里层次化产物与扁平产物同路径"
+    echo "[self-test] 7 R7：同一文件里层次化产物与扁平产物同路径"
     rm -rf "$WORK/fake_repo"
     mkdir -p "$WORK/fake_repo/tests"
     cat >"$WORK/fake_repo/tests/poison.cpp" <<'CPP'
@@ -922,7 +944,7 @@ CPP
     expect_red "R7 同路径调用点" r7_path_separation "$WORK/fake_repo"
 
     # ---- 投毒 8：R1a —— 在 lint 调用里塞 -Wno-fatal ---------------------
-    echo "[self-test] 8/11 R1a：lint 调用含 -Wno-fatal"
+    echo "[self-test] 8 R1a：lint 调用含 -Wno-fatal"
     cp "${BASH_SOURCE[0]}" "$WORK/poisoned_guard.sh"
     python3 - "$WORK/poisoned_guard.sh" <<'PY'
 import sys
@@ -935,7 +957,7 @@ PY
     expect_red "R1a -Wno-fatal 被拒" check_lint_flags "$WORK/poisoned_guard.sh"
 
     # ---- 投毒 9：R8 —— 改顶层端口的宽度（Verilog 仍合法 · R1 仍绿）--------
-    echo "[self-test] 9/11 R8：顶层端口宽度被改（lint_off 消音 ⇒ R1 看不见）"
+    echo "[self-test] 9 R8：顶层端口宽度被改（lint_off 消音 ⇒ R1 看不见）"
     reset_products
     python3 - "$products/three_layers.v" <<'PYX'
 import sys
@@ -949,7 +971,7 @@ PYX
     expect_red "R8 顶层端口宽度与手推期望不符" r8_port_set "$products"
 
     # ---- 投毒 10：R9 —— 改掉父侧落点网的**声明名** ⇒ 父作用域不可解析 ⇒ lint 必红
-    echo "[self-test] 10/11 R9：父侧落点网被改名（父作用域不可解析）"
+    echo "[self-test] 10 R9：父侧落点网被改名（父作用域不可解析）"
     reset_parent_side
     python3 - "$psdir/ps_expr_reg.v" <<'PYX'
 import sys
@@ -966,7 +988,7 @@ PYX
 
     # ---- 投毒 11：R8′ —— 改产品顶层端口的宽度 ⇒ 与手推期望不符 ⇒ 必红 ----
     #   WHY: 证明「期望集**真的在比**」⇒ ⇒ 否则 R8′ 可能恒绿（判据空转）。
-    echo "[self-test] 11/11 R8′：RV32I 产品顶层端口宽度被改"
+    echo "[self-test] 11 R8′：RV32I 产品顶层端口宽度被改"
     local rvdir="$WORK/rv32i"
     gen_rv32i_hier "$rvdir" "$WORK/logs/rv32i-gen.log"
     python3 - "$rvdir/top.v" <<'PYX'
@@ -980,6 +1002,50 @@ s = s.replace(old, new, 1)
 open(p, "w").write(s)
 PYX
     expect_red "R8′ 顶层端口宽度与手推期望不符" r8p_rv32i_port_set "$rvdir"
+
+    # ---- 投毒 12：R8′ 覆盖守恒 —— tsv 删一行 kind=hier ⇒ 必红 --------
+    #   WHY：新单元若只加 tsv 行而不加 tuple ⇒ 覆盖守恒必须当场暴露（否则静默不受检）。
+    echo "[self-test] 12 R8′ 覆盖守恒：tsv 删一行 kind=hier"
+    local bad_tsv="$WORK/tsv_cov_bad.tsv"
+    awk -F'\t' 'BEGIN{OFS="\t"} /^#/ {print; next} $1=="stream-full-rv32i-soc-hier" {next} {print}' \
+        "$R8P_TARGETS_TSV" >"$bad_tsv"
+    R8P_TARGETS_TSV="$bad_tsv" expect_red "R8′ 覆盖不守恒（tsv 少一行）" r8p_check_coverage
+
+    # ---- 投毒 13：R8′ 发射器缺失 ⇒ fail-closed 且**点名单元** ------------
+    #   WHY：扩到 4 个发射器后，「某个二进制没构建」不能静默跳过。
+    echo "[self-test] 13 R8′ 发射器缺失：fail-closed"
+    local bad_emit_tsv="$WORK/tsv_emit_bad.tsv"
+    awk -F'\t' 'BEGIN{OFS="\t"} /^#/ {print; next} $1=="stream-mini-rv32i-soc-hier" {$5="no_such_emitter"} {print}' \
+        "$R8P_TARGETS_TSV" >"$bad_emit_tsv"
+    R8P_TARGETS_TSV="$bad_emit_tsv" expect_red "R8′ 发射器缺失 ⇒ 红" \
+        r8p_gen_unit stream-mini-rv32i-soc-hier "$WORK/r8p_bad" "$WORK/logs/st13.log"
+    # ⚠️ 不计入 total：本项只在 expect_red 已计过的那一格上加严（红因 MUST 点名单元）
+    if ! grep -q "stream-mini-rv32i-soc-hier" "$WORK/logs/st.out"; then
+        echo "  ❌ 投毒 13：红因未点名单元（诊断不可行动）" >&2
+        pass=$((pass - 1))
+    else
+        echo "  ✅ 投毒 13 的诊断点名了单元"
+    fi
+
+    # ---- 投毒 14：R8′ 单单元宽度被改 ⇒ 仅该单元红（路由正确性）-----------
+    #   WHY：参数化后若键匹配失败/静默 continue，单元会被跳过且全绿。
+    echo "[self-test] 14 R8′ stream-full 端口宽度被改"
+    local sfdir="$WORK/r8p/stream-full-rv32i-soc-hier"
+    r8p_gen_unit stream-full-rv32i-soc-hier "$sfdir" "$WORK/logs/st14-gen.log" \
+        >"$WORK/logs/st.out" 2>&1
+    python3 - "$sfdir/top.v" <<'PYX'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = "output [15:0] top_store_count,"
+if old not in s:
+    old = "output [15:0] top_store_count"
+assert old in s, "R8′ 投毒锚点未命中（stream-full 顶层端口表形态变了？）"
+s = s.replace(old, old.replace("15:0", "14:0"), 1)
+open(p, "w").write(s)
+PYX
+    expect_red "R8′ stream-full 宽度与手推期望不符" \
+        r8p_compare_dir stream-full-rv32i-soc-hier "$sfdir"
 
     echo
     if [ "$pass" -ne "$total" ]; then

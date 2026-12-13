@@ -1821,7 +1821,7 @@ VERIF-CHECKS: 38
 | 项 | 值 | 出处 |
 |---|---|---|
 | 被测组件 | `Rv32iFullSocTop`（**SoC 级**根） | `examples/riscv-full-soc/src/rv32i_full_soc_top.h` |
-| 顶层端口 | **9** = 框架 2（`default_clock` / `default_reset`）+ 根自有 **7** | `kFullSocTopPorts`（C++ 常量）+ manifest `port_table[]` |
+| 顶层端口 | **9** = 框架 2（`default_clock` / `default_reset`）+ 根自有 **7** | **手推表**（本文件下面「顶层端口表」节）+ 机判 literal tuple （`scripts/lib/hier_r8p_expectations.py::riscv-full-rv32i-soc-hier`）；⚠️ manifest `port_table[]` **与产物同源** ⇒ 不作独立判据（ADR-089）|
 | 根自有 7 | `ext_rst` · `prog_we` / `prog_addr` / `prog_data` · `store_count` / `writeback_count` · `line_id` | ADR-077 D1「根自有语义」 |
 | 产物 module 集（层次化） | **18** = `top` · `Rv32iFullCoreTop` · `SocTraceCounter` · `AxiLiteCrossbar` · `AxiDmaLiteRegs` · `AxiDma` · `AxiInterconnect4x4` · `TcmAxiSlave`（源记忆体）· `TcmAxiSlave_1`（I-TCM）· `TcmAxiSlave_2`（D-TCM）· `FullSocL2`（SoC 级 L2）· `IfStage` · `IdStage` · `ExStage` · `MemStage` · `WbStage` · `HazardUnit` · `ForwardingMux_32_` | 实测发射（`--hierarchical` · **C-B5a a1 批**把 **SoC 级 I/D-TCM + full 互连**装进 SoC ⇒ 14 → 17 · **C-B5b b2/b3 批**把 SoC 级 L2 接入 s3 ⇒ 17 → **18**）|
 | 变化观测量 | **3**（`store_count` / `writeback_count` / `line_id`） | ADR-072 D1「后代 `ch_out` 不得直接成为顶层端口」 |
@@ -2040,6 +2040,8 @@ b 批的 L2 / DRAM 预留窗口 ⇒ 会挂死而非 DECERR）⇒ ⇒ 取 `0x9000
 > ⚠️ **期望值 = 手推**（C++ 侧与 SV 侧各自独立写死同一组字面量；「两后端一致」不是正确性证据）。
 
 ### 顶层端口表（**手推期望集 = 53** = 框架 2 + 核自有 **51**）
+
+> ⚠️ **本表是组视图**（按归属折叠）；**机判权威** = `scripts/lib/hier_r8p_expectations.py` 的 literal tuple（`stream-mini-rv32i-soc-hier`，与 `riscv-mini` **逐字同集**）。
 
 | 端口 | 方向 | 位宽 | 归属 |
 |---|---|---|---|

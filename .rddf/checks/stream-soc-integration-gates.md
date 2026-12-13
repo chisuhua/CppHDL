@@ -14,6 +14,8 @@
 # GATE: G2	ctest --test-dir build -R 'test_stream_full_diff|test_full_soc'
 # GATE: G3a	bash scripts/verify_examples_rtl_sim.sh
 # GATE: G3b	bash scripts/verify_examples_rtl_sim.sh
+# GATE: G3c	bash scripts/verify_hierarchical_rtl.sh
+# EVIDENCE: HEAD sha | verify_examples_rtl_sim.sh rc | verify_hierarchical_rtl.sh rc | 两形态 RESULT | 端口表判定 | ⑧′ | ⑩ | git status --porcelain 为空
 # GATE: G4	ctest --test-dir build -L base
 #
 # ⚠️ **G1 = 引用既有护栏**（不是新口径）· **G2 = 既有 SoC 级等式** ·
@@ -28,7 +30,7 @@
 #     ⚠️ **作用面 = `include/**` + `examples/**`**（**声明端口的地方**）⇒ ⇒ 「改个测试 /
 #       改个脚本」**不**触发编译级门 ⇒ ⇒ **门才守得住**；且**不扫本文件自身**
 #       （它文本里就写着 `ch_in<` ⇒ ⇒ 否则**自触发**）。
-# RULE: PATH	src/hierarchy_analysis.cpp	src/hierarchy_verilog.cpp	src/codegen_verilog.cpp	G3a	G3b	G4
+# RULE: PATH	src/hierarchy_analysis.cpp	src/hierarchy_verilog.cpp	src/codegen_verilog.cpp	G3a	G3b	G3c	G4
 # RULE: PATH	include/axi4/	include/chlib/	examples/	G1	G2
 # RULE: PATH	.rddf/checks/	G3a
 # RULE: DOCS	**/*.md	docs/	.rddf/	—
