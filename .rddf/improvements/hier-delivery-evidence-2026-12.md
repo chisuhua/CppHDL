@@ -5,7 +5,12 @@ source: ADR-089（Accepted · 2026-12-13 · 交付证据义务）+ A1 归档绕�
 phase: phase-6
 category: process
 type: process
-状态: draft
+状态: implemented
+状态依据: >-
+  2026-12-13 归档（`openspec/changes/archive/2026-12-13-hier-delivery-evidence-2026-12/` · tasks 10/10）·
+  验收报告 `.rddf/reviews/hier-delivery-evidence-2026-12-verify.md`（8/8 pass · archive-ready）·
+  交付证据 `…/hier-delivery-evidence-2026-12/evidence.md`（HEAD 可归属 · 两护栏 rc=0 · 4 单元两形态）·
+  spec Requirement 已并入 `openspec/specs/examples-rtl-sim-coverage/spec.md`（生效 2026-12-13）。
 created_at: 2026-12-13
 evidence: probe:scripts/verify_examples_rtl_sim.sh
 ---
@@ -64,7 +69,7 @@ evidence: probe:scripts/verify_examples_rtl_sim.sh
 判据资产已齐（⑩ / ⑪ / 成本闸门 · `a03eb5f1`），缺两样：① **义务没有可 grep 的载体**（spec 无此 Requirement）
 ② **唯一独立于产物的端口面判据只覆盖 riscv-mini**。本 change 把这两样补齐。
 
-⚠️ **本 change 不关闭 A1 的绕过**：归档门仍不读该义务；「不可绕过」需 ADR-089 §3-C 的重开条件（另立决策）。
+⚠️ **本 change 不关闭 A1 的绕过**：归档门仍不读该义务；「不可绕过」需 ADR-089 §3-C 的重开条件（另案（backlog：归档门读取交付证据义务）· 触发面 = ADR-089 §3-C 的重开条件）。
 
 ## What Changes
 
