@@ -17,7 +17,7 @@ A1 缺陷的三条实测事实，**共同否定了「先建完所有 IP 的 stre
 |---|---|---|
 | ① **IP 级单测全绿**，缺陷仍在 | `StreamMiniIc`（引擎 wrapper）的 IP 级判据（`tests/test_full_adapter_fields.cpp` 等）全绿，而缺陷出在 **mini 变体的 SoC 装配**（`dcache`/`dslave` inline × `ic` 成层 ⇒ 跨层连接）| ⇒ **「IP 单测通过」对装配类缺陷结构性失明** |
 | ② 缺陷**只在层次化形态**暴露 | 同设计 **扁平 = `checks=8 fails=0`** · **层次化 = `checks=8 fails=4`** | ⇒ ⇒ 若 IP 单测只跑扁平/解释器，**整类层次化缺陷一路潜伏**（本次潜伏到归档之后）|
-| ③ 缺陷是**整类**而非单点 | 「layered `ch_out` → 父侧 inline `ch_in`」**19 条**全部缺失（`hierarchy_verilog.cpp:976-990` + `:1302-1333` + `:1553-1582` 三段组合）| ⇒ ⇒ 单点验收会漏「整类」；必须按 **(LHS,RHS) 集合差**判，不按计数 |
+| ③ 缺陷是**整类**而非单点 | 「layered `ch_out` → 父侧 inline `ch_in`」**19 条**全部缺失（落点三段：`src/hierarchy_verilog.cpp` 的**父侧落点网改接**（`landing_by_driver` 索引登记处）+ **跨 module 驱动 `assign` 抑制**（抑制段 · 豁免三条条件）+ **合成端口承载解析**）⇒ ⚠️ **符号锚点，非行号**（行号随 A1 提交失效）⇒ ⇒ ⇒ | ⇒ ⇒ 单点验收会漏「整类」；必须按 **(LHS,RHS) 集合差**判，不按计数 |
 
 ⇒ ⇒ **轨道改为：每个 IP 接入 SoC 时逐个过固定门（vertical slice）**，而不是「全建完 → 一次组装」。
 ⇒ ⇒ 但**「每个 IP 先有 stream 接口版本 + 双后端单测」这一步仍然必要**（它保证接口契约正确）⇒
@@ -42,7 +42,7 @@ A1 缺陷的三条实测事实，**共同否定了「先建完所有 IP 的 stre
 
 | 门 | 内容 | 判据形态（机械可判） | 挡什么 |
 |---|---|---|---|
-| **G1 · IP 级** | 该 IP 的 **stream 接口版本** + **双后端**单测 | **引用既有护栏**：双后端 parity（`DUAL_BACKEND_PARITY_*` 锚点守恒）· 新增/改动 parity 源 ⇒ 同步 `DUAL_BACKEND_PARITY_PAIRS` / `TOTAL`（⚠️ 判据值**手推** ⇒ 属**期望值来源**，不是机械判据）| 接口契约错 · 同构缺陷 |
+| **G1 · IP 级** | 该 IP 的 **stream 接口版本** + **双后端**单测 | **引用既有护栏**：双后端 parity（`DUAL_BACKEND_PARITY_*` 锚点守恒）· 新增/改动 parity 源 ⇒ 同步 `DUAL_BACKEND_PARITY_PAIRS` / `TOTAL` | 接口契约错 · 同构缺陷 |
 | **G2 · 装配级** | 该 IP 接入后的 **SoC 级端到端** | `examples/stream-full-soc/tests/test_stream_full_diff.cpp` 等的**终值等式**（store/writeback 逐值）· `RESULT: checks=N fails=0` | 接线语义错 · 响应错配 |
 | **G3 · 产物面 · 两形态** | **扁平与层次化都验**（⚠️ = **形态判据**，不含跑存量 ⇒ 存量归 G4）| ① **驱动守恒**：每个父层 inline input **恰好一个**驱动（**多重集计数** ⇒ 重复 `assign` 可见）② **边集守恒**：两形态的 `(consumer, producer)` **集合差双向为空**（`unnamed_input` **与** `unnamed_input_N` 都要覆盖）**且两侧非空 + 每个 consumer 两侧都出现**（空集即红）③ **顶层端口表 == 手推期望集**（**复用 R8′ 的既有手推机制**按期扩面 ⇒ 不新建第二真相源）④ **产品级零驱动**：`verilator --lint-only -Wno-fatal -Werror-UNDRIVEN` ⇒ 零 `UNDRIVEN`（⚠️ 独立于 R1 的调用 ⇒ R1/R1a 不动）| **A1 这一类**（只在层次化暴露）|
 | **G4 · 存量零回归** | 共享发射层被触碰时的存量线（⚠️ = **跑存量**）| `ctest -L base`（**数量引用 `AGENTS.md` 的 `CTEST_TOTAL` 锚点**）· `bash scripts/verify_hierarchical_rtl.sh`（R1–R8）· `tests/test_hierarchy_equivalence.cpp`（**用例/断言数引用 `AGENTS.md` 锚点**）· `bash scripts/verify_examples_rtl_sim.sh` | 改坏存量 |
@@ -87,7 +87,7 @@ G3/G4 全量很贵 ⇒ ⇒ 明确**触发条件**，否则门会因太贵而被�
 | `hier-struct-port-member-direction-2026-12`（A1）| **P0**（本次缺陷本体）| 机制已闭合（§2.8）· **已实施**（2026-12-13 · 修复 `82fc96d4` + 收口 `2e7bc5d9`）· 台账 id=28 **已收口** ⇒ ⇒ 本提案只继承其**验收制度**部分 |
 | `stream-dma-boot-program-diff-2026-12`（A2）| **P2**（DMA boot 链的同程序差分 · 载体在 `stream-full` 线 ⇒ 与 A1 **无耦合**）| draft · 可并行 |
 | `stream-wrapper-incremental-hooks-2026-12`（A3）| **P2**（封装三钩子 D6 用例）| draft · 可并行 |
-| `stream-soc-integration-gate-2026-12`（**本轨道的提案**）| **P1 + P3**（把四道门落成护栏 + 逐 IP 增量验收）| **本批新起草** |
+| `stream-soc-integration-gate-2026-12`（**本轨道的提案**）| **P1 + P3**（把四道门落成护栏 + 逐 IP 增量验收）| **metis 第 1 轮已处置 + 第 2 轮已执行**（2026-12-13 · 用户批准追加预算 1/1 → 2/2 · 22 条 + 16 条全处置）⇒ ⇒ **仍 `draft`**（P1 四件事未实施 ⇒ `evidence: unmeasured`）⇒ ⇒ **P1 = 四件事**（产品级 UNDRIVEN 门 + 结构 fixture 补多消费者扇出 + tsv schema 收口 + 成本闸门机械分类器）⇒ ⇒ 四门降为 **P3 的叙述性清单** |
 
 ⚠️ **A2 / A3 与 A1 的唯一耦合**：若 A1 修复触碰**共享发射层** ⇒ full 线层次化回归必须一起跑（G4）⇒ 已在 A1 的风险项登记。
 
