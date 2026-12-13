@@ -1,0 +1,88 @@
+# hier-delivery-evidence-2026-12
+
+**ac_sharing**: full
+**source_improvement**: hier-delivery-evidence-2026-12
+**siblings**: []
+
+## Why
+
+判据资产已齐（⑩ / ⑪ / 成本闸门 · `a03eb5f1`），缺两样：① **义务没有可 grep 的载体**（spec 无此 Requirement）
+② **唯一独立于产物的端口面判据只覆盖 riscv-mini**。本 change 把这两样补齐。
+
+⚠️ **本 change 不关闭 A1 的绕过**：归档门仍不读该义务；「不可绕过」需 ADR-089 §3-C 的重开条件（另立决策）。
+
+- 口径与取舍**全部在 ADR-089**（D1–D5 / §3 / §4 / V1–V5）：作用域 = 有独立 `kind=hier` 行的交付单元（当前 4 个）；
+  判据 = G3a 全套；载体 = capability Requirement + verifier AC；不改归档门（跨仓）。
+- 本提案只补 ADR 尚未落地的那一半：**可 grep 的规范文本** + **唯一缺失的独立判据**（3 个单元的可机判手推 tuple）
+  + **证据块的具名载体**。本提案**不**重述 ADR 的论证。
+
+## What Changes
+
+**In Scope**:
+
+- **spec delta**：`examples-rtl-sim-coverage` 增 1 条 Requirement + 1 Scenario，正文内联 4 个 target 名、
+   生效日期 `2026-12-13`、「⑩ 是独立采集调用，不构成对既有 lint 条款的规避」；**不内联 `min_checks` 数值**
+   （tsv 为唯一真相）；并加一条机判子句：**内联 target 集合 MUST == tsv `kind=hier` 集合**（防第 5 个单元静默漏掉）。
+- **R8′ 参数化 + 覆盖守恒**：`verify_hierarchical_rtl.sh` 从「单 emitter + 单 tuple」改为「(emitter, tuple) 表」；
+   emitter/产物参数**从 tsv 的 `emitter` / `emitter_args` / `tb` 列派生**（不再写第二份）；
+   新增**双向覆盖守恒**（tuple 键集合 == `kind=hier` 行集合；检查数 == 登记锚点；未知单元 fail-closed）
+   + **路由自证**（每个单元各打印一条判定行，总数 == 单元数）。
+- **3 个单元的可机判手推 tuple**：`riscv-full-soc` / `stream-mini` / `stream-full-soc`。
+   ⚠️ 事实更正：三者**已有手推推导**（`.rddf/checks/examples-rtl-expectations.md` 的 9 / 53 / 9 根表），
+   缺的是**有序字面量 tuple**（R8′ 可比对形态）⇒ 本项 = 把推导固化成 tuple + 推导指针，**禁抄产物输出**。
+- **证据块的具名载体**（替代原稿的 `ASP` 占位）：
+   - `.rddf/checks/stream-soc-integration-gates.md` 增 `GATE: G3c bash scripts/verify_hierarchical_rtl.sh`
+     + 一行 `EVIDENCE:`（字段清单）；该文件已是机器可读单一真相（`select_integration_gates.sh` 直接读）；
+   - **人读模板只留一处**（`docs/developer_guide/` 下一节），不在 spec 正文重复；
+   - 证据块 7 项：`HEAD` sha · 两支护栏退出码 · 两形态 `RESULT:` · 端口表判定 · ⑧′ · ⑩ · 工作树干净声明。
+- **期望源修订 + 上游回填**：`examples-rtl-expectations.md` 的 `riscv-full-soc`「权威」列不再写 manifest（同源）；
+   `stream-mini` 折叠表展开或明示「tuple 为权威、本表为组视图」；归档时回填上游提案 `残余`（P2 → 已收口）。
+
+**Out of Scope**:
+
+- 归档门机制（`rdd-workflow` 跨仓）· 共享实现（`include/chlib/**` 等）触发面 · 测试 DUT 语料
+  · `examples/riscv-soc`（无独立 hier 行；取得即自动纳入，见 ADR）
+- 门定义 `RULE: PATH` 对 `src/hierarchy_*.h` 的窄口（未命中 ⇒ 全量兜底，安全但非显式）⇒ 只登记，不在本 change 出口
+- `verify_examples_rtl_sim.sh` 头注释「21 条」的历史注释债 ⇒ 登记，不属本 change
+**降级路径**（不拆 change 时）：机制（In Scope 1/2/4）先落；tuple 允许分两批（mini 双线 → full 双线），
+每批落地时 V4 只对已批单元成立、其余单元在**覆盖守恒**下判红（不允许「静默跳过」）。
+
+## Capabilities
+
+- **承载 capability** = `examples-rtl-sim-coverage`（**不新增 capability**）。
+- **MUST**：判据只由既有两支护栏承担；证据绑定 `HEAD`，且 `HEAD` 只在工作树干净时有效（证据同时记录
+- **MUST**：3 个 tuple 的手推性由**推导指针**承担（第三方可按源重推），不以「与产物无派生关系」自证。
+- **MUST NOT**：新建第三支护栏 / 第二套判据实现；把 `⑧`（manifest vs 产物）当手推期望；
+
+## Impact
+
+- **影响面**：spec delta + `verify_hierarchical_rtl.sh`（参数化/守恒/路由自证）+ 门定义（G3c/EVIDENCE）
+  + 期望源订正 + 一处人读模板；**不改产品行为**。
+- **成本**：`verify_hierarchical_rtl.sh` 从 1 个产品发射变 4 个（各自二进制 + 发射 + `verilator --json-only`），
+  `--self-test` 同步增加 ⇒ **改前/改后墙钟 MUST 实测并写进 evidence.md**（不写预估；若逼近 CI job 30 min 上限 ⇒ 登记）。
+  ⚠️ 原稿把 `verify_examples_rtl_sim.sh` 的 5.5 分钟当作增量，属**归因错误**（它本来就每个 PR 都跑）。
+- **已知残留（如实登记）**：① 本 change 不关闭 A1 绕过（评审门）；② 共享实现触发面不在 D4；
+  ③ `RULE: PATH` 对 `src/hierarchy_*.h` 的窄口（靠 fail-closed 兜底）；④ `verify_examples_rtl_sim.sh:45`
+  的「21 条」注释债。
+
+## Acceptance
+
+- [ ] **V1 spec delta 可 grep 且作用域守恒**：`openspec/changes/<name>/specs/examples-rtl-sim-coverage/spec.md` 含
+      4 个 target 名 + `2026-12-13` + 「⑩ 是独立采集调用」；`scripts/verify_openspec_delta.sh` PASS；
+      **且** delta 内联的 target 集合 == tsv `kind=hier` 集合（双向，机判）。
+      另设后置项：archive 后主 spec 已合并（复核命令 + owner 写进 evidence.md）。
+- [ ] **V2 覆盖守恒（机制）**：`verify_hierarchical_rtl.sh` 的 tuple 键集合 == tsv `kind=hier` 行集合（双向）；
+      实际检查数 == 登记锚点；未知单元 `exit 1`；每个单元各有一条判定输出（路由自证，总数 == 单元数）。
+- [ ] **V3 参数化后的判别力**：`verify_hierarchical_rtl.sh --self-test` PASS，且**新增至少一条**针对新单元
+      （或路由）的投毒（改/删一条 tuple 端口名 ⇒ 必红）；不得以「只跑 riscv-mini 的旧投毒」充当。
+- [ ] **V4 三个 tuple 是手推且可审计**：每条 tuple 内有**推导指针**（源文件 + `__io` 行区间 + 规则
+      「`top_<成员名>` · 声明序 · +框架 2」）；删/改任一端口名 ⇒ 必红（按批覆盖，见降级路径）。
+- [ ] **V5 期望源已订正**：`examples-rtl-expectations.md` 的 full-soc 权威列不再引 manifest；
+      stream-mini 表标明「tuple 为权威 / 组视图」；`grep -n` 可定位两处。
+- [ ] **V6 证据块可产出且可归属**：`openspec/changes/<name>/evidence.md` 含 7 项（`HEAD` · 两退出码 ·
+      两形态 `RESULT:` · 端口表判定 · ⑧′ · ⑩ · 工作树干净声明）；块边界 = 该单元 `info <target>` 行起；
+      **性质 = 自我适用**（证明能产出），不宣称对未来 change 强制。
+- [ ] **V7 绑定面存在**：`stream-soc-integration-gates.md` 有 `GATE: G3c` 与 `EVIDENCE:` 行；
+      `select_integration_gates.sh --self-test` 对发射层路径命中 **G3b + G3c**。
+- [ ] **V8 上游回填**：`stream-soc-integration-gate-2026-12` 的 `残余` 更新（P2 → 已由本 change 收口 + change 名）。
+
