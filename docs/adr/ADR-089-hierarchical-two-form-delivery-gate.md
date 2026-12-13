@@ -4,8 +4,8 @@
 - **Date**: 2026-12-13
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-061（两作用域端口表）· ADR-066（父侧落点 / 扇出）· ADR-072 D1-c（manifest 只覆盖顶层端口表）· ADR-074（RTL 验证单一真相）· ADR-077 V5（riscv-soc 34 端口契约）· ADR-078（双产品线划分）· ADR-088（stream 产品线）
-- **关联 change**: `backlog: stream-soc-integration-gate-2026-12`（提案 `partial`；本 ADR 的 spec delta 待立项）
-- **AC 映射**: 待关联 change 立项后回填
+- **关联 change**: `openspec/changes/archive/2026-12-13-hier-delivery-evidence-2026-12/`（2026-12-13 归档 · tasks 10/10 · 验收 8/8 pass · 交付证据 `evidence.md`；上游提案 `stream-soc-integration-gate-2026-12` 的 P2 已回填为「已收口」）*（2026-12-13 收口回填 · 无决策变更）*
+- **AC 映射**: **V1** → change **V1**（spec delta 可 grep + 作用域守恒）· **V2** → **V4**（3 个欠账单元的字面量端口表）· **V3** → **V6**（证据块 7 项 + HEAD 可归属）· **V4** → **V7**（触发面**机器侧** = 发射层路径命中 `G3c`；「评审门」半条按本 ADR D4 明文保持**无机器阻断**）· **V5** → **V3**（判别力：`--self-test` 16/16 · 含新增 12/13/14）*（2026-12-13 收口回填 · 无决策变更）*
 - **审稿指针**: `.rddf/reviews/ADR-089-hierarchical-two-form-delivery-gate.md`
 
 ---
@@ -129,7 +129,7 @@ A1 缺陷（2026-12-12 · change `stream-interface-hw-and-soc-2026-12` 归档后
 | 判据因工具语义漂移静默失效 | ⑩-a flag 语义探针每次自证 |
 | `fails=0` 被当成「行为正确」 | D3 明确：数值期望手推义务归各线期望源 |
 
-## 5. Verification（前瞻验收判据 · 待关联 change 立项后映射 AC）
+## 5. Verification（前瞻验收判据 · AC 映射见元数据）
 
 - [ ] **V1** **`openspec/specs/examples-rtl-sim-coverage/spec.md`** 正文**可 grep**：含 4 个 target 名 + 生效日期 2026-12-13 + 「⑩ 是独立采集调用」句（**不**内联 `min_checks` 数值）；
   门 = `scripts/verify_openspec_delta.sh`（**不是** `openspec validate --strict` —— 后者不在 CI 门内）。
