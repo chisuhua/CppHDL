@@ -9,8 +9,6 @@
 
 | 提案 | 优先级 | 批准时间 | 批准者 |
 |---|---|---|---|
-| [axi-address-map-single-truth-closure-2026-11](improvements/axi-address-map-single-truth-closure-2026-11.md) | P1 | 2026-11-29 | 用户（口令：把建议 2/3 各立一条 improvement）· 架构依据 = **ADR-083 Accepted** · metis 第 1 轮已闭 · ⚠️ **硬前置两条**：① ADR-081 的 L1–L7 收口 + 实现落地 ② 本 improvement 的 **L1–L7**（全在 ADR-083 侧）已由 architect 收口 |
-| [axi-interconnect-window-overlap-guard-2026-11](improvements/axi-interconnect-window-overlap-guard-2026-11.md) | P1 | 2026-11-29 | 用户（口令：把建议 1 落成 change → 切 architect 出 ADR → 切 planner 立项）· 架构依据 = **ADR-081 Accepted rev.4** · metis 第 1 轮已闭 · ⚠️ 开工前须先收口 improvement §「待落地项」L1–L7（design/tasks/ADR §7 侧） |
 
 > ℹ️ **当前为空**（2026-11-27 销账）：本仓曾有 2 条已批准提案，**均已实施并归档**
 > ⇒ ⇒ 已迁入下方「## 已实施」段 ⇒ ⇒ 消除 `rddf dashboard` 的 divergence warning
@@ -20,6 +18,91 @@
 
 | 提案 | 优先级 | 完成时间 | 状态 |
 |---|---|---|---|
+| [verilator-parity-all-tests](improvements/verilator-parity-all-tests.md) | P0 | 2026-12-13 | 已实施 |
+| [uart-tx-fsm-live-logic-2026-10](improvements/uart-tx-fsm-live-logic-2026-10.md) | P2 | 2026-12-13 | 已实施 |
+| [stream-width-adapters-crash-on-simulate-2026-11](improvements/stream-width-adapters-crash-on-simulate-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [stream-interface-hw-and-soc-2026-12](improvements/stream-interface-hw-and-soc-2026-12.md) | P1 | 2026-12-13 | 已实施 |
+| [stream-forward-ready-closure-2026-10](improvements/stream-forward-ready-closure-2026-10.md) | P1 | 2026-12-13 | 已实施 |
+| [stream-bus-composition-mapped-fixes-2026-12](improvements/stream-bus-composition-mapped-fixes-2026-12.md) | P1 | 2026-12-09 | 已实施 |
+| [stream-bus-composition-compliance-2026-12](improvements/stream-bus-composition-compliance-2026-12.md) | P1 | 2026-12-09 | 已实施 |
+| [stream-bus-composition-2026-12](improvements/stream-bus-composition-2026-12.md) | P2 | 2026-12-09 | 已实施 |
+| [stream-builder-chain-silent-word-loss-2026-11](improvements/stream-builder-chain-silent-word-loss-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [stream-arbiter-rr-rotation-2026-10](improvements/stream-arbiter-rr-rotation-2026-10.md) | P2 | 2026-12-13 | 已实施 |
+| [stream-arbiter-lock-selects-channel-zero-2026-11](improvements/stream-arbiter-lock-selects-channel-zero-2026-11.md) | P2 | 2026-12-13 | 已实施 |
+| [stdlib-expected-missing-in-libcxx-2026-11](improvements/stdlib-expected-missing-in-libcxx-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [spi-fsm-fixture-live-logic-2026-10](improvements/spi-fsm-fixture-live-logic-2026-10.md) | P2 | 2026-12-13 | 已实施 |
+| [soc-rtl-product-and-tb-2026-11](improvements/soc-rtl-product-and-tb-2026-11.md) | P1 | 2026-11-17 | 已实施 |
+| [selector-round-robin-not-rotating-2026-11](improvements/selector-round-robin-not-rotating-2026-11.md) | P2 | 2026-12-13 | 已实施 |
+| [rv32i-trap-csr-crossbackend-2026-11](improvements/rv32i-trap-csr-crossbackend-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [rv32i-tcm-slave-cache-port-cleanup-2026-12](improvements/rv32i-tcm-slave-cache-port-cleanup-2026-12.md) | P1 | 2026-12-05 | 已实施 |
+| [rv32i-store-byte-enable-2026-10](improvements/rv32i-store-byte-enable-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [rv32i-soc-dual-parity-2026-10](improvements/rv32i-soc-dual-parity-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [rv32i-pipeline-commit-path-2026-10](improvements/rv32i-pipeline-commit-path-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [rv32i-obs-vector-axil-2026-11](improvements/rv32i-obs-vector-axil-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [rv32i-load-byte-lane-2026-10](improvements/rv32i-load-byte-lane-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [rv32i-jump-sra-2026-10](improvements/rv32i-jump-sra-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [rv32i-isa-gap-closure-2026-11](improvements/rv32i-isa-gap-closure-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [rv32i-i-l1-ready-semantics-correction-2026-11](improvements/rv32i-i-l1-ready-semantics-correction-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [rv32i-hierarchical-example-2026-11](improvements/rv32i-hierarchical-example-2026-11.md) | P2 | 2026-11-15 | 已实施 |
+| [rv32i-full-l2-dram-2026-12](improvements/rv32i-full-l2-dram-2026-12.md) | P1 | 2026-12-07 | 已实施 |
+| [rv32i-full-interconnect-parity-2026-12](improvements/rv32i-full-interconnect-parity-2026-12.md) | P1 | 2026-12-06 | 已实施 |
+| [rv32i-full-fetch-bus-2026-11](improvements/rv32i-full-fetch-bus-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [rv32i-forwarding-decision-2026-10](improvements/rv32i-forwarding-decision-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [rv32i-fetch-skid-buffer-2026-10](improvements/rv32i-fetch-skid-buffer-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [rv32i-dual-backend-obs-vector-guard-2026-11](improvements/rv32i-dual-backend-obs-vector-guard-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [rv32i-canonical-convergence-2026-10](improvements/rv32i-canonical-convergence-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [rv32i-branch-type-constants-contradict-impl-2026-11](improvements/rv32i-branch-type-constants-contradict-impl-2026-11.md) | P3 | 2026-12-13 | 已实施 |
+| [rv32i-b-type-immediate-bit11-misplaced-2026-11](improvements/rv32i-b-type-immediate-bit11-misplaced-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [rtl-verification-single-source-2026-11](improvements/rtl-verification-single-source-2026-11.md) | P1 | 2026-11-19 | 已实施 |
+| [rtl-productization-surface-2026-11](improvements/rtl-productization-surface-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [rtl-emit-product-tooling-2026-11](improvements/rtl-emit-product-tooling-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [roadmap-fragments-consistency-guard-2026-10](improvements/roadmap-fragments-consistency-guard-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [riscv-mini-test-triage-2026-10](improvements/riscv-mini-test-triage-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [riscv-mini-cache-wrapper-live-logic-2026-10](improvements/riscv-mini-cache-wrapper-live-logic-2026-10.md) | P2 | 2026-12-13 | 已实施 |
+| [public-api-remove-visibility-2026-11](improvements/public-api-remove-visibility-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [port-naming-ratchet-2026-11](improvements/port-naming-ratchet-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [port-naming-contract-guard-2026-11](improvements/port-naming-contract-guard-2026-11.md) | P2 | 2026-12-13 | 已实施 |
+| [port-name-literal-parity-2026-11](improvements/port-name-literal-parity-2026-11.md) | P2 | 2026-12-13 | 已实施 |
+| [perf-baseline-refresh-2026-10](improvements/perf-baseline-refresh-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [p8-hierarchical-equivalence-public-helper-2026-11](improvements/p8-hierarchical-equivalence-public-helper-2026-11.md) | P2 | 2026-12-13 | 已实施 |
+| [p6-hierarchy-friendliness-diagnosis-2026-11](improvements/p6-hierarchy-friendliness-diagnosis-2026-11.md) | P2 | 2026-12-13 | 已实施 |
+| [node-name-prefix-consistency-2026-11](improvements/node-name-prefix-consistency-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [multi-if-acceptance-surface-2026-10](improvements/multi-if-acceptance-surface-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [memory-timing-contract-2026-11](improvements/memory-timing-contract-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [mem-port-arg-cross-layer-2026-11](improvements/mem-port-arg-cross-layer-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [interpreter-eq-wide-operand-miscompare-2026-11](improvements/interpreter-eq-wide-operand-miscompare-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [input-port-required-registry-2026-10](improvements/input-port-required-registry-2026-10.md) | P1 | 2026-12-13 | 已实施 |
+| [input-port-driving-guard-2026-10](improvements/input-port-driving-guard-2026-10.md) | P1 | 2026-12-13 | 已实施 |
+| [input-port-driving-event-diff-check-2026-10](improvements/input-port-driving-event-diff-check-2026-10.md) | P1 | 2026-12-13 | 已实施 |
+| [input-port-assignment-antipattern-fix-2026-10](improvements/input-port-assignment-antipattern-fix-2026-10.md) | P2 | 2026-12-13 | 已实施 |
+| [id-stage-header-not-self-contained-2026-11](improvements/id-stage-header-not-self-contained-2026-11.md) | P3 | 2026-12-13 | 已实施 |
+| [hierarchical-port-landing-matrix-2026-11](improvements/hierarchical-port-landing-matrix-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [hierarchical-parent-side-landing-implementation](improvements/hierarchical-parent-side-landing-implementation.md) | P1 | 2026-12-13 | 已实施 |
+| [hierarchical-corpus-regression-2026-11](improvements/hierarchical-corpus-regression-2026-11.md) | P2 | 2026-12-13 | 已实施 |
+| [hier-struct-port-member-direction-2026-12](improvements/hier-struct-port-member-direction-2026-12.md) | P1 | 2026-12-13 | 已实施 |
+| [guard-ci-red-debt-2026-12](improvements/guard-ci-red-debt-2026-12.md) | P0 | 2026-12-13 | 已实施 |
+| [get-lnode-entry-set-2026-10](improvements/get-lnode-entry-set-2026-10.md) | P1 | 2026-12-13 | 已实施 |
+| [framework-undriven-field-diagnostic-2026-10](improvements/framework-undriven-field-diagnostic-2026-10.md) | P1 | 2026-12-13 | 已实施 |
+| [firmware-load-chain-2026-11](improvements/firmware-load-chain-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [examples-rtl-sim-coverage-2026-11](improvements/examples-rtl-sim-coverage-2026-11.md) | P2 | 2026-12-13 | 已实施 |
+| [dual-backend-rv32i-integration-2026-10](improvements/dual-backend-rv32i-integration-2026-10.md) | P1 | 2026-12-13 | 已实施 |
+| [dual-backend-full-coverage-inventory-2026-10](improvements/dual-backend-full-coverage-inventory-2026-10.md) | P1 | 2026-12-13 | 已实施 |
+| [dual-backend-criterion-revision-2026-10](improvements/dual-backend-criterion-revision-2026-10.md) | P1 | 2026-12-13 | 已实施 |
+| [cross-dut-bit-select-out-of-range-2026-11](improvements/cross-dut-bit-select-out-of-range-2026-11.md) | P2 | 2026-12-13 | 已实施 |
+| [clint-mtime-autoincrement-2026-10](improvements/clint-mtime-autoincrement-2026-10.md) | P2 | 2026-12-13 | 已实施 |
+| [chlib-stream-ready-ownership-2026-10](improvements/chlib-stream-ready-ownership-2026-10.md) | P1 | 2026-12-13 | 已实施 |
+| [chlib-naming-honesty-audit-2026-11](improvements/chlib-naming-honesty-audit-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [chlib-guard-contribution-priority-2026-10](improvements/chlib-guard-contribution-priority-2026-10.md) | P0 | 2026-12-13 | 已实施 |
+| [chlib-fsm-semantics-2026-10](improvements/chlib-fsm-semantics-2026-10.md) | P2 | 2026-12-13 | 已实施 |
+| [chlib-fsm-action-semantics-2026-10](improvements/chlib-fsm-action-semantics-2026-10.md) | P1 | 2026-12-13 | 已实施 |
+| [chlib-dtor-noexcept-composability-2026-11](improvements/chlib-dtor-noexcept-composability-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [chlib-conditional-semantics-2026-10](improvements/chlib-conditional-semantics-2026-10.md) | P1 | 2026-12-13 | 已实施 |
+| [cache-stub-physical-removal.research](improvements/cache-stub-physical-removal.research.md) | P0 | 2026-12-13 | 已实施 |
+| [cache-stub-physical-removal](improvements/cache-stub-physical-removal.md) | P0 | 2026-12-13 | 已实施 |
+| [cache-complete-rewrite-session-handoff](improvements/cache-complete-rewrite-session-handoff.md) | P1 | 2026-12-13 | 已实施 |
+| [cache-complete-doa-note](improvements/cache-complete-doa-note.md) | P1 | 2026-12-13 | 已实施 |
+| [axi-interconnect-window-overlap-guard-2026-11](improvements/axi-interconnect-window-overlap-guard-2026-11.md) | P1 | 2026-12-13 | 已实施 |
+| [axi-address-map-single-truth-closure-2026-11](improvements/axi-address-map-single-truth-closure-2026-11.md) | P1 | 2026-12-13 | 已实施 |
 | [axi-tcm-slave-b-response-hold-2026-11](improvements/axi-tcm-slave-b-response-hold-2026-11.md) | P0 | 2026-12-01 | 已实施（验收 **PASS** · AC1–AC11 · 轮次 1/3 · 归档 `2026-12-01-axi-tcm-slave-b-response-hold-2026-11`）|
 | [openspec-purpose-placeholders-2026-11](improvements/openspec-purpose-placeholders-2026-11.md) | P2 | 2026-11-19 | 已实施 |
 | [arch-residual-registry-2026-11](improvements/arch-residual-registry-2026-11.md) | P2 | 2026-11-08 | 已实施 |
