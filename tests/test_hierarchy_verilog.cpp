@@ -486,6 +486,33 @@ public:
     }
 };
 
+// ── DUT ⑫（A1 · **多消费者扇出**）：**同一个成层输出**驱动**两个**父侧 inline `ch_in` ──
+//    ⚠️ **为什么要有这个形态**（提案 `stream-soc-integration-gate-2026-12` 的 AC ⑤ ②）：
+//      A1 的修复是「**按驱动端点**豁免」⇒ ⇒ 「一个驱动端点 · 多个消费者」时
+//      **每个**消费者都 MUST 被驱动 ⇒ ⇒ 且 ADR-066 决策 ⑤ 要求「同一输出 MUST 扇出**同一根**网」
+//      ⇒ ⇒ 这两条**同时**成立 ⇒ ⇒ 单消费者的 fixture **证不了**它。
+class A1FanoutTop : public ch::Component {
+public:
+    CH_HIERARCHY_LAYER("a1_fanout_top");
+    __io(ch_in<ch_uint<8>> din; ch_out<ch_uint<8>> dout;)
+    ch::ch_module<MixLeaf> prod{"prod"};                // **成层** producer（单一驱动端点）
+    ch::ch_module<A1InlineConsumer> c1{"c1"};           // **inline** consumer ①
+    ch::ch_module<A1InlineConsumer> c2{"c2"};           // **inline** consumer ②（**同一**输出）
+    A1FanoutTop(ch::Component *p = nullptr, const std::string &n = "top")
+        : ch::Component(p, n) {}
+    void create_ports() override { new (io_storage_) io_type; }
+    void describe() override {
+        prod.io().din <<= io().din;
+        // ★ **同一成层输出 → 两个父侧 inline `ch_in`**（扇出）
+        c1.io().din <<= prod.io().dout;
+        c2.io().din <<= prod.io().dout;
+        // 第二个输入各由父自身驱动（⇒ 同 module ⇒ 非 A1 形态 · 避免与扇出判据混在一起）
+        c1.io().din2 <<= io().din;
+        c2.io().din2 <<= io().din;
+        io().dout <<= c1.io().dout ^ c2.io().dout;
+    }
+};
+
 // ── DUT ⑪：同一子输出被**不同 LCA** 的两个兄弟消费（R21-A 负向对照 b）
 //    `mid.a.dout` 既喂 `mid.d`（LCA = `mid`）又喂 `top.b`（LCA 应是 `top`）
 //    ⇒ ⇒ 后者**不是**「同一父的两个直接子」⇒ ⇒ MUST **仍 fail-closed** 且消息点名
@@ -4007,5 +4034,82 @@ TEST_CASE("hierarchical emission: a layered output drives a parent-side inline i
             INFO("hier pair: " << p.first << " <= " << p.second);
             REQUIRE(flat_pairs.count(p) == 1);
         }
+    }
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// ★ A1 形态的**多消费者扇出**（提案 `stream-soc-integration-gate-2026-12` 的 AC ⑤ ②）
+// ═════════════════════════════════════════════════════════════════════════
+// ⚠️ **形态**：**同一个成层输出**驱动**两个**父侧 inline `ch_in`
+//    ⇒ ⇒ 两条判据**同时**成立：① 每个消费者**恰好一个**驱动（按驱动端点豁免 ⇒ 逐个命中）
+//    ② ADR-066 决策 ⑤「同一输出 MUST 扇出**同一根**网」⇒ ⇒ 单消费者 fixture 证不了它。
+TEST_CASE("hierarchical emission: one layered output drives two parent-side inline inputs (A1 fanout)",
+          "[hierarchy][emit][inline-input][a1][fanout]") {
+    ch::ch_device<A1FanoutTop> dev;
+    const std::string path = kOutDir() + "/a1_fanout.v";
+    std::remove(path.c_str());
+    auto r = ch::toVerilogHierarchical(path, dev.instance());
+    INFO("error: " << r.error);
+    REQUIRE(r.ok);
+    REQUIRE(file_exists(path));
+
+    const std::string all = strip_synth_comments(read_file(path));
+    const std::string top = module_text(all, "top");
+    REQUIRE_FALSE(top.empty());
+
+    // ⚠️ ctx 级命名表（**与发射器同一份实现** ⇒ 名字可逐字核对 ⇒ 不硬编码 `_N` 后缀）
+    const auto name_table = ch::build_verilog_name_table(dev.context()->get_eval_list());
+    auto name_of = [&name_table](const ch::core::lnodeimpl *n) -> std::string {
+        const auto it = name_table.find(n);
+        REQUIRE(it != name_table.end());
+        return it->second;
+    };
+    A1FanoutTop &root = dev.instance();
+    const std::string prod_out = name_of(root.prod.io().dout.impl());
+    const std::string c1_in = name_of(root.c1.io().din.impl());
+    const std::string c2_in = name_of(root.c2.io().din.impl());
+    INFO("prod_out=" << prod_out << " c1_in=" << c1_in << " c2_in=" << c2_in);
+
+    // ① 每个消费者**恰好一个**驱动（**多重集计数** ⇒ 重复 `assign` 也可见）
+    REQUIRE(count_occurrences(top, "assign " + c1_in + " = ") == 1);
+    REQUIRE(count_occurrences(top, "assign " + c2_in + " = ") == 1);
+
+    // ② ★ **两条驱动扇出同一根网**（ADR-066 决策 ⑤）⇒ ⇒ RHS **逐字相同**
+    //    ⇒ 且那根网 = **驱动端点的 ctx 全局名**（= 父侧落点网）
+    REQUIRE(top.find("assign " + c1_in + " = " + prod_out + ";") != std::string::npos);
+    REQUIRE(top.find("assign " + c2_in + " = " + prod_out + ";") != std::string::npos);
+
+    // ③ 那根网**只声明一次**（⇒ 真的是「同一根网」⇒ 不是两根同名的网）
+    REQUIRE(count_occurrences(top, "logic [7:0] " + prod_out + ";") == 1);
+
+    // ④ 子 output pin **恰好一次**连接（⇒ 不会触发 Verilator 的 Duplicate pin）
+    REQUIRE(count_occurrences(top, "." + prod_out + "(") == 1);
+
+    // ⑤ 两形态 `(consumer, producer)` **集合差双向为空**（扇出这一类也要一致）
+    {
+        const std::string flat_path = kOutDir() + "/a1_fanout_flat.v";
+        ch::toVerilog(flat_path, dev.instance());
+        const std::string flat_all = read_file(flat_path);
+        REQUIRE_FALSE(flat_all.empty());
+        auto pairs_of = [](const std::string &text,
+                           const std::vector<std::string> &consumers) {
+            std::set<std::pair<std::string, std::string>> out;
+            for (const auto &c : consumers) {
+                const std::string key = "assign " + c + " = ";
+                std::size_t pos = 0;
+                while ((pos = text.find(key, pos)) != std::string::npos) {
+                    const std::size_t e = text.find(';', pos);
+                    REQUIRE(e != std::string::npos);
+                    out.insert({c, text.substr(pos + key.size(), e - pos - key.size())});
+                    pos = e;
+                }
+            }
+            return out;
+        };
+        const std::vector<std::string> consumers = {c1_in, c2_in};
+        const auto flat_pairs = pairs_of(flat_all, consumers);
+        const auto hier_pairs = pairs_of(top, consumers);
+        REQUIRE(flat_pairs.size() == 2);
+        REQUIRE(flat_pairs == hier_pairs);
     }
 }
