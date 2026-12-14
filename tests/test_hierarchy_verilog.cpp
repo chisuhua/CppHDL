@@ -2685,7 +2685,7 @@ TEST_CASE("hierarchical emission: inline descendant output is a body wire "
     REQUIRE_FALSE(top.empty());
     const std::string mid_header = mid.substr(0, mid.find(");"));
 
-    // ① ⚭� **mid（非顶层成层 module）的端口表 MUST NOT 含 inline 后代的 `ch_out`**
+    // ① ⚠️ **mid（非顶层成层 module）的端口表 MUST NOT 含 inline 后代的 `ch_out`**
     //    （ADR-061 决策② 两作用域表 · 下格 ⇒ 它是**体内普通信号**）
     REQUIRE(mid_header.find("_leaf_unnamed_output") == std::string::npos);
     // ② 但它**在 mid 体内** ⇒ 有 `logic` 声明 + `assign`
