@@ -370,3 +370,163 @@ TEST_CASE("decerr D1b: I/D-TCM segment-END word is MAPPED (routes + OKAY beats)"
         CHECK(last_ok);           // 仅末拍 rlast
     }
 }
+
+// ----------------------------------------------------------------------------
+// D6 —— 封装增量面三钩子（覆盖审计 G-c / G-d / G-e · 设计 §2.5 I2 per-leg）
+//
+// 三个钩子各自独立 SECTION + 独立 Rig（多拍握手 + act/route 残留 ⇒ 串联会互相污染）。
+// 期望值手推；engine 侧语义见 `stream_interconnect_s6.h`（B 平面 :240-261 · R 平面 :405-419 ·
+// AW 放行门控 :118-124 的 `act[i]==false`）。
+// ----------------------------------------------------------------------------
+TEST_CASE("decerr D6: wrapper hooks — B return / SLVERR passthrough / per-leg gate",
+          "[stream][decerr]") {
+    SECTION("B forward: mapped write B returns to master (B handshake = completion)") {
+        Rig rig;
+        auto &io = rig.io();
+        // 手推：m0 mapped 写 kDtcm（表 w1 ⇒ s1）；awid=7 ⇒ bid 回显；完成点 = B 握手（非 wlast）。
+        rig.sim.set_input_value(io.m0.bready, 0u);  // 先不消费 ⇒ 可观测保持
+        rig.sim.set_input_value(io.m0.awaddr, riscv::kDtcm.base);
+        rig.sim.set_input_value(io.m0.awid, 7u);
+        rig.sim.set_input_value(io.m0.awlen, 0u);
+        rig.sim.set_input_value(io.m0.wdata, 0xDEADu);
+        rig.sim.set_input_value(io.m0.wstrb, 0xFu);
+        rig.sim.set_input_value(io.m0.wlast, 1u);
+        rig.sim.set_input_value(io.m0.awvalid, 1u);
+        rig.sim.set_input_value(io.m0.wvalid, 1u);
+        rig.sim.set_input_value(io.s1.awready, 0u);
+        rig.sim.set_input_value(io.s1.wready, 1u);
+        rig.sim.tick(1);
+        CHECK(u64(rig.sim.get_port_value(io.s1.awvalid)) == 1u);  // 路由正确（未握手 ⇒ 保持）
+        rig.sim.set_input_value(io.s1.awready, 1u);
+        rig.sim.tick(1);  // AW 握手 ⇒ act=1 / route=s1；W 转接到 s1
+        rig.sim.set_input_value(io.m0.awvalid, 0u);
+        rig.sim.set_input_value(io.m0.wvalid, 0u);
+        rig.sim.set_input_value(io.s1.awready, 0u);
+        rig.sim.set_input_value(io.s1.wready, 0u);
+        // 从侧回 B ⇒ master 侧可见（bready=0 期间保持）
+        rig.sim.set_input_value(io.s1.bvalid, 1u);
+        rig.sim.set_input_value(io.s1.bresp, 0u);
+        rig.sim.set_input_value(io.s1.bid, 7u);
+        rig.sim.eval_combinational();
+        CHECK(u64(rig.sim.get_port_value(io.m0.bvalid)) == 1u);
+        CHECK(u64(rig.sim.get_port_value(io.m0.bid)) == 7u);   // bid 回显
+        CHECK(u64(rig.sim.get_port_value(io.m0.bresp)) == 0u); // OKAY
+        rig.sim.tick(1);
+        CHECK(u64(rig.sim.get_port_value(io.m0.bvalid)) == 1u); // bready=0 ⇒ 保持
+        // B 握手消费 ⇒ 响应面清
+        rig.sim.set_input_value(io.m0.bready, 1u);
+        rig.sim.tick(1);
+        CHECK(u64(rig.sim.get_port_value(io.m0.bvalid)) == 0u);
+    }
+
+    SECTION("SLVERR passthrough: slave non-OKAY is forwarded verbatim (write + read)") {
+        // 写向：从侧 bresp=SLVERR(2) ⇒ master 侧逐值 2（不得 0/3/取反）。
+        {
+            Rig rig;
+            auto &io = rig.io();
+            rig.sim.set_input_value(io.m0.bready, 0u);
+            rig.sim.set_input_value(io.m0.awaddr, riscv::kDtcm.base);
+            rig.sim.set_input_value(io.m0.awid, 9u);
+            rig.sim.set_input_value(io.m0.wdata, 0x1234u);
+            rig.sim.set_input_value(io.m0.wstrb, 0xFu);
+            rig.sim.set_input_value(io.m0.wlast, 1u);
+            rig.sim.set_input_value(io.m0.awvalid, 1u);
+            rig.sim.set_input_value(io.m0.wvalid, 1u);
+            rig.sim.set_input_value(io.s1.awready, 1u);
+            rig.sim.set_input_value(io.s1.wready, 1u);
+            rig.sim.tick(1);
+            rig.sim.set_input_value(io.m0.awvalid, 0u);
+            rig.sim.set_input_value(io.m0.wvalid, 0u);
+            rig.sim.set_input_value(io.s1.awready, 0u);
+            rig.sim.set_input_value(io.s1.wready, 0u);
+            rig.sim.set_input_value(io.s1.bvalid, 1u);
+            rig.sim.set_input_value(io.s1.bresp, 2u);   // SLVERR
+            rig.sim.set_input_value(io.s1.bid, 9u);
+            rig.sim.eval_combinational();
+            CHECK(u64(rig.sim.get_port_value(io.s1.bresp)) == 2u);  // slave 侧观测（源值）
+            CHECK(u64(rig.sim.get_port_value(io.m0.bvalid)) == 1u);
+            CHECK(u64(rig.sim.get_port_value(io.m0.bresp)) == 2u);  // **逐值透传**（非 0/3）
+            CHECK(u64(rig.sim.get_port_value(io.m0.bid)) == 9u);
+        }
+        // 读向：mapped AR(arlen=3) ⇒ s1 逐拍 rresp=SLVERR(2) + 仅末拍 rlast ⇒ master 逐拍 2。
+        {
+            Rig rig;
+            auto &io = rig.io();
+            rig.sim.set_input_value(io.m0.araddr, riscv::kDtcm.base);
+            rig.sim.set_input_value(io.m0.arid, 4u);
+            rig.sim.set_input_value(io.m0.arlen, 3u);
+            rig.sim.set_input_value(io.m0.arvalid, 1u);
+            rig.sim.set_input_value(io.s1.arready, 0u);
+            rig.sim.tick(1);
+            CHECK(u64(rig.sim.get_port_value(io.s1.arvalid)) == 1u);  // 路由正确（未握手 ⇒ 保持）
+            rig.sim.set_input_value(io.s1.arready, 1u);
+            rig.sim.tick(1);  // AR 握手 ⇒ act=1 / route=s1
+            rig.sim.set_input_value(io.m0.arvalid, 0u);
+            rig.sim.set_input_value(io.s1.arready, 0u);
+            int beats = 0;
+            bool resp_ok = true, last_ok = true;
+            for (int i = 0; i < 6 && beats < 4; ++i) {
+                rig.sim.set_input_value(io.s1.rvalid, 1u);
+                rig.sim.set_input_value(io.s1.rdata, 0xBEEFu);
+                rig.sim.set_input_value(io.s1.rresp, 2u);  // SLVERR
+                rig.sim.set_input_value(io.s1.rid, 4u);
+                rig.sim.set_input_value(io.s1.rlast, (i == 3) ? 1u : 0u);
+                rig.sim.eval_combinational();  // 沿前采样（末拍沿上清 act）
+                if (u64(rig.sim.get_port_value(io.m0.rvalid)) == 1u) {
+                    ++beats;
+                    if (u64(rig.sim.get_port_value(io.m0.rresp)) != 2u) resp_ok = false;
+                    if (u64(rig.sim.get_port_value(io.m0.rlast)) != ((beats == 4) ? 1u : 0u))
+                        last_ok = false;
+                }
+                rig.sim.tick(1);
+            }
+            rig.sim.set_input_value(io.s1.rvalid, 0u);
+            CHECK(beats == 4);
+            CHECK(resp_ok);   // 逐 beat SLVERR 透传
+            CHECK(last_ok);   // 仅末拍 rlast
+        }
+    }
+
+    SECTION("per-leg single outstanding: second write on the same leg is not forwarded") {
+        Rig rig;
+        auto &io = rig.io();
+        // 第一笔：m0 写 kDtcm（s1）⇒ AW 握手后 act[0]=1（在途），B 不消费。
+        rig.sim.set_input_value(io.m0.bready, 0u);
+        rig.sim.set_input_value(io.m0.awaddr, riscv::kDtcm.base);
+        rig.sim.set_input_value(io.m0.awid, 1u);
+        rig.sim.set_input_value(io.m0.wdata, 0xAAu);
+        rig.sim.set_input_value(io.m0.wstrb, 0xFu);
+        rig.sim.set_input_value(io.m0.wlast, 1u);
+        rig.sim.set_input_value(io.m0.awvalid, 1u);
+        rig.sim.set_input_value(io.m0.wvalid, 1u);
+        rig.sim.set_input_value(io.s1.awready, 1u);
+        rig.sim.set_input_value(io.s1.wready, 1u);
+        rig.sim.tick(1);
+        rig.sim.set_input_value(io.m0.awvalid, 0u);
+        rig.sim.set_input_value(io.m0.wvalid, 0u);
+        rig.sim.set_input_value(io.s1.awready, 0u);
+        rig.sim.set_input_value(io.s1.wready, 0u);
+        // 第二笔：同一腿 m0 打**另一空闲从口** s0（kItcm）⇒ 在途期间 MUST 不转发。
+        rig.sim.set_input_value(io.m0.awaddr, riscv::kItcm.base);
+        rig.sim.set_input_value(io.m0.awid, 2u);
+        rig.sim.set_input_value(io.m0.awvalid, 1u);
+        rig.sim.set_input_value(io.s0.awready, 1u);
+        rig.sim.eval_combinational();
+        CHECK(u64(rig.sim.get_port_value(io.m0.awready)) == 0u);  // master 侧被堵
+        CHECK(u64(rig.sim.get_port_value(io.s0.awvalid)) == 0u);  // 目标从口零转发
+        rig.sim.tick(1);
+        CHECK(u64(rig.sim.get_port_value(io.s0.awvalid)) == 0u);
+        // 消费第一笔 B ⇒ act 清 ⇒ 第二笔才被转发。
+        rig.sim.set_input_value(io.s1.bvalid, 1u);
+        rig.sim.set_input_value(io.s1.bresp, 0u);
+        rig.sim.set_input_value(io.s1.bid, 1u);
+        rig.sim.set_input_value(io.m0.bready, 1u);
+        rig.sim.tick(1);  // b_fire ⇒ act=0
+        rig.sim.eval_combinational();
+        CHECK(u64(rig.sim.get_port_value(io.s0.awvalid)) == 1u);  // 现在才转发
+        CHECK(u64(rig.sim.get_port_value(io.m0.awready)) == 1u);
+        rig.sim.set_input_value(io.m0.awvalid, 0u);
+        rig.sim.set_input_value(io.s0.awready, 0u);
+        rig.sim.set_input_value(io.s1.bvalid, 0u);
+    }
+}
