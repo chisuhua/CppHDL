@@ -8,7 +8,7 @@ source: >-
 phase: phase-6
 category: axi4
 type: feature
-状态: approved（planner 2026-12-14 · 原记录：draft）
+状态: "✅ **已完成并归档**（2026-12-15 归档） · 原记录：approved（planner 2026-12-14 · 原记录：draft）"
 状态依据: >-
   planner 开工复核（2026-12-14）：metis 第 1 轮 22 条已逐条处置（§metis 结论）·
   本轮修正两处**不可机判**判据 —— ① 含轮询的 boot 链其 `writeback_count` 随轮询轮数漂移
