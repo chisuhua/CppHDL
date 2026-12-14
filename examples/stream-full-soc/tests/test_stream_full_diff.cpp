@@ -18,10 +18,12 @@
 #include "rv32i_full_soc_top.h"
 #include "full_soc_program.h"
 #include "full_soc_dram_store_program.h"   // P1 语料（只读复用 · 不复制）
+#include "dma_boot_program.h"              // J6 同程序差分（共享程序头 · 只读复用）
 #include "cpu/riscv/rv32i_mem_map.h"
 
 #include <cstdint>
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 namespace {
@@ -32,17 +34,28 @@ std::uint64_t u64(auto &&v) { return static_cast<std::uint64_t>(v); }
 
 constexpr std::size_t kFill = stream_corpus::kFillWords;
 
-/// 在任意一线 SoC 上装载 + 运行（根口面同集 ⇒ 模板吃两侧 io）
 struct Obs {
     std::uint64_t stores = 0, wbs = 0, line = 0;
+    std::uint64_t tail_stores = 0, tail_wbs = 0;
     bool load_clean = true, monotonic = true;
 };
 
+/// 在任意一线 SoC 上装载 + 运行（根口面同集 ⇒ 模板吃两侧 io）
+///
+/// `itcm_init` / `dtcm_init` / `src_init` = 顶层构造初值包（`src_init` 是第 5 个 ctor 参数
+/// ⇒ DMA 的读源镜像）。默认全空 ⇒ 既有调用逐字不变。
 template <typename Top, class WordFn>
 Obs run(WordFn word, std::vector<uint32_t> *dtcm_dump,
-        std::size_t max_cycles = riscv_full_soc::e2e::kCycles) {
+        std::size_t max_cycles = riscv_full_soc::e2e::kCycles,
+        const std::vector<uint32_t> &itcm_init = {},
+        const std::vector<uint32_t> &dtcm_init = {},
+        const std::vector<uint32_t> &src_init = {}) {
     Obs out;
-    auto dev = std::make_unique<ch::ch_device<Top>>();
+    using Dev = ch::ch_device<Top, std::vector<uint32_t>,
+                              std::vector<uint32_t>, std::vector<uint32_t>>;
+    auto dev = std::make_unique<Dev>(std::vector<uint32_t>(itcm_init),
+                                     std::vector<uint32_t>(dtcm_init),
+                                     std::vector<uint32_t>(src_init));
     Simulator sim(dev->context());
     auto &io = dev->instance().io();
     sim.set_input_value(io.ext_rst, 1u);
@@ -66,11 +79,20 @@ Obs run(WordFn word, std::vector<uint32_t> *dtcm_dump,
         if (st < ps || wb < pw) out.monotonic = false;
         ps = st;
         pw = wb;
+        // 尾段稳定观测：最后 50 拍那一刻的两计数（`max_cycles <= 50` 时回落到终值）
+        if (max_cycles > 50 && c + 50 == max_cycles) {
+            out.tail_stores = st;
+            out.tail_wbs = wb;
+        }
     }
     sim.eval_combinational();
     out.stores = u64(sim.get_port_value(io.store_count));
     out.wbs = u64(sim.get_port_value(io.writeback_count));
     out.line = u64(sim.get_port_value(io.line_id));
+    if (max_cycles <= 50) {
+        out.tail_stores = out.stores;
+        out.tail_wbs = out.wbs;
+    }
     (void)dtcm_dump;
     return out;
 }
@@ -212,4 +234,64 @@ TEST_CASE("stream J4: P3 DECERR liveness — stream-only corpus (Δ1 exclusion)"
     CHECK(str.wbs == stream_corpus::kP3ExpectWriteback);
     CHECK(str.monotonic);
     // ⚠️ 不与 legacy 对照：Δ1（legacy kReserved = tie0 挂死 · stream = DECERR 继续）。
+}
+
+TEST_CASE("stream diff J6: DMA boot same-program differential (legacy vs stream)",
+          "[stream][diff]") {
+    // 共享程序头（legacy 原语逐字抽出）⇒ 「同一段固件」= 同一符号，不是两份相似的副本。
+    using namespace riscv_full_soc::dma_boot;
+    // 5 个字 = 20 字节（二级分支变体比原镜像多一条指令）⇒ LENGTH 与镜像同步。
+    constexpr std::uint32_t kBootLenBytes = 20u;
+    // 手推上界（legacy 同链 500 拍留 3× 余量；stream 线 MMIO 每次 ≥2 拍）⇒ 700 拍 + 尾段 50 拍。
+    constexpr std::size_t kBootCycles = 700;
+
+    auto run_boot = [](auto top_tag, bool match) {
+        using Top = typename decltype(top_tag)::type;
+        return run<Top>(
+            [](std::size_t i) { return riscv_full_soc::dma_boot::level1_word(i, kBootLenBytes); },
+            nullptr, kBootCycles, {}, {},
+            riscv_full_soc::dma_boot::level2_image_branch(match));
+    };
+
+    const auto leg_match = run_boot(std::type_identity<riscv_full_soc::Rv32iFullSocTop>{}, true);
+    const auto str_match = run_boot(std::type_identity<stream_full_soc::StreamFullSocTop>{}, true);
+    const auto leg_mis = run_boot(std::type_identity<riscv_full_soc::Rv32iFullSocTop>{}, false);
+    const auto str_mis = run_boot(std::type_identity<stream_full_soc::StreamFullSocTop>{}, false);
+
+    // 装载一致性（ctor 第 5 参 = src 镜像；位置错 ⇒ 二级镜像缺失 ⇒ stores==4）
+    CHECK(leg_match.load_clean);
+    CHECK(str_match.load_clean);
+    CHECK(leg_mis.load_clean);
+    CHECK(str_mis.load_clean);
+
+    // 同程序差分：match = 5（一级 4 MMIO + 二级 1）· mismatch = 4（bne 跳过 sw）
+    CHECK(leg_match.stores == kExpectStores);
+    CHECK(str_match.stores == leg_match.stores);
+    CHECK(leg_mis.stores == kExpectStores - 1u);
+    CHECK(str_mis.stores == leg_mis.stores);
+
+    // 条件控制流证据：每条腿两变体差恒 1（store_count 不含轮询事件 ⇒ 确定性）
+    CHECK(leg_match.stores - leg_mis.stores == 1u);
+    CHECK(str_match.stores - str_mis.stores == 1u);
+
+    // 轮询至少完整一轮（一级 5 + 一轮 2 + 二级 lui/addi 2 = 9）
+    CHECK(leg_match.wbs >= kMinWritebacksBranch);
+    CHECK(str_match.wbs >= kMinWritebacksBranch);
+    CHECK(leg_mis.wbs >= kMinWritebacksBranch);
+    CHECK(str_mis.wbs >= kMinWritebacksBranch);
+
+    // 单调 + 尾段稳定（done 到达拍不可预定 ⇒ 用稳定窗口）
+    CHECK((leg_match.monotonic && str_match.monotonic && leg_mis.monotonic && str_mis.monotonic));
+    CHECK(leg_match.stores == leg_match.tail_stores);
+    CHECK(str_match.stores == str_match.tail_stores);
+    CHECK(leg_mis.stores == leg_mis.tail_stores);
+    CHECK(str_mis.stores == str_mis.tail_stores);
+    CHECK(leg_match.wbs == leg_match.tail_wbs);
+    CHECK(str_match.wbs == str_match.tail_wbs);
+    CHECK(leg_mis.wbs == leg_mis.tail_wbs);
+    CHECK(str_mis.wbs == str_mis.tail_wbs);
+
+    // 身份差（Δ 登记 · 相等反而是事故）
+    CHECK(leg_match.line == 2u);
+    CHECK(str_match.line == 3u);
 }
