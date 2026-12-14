@@ -102,4 +102,7 @@ PY
 ⚠️ **实施偏差（如实登记）**：plan 的 Task 7 原写「把 spec 集合判据挂进 `stream_ip_inventory_check.py`」，
 实做为**一次性机判 + 复算命令存档**（§6）。理由：delta 是 change-local 文件，归档后路径消失 ⇒
 常驻 guard 只能判主 spec，而那要等 archive 之后 ⇒ 会把「未归档」判成红（假的阻塞）。
-⇒ 该项由 verifier 按 V1 用 §6 的命令复核；其**永久化**（对主 spec 的判据）留给归档后另行登记。
+⇒ 该项由 verifier 按 V1 用 §6 的命令复核；其**永久化**已于 **2026-12-14** 落地：
+  `scripts/lib/stream_ip_inventory_check.py` 的 **⑥ 规则**（主 spec 内联的 hier target 集合
+  == `.rddf/checks/examples-rtl-sim-targets.tsv` 的 `kind=hier` 集合 · **双向**）⇒ 挂在既有护栏
+  `verify_examples_rtl_sim.sh` 的 ⑪ 内 ⇒ 判别力自证 4 条投毒（`--self-test`）。

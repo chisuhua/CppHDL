@@ -21,6 +21,7 @@
 import argparse
 import pathlib
 import re
+import shutil
 import sys
 
 PLACEHOLDERS = {"-", "—", "–", "", "n/a", "N/A"}
@@ -53,13 +54,194 @@ def _declared_columns(text: str):
     return []
 
 
+# ── ⑥ 主 spec 内联的 hier target 集合 ↔ 期望源清单 `kind=hier` 集合（双向）────
+SPEC_REL = "openspec/specs/examples-rtl-sim-coverage/spec.md"
+HIER_TOKEN_RE = re.compile(r"\b[A-Za-z0-9_.-]*-hier\b")
+
+
+def hier_names_in_spec(spec_text: str):
+    """主 spec 里「交付证据 Requirement」内联的 target 名集合。
+
+    口径 = **该 Requirement 正文**（`kind=hier` 出现处）里形如 `xxx-hier` 的 token
+    ⇒ ⇒ 与 tsv **独立**（不靠 tsv 反查）⇒ ⇒ 双向等式才有判别力。
+    """
+    blocks = re.split(r"(?m)^### Requirement: ", spec_text)
+    cands = [b for b in blocks[1:] if "kind=hier" in b]
+    if not cands:
+        return None, "主 spec 里没有提到 `kind=hier` 的 Requirement ⇒ 交付证据义务缺失（fail-closed）"
+    if len(cands) > 1:
+        return None, (f"主 spec 里有 {len(cands)} 个提到 `kind=hier` 的 Requirement "
+                      f"⇒ 提取口径不唯一（fail-closed）")
+    return set(HIER_TOKEN_RE.findall(cands[0])), None
+
+
+def hier_names_in_expectations(exp_text: str):
+    """期望源清单里 `kind=hier` 的行 ⇒ target 名集合 + 锚点。"""
+    cols = _declared_columns(exp_text)
+    idx = {name: i for i, name in enumerate(cols)}
+    names = set()
+    for parts in _rows(exp_text):
+        if "kind" not in idx or "target" not in idx:
+            continue
+        i_kind, i_t = idx["kind"], idx["target"]
+        if i_kind >= len(parts) or i_t >= len(parts):
+            continue
+        if parts[i_kind].strip() == "hier":
+            names.add(parts[i_t].strip())
+    anchor = None
+    m = re.search(r"(?m)^#\s*REGISTERED_HIER:\s*(\d+)", exp_text)
+    if m:
+        anchor = int(m.group(1))
+    return names, anchor
+
+
+def check_spec_hier_set(repo_root, spec_text: str, exp_text: str):
+    """⇒ (problems, notes) —— ⑥ 的判据本体（可被 --self-test 复用）。"""
+    problems, notes = [], []
+    spec_names, err = hier_names_in_spec(spec_text)
+    if err:
+        return [err], notes
+    tsv_names, anchor = hier_names_in_expectations(exp_text)
+    if not tsv_names:
+        problems.append("期望源清单里 `kind=hier` 行数为 0 ⇒ 空集 fail-closed（不得判相等）")
+    if anchor is not None and anchor != len(tsv_names):
+        problems.append(f"期望源清单 `REGISTERED_HIER` 锚点 = {anchor} ≠ 实际 hier 行数 {len(tsv_names)}")
+    missing = sorted(tsv_names - spec_names)   # tsv 有、spec 无
+    extra = sorted(spec_names - tsv_names)     # spec 有、tsv 无
+    if missing:
+        problems.append(f"主 spec 未内联 tsv 的 hier target：{missing} ⇒ 双向等式不成立")
+    if extra:
+        problems.append(f"主 spec 内联的 hier target 不在 tsv 里：{extra} ⇒ 双向等式不成立")
+    if not problems:
+        notes.append(f"主 spec 内联 hier 集合 == tsv `kind=hier` 集合（{len(tsv_names)} 个 · 双向相等）")
+    return problems, notes
+
+
+# ── --self-test：⑥ 的判别力自证（投毒 ⇒ 必红 ⇒ 还原复绿）────────────────────
+MUT_ROOT = pathlib.Path("/tmp/opencode/inv_mut")
+
+
+def _mut_tree(repo_root, name):
+    """投毒副本树（仓内零改动）⇒ **每个用例独立目录**。"""
+    tree = MUT_ROOT / name
+    if tree.exists():
+        shutil.rmtree(tree)
+    (tree / ".rddf" / "checks").mkdir(parents=True)
+    (tree / "openspec" / "specs" / "examples-rtl-sim-coverage").mkdir(parents=True)
+    shutil.copy(repo_root / ".rddf/checks/stream-ip-inventory.tsv",
+                tree / ".rddf/checks/stream-ip-inventory.tsv")
+    shutil.copy(repo_root / ".rddf/checks/examples-rtl-sim-targets.tsv",
+                tree / ".rddf/checks/examples-rtl-sim-targets.tsv")
+    shutil.copy(repo_root / SPEC_REL, tree / SPEC_REL)
+    return tree
+
+
+def _run_spec_set(tree):
+    spec_text = (tree / SPEC_REL).read_text(encoding="utf-8")
+    exp_text = (tree / ".rddf/checks/examples-rtl-sim-targets.tsv").read_text(encoding="utf-8")
+    return check_spec_hier_set(tree, spec_text, exp_text)
+
+
+def self_test(repo_root) -> int:
+    repo_root = pathlib.Path(repo_root)
+    print("=== 挂载点清单检查器 · 判别力自证（⑥ spec 集合）===")
+    ok, total = 0, 0
+
+    # 基线
+    total += 1
+    tree = _mut_tree(repo_root, "baseline")
+    problems, _ = _run_spec_set(tree)
+    if problems:
+        print(f"  ❌ 基线（干净树）未通过：{problems[:1]}")
+    else:
+        ok += 1
+        print("  ✅ 基线（干净树） ⇒ 绿")
+
+    spec_rel = SPEC_REL
+
+    def poison_spec_add(tree):
+        f = tree / spec_rel
+        f.write_text(f.read_text(encoding="utf-8").replace(
+            "riscv-mini-rv32i-soc-hier、", "riscv-mini-rv32i-soc-hier、fake-extra-hier、", 1),
+            encoding="utf-8")
+
+    def poison_spec_drop(tree):
+        f = tree / spec_rel
+        f.write_text(f.read_text(encoding="utf-8").replace(
+            "stream-full-rv32i-soc-hier）", "）", 1), encoding="utf-8")
+
+    def poison_tsv_add(tree):
+        f = tree / ".rddf/checks/examples-rtl-sim-targets.tsv"
+        text = f.read_text(encoding="utf-8")
+        f.write_text(text + "fake-unit-hier\thier\texamples/fake/tb_fake.cpp\tFakeTop\ttb_fake\t--emit-rtl --hierarchical\t-\texamples/fake/tb_fake.sv\tverified\tno\t1\t1\t1\tfake\n",
+                      encoding="utf-8")
+
+    def poison_spec_requirement_gone(tree):
+        f = tree / spec_rel
+        text = f.read_text(encoding="utf-8")
+        blocks = re.split(r"(?m)(^### Requirement: )", text)
+        out = []
+        for i in range(1, len(blocks), 2):
+            body = blocks[i + 1]
+            out.append(blocks[i] + ("" if "kind=hier" in body else body))
+        f.write_text("".join(out), encoding="utf-8")
+
+    cases = [
+        ("主 spec 多内联一个不存在的 hier 名", "不在 tsv 里", poison_spec_add),
+        ("主 spec 少内联一个 hier 名", "未内联 tsv 的 hier target", poison_spec_drop),
+        ("tsv 多一行 kind=hier（主 spec 未跟）", "未内联 tsv 的 hier target", poison_tsv_add),
+        ("主 spec 的交付证据 Requirement 被删", "交付证据义务缺失", poison_spec_requirement_gone),
+    ]
+    for idx, (label, expect, poison) in enumerate(cases):
+        total += 1
+        tree = _mut_tree(repo_root, f"case{idx + 1}")
+        poison(tree)
+        problems, _ = _run_spec_set(tree)
+        hit = [x for x in problems if expect in x]
+        if not problems:
+            print(f"  ❌ {label}：投毒后仍绿 ⇒ 判据无判别力")
+        elif not hit:
+            print(f"  ❌ {label}：红了但红因不含「{expect}」⇒ {problems[:1]}")
+        else:
+            ok += 1
+            print(f"  ✅ {label} ⇒ 红（{hit[0][:70]}）")
+
+    # 还原复绿
+    total += 1
+    tree = _mut_tree(repo_root, "restore")
+    problems, _ = _run_spec_set(tree)
+    if problems:
+        print(f"  ❌ 还原后复绿：{problems[:1]}")
+    else:
+        ok += 1
+        print("  ✅ 还原后复绿 ⇒ 绿")
+    shutil.rmtree(MUT_ROOT, ignore_errors=True)
+    print()
+    if ok != total:
+        print(f"❌ ⑪ --self-test: FAIL（{ok}/{total}）")
+        return 1
+    print(f"✅ ⑪ --self-test: PASS（{ok}/{total} 项）")
+
+    # ⑤ 子套件（端口面核对器自带自检 ⇒ 直接委托）
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    from stream_ip_portface_check import self_test as portface_self_test
+    return portface_self_test(repo_root)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--inventory", required=True)
-    ap.add_argument("--expectations", required=True)
+    ap.add_argument("--inventory")
+    ap.add_argument("--expectations")
     ap.add_argument("--repo", default=None)
+    ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
 
+    repo_root_default = pathlib.Path(args.repo) if args.repo else pathlib.Path(__file__).resolve().parents[2]
+    if args.self_test:
+        return self_test(repo_root_default)
+    if not args.inventory or not args.expectations:
+        print("用法：--inventory <tsv> --expectations <tsv> | --self-test", file=sys.stderr)
+        return 2
     inv_path = pathlib.Path(args.inventory)
     exp_path = pathlib.Path(args.expectations)
     # 仓根（端口面核对器要按仓内源码解析）⇒ 默认 = 本文件的上上级
@@ -151,7 +333,23 @@ def main() -> int:
     for p in port_problems:
         print(f"⑪⑤ {p}", file=sys.stderr)
 
-    if problems or port_problems:
+    # ⑥ 主 spec 内联的 hier target 集合 == tsv `kind=hier` 集合（双向 · 2026-12-14）
+    spec_path = pathlib.Path(repo_root) / SPEC_REL
+    if not spec_path.is_file():
+        spec_problems = [f"主 spec 缺失：{SPEC_REL} ⇒ fail-closed"]
+    else:
+        try:
+            spec_problems, spec_notes = check_spec_hier_set(
+                repo_root, spec_path.read_text(encoding="utf-8"), exp_text)
+        except Exception as exc:  # noqa: BLE001 —— fail-closed
+            spec_problems = [f"spec 集合判据不可用（{exc}）⇒ fail-closed"]
+            spec_notes = []
+    for n in spec_notes:
+        print(f"⑪⑥ {n}")
+    for p in spec_problems:
+        print(f"⑪⑥ {p}", file=sys.stderr)
+
+    if problems or port_problems or spec_problems:
         for p in problems:
             print(f"⑪ {p}", file=sys.stderr)
         return 1

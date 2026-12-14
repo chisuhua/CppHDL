@@ -36,6 +36,21 @@
 - **判别力自证**：`--self-test` 6 条投毒（漏登记 / 编造行 / 方向反 / tie 位宽 / 未驱动 / 类型缺项）
   各自必红 + 基线绿 + 还原复绿 ⇒ 已接进 `verify_examples_rtl_sim.sh --self-test`。
 
+## 2026-12-14 — **主 spec 的交付证据义务升级为常驻判据**（ADR-089 载体 · ⑪ 第 ⑥ 条）
+
+判据面。**公开 API 零变化**。
+
+- **⑥ 规则**：`scripts/lib/stream_ip_inventory_check.py` 新增第 ⑥ 条 ⇒ **主 spec 内联的 hier target
+  名集合 == `.rddf/checks/examples-rtl-sim-targets.tsv` 的 `kind=hier` 集合（双向）**
+  ⇒ 提取口径 = Requirement 正文里形如 `xxx-hier` 的 token（**与 tsv 独立** ⇒ 双向等式才有判别力）。
+  失败方向：**spec 少内联**（⇒ tsv 有、spec 无）/ **spec 多内联**（⇒ spec 有、tsv 无）/ Requirement 缺失
+  （fail-closed）/ `REGISTERED_HIER` 锚点与实际行数不符。
+- **判别力自证**：`stream_ip_inventory_check.py --self-test` ⇒ ⑥ 的 4 条投毒（spec 多一个名 /
+  spec 少一个名 / tsv 多一行 / Requirement 被删）各自必红 + 基线绿 + 还原复绿；
+  并**委托** ⑤ 端口面子套件（6 条投毒）⇒ 单点入口覆盖 ⑪ 的两条新规则。
+- **接入既有门**：挂在 `verify_examples_rtl_sim.sh` 的 ⑪ 内 ⇒ **不新建 `verify_*.sh` 入口**
+  ⇒ 无需 `ci.yml` + `guard-reachability` 登记。
+
 ## 2026-12-06 — **full 线 SoC 接入 SoC 级 L2 + 私有 DRAM**（C-B6 b2/b3）
 
 change `rv32i-full-l2-dram-2026-12`（**b2/b3** 批）。**功能新增**（内存段可达）
