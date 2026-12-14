@@ -319,7 +319,7 @@ Documented gaps that are by-design or awaiting redesign. Each entry points to au
   无 `%Error` + `lint_off` 白名单；**R3 = 剥掉 `lint_off` 后重新 lint** ⇒ 宽度一致
   〔对 R1 不可判：`lint_off` 生效时 R1 恒绿〕；**R8** = 顶层端口表 == 手推期望集）。
   ⚠️ **R1–R8 全绿 ≠ 行为正确** ⇒ ⇒ 行为面判据 = **逐拍等价性**（T3-⑤ 已落地：
-  `tests/test_hierarchy_equivalence.cpp` · 9 用例 / 414 断言）⇒ ⇒ ⚠️ **但逐拍等价只覆盖
+  `tests/test_hierarchy_equivalence.cpp` · 12 用例 / 471 断言）⇒ ⇒ ⚠️ **但逐拍等价只覆盖
   **顶层可见行为**（**观测盲区**：成层子树的 `ch_out` 被移出顶层 ⇒ 顶层读不到 ⇒ 「子树
   内部算错但顶层输出恰好相同」这类缺陷**结构性测不出**；⚠️ **输入方向无盲区** —— 顶层
   input 集合两侧相等 ⇒ 激励可完整施加）⇒ ⇒ 权威 = capability `rtl-hierarchical-output`。

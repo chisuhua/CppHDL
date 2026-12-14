@@ -1269,7 +1269,6 @@ TEST_CASE("hierarchical equivalence - sibling edge (row 4) is cycle-accurate",
                                return static_cast<std::uint64_t>(
                                    s.get_port_value(root.io().dout));
                            }));
-
     // ★ 期望值 **手推**（禁抄 flat_trace）：链 = din → a → b → dout ⇒ dout == din
     const std::vector<std::uint64_t> stim_vals = {0x11, 0x5A, 0xA5, 0xFF};
     std::vector<std::vector<std::uint64_t>> stim;
@@ -1419,17 +1418,28 @@ public:
 class EqMixedConsumer : public ch::Component {
 public:
     // ⚠️ **不**写 `CH_HIERARCHY_LAYER` ⇒ inline ⇒ 其 `ch_in` 是**父 module 的体内节点**
-    __io(ch_in<ch_uint<8>> din; ch_in<ch_uint<8>> din2; ch_out<ch_uint<8>> dout;)
+    // ⚠️ `dout2`（2026-12-14 · 上游提案 P3-①）：**第二个根输出**的载体
+    //    ⇒ 用**非交换**算子 `-`（`dout` 的 `^` 是**可交换**的 ⇒ 「两条连接互换」在**值**上
+    //    不可判别 ⇒ 那曾是本 DUT 的**明示缺口** ⇒ ⇒ `dout2` 把它补上）。
+    __io(ch_in<ch_uint<8>> din; ch_in<ch_uint<8>> din2; ch_out<ch_uint<8>> dout;
+         ch_out<ch_uint<8>> dout2;)
     EqMixedConsumer(ch::Component *p = nullptr, const std::string &n = "cons")
         : ch::Component(p, n) {}
     void create_ports() override { new (io_storage_) io_type; }
-    void describe() override { io().dout <<= io().din ^ io().din2; }
+    void describe() override {
+        io().dout <<= io().din ^ io().din2;
+        // ⚠️ 8 位无符号减法 ⇒ 借位按 **mod 256** 回绕（Verilog 侧同语义 ⇒ 两侧可逐拍比）
+        io().dout2 <<= io().din - io().din2;
+    }
 };
 
 class EqMixedTop : public ch::Component {
 public:
     CH_HIERARCHY_LAYER("eq_mixed_top");
-    __io(ch_in<ch_uint<8>> din; ch_in<ch_uint<8>> din2; ch_out<ch_uint<8>> dout;)
+    // ⚠️ `dout2` = **第二个根输出**（2026-12-14 · P3-①）⇒ ⇒ 它在**层次化顶层可见**
+    //    ⇒ ⇒ 可被逐拍观测（`compare` 会核对「被观测信号 MUST 在映射表里 ∧ 顶层可见」）。
+    __io(ch_in<ch_uint<8>> din; ch_in<ch_uint<8>> din2; ch_out<ch_uint<8>> dout;
+         ch_out<ch_uint<8>> dout2;)
     ch::ch_module<EqMixedLeaf> leaf{"leaf"};      // **成层** producer
     ch::ch_module<EqMixedConsumer> cons{"cons"};  // **inline** consumer（双输入）
     EqMixedTop(ch::Component *p = nullptr, const std::string &n = "top")
@@ -1443,6 +1453,7 @@ public:
         // 父侧 inline `ch_in` 的第二条驱动（父自身 ⇒ 同 module ⇒ 非 A1 形态）
         cons.io().din2 <<= io().din2;
         io().dout <<= cons.io().dout;
+        io().dout2 <<= cons.io().dout2;      // ★ 第二个根输出（同一 inline consumer）
     }
 };
 
@@ -1473,20 +1484,38 @@ TEST_CASE("hierarchical equivalence - a layered output drives a parent-side inli
                                return static_cast<std::uint64_t>(
                                    s.get_port_value(root.io().dout));
                            }));
+    // ★ **第二个根输出**（2026-12-14 · P3-①）⇒ ⇒ 观测面扩到 **2 个**顶层输出
+    obs.push_back(make_obs("top.dout2", root.io().dout2.impl()->id(),
+                           [&root](ch::Simulator &s) -> std::uint64_t {
+                               return static_cast<std::uint64_t>(
+                                   s.get_port_value(root.io().dout2));
+                           }));
 
     // ★ 期望值 **手推**（禁抄 flat_trace）：
     //   dout = cons.dout = cons.din ^ cons.din2 = (leaf.dout ^ top.din2) = (din ^ din2)
     // ⚠️ 激励取**互不相同**的常量（0x11 / 0x22 …）⇒ ⇒ **缺一条驱动**（= A1 缺陷形态：
     //    一侧读到 0）MUST 与手推值分歧（`0x11 ^ 0 = 0x11 ≠ 0x33`）⇒ ⇒ 判别力成立。
-    // ⚠️ **本判据的边界（如实写明）**：运算取 `^`（**可交换**）⇒ ⇒ 「两条连接**互换**」
-    //    在**值**上不可判别 ⇒ ⇒ 那不属于本 DUT 的判据面（A1 的缺陷是**缺驱动**，
-    //    「互换」由 `tests/test_hierarchy_verilog.cpp` 的**结构级** ④ 判 RHS 是落点网）。
+    // ⚠️ **本判据的边界（2026-12-14 更新）**：原先只用 `^`（**可交换**）⇒ ⇒ 「两条连接**互换**」
+    //    在**值**上不可判别 ⇒ ⇒ **第二个根输出 `dout2`（`-`，非交换）已补上这一格**
+    //    ⇒ ⇒ 「互换」现在**在值上可判别**（见下方判别力自证）
+    //    ⇒ 「互换」的**结构面**（RHS 是落点网）仍由 `tests/test_hierarchy_verilog.cpp` 的 ④ 判。
     const std::vector<std::vector<std::uint64_t>> stim = {
         {0x11, 0x22}, {0x22, 0x11}, {0x0F, 0xF0}, {0x01, 0x02}};
+    // ★ 手推期望（**禁抄 flat_trace**）：
+    //   第 1 列 = dout  = cons.dout  = cons.din ^ cons.din2 = (din ^ din2)
+    //   第 2 列 = dout2 = cons.dout2 = cons.din - cons.din2 = (din - din2) mod 2^8
+    //   ⇒ 手算（mod 256）：
+    //     {0x11,0x22} ⇒ xor 0x33 · sub 0xEF   {0x22,0x11} ⇒ xor 0x33 · sub 0x11
+    //     {0x0F,0xF0} ⇒ xor 0xFF · sub 0x1F   {0x01,0x02} ⇒ xor 0x03 · sub 0xFF
     std::vector<std::vector<std::uint64_t>> expected;
     for (const auto &s : stim) {
-        expected.push_back({s[0] ^ s[1]});
+        expected.push_back({s[0] ^ s[1], (s[0] - s[1]) & 0xFFu});
     }
+    // ★ **判别力自证（手推 · 不看仿真）**：第 1、2 拍**交换**了 din/din2
+    //    ⇒ `dout`（`^` 可交换）**不变** ⇒ 旧 DUT 抓不到「两条连接互换」
+    //    ⇒ `dout2`（`-` 非交换）**改变**（0xEF → 0x11）⇒ ⇒ 「互换」现在**可判别**。
+    REQUIRE(expected[0][0] == expected[1][0]);
+    REQUIRE(expected[0][1] != expected[1][1]);
 
     auto res = ch_test::hier::compare(dev.context(), dir, products.hier_path,
                                       products.ports, inputs, obs, stim);

@@ -433,11 +433,17 @@ public:
 class A1InlineConsumer : public ch::Component {
 public:
     // ⚠️ **不**写 `CH_HIERARCHY_LAYER` ⇒ inline ⇒ 其 `ch_in` 是**父 module 的体内节点**
-    __io(ch_in<ch_uint<8>> din; ch_in<ch_uint<8>> din2; ch_out<ch_uint<8>> dout;)
+    // ⚠️ **第二个输出 `dout2`**（2026-12-14 · 上游提案 P3-①）：用**非交换**算子 `-`
+    //    ⇒ ⇒ 「两条输入连线**互换**」在**值**上可判别（`^` 可交换 ⇒ 不可判别）。
+    __io(ch_in<ch_uint<8>> din; ch_in<ch_uint<8>> din2; ch_out<ch_uint<8>> dout;
+         ch_out<ch_uint<8>> dout2;)
     A1InlineConsumer(ch::Component *p = nullptr, const std::string &n = "ic")
         : ch::Component(p, n) {}
     void create_ports() override { new (io_storage_) io_type; }
-    void describe() override { io().dout <<= io().din ^ io().din2; }
+    void describe() override {
+        io().dout <<= io().din ^ io().din2;
+        io().dout2 <<= io().din - io().din2;
+    }
 };
 
 // ── A1 的**阳性对照** producer（inline · 不成层）⇒ 其 `ch_out` 是**父体内**节点 ──
@@ -464,7 +470,7 @@ public:
 class A1InlineInputTop : public ch::Component {
 public:
     CH_HIERARCHY_LAYER("a1_inline_input_top");
-    __io(ch_in<ch_uint<8>> din; ch_out<ch_uint<8>> dout;)
+    __io(ch_in<ch_uint<8>> din; ch_out<ch_uint<8>> dout; ch_out<ch_uint<8>> dout2;)
     ch::ch_module<MixLeaf> prod{"prod"};                // **成层** producer
     ch::ch_module<A1InlineProducer> iprod{"iprod"};     // **inline** producer
     ch::ch_module<A1LayeredConsumer> lcons{"lcons"};    // **成层** consumer
@@ -483,6 +489,7 @@ public:
         // 父侧 inline `ch_in` 的**第二条**驱动（父自身驱动 ⇒ 同 module ⇒ 非 A1 形态）
         icons.io().din2 <<= io().din;
         io().dout <<= icons.io().dout;
+        io().dout2 <<= icons.io().dout2;     // ★ 第二个根输出
     }
 };
 
@@ -494,7 +501,7 @@ public:
 class A1FanoutTop : public ch::Component {
 public:
     CH_HIERARCHY_LAYER("a1_fanout_top");
-    __io(ch_in<ch_uint<8>> din; ch_out<ch_uint<8>> dout;)
+    __io(ch_in<ch_uint<8>> din; ch_out<ch_uint<8>> dout; ch_out<ch_uint<8>> dout2;)
     ch::ch_module<MixLeaf> prod{"prod"};                // **成层** producer（单一驱动端点）
     ch::ch_module<A1InlineConsumer> c1{"c1"};           // **inline** consumer ①
     ch::ch_module<A1InlineConsumer> c2{"c2"};           // **inline** consumer ②（**同一**输出）
@@ -510,6 +517,7 @@ public:
         c1.io().din2 <<= io().din;
         c2.io().din2 <<= io().din;
         io().dout <<= c1.io().dout ^ c2.io().dout;
+        io().dout2 <<= c1.io().dout2 ^ c2.io().dout2;   // ★ 第二个根输出（扇出同样覆盖）
     }
 };
 
@@ -3993,6 +4001,16 @@ TEST_CASE("hierarchical emission: a layered output drives a parent-side inline i
     //    ⇒ ⇒ 「零驱动」与「双驱动」都会转红）
     REQUIRE(count_occurrences(top, "assign " + cons_in + " = ") == 1);
     REQUIRE(count_occurrences(top, "assign " + cons_in2 + " = ") == 1);
+
+    // ③′ **第二个根输出**（2026-12-14 · P3-①）⇒ ⇒ 同一 inline consumer 的 `dout2`
+    //    ⇒ ⇒ 根端口 MUST **恰好一次**由 consumer 的 `dout2` 驱动（RHS **手推** = 该网名）
+    //    ⇒ ⇒ 「未驱动 / 驱动到别处」都转红（⚠️ 只判「有 assign」不够：未驱动时
+    //    发射器仍会发一条 RHS 指向**根自己的**占位网的 assign ⇒ 实测恒绿 ⇒ 必须判 RHS）。
+    const std::string root_out2 = name_of(root.io().dout2.impl());
+    const std::string cons_out2 = name_of(root.icons.io().dout2.impl());
+    REQUIRE(top.find("output [7:0] " + root_out2) != std::string::npos);
+    REQUIRE(count_occurrences(top, "assign " + root_out2 + " = ") == 1);
+    REQUIRE(top.find("assign " + root_out2 + " = " + cons_out2 + ";") != std::string::npos);
 
     // ④ **驱动 RHS 是手推的落点网**（MUST NOT 是子 module 的内部名）
     //    ⇒ ⇒ 该 RHS 必须在**父 module 内**有 `logic` 声明（= 落点网本身）
