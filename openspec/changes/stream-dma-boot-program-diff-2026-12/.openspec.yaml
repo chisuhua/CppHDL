@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-14
+# 纯测试侧改动：把 legacy 的 DMA boot 程序抽到共享头，并在 stream/legacy 两线跑同程序差分。
+# 不新增/不修改任何 capability 的 Requirement（判据只扩面）⇒ 依
+# docs/developer_guide/openspec-specs-guide.md §硬性规则 3 声明「no spec changes」。
+skip_specs: true
