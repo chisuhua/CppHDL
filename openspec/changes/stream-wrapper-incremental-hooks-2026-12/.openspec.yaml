@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-15
+# 纯测试侧改动：在既有 decerr 判据文件新增 D6（封装三钩子），不改引擎实现。
+# 不新增/不修改任何 capability 的 Requirement（判据只扩面）⇒ 依
+# docs/developer_guide/openspec-specs-guide.md §硬性规则 3 声明「no spec changes」。
+skip_specs: true
