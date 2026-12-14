@@ -166,12 +166,12 @@ RV32I 5-stage 流水线（`include/cpu/pipeline/rv32i_pipeline.h`）是 CppHDL �
 | Sprint | kind | 内容 | Decision/调整 | 原因 |
 |--------|------|------|---------------|------|
 | sprint-2026-10 | sprint-review | objective 创建（roadmap 首次初始化） | 激活为 Phase 5 旗舰目标 | Phase 4 dual-backend 基础设施就绪后即可启动 |
-| sprint-2026-10 | revise | 「三路 → 双路 + JIT 回落断言」重定义 | 采纳用户裁决（2026-10-23） | `type_mem_read_port` → `UNSUPPORTED_OP` ⇒ RV32I 的 JIT 路必然回落，三路不可能原生成立 |
-| sprint-2026-10 | revise | 新增强前置 `objective-riscv-mini-convergence` | 采纳用户裁决（2026-10-23） | 审计发现两个 cluster 是**两套不同架构**，无单一实现则 parity 无对象 |
+| sprint-2026-10 | scope-change | 「三路 → 双路 + JIT 回落断言」重定义 | 采纳用户裁决（2026-10-23） | `type_mem_read_port` → `UNSUPPORTED_OP` ⇒ RV32I 的 JIT 路必然回落，三路不可能原生成立 |
+| sprint-2026-10 | scope-change | 新增强前置 `objective-riscv-mini-convergence` | 采纳用户裁决（2026-10-23） | 审计发现两个 cluster 是**两套不同架构**，无单一实现则 parity 无对象 |
 | sprint-2026-11 | sprint-review | C1 / C2 / 前置 change / C3 连续四个 change 归档 | 主线闭合（2026-10-26） | C3 起步时实测证明「SoC 跑不动程序」⇒ 挂起并立前置 change；前置落地后 SoC 能正确执行 48 字固件 ⇒ C3 的 SoC 级双路 parity 可写 |
-| sprint-2026-11 | revise | JIT 归因的失败出口从 1 个改为 **2 个** | 采纳实测（2026-10-26） | `allocate_buffer` 的「节点宽度 > 64」在 `generate_ir` **之前** ⇒ 它才是首个命中点 ⇒ 原方案只改 `generate_ir` ⇒ 回落日志的原因**是空的** |
-| sprint-2026-11 | revise | SoC 端口契约 15 → **32**（ADR-046 **D10-rev**） | 采纳（2026-10-26） | 观测需要「指令流 / 有效链 / 写回 / 冒险脉冲」的可观测点，而 verilator 只能读**顶层**端口 |
-| sprint-2026-10 | revise | Go 判据 6 条 + sprint 编号口径澄清 | 采纳 2026-10-26 roadmap 审计 | ①「parity 通 ≠ ISA 完整」⇒ 第 6 条判据；② 本表此前把 C1/C2/C3 归档记为 `sprint-2026-11`，而 `roadmap.md` 的当前 sprint 是 `sprint-2026-10` ⇒ **编号口径以 `roadmap.md` 为准**（本表 append-only 不改写历史行，只追加本澄清行） |
+| sprint-2026-11 | scope-change | JIT 归因的失败出口从 1 个改为 **2 个** | 采纳实测（2026-10-26） | `allocate_buffer` 的「节点宽度 > 64」在 `generate_ir` **之前** ⇒ 它才是首个命中点 ⇒ 原方案只改 `generate_ir` ⇒ 回落日志的原因**是空的** |
+| sprint-2026-11 | adr-amendment | SoC 端口契约 15 → **32**（ADR-046 **D10-rev**） | 采纳（2026-10-26） | 观测需要「指令流 / 有效链 / 写回 / 冒险脉冲」的可观测点，而 verilator 只能读**顶层**端口 |
+| sprint-2026-10 | scope-change | Go 判据 6 条 + sprint 编号口径澄清 | 采纳 2026-10-26 roadmap 审计 | ①「parity 通 ≠ ISA 完整」⇒ 第 6 条判据；② 本表此前把 C1/C2/C3 归档记为 `sprint-2026-11`，而 `roadmap.md` 的当前 sprint 是 `sprint-2026-10` ⇒ **编号口径以 `roadmap.md` 为准**（本表 append-only 不改写历史行，只追加本澄清行） |
 | sprint-2026-10 | go-decision | Go 判据第 6 条（ISA 语义边界）**达成** ⇒ 勾选（5 ✅ + 1 ⏳） | 采纳 2026-10-27 roadmap 审查 | ①②③ 三个 change 已归档（SB/SH · JAL/JALR · SRA · 数据前推）；判据按**字面范围**勾选，并在 §2/§9.2 写明「≠ RV32I 完整」，避免被误读为可交付 |
-| sprint-2026-10 | revise | 判据第 5 条的载体缺失登记（`dual-backend-rv32i-integration` 从未立项）+ **已补载体** | 采纳 2026-10-27 roadmap 审查 | 该 change 名只出现在 roadmap / plan 的判据文字里，`.rddf/improvements/` 无草案 ⇒ 判据无执行载体 ⇒ 起草 `.rddf/improvements/dual-backend-rv32i-integration-2026-10.md`（P1），并纠正 plan T6 的计数错误（`add_dual_backend_test` = 一文件一条目 ⇒ 加 pair 不改 `verilator_e2e` 计数） |
+| sprint-2026-10 | scope-change | 判据第 5 条的载体缺失登记（`dual-backend-rv32i-integration` 从未立项）+ **已补载体** | 采纳 2026-10-27 roadmap 审查 | 该 change 名只出现在 roadmap / plan 的判据文字里，`.rddf/improvements/` 无草案 ⇒ 判据无执行载体 ⇒ 起草 `.rddf/improvements/dual-backend-rv32i-integration-2026-10.md`（P1），并纠正 plan T6 的计数错误（`add_dual_backend_test` = 一文件一条目 ⇒ 加 pair 不改 `verilator_e2e` 计数） |
 | sprint-2026-10 | go-decision | **Go 判据 6/6 全部达成 ⇒ 转 `completed`**（2026-10-27） | 采纳 §9.2 逐条复核 | 判据 5 由 change `dual-backend-rv32i-integration-2026-10` 归档达成（Batch 2/3：`IfIdPipelineReg` ×2 + `BranchPredictor` ×1）；判据 6 已于 2026-10-27 达成；⇒ 本 objective 的 6 条判据**全部** `[x]` ⇒ status `active` → `completed` |
