@@ -8,7 +8,15 @@ source: >-
 phase: phase-6
 category: axi4
 type: feature
-状态: draft（planner 起草 2026-12-12 · metis 第 1 轮已处置）
+状态: approved（planner 2026-12-14 · 原记录：draft）
+状态依据: >-
+  planner 开工复核（2026-12-14）：metis 第 1 轮 22 条已逐条处置（§metis 结论）·
+  本轮修正两处**不可机判**判据 —— ① 含轮询的 boot 链其 `writeback_count` 随轮询轮数漂移
+  （legacy 同链判据即只取下界：`test_dma_boot.cpp:34` / `kMinWritebacks` :106-107）⇒ 终值等式
+  收敛为 `store_count` 逐值相等 + `writeback_count` 逐腿下界；② 「首次轮询 not-done」
+  根端口不可观测 ⇒ 改为可观测的「轮询至少完整一轮」下界。条件控制流证据改由
+  **`store_count`** 承担（确定性），不再用 `writeback_count` 11 vs 10（那只适用于无轮询程序）。
+  批准登记 = `.rddf/improvement-approved.md`（已批准提案表）。
 created_at: 2026-12-12
 evidence: unmeasured
 ---
@@ -85,17 +93,23 @@ evidence: unmeasured
 ## What Changes
 
 1. **同程序差分（观测矩阵 · 非逐拍）**：**同一 `word(i)` 谓词**跑两腿 ⇒
-   ① **终值等式**：`store_count` / `writeback_count` **逐值相等**（不是「都 > 0」）
+   ① **终值等式**：`store_count` **逐值相等**且 == 手推常量（确定性：轮询循环无 store）·
+      `writeback_count` **逐腿取手推下界**（⚠️ **不判逐值相等** —— 轮询轮数由 DMA 完成时刻决定
+      ⇒ 不可预定；legacy 同链判据即如此：`test_dma_boot.cpp:34` / `kMinWritebacks` :106-107）
    ② `load_clean` / `monotonic` 两腿**同真值**
-   ③ **条件控制流证据**：二级镜像 `lw` 搬入字 + `bne` 不等则**跳过多一条写回**
-      ⇒ ⇒ `writeback_count` 的 **11 vs 10** 可判别（既有范式 = `stream_corpus.h` 的 `bne` 表）
+   ③ **条件控制流证据（用 `store_count`）**：**同一 level1** + **两个 level2 变体**
+      （命中 / 不命中 ⇒ `bne` 决定是否执行一条 `sw`）⇒ ⇒ 每条腿内 `store_count` 两变体差 **1**，
+      且**两腿的该差值相等**（`store_count` 不含轮询事件 ⇒ 确定性；**不复用** `stream_corpus.h`
+      的 `wb 11 vs 10` —— 那属于**无轮询**程序）⇒ ⇒ ⚠️ **不改** legacy 的原 `level2_image()`；
+      变体只进共享头 / 差分测试（legacy 测试仍调原名 ⇒ 断言与期望逐字不变）
    ④ `dtcm_dump` 逐字节相等（**可选加强**：`run()` 已有该出参，当前调用点丢弃 ⇒ 接上即可）
    ⇒ ⇒ ⚠️ **不采用「逐拍差分」**（两线 DMAR 数据面不同 ⇒ 到达拍必然不同 ⇒ 逐拍比 + 有界差
    自相矛盾）⇒ ⇒ **不采用「done 到达拍有界差」**（初版措辞**不可机判**：有界没界、「有解释」
-   是人的判断）⇒ ⇒ 改用既有口径：**手推 `max_cycles` 上界 + `tail_cycle` 稳定 + 终值等式**。
-2. **首次轮询的可判别形态**：**首次轮询 MUST 观测到 not-done**（手推：DMA 完成 ≫ 循环体长度
-   ⇒ 一次就见到 done 即为缺陷）⇒ ⇒ **不复用 v7C 的「≥2 拍」数字**（初版那条**同义反复**：
-   任何真实轮询循环都 ≥2 拍 ⇒ 对缺陷**零判别力**）⇒ ⇒ 另加「循环至少完整一轮」。
+   是人的判断）⇒ ⇒ 改用既有口径：**手推 `max_cycles` 上界 + `tail_cycle` 稳定 + 上述终值判据**。
+2. **轮询「至少完整一轮」的可判别形态**：判据 = `writeback_count` **≥ 手推下界**（一级
+   `x5..x9` 5 次 + 一轮 `lw`/`andi` 2 次 = **7**，沿用 legacy 口径）—— 循环被跳过 ⇒ 只剩 5 ⇒ 红。
+   ⚠️ **不判「首次轮询观察到 done == 0」**：`done` 不是根端口 ⇒ **不可观测**（初稿的该条
+   无法机判，已删）；也不复用 v7C 的「≥2 拍」数字（对缺陷零判别力）。
 3. **抽头**：程序与装载抽到共享头；legacy 测试只改 `#include` ⇒ ⇒ **断言与期望逐字不变**。
 4. **扩 `run<Top>()`**：支持传初值包（当前**不传** ctor 参数 ⇒ 无法装 `src_init`）。
 5. **判据落点**：**同文件** `examples/stream-full-soc/tests/test_stream_full_diff.cpp`
@@ -109,15 +123,18 @@ evidence: unmeasured
       （⚠️ 「同一段固件」不能只是注释 ⇒ 判据 = 两腿引用**同一符号**）。
 - [ ] **装载一致性**：两腿 `load_clean` 同真值 + `src_init` 初值**确实**装入
       （⚠️ ctor 第 5 个参数 = `src` 镜像 ⇒ 位置错 ⇒ 归因误导 ⇒ 判据须显式校验）。
-- [ ] **终值等式**：`store_count` / `writeback_count` **逐值相等**（不是「都 > 0」）。
-- [ ] **条件控制流证据**：二级镜像的 `bne` 分支 ⇒ `writeback_count` 的 **11 vs 10** 可判别
-      ⇒ ⇒ 「固件真的跑了预期的分支」可证（不是「跑完了」）。
+- [ ] **终值等式**：`store_count` **逐值相等**且 == 手推常量；`writeback_count` **逐腿 ≥ 手推下界**
+      （⚠️ **不判** `writeback_count` 逐值相等 —— 轮询轮数不可预定，见 §What Changes ①）。
+- [ ] **条件控制流证据**：同一 level1 + 两个 level2 变体（`bne` 命中 / 不命中）⇒ 每条腿的
+      **`store_count` 差 1**，且**两腿差值相等**（手推）⇒ ⇒ 「固件真的跑了预期的分支」可证
+      （不是「跑完了」）· ⚠️ legacy 原 `level2_image()` 不改（变体只在共享头 / 差分测试里）。
 - [ ] **周期预算**：手推 `max_cycles` 上界（⚠️ 默认 `e2e::kCycles`（300）**不够** ——
       legacy boot 用 500/400 ⇒ stream 线 MMIO 每次 ≥2 拍 + DMA 写走共口 mux ⇒ 总拍数更高）
       + **`tail_cycle` 稳定**判据（`done` 到达拍不可预定 ⇒ MUST 用稳定窗口，不得用「到达拍 == N」）。
-- [ ] **首次轮询 not-done**：第一次轮询 MUST 观测到 `done == 0` ⇒ 循环至少完整一轮。
+- [ ] **轮询至少完整一轮**：`writeback_count` ≥ 手推下界（7 = 一级 5 + 一轮 2；循环被跳过 ⇒ 5 ⇒ 红）。
+      ⚠️ **不要求**「首次轮询观测到 done == 0」（`done` 非根端口 ⇒ 不可观测）。
 - [ ] **negative control**：legacy 侧抽头后**行为与断言逐字不变**（`store_count` 期望值 /
-      `writeback_count` 11 / 断言集合**逐字**不变 ⇒ 抽头不得改期望）。
+      `writeback_count` 下界 7 / 断言集合**逐字**不变 ⇒ 抽头不得改期望）。
 - [ ] **手推期望**：所有期望值**手推**（禁抄仿真输出）⇒ 期望表与断言分离。
 - [ ] **变异自证**：**在程序侧**变异（改 `jal` 目标 / `LENGTH` / `DST` / `bne` 目标）⇒
       判据 MUST 变红 ⇒ 还原后复绿（⚠️ 还原源码 MUST **重建**）。
@@ -185,3 +202,14 @@ evidence: unmeasured
 | 边界 4 | 两腿同进程可行但耗时翻倍 | **采**：边界情况节第 4 条（并记 `TIMEOUT 1800` 尚可）|
 | 边界 5 | `checks` 数字口径（mini 线 / 产品线不同） | **采**：边界情况节第 5 条|
 | 边界 6 | `tail_cycle` 稳定 ≠ 到达拍确定 | **采**：边界情况节第 6 条 + Acceptance「周期预算」条 |
+
+> ⚠️ **2026-12-14 planner 开工复核订正（#14 / #18 的执行形态）**：
+> metis #14 给的「`writeback_count` **11 vs 10**」与 #18 的「首次轮询 not-done」在本链**不可机判**：
+> · **#14**：`11 vs 10` 成立的前提是「程序无轮询」（`stream_corpus.h` 的 P2 正是无轮询语料）。
+>   DMA boot 链含轮询循环 ⇒ `writeback_count` 随**轮询轮数**变化，而轮数由 DMA 完成时刻决定
+>   ⇒ legacy 同链判据也只取下界（`test_dma_boot.cpp:34` · `kMinWritebacks` :106-107）
+>   ⇒ ⇒ 条件控制流证据改用 **`store_count`**（轮询无 store ⇒ 确定性），判「执行 / 跳过两形态差 1」。
+> · **#18**：`done` 不是根端口 ⇒ 根端口面**不可观测** ⇒ 改为「轮询至少完整一轮」的
+>   `writeback_count` 下界（跳过循环 ⇒ 只剩一级 5 次 ⇒ 红）。
+> ⇒ ⇒ 两条均**保留 metis 的原意（证明分支真实执行 / 循环真实进入）**，只把**观测载体**
+> 换成确定可观测的量；What Changes 与 Acceptance 已同步（本稿不再保留旧措辞）。
