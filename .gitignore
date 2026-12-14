@@ -108,6 +108,10 @@ verilator-prefix/
 /.rddf/state/
 /.rddf/wt/
 /.rddf/improvements/*.lock
+# ADR-0026 class=runtime-only 目录（运行期创建，不入库）
+/.rddf/detectors/
+/.rddf/actions/
+/.rddf/issues/
 
 # 忽略其它构建目录变体
 build-test/

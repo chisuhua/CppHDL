@@ -1,0 +1,6 @@
+# rdd-workflow 项目配置（user-owned）。
+# openspec/ 整树入库 ⇒ git.openspec_tracked: true（与 .gitignore 无 openspec 排除项一致）。
+# 未启用可选开关（保持现状）：openspec.proposed_limit（缺省=不限）·
+# doctor.v4_residue.scan_specs（默认 false）。
+git:
+  openspec_tracked: true
