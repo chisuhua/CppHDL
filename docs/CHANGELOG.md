@@ -18,6 +18,24 @@
   归档留下的 `.rddf/state/spec-backup/<change>/<cap>/spec.md` 是仓外**唯一**份 `spec.md` ⇒
   裸文件名引用（如 `spec.md:492`）会解析到它 ⇒ 行号越界**假红**（本地态；CI 不受影响，但会卡本地跑门）。
 
+## 2026-12-14 — **stream 挂载点清单的端口面核对**：6 行 `todo` 核销 + 漏登记补登 + 判据常驻化
+
+判据面（`stream-soc-integration-gate-2026-12` 的 P3-② 前置）。**公开 API 零变化**。
+
+- **核销**：`.rddf/checks/stream-ip-inventory.tsv` 的 6 行 `verified=todo`（stream-full-soc 的
+  `s0` / `itcm_slave` / `srcslave` / `dma` / `dma_regs` / `l2`）⇒ 逐条核对**源码级**端口面
+  （名 × 方向 × 位宽 + tie 位宽 + 无未接线 input）⇒ **全部 `verified=prod`**。
+- **补登**：核对暴露**第三个 `TcmAxiSlave` 实例 `dtcm_slave`（引擎腿 s1）整行缺失**
+  ⇒ 已补 `s1` 行 ⇒ ⇒ 挂载点数 5 → 6 ⇒ ⇒ **「人口为零」此前只核了 5/6**。
+- **口径订正**：`leg` 列此前**混着引擎腿名与实例名** ⇒ 现在写死为
+  「依附的端口面/引擎腿（`m0`/`s0`/`s2`/`axil` …）或顶层实例名（不经腿时）」，实例名一律写进 `reason`。
+- **判据常驻化**：新增 `scripts/lib/stream_ip_portface_check.py` ⇒ 作为既有护栏
+  `verify_examples_rtl_sim.sh` 的 **⑪ 第 ⑤ 条**（**不新建 `verify_*.sh` 入口** ⇒ 免掉
+  `ci.yml` + `guard-reachability` 登记成本）⇒ 覆盖：方向 / 位宽 / 未接线输入 /
+  **覆盖守恒**（引擎腿挂载点 MUST 登记）/ 行映射（防编造）· fail-closed（类型表缺项 ⇒ 红）。
+- **判别力自证**：`--self-test` 6 条投毒（漏登记 / 编造行 / 方向反 / tie 位宽 / 未驱动 / 类型缺项）
+  各自必红 + 基线绿 + 还原复绿 ⇒ 已接进 `verify_examples_rtl_sim.sh --self-test`。
+
 ## 2026-12-06 — **full 线 SoC 接入 SoC 级 L2 + 私有 DRAM**（C-B6 b2/b3）
 
 change `rv32i-full-l2-dram-2026-12`（**b2/b3** 批）。**功能新增**（内存段可达）

@@ -57,10 +57,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--inventory", required=True)
     ap.add_argument("--expectations", required=True)
+    ap.add_argument("--repo", default=None)
     args = ap.parse_args()
 
     inv_path = pathlib.Path(args.inventory)
     exp_path = pathlib.Path(args.expectations)
+    # 仓根（端口面核对器要按仓内源码解析）⇒ 默认 = 本文件的上上级
+    repo_root = pathlib.Path(args.repo) if args.repo else pathlib.Path(__file__).resolve().parents[2]
     problems = []
 
     if not inv_path.is_file():
@@ -133,7 +136,22 @@ def main() -> int:
             problems.append(f"{tag}：`a1_exposure=yes` 但 unit `{unit}` 在期望源清单里没有登记行"
                             f" ⇒ ⇒ 落在 A1 缺陷面上的挂载点没有产品面判据")
 
-    if problems:
+    # ⑤ 端口面核对（2026-12-14 · 引入）⇒ 「verified=prod」必须有**源码级**核对支撑
+    #   口径 = 方向 / 位宽 / 未接线输入 / 覆盖守恒（引擎腿挂载点 MUST 登记）/ 行映射
+    #   ⇒ 载体 = `scripts/lib/stream_ip_portface_check.py`（判别力自证 = 同名 `_selftest.sh`）
+    try:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        from stream_ip_portface_check import check_inventory_ports
+        port_problems, port_notes = check_inventory_ports(pathlib.Path(repo_root), pathlib.Path(inv_path))
+    except Exception as exc:  # noqa: BLE001 —— fail-closed：判据跑不起来 ⇒ 视作红
+        port_problems = [f"端口面核对器不可用（{exc}）⇒ fail-closed"]
+        port_notes = []
+    for n in port_notes:
+        print(f"⑪⑤ {n}")
+    for p in port_problems:
+        print(f"⑪⑤ {p}", file=sys.stderr)
+
+    if problems or port_problems:
         for p in problems:
             print(f"⑪ {p}", file=sys.stderr)
         return 1

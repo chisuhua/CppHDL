@@ -15,7 +15,10 @@ type: process
 残余: >-
   **P2 已收口**（ADR-089 Accepted · 落地 change = `hier-delivery-evidence-2026-12`）⇒
   spec Requirement（V1）+ R8′ 参数化与 4 个单元手推 tuple（V2）+ 证据块载体（G3c/EVIDENCE）均在该 change 内交付·
-  **P3** = ① A1 fixture 的**第二个根输出**手推行为（AC ⑤ 的原 ⑥ 子项）② 逐 IP 接入登记（人口为零 · 首次真实接入时判定）
+  **P3** = ① A1 fixture 的**第二个根输出**手推行为（AC ⑤ 的原 ⑥ 子项）
+  ② 逐 IP 接入登记（**人口为零的前提已核完** · 2026-12-14：清单 6 行 `verified=todo` 逐条核对通过
+  ＋ 补登 1 条漏登记的 `dtcm_slave`（腿 s1）＋ 端口面核对常驻化为 ⑪ 的第 ⑤ 条
+  ⇒ 「人口为零」不再是未核断言 ⇒ ⇒ **剩下的只是「首次真实接入时再判定」这一未来义务**）
   ③ 四门的**责任矩阵**（P1 只交付判据资产）
 evidence: probe:scripts/verify_examples_rtl_sim.sh
 created_at: 2026-12-12

@@ -29,7 +29,8 @@
 #      ⚠️ **flag 语义 = 实测**（`⑩-a` 探针每次调用自证）：`-Wwarn-UNDRIVEN` **报** ·
 #        `-Werror-UNDRIVEN` **抑制**（用它做的门**恒绿** ⇒ 禁用）· `-Wno-fatal` 后 rc 不可用
 #        ⇒ ⇒ **唯一可靠的判据 = 扫日志**
-#   ⑦ `--self-test`：**24 条**投毒**各自**必红 + **2 条**必绿（2026-11-19 · 计数会漂，
+#   ⑦ `--self-test`：**24 条**投毒**各自**必红 + **2 条**必绿 + **⑪⑤ 端口面子套件**
+#      （6 条投毒 · 2026-12-14 新增；计数会漂，
 #      以本注释与末尾 PASS 行为准）。其中 ⑧ 的**正负成对**两向（篡改 `port_table`
 #      一个名字 / 产物多插一个下沉端口）+ ⑧' 的**两向**（`kind=hier` 压成单 module ·
 #      `kind=soc` 压成单 module ⇒ 2026-11-18 起 ⑧' 也覆盖 soc）+
@@ -42,7 +43,7 @@
 # 用法：
 #   scripts/verify_examples_rtl_sim.sh                     # 严格（CI 用）
 #   scripts/verify_examples_rtl_sim.sh --list              # 只列清单
-#   scripts/verify_examples_rtl_sim.sh --self-test         # 24 条投毒 + 2 条必绿自检
+#   scripts/verify_examples_rtl_sim.sh --self-test         # 24 条投毒 + 2 条必绿 + ⑪⑤ 端口面子套件自检
 #   scripts/verify_examples_rtl_sim.sh --allow-pending --budget=6
 #        # 允许 `pending` 的行数 ≤ 6（**E6 接 CI 的过渡形态**：
 #        #  预算 MUST 随进度**单调下降** ⇒ ⇒ 忘更新就从「预算超额」变红）
@@ -1351,6 +1352,18 @@ PY
     run_case "投毒24（删掉父侧 inline 输入的驱动）" "未登记.*未驱动信号" \
         "RTL_SIM_TAMPER=drop_inline_input_assign"
 
+    # ── ⑪⑤ 端口面子套件（2026-12-14）⇒ 6 条投毒各自必红 --------------------
+    #   ⚠️ **子套件**：端口面核对器（`scripts/lib/stream_ip_portface_check.py`）
+    #   的 6 条投毒（漏登记 / 编造行 / 方向反 / tie 位宽 / 未驱动 / 类型缺项）
+    #   ⇒ ⇒ 它是 ⑪ 的第 ⑤ 条规则 ⇒ ⇒ 投毒只改**副本树**（/tmp/opencode/pf_mut）⇒ 仓内零改动。
+    if python3 "$REPO_ROOT/scripts/lib/stream_ip_portface_check.py" --self-test \
+            --repo "$REPO_ROOT" >"$WORK_ROOT/portface_selftest.log" 2>&1; then
+        ok "自检：⑪⑤ 端口面子套件 PASS（6 条投毒各自转红）"
+    else
+        fail "自检：⑪⑤ 端口面子套件**未通过**（见 $WORK_ROOT/portface_selftest.log）"
+        sed 's/^/      /' "$WORK_ROOT/portface_selftest.log" | head -20
+    fi
+
     # ── 还原 ─────────────────────────────────────────────────────
     cp "$golden_tb" "$REPO_ROOT/$st_tb_rel"
     rm -f "$REPO_ROOT/$st_tb_rel.st_orig"
@@ -1367,7 +1380,7 @@ PY
         echo "❌ verify_examples_rtl_sim --self-test: $FAILED 条投毒未被抓住"
         exit 1
     fi
-    echo "✅ verify_examples_rtl_sim --self-test: PASS（基线绿 · 24 条投毒各自转红 · 2 条必绿用例仍绿 · 还原复绿）"
+    echo "✅ verify_examples_rtl_sim --self-test: PASS（基线绿 · 24 条投毒各自转红 · 2 条必绿用例仍绿 · ⑪⑤ 端口面子套件 · 还原复绿）"
     exit 0
 }
 
