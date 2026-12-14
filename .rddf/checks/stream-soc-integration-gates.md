@@ -103,3 +103,28 @@
 #     跑 `verilator --lint-only --top-module top -Wno-fatal -Wwarn-UNDRIVEN` ⇒ ⇒
 #     期望 **出现 UNDRIVEN**（= 门抓得住 A1 那一类）⇒ ⇒ **还原 + 全量重建** ⇒ 复绿。
 #     ⇒ 复算命令见提案 `stream-soc-integration-gate-2026-12` 的 §Acceptance ⑥。
+
+# ═══════════════════════════════════════════════════════════════════════
+# ★ **责任矩阵（2026-12-14 · 用户拍板 · P3-③）**
+# ═══════════════════════════════════════════════════════════════════════
+# 三要素（全部门统一）：
+#   · 触发时机 = **归档前**（change 归档之前必跑；与 `EVIDENCE:` 行同义）
+#   · 执行者   = **verifier**（不是改动作者，也不是 CI）
+#   · 拒收口径 = **评审门**（缺证据 / 证据不符 ⇒ verifier 在验收评审时拒收 ⇒
+#                **不是**机器硬门 ⇒ 无自动 block，判定归 verifier）
+#
+# | 门 | 命令（单一真相见上 GATE 行） | 何时必跑（成本闸门） | 执行者 | 交 verifier 的证据 | 缺证据 |
+# |----|------------------------------|----------------------|--------|--------------------|--------|
+# | G1 | verify_dual_backend_parity.sh | 命中 RULE（含 CONTENT 端口形态） | verifier | rc + 两锚点守恒 | 评审拒收 |
+# | G2 | ctest -R 'test_stream_full_diff / test_full_soc'（OR 正则，见上 GATE 行） | 命中 RULE | verifier | 各 `RESULT: checks=N fails=0` | 评审拒收 |
+# | G3a | verify_examples_rtl_sim.sh（静态面） | 命中 RULE / `.rddf/checks` 数据行 | verifier | rc + 端口表判定 + ⑧′ + ⑩ | 评审拒收 |
+# | G3b | verify_examples_rtl_sim.sh（编译级两形态 TB） | **仅**改跨层形态 / 改共享发射层 | verifier | 两形态 RESULT + 编译 rc | 评审拒收 |
+# | G3c | verify_hierarchical_rtl.sh | 命中 `.rddf/checks` 或 hier 面 | verifier | R1–R9 + R8′ + 16 投毒 rc | 评审拒收 |
+# | G4 | ctest -L base | **仅**共享发射层被触碰 | verifier | 270/270（成本 66 min · 里程碑跑） | 评审拒收 |
+#
+# ⚠️ **「归档前」当前无自动锚点**：归档门读取交付证据属跨仓 backlog（ADR-089 §3-C）⇒
+#   本仓目前**不自动**读 `EVIDENCE:` ⇒ ⇒ 缺证据由 **verifier 评审**阶段判定 = 评审门。
+# ⚠️ **成本闸门不放松**：G3b / G4 的「仅在某面被触碰时跑」由 `select_integration_gates.sh`
+#   的 RULE 决定 ⇒ ⇒ 本矩阵**不新增**触发条件，只登记「谁来跑 / 何时 / 谁签字」。
+# ⚠️ **verifier 只验不改**：跑门 + 取证 + 判定；失败项按 `implementation_gap` / `proposal_drift`
+#   路由回 builder / planner，不在验收期改实现。
