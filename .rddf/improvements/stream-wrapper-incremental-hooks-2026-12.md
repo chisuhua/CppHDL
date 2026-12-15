@@ -9,7 +9,7 @@ source: >-
 phase: phase-6
 category: axi4
 type: feature
-状态: draft（planner 起草 2026-12-12 · metis 第 1 轮已处置）
+状态: "✅ **已完成并归档**（2026-12-15 归档） · 原记录：draft（planner 起草 2026-12-12 · metis 第 1 轮已处置）"
 created_at: 2026-12-12
 evidence: unmeasured
 ---
