@@ -9,10 +9,12 @@
 
 | 提案 | 优先级 | 批准时间 | 批准者 |
 |---|---|---|---|
+| [stream-full-core-ip-form-2026-12](improvements/stream-full-core-ip-form-2026-12.md) | P1 | 2026-12-15 | planner |
 
 > ℹ️ **2026-11-27 销账**：此前 2 条已批准提案**均已实施并归档** ⇒ 已迁入下方「## 已实施」段
 > （消除 `rddf dashboard` 的 divergence warning —— 「approved 计数在撒谎」，doctor 曾评 CRITICAL）。
 > 2026-12-14 起本表重新有 1 条待实施（A2 · planner 批准 · 待 builder P0）。
+> 2026-12-15：新增 1 条待实施（`stream-full-core-ip-form-2026-12` · P1 · planner 批准 · 待 builder P0）。
 
 ## 已实施
 
