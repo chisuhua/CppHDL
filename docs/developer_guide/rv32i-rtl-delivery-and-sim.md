@@ -50,14 +50,16 @@ RV32I 现在有**两条产品线**（`riscv-mini` TCM 直连 · `riscv-full` 总
 | ⑦ | 固件转储器 / ELF 装载 | `tools/rv32i-fw-dump` | ELF32 + `PT_LOAD` + `.bss` 补零 ⇒ 三格式（`vh` / `mem` / `manifest`） |
 | ⑧ | 覆盖登记 + 护栏 | `.rddf/checks/examples-rtl-sim-targets.tsv` · `scripts/verify_examples_rtl_sim.sh` | 四件套（manifest + 产物 + 独立 TB + 登记）逐项断言 |
 | ⑨ | **SoC 级**发射 + 自检 | `examples/riscv-soc/tb_riscv_soc.cpp` → `--emit-rtl` / `--check-products` | 17 module · 10 端口 · 四件套（含双形态逐拍 + 篡改自证） |
-| ⑩ | **SoC 级**独立 TB | `examples/riscv-soc/tb_riscv_soc.sv` | 手写（`generated=no`）· 与 C++ 侧同一组手推字面量 · 7 条 |
+| ⑩ | **SoC 级**独立 TB | `examples/riscv-soc/tb_riscv_soc.sv` | 手写（`generated=no`）· 与 C++ 侧同一组手推字面量 · 16 条 |
+| ⑫ | **riscv-full · IP 级**发射 + 独立 TB | `examples/riscv-full/tb_rv32i_full_core.cpp` / `.sv` | 117 端口 · 扁平 1 module / 层次化 8 module · 简化 I 侧 AXI4-full 存储模型  |
+| ⑬ | **riscv-full · SoC 级**发射 + 独立 TB | `examples/riscv-full-soc/tb_riscv_full_soc.cpp` / `.sv` | 9 端口 · 扁平 1 / 层次化 18 module · 8 条手推判据 |
 | ⑪ | **核端口契约**护栏 | `scripts/verify_riscv_soc_core_ports.sh --line <产品线>` | 53 / 117 端口 + 无微架构副本 + **两条兄弟边（V5）** · **7** 条投毒各自必红 |
 
 ---
 
 ## 2. RTL 设计（产物形态）
 
-### 2.1 顶层端口面（本文以下表为 mini IP 旧表 + 19 根 `axil_*` = 53 个）
+### 2.1 顶层端口面（mini IP 级 = 53 个；下表为 34 条基线条目）
 
 ⚠️ **下表是 ADR-072 D1 收敛时的 34 根基线**（框架 2 + 核自有 32 观测/诊断/装载）；
 S4a 起新增 19 根 `axil_*`（8 in + 11 out）⇒ 当前 **53 根** ⇒ 完整 53 行契约表 = `examples/riscv-mini/AGENTS.md`。
