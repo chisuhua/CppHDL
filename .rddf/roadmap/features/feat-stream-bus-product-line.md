@@ -17,6 +17,12 @@ change `stream-interface-hw-and-soc-2026-12` 消费 ⇒ 该 change **2026-12-11 
 端口与 C6 快照逐条相等），**层次化形态行为分叉**（⚠️ **2026-12-12 五刀实测 + 三轮 oracle 复审**定稿）：**整类连接缺失已证实**（`layered ch_out → 父侧 inline ch_in` 连续赋值：flat **18 条** / hier **0 条**）· **4 红成因已闭合**（三个机制候选逐一证伪：补齐全部 18 条后仍 `checks=8 fails=4` ⇒ 缺线影响**消费侧**、而 `ic.m0` 响应侧恒 0 是**生产侧**的值）⇒ ⇒ **判别先于修复**（下一步 = 首个分歧轨迹）⇒ **契约侧已覆盖 ⇒ 无需新 ADR**）⇒ 用户裁决 **2026-12-11 分期**，
 另立独立 work item；b6.5 的 ②（DMA boot 程序级差分）与 ⑦（封装增量面三钩子）同批分期。
 
+> **2026-12-15 更新（planner）**：分期项均已收口 —— A1 已实施（2026-12-13 · `82fc96d4` + `2e7bc5d9`，
+> 两形态 `checks=8 fails=0`）；A2 / A3 已归档（2026-12-15，`stream-dma-boot-program-diff-2026-12` /
+> `stream-wrapper-incremental-hooks-2026-12`）；track `stream-soc-integration-track-2026-12` 的
+> P0–P4 全部关闭（P4 = 维持 ADR-088 D2 并行轨 · 2026-12-15 裁定）；A9 的 PARTIAL 随 A1 修复闭合。
+> 残余仅「首次真实 stream IP 接入」未来义务。
+
 ## 跨阶段拆分
 
 ### phase-6

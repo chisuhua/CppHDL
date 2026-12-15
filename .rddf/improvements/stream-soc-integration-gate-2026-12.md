@@ -497,3 +497,18 @@ created_at: 2026-12-12
 > （`-Wwarn-` 才报 · `-Werror-` **抑制**）⇒ ⇒ 全稿已按 §架构依据④ 订正，AC ① 即该语义的**永久见证**（⑩-a 探针）。
 > ⚠️ **仍未决**：**P2**（层次化形态升为交付硬门 · 待用户 / architect 批准）
 > ⇒ ⇒ 本提案**不**因 P1 完成而转终态。
+
+---
+
+## P2 / P3 / P4 收口回填（2026-12-15 · planner）
+
+> ⚠️ 上节末「仍未决：P2」是 2026-12-13 P1 回填时的快照；现状如下。
+
+- ✅ **P2 交付门**：2026-12-13 **ADR-089** Accepted + 落地 change `hier-delivery-evidence-2026-12` 已归档。
+- ✅ **P3 三项**：① 逐 IP 接入登记（人口为零已核 2026-12-14）· ② 四门责任矩阵
+  （`.rddf/checks/stream-soc-integration-gates.md`）· ③ A1 fixture 第二根输出（`cae5a339`）。
+- ✅ **P4**：2026-12-15 用户裁定**维持 ADR-088 D2 并行轨**（不替换 legacy）；前置条件清单
+  （`.rddf/roadmap/stream-soc-integration-track-2026-12.md` §7）**长期备查**；
+  决策记录 `.rddf/reviews/p4-legacy-replacement-decision-2026-12-15.md`（`3888280f`）。
+- **状态**：`implemented`；残余仅「首次真实 stream IP 接入」未来义务
+  （触发时按 `.rddf/checks/stream-ip-inventory.tsv` 加行）。
