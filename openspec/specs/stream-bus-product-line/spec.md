@@ -3,12 +3,14 @@
 ## Purpose
 定义 **stream-bus 产品线**的装配与交付契约：M/S 腿如何经 `FullAdapter`/`LiteAdapter` 归一
 （薄 wrapper + 端口面在 `__io`）、地址表如何在**编译期**保证 N==S、未映射访问如何由**引擎
-自应答 DECERR** 而系统不挂死、以及新产品的交付如何被 **golden 差分回归**钉住。
+自应答 DECERR** 而系统不挂死、以及新产品的交付如何由 **golden 差分回归**（SoC/mini）与
+**手推期望 + 变异自证**（IP 级第二形态 `StreamFullCoreTop` · ADR-090）钉住。
 
 产品线把 legacy 的扁平总线（AXI4 crossbar 直连）替换为 **stream 引擎 + 适配器**形态 ——
 好处是腿数与表项在**编译期**可验、请求路由与响应回程面统一；代价是响应面时序与 legacy
 **逐拍不同** ⇒ ⇒ 故本 capability 把「装配形态」「编译期不变量」「错误应答」「交付门禁」
-四件事分开钉死，且交付判据 MUST 是与 legacy golden 的**差分**而不是另立一套期望。
+四件事分开钉死，且交付判据 MUST 对 SoC/mini 形态是与 legacy golden 的**差分**，对无独立
+可跑孪生的 IP 级第二形态（`StreamFullCoreTop`）是**手推期望 + 变异自证**。
 
 ## Requirements
 
