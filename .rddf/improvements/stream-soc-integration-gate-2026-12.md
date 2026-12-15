@@ -11,18 +11,16 @@ source: >-
 phase: phase-6
 category: axi4
 type: process
-状态: partial
+状态: implemented（2026-12-15 收口 · 原记录：partial）
+状态依据: >-
+  2026-12-15 planner 收口：P1 四件事（`a03eb5f1` + `26846bb3`）· P2（ADR-089 Accepted ·
+  change `hier-delivery-evidence-2026-12` 已归档）· P3 ① 逐 IP 接入登记（人口为零已核 2026-12-14）
+  ② 四门责任矩阵（`.rddf/checks/stream-soc-integration-gates.md`）③ A1 fixture 第二根输出
+  （`cae5a339`）全部闭合 ⇒ 仅余「首次真实接入 stream IP」这一未来义务。
+  P4 清单见 `.rddf/roadmap/stream-soc-integration-track-2026-12.md` §7。
 残余: >-
-  **P2 已收口**（ADR-089 Accepted · 落地 change = `hier-delivery-evidence-2026-12`）⇒
-  spec Requirement（V1）+ R8′ 参数化与 4 个单元手推 tuple（V2）+ 证据块载体（G3c/EVIDENCE）均在该 change 内交付·
-  **P3** = ① 逐 IP 接入登记（**人口为零的前提已核完** · 2026-12-14：清单 6 行 `verified=todo` 逐条核对通过
-  ＋ 补登 1 条漏登记的 `dtcm_slave`（腿 s1）＋ 端口面核对常驻化为 ⑪ 的第 ⑤ 条
-  ⇒ 「人口为零」不再是未核断言 ⇒ ⇒ **剩下的只是「首次真实接入时再判定」这一未来义务**）
-  ② 四门的**责任矩阵**（P1 只交付判据资产）
-  ✅ **已收口（2026-12-14）**：A1 fixture 的**第二个根输出**手推行为（AC ⑤ 的原 ⑥ 子项）——
-  `tests/test_hierarchy_equivalence.cpp` 的 A1 逐拍 fixture 增第二个根输出 `dout2`（`-`，**非交换**）
-  ⇒ ⇒ 补上「两条连接**互换**」在**值**上不可判别的缺口（旧 DUT 对该变异**恒绿** ⇒ 结构性失明；
-  新 DUT **转红**）⇒ 变异自证：互换 ⇒ 红 · 拆驱动 ⇒ 红 · 还原 ⇒ 绿（均已实测）
+  **仅余未来义务**：首次真实 stream IP 接入时按清单加行（当前人口为零）⇒ 无当前待办。
+  P4（legacy 替换前置条件）清单已交付（track §7）；替换方向待 architect/用户裁定。
 evidence: probe:scripts/verify_examples_rtl_sim.sh
 created_at: 2026-12-12
 ---
