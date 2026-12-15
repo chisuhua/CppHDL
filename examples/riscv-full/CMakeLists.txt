@@ -3,7 +3,7 @@
 # **full 产品线**的 IP 级目录（ADR-078 · change `rv32i-full-soc-assembly-2026-12` · C2 批）
 #
 # ⚠️ **本目录的产品级可执行在 C3 批落地**（SoC 级顶层接线）⇒ ⇒ 本目录当前有
-#    **两个 Catch2 判据 target**（核装配的端到端 smoke + 两线取指分叉的可观测性）。
+#    **三个 Catch2 判据 target**（核装配 smoke / 两线取指分叉 / 核级 MMIO）+ 产品 TB `tb_rv32i_full_core`。
 #
 # ⚠️ **为什么 smoke 住在 examples/**（而不是根 `tests/`）：
 #   根 `tests/CMakeLists.txt` **MUST NOT** 出现指向 `examples/**` 的 `-I`
@@ -62,6 +62,19 @@ set_tests_properties(test_full_mmio PROPERTIES LABELS "base" TIMEOUT 300)
 # Debug 实测 172.7 s（CI run 47293835928 attempt 2）⇒ 300 s 预算只剩 42% 余量 ⇒ 慢机翻车
 # （run 47311840577 实测 2.15x 慢 ⇒ Timeout）。登记行见 runtime-budget-registry.tsv。
 ch_apply_test_budget(test_full_mmio)
+
+# ── 产品级可执行（IP 级 RTL 发射入口 · 有 main）──
+#    · 默认 = 验证模式（解释器路径 · 7 条手推判据）
+#    · `--emit-rtl` / `--emit-rtl --hierarchical` = 扁平 / 层次化 RTL 产物
+#    ⇒ ⇒ 登记在 `.rddf/checks/examples-rtl-sim-targets.tsv`（`kind=target` + `kind=hier` 两行）
+add_executable(tb_rv32i_full_core tb_rv32i_full_core.cpp)
+target_link_libraries(tb_rv32i_full_core PRIVATE cpphdl)
+target_include_directories(tb_rv32i_full_core PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests
+    ${PROJECT_SOURCE_DIR}/include
+)
+set_target_properties(tb_rv32i_full_core PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 
 # ADR-085 D4：预算按构建配置定值（登记表 = .rddf/checks/runtime-budget-registry.tsv）。
 ch_apply_test_budget(test_full_line_fetch_divergence)

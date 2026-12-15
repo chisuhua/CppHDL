@@ -23,7 +23,7 @@ examples/riscv-soc/
 ├── tb_riscv_soc.cpp           # 激励驱动三模式：默认验证 / --emit-rtl / --check-products
 ├── tb_riscv_soc.sv            # 独立 Verilog TB（手写 · generated=no 终态）
 ├── CMakeLists.txt
-└── AGENTS.md                  # 本文件（含核复合体 34 端口契约表）
+└── AGENTS.md                  # 本文件（引用 `examples/riscv-mini/AGENTS.md` 的 53 端口契约表）
 ```
 
 ## RUN

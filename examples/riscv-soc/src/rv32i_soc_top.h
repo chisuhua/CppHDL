@@ -4,13 +4,13 @@
 //
 // 两级顶层分工（ADR-077 D1）：
 //   · **IP 级**（核复合体）= `examples/riscv-mini/src/rv32i_core_top.h`
-//     （pipeline + I-TCM + D-TCM · 34 端口 · 一字不改）
+//     （pipeline + I-TCM + D-TCM · 53 端口 · 一字不改）
 //   · **SoC 级**（本文件）= 把核复合体与观测 IP 装配成 SoC 根
 //
 // ⚠️ **本文件 MUST NOT 复制任何微架构实现**（ADR-077 D1）⇒ 只做实例化 + 连线。
 //
 // ⚠️ **产品端口面**（ADR-072 D1）= 框架 2（`default_clock` / `default_reset`）
-//   + 根自有 6 ⇒ ⇒ **8** 根（ADR-077 V1）。
+//   + 根自有 8 ⇒ ⇒ **10** 根（ADR-077 V1 · 含 wb_count 与 gpio_in/out）。
 //   后代的 `dbg_*` / `obs_*` **不是**顶层端口 ⇒ ⇒ SoC 级观测面只能靠**根自有**语义。
 //
 // ⚠️ **根自有输出 = 两个计数**（不是后代信号直通）：`SocTraceCounter` 自己累计后

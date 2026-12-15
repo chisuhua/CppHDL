@@ -107,6 +107,8 @@ examples/riscv-full/
 ├── .rddf-line.yaml                    # 产品线 marker（唯一真相 · ADR-078 D8）
 ├── src/
 │   └── rv32i_full_core_top.h          # 核 IP 顶层（Rv32iFullCoreTop · 无 main · 零 TCM）
+├── tb_rv32i_full_core.cpp             # IP 级产品 TB（验证 + RTL 发射入口）
+├── tb_rv32i_full_core.sv              # IP 级独立 Verilog TB（手写 · 两形态共用）
 ├── tests/
 │   ├── full_core_harness.h            # 核级判据的最小装配（核 + SoC 级 I/D-TCM + ch_mem）
 │   ├── test_rv32i_full_core.cpp       # 端到端取指 smoke
@@ -120,11 +122,18 @@ examples/riscv-full/
 ## 构建与运行
 
 ```bash
-# 构建核级判据
-cmake --build build --target test_rv32i_full_core -j$(nproc)
+# 构建核级判据 / IP 级 RTL 产品
+cmake --build build --target test_rv32i_full_core tb_rv32i_full_core -j$(nproc)
 
 # ① 核级判据（CTest）
 ctest --test-dir build -R 'test_rv32i_full_core|test_full_line_fetch_divergence|test_full_mmio' --output-on-failure
+
+# ①' IP 级 RTL 产品单元（`Rv32iFullCoreTop` · 零 TCM · 117 端口 · 扁平 / 层次化）
+#    · 默认 = 验证模式（解释器路径 · 7 条手推判据 ⇒ `RESULT: checks=7 fails=0`）
+#    · `--emit-rtl [--hierarchical]` = 发射入口（TB 自身）· 独立 SV TB = `tb_rv32i_full_core.sv`
+build/examples/riscv-full/tb_rv32i_full_core
+build/examples/riscv-full/tb_rv32i_full_core --emit-rtl --out out/core-flat --emit-hygiene
+build/examples/riscv-full/tb_rv32i_full_core --emit-rtl --hierarchical --out out/core-hier --emit-hygiene
 
 # ② SoC 级产品单元（在两级的上面一层 · 8 条手推判据）
 cmake --build build --target tb_riscv_full_soc -j$(nproc)

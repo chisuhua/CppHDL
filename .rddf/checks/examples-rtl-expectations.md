@@ -2087,3 +2087,59 @@ b 批的 L2 / DRAM 预留窗口 ⇒ 会挂死而非 DECERR）⇒ ⇒ 取 `0x9000
 - **判别力分工**：C++ 侧判「自环形态 + 末次写回」· SV 侧判「D 通路读回值 + 取指单调性」
   ⇒ 两侧合起来覆盖 8+8 条，**任一侧缺失都会红**（不是互为镜像的重复断言）
 - `.verif` 迁移未做（同 legacy 行理由：跨拍不变量形态超出封闭原语集）
+
+---
+
+## riscv-full-rv32i-core {#riscv-full-rv32i-core}
+
+> `kind=target`（自发行）+ `kind=hier`（同一份 TB）—— 发射入口 = `tb_rv32i_full_core` 自身
+> （`--emit-rtl` / `--emit-rtl --hierarchical`）⇒ **riscv-full 产品线 · IP 级**（`Rv32iFullCoreTop` · 零 TCM）。
+>
+> ⚠️ **期望值 = 手推**（C++ 侧与 SV 侧各自独立写死同一组字面量；「两后端一致」不是正确性证据）。
+
+### 顶层端口表（**手推期望集 = 117** = 框架 2 + 核自有 **115**）
+
+| 端口组 | 方向 | 根数 / 位宽 | 说明 |
+|---|---|---|---|
+| `default_clock` / `default_reset` | input | 2（1 / 1） | 框架 2 |
+| `top_ext_rst` | input | 1（1） | 核自有复位（高有效） |
+| `top_axil_*` | input 8 + output 11 | 1/2/32 | AXI4-Lite MMIO 主口（19 根） |
+| `top_dma_*` | input 10 + output 6 | 1/2/3/4/32 | DMA 写通道（16 根） |
+| `top_d_*` | input 7 + output 15 | 1/2/3/4/32 | D 侧 AXI4-full 主口（22 根 · 无 ID / 无 B） |
+| `top_i_*` | input 11 + output 18 | 1/2/3/4/32 | I 侧 AXI4-full 主口（29 根 · 含 4 位 ID） |
+| `top_obs_*` / `top_dbg_*` | output | 28 | 观测 11 + 诊断 17（与 mini 线同名同义） |
+
+⇒ **38 输入 + 77 输出 + 框架 2 = 117** ⇒ 与 `examples/riscv-full/AGENTS.md` 的 **117 端口契约表**逐字一致
+（单一真相源；`verify_riscv_soc_core_ports.sh --line riscv-full` V1/V2/V3 + C6 快照闭环）。
+机判 literal tuple 见 `scripts/lib/hier_r8p_expectations.py::_RISCV_FULL_CORE`。
+
+### 程序（6 字 · 手推编码）
+
+| word | 指令 | 编码 | 手推依据 |
+|---|---|---|---|
+| 0 | `addi x1, x0, 42` | `0x02A0_0093` | imm=42=0x02A · rs1=0 · funct3=0 · rd=1 · opcode=0010011 |
+| 1 | `nop` | `0x0000_0013` | `addi x0,x0,0`（等 x1 写回）|
+| 2 | `addi x2, x0, 11` | `0x00B0_0113` | imm=11=0x00B · rd=2 |
+| 3 | `nop` | `0x0000_0013` | 等 x2 写回 |
+| 4 | `add x3, x1, x2` | `0x0020_81B3` | funct7=0 · rs2=2 · rs1=1 · funct3=0 · rd=3 · opcode=0110011 ⇒ x3 = 42+11 = 53 |
+| 5 | `jal x0, 0` | `0x0000_006F` | 自环（停机）|
+| 其余取指字 | `nop` | `0x0000_0013` | 尾部填充（防未知 opcode 冻结）|
+
+### 判据（C++ 侧 **7** 条 / SV 侧 **19** 条）
+
+| # | C++ 侧（默认模式 · `checks=7`）| SV 侧（`checks=19`）| 手推依据 |
+|---|---|---|---|
+| 1 | 装载期退休计数 == 0 | 首个 AR 地址 == `0x8000_0000` | PC 复位值 = `0x8000_0000`（`FullIfStage`）；装载期 `ext_rst=1` ⇒ 复位屏蔽 |
+| 2 | ID 级有效拍数 ≥ 8 | 首个 AR `arlen==3` / `arsize==2` | I-L1 line = 16 B（4 beat × 4 B · `ICacheSync` 硬编码）|
+| 3 | 每个有效拍 `dbg_id_instr == NOP`（NOP 装载版）| R 拍 ≥ 4（line 填满） | 4 beat 返回后才 fill 完成 |
+| 4 | 取指地址落在装载区 | 首个 ID 有效拍 `pc==0x80000000` / `instr==w0` | PC 复位 + word 0 编码 |
+| 5 | ID 级 PC 落在装载区 | 6 个字都被取到（w0–w5 各 ≥1） | 顺序取指 + `jal` 自环前 6 条都流入 ID |
+| 6 | 退休指令数 ≥ 8 | 写回 x1=42 / x2=11 / x3=53（3 条）| ISA 语义手推 |
+| 7 | `dbg_illegal_reason == 0` | 第二个 AR 地址 == `0x8000_0010` | 顺序取指跨 16 B line 边界 |
+| — | — | 退休计数单调不减且 > 0 / `dbg_illegal_reason == 0` | 实现契约 + ISA（非法指令冻结 ⇒ 理由非 0）|
+
+### 诚实边界
+
+- 本 IP **零 TCM** ⇒ 独立 TB 自带**简化的 I 侧 AXI4-full 存储模型**（AR 握手 → 4 beat R，`r_last` 仅末拍）；
+  其余输入（AXI4-Lite / DMA / D 侧）显式 tie 0（程序不做 MMIO / 访存 / DMA）。
+- `.verif` 迁移未做（跨拍不变量形态超出封闭原语集 ⇒ `generated=no` 终态）。

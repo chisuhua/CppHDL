@@ -80,7 +80,7 @@ CppHDL/
 | **RTL 验证的单一真相源**（`.verif` → IR → 两个执行后端） | 验证源 DSL = `examples/axi4/tb_axi4_lite_example.verif` · 库层 = `include/rtl_emit/verif.h`（`src/rtl_emit/verif_{scan,run,render}.cpp`）· 判据用例 = `tests/test_verif_single_source.cpp`（扫描器 6 用例）+ `examples/axi4/tests/test_verif_axi4_lite.cpp`（DUT 7 用例）· 护栏 = `scripts/verify_examples_rtl_sim.sh`（⑥ 等式 / ⑥' 新鲜度 / ⑥'' 双向键 / ⑥⁗ 三方一致）|
 | **RV32I 核的 RTL 交付 + Verilator 仿真环境** | 设计与环境指南 = `docs/developer_guide/rv32i-rtl-delivery-and-sim.md` · **一条命令跑通** = `bash scripts/rv32i_rtl_sim_env.sh`（生成 → lint → 编译 → 运行 ⇒ `RESULT: checks=24 fails=0`）· **激励驱动 = `examples/riscv-mini/tb_rv32i_soc.cpp`**（默认 = C++ 侧验证 ⇒ `RESULT: checks=24 fails=0`；`--emit-rtl` = 扁平产物；`--emit-rtl --hierarchical` = 层次化产物；`--emit-rtl --firmware-init` = 带固件初值）· 独立 TB = `examples/riscv-mini/tb_rv32i_soc.sv`（手写 · 两形态**共用**）|
 | Verilog codegen | `include/codegen_verilog.h`, `src/codegen_verilog.cpp` (SystemVerilog 2017: `always_ff` + `logic`) |
-| **full 产品线的 RTL 产物面**（ADR-078 · ADR-077 D1 两级顶层） | 核复合体 = `examples/riscv-full/src/rv32i_full_core_top.h`（I-L1 → **共口 mux** → `i_*` 核端口 · D-L1 → `d_*` 核端口 · ADR-084 D1 = B · **零 TCM** · 核端口 **117**）· SoC 根 = `examples/riscv-full-soc/src/rv32i_full_soc_top.h`（根端口面 **9** · **SoC 级 I/D-TCM** + **full 互连 `AxiInterconnect4x4`**）· **激励驱动 = `examples/riscv-full-soc/tb_riscv_full_soc.cpp`**（默认 = C++ 侧验证 ⇒ `RESULT: checks=8 fails=0`；`--emit-rtl` = 扁平产物；`--emit-rtl --hierarchical` = 层次化产物 · **17 module**）· 独立 TB = `examples/riscv-full-soc/tb_riscv_full_soc.sv`（手写 · 两形态**共用**）· 期望源 = `.rddf/checks/examples-rtl-expectations.md#riscv-full-rv32i-soc` |
+| **full 产品线的 RTL 产物面**（ADR-078 · ADR-077 D1 两级顶层） | 核复合体 = `examples/riscv-full/src/rv32i_full_core_top.h`（I-L1 → **共口 mux** → `i_*` 核端口 · D-L1 → `d_*` 核端口 · ADR-084 D1 = B · **零 TCM** · 核端口 **117**）· SoC 根 = `examples/riscv-full-soc/src/rv32i_full_soc_top.h`（根端口面 **9** · **SoC 级 I/D-TCM** + **full 互连 `AxiInterconnect4x4`**）· **激励驱动 = `examples/riscv-full-soc/tb_riscv_full_soc.cpp`**（默认 = C++ 侧验证 ⇒ `RESULT: checks=8 fails=0`；`--emit-rtl` = 扁平产物；`--emit-rtl --hierarchical` = 层次化产物 · **18 module**）· **IP 级 RTL 发射 = `examples/riscv-full/tb_rv32i_full_core.cpp`**（扁平/层次化 · 核端口 **117** · 8 module）· 独立 TB = `examples/riscv-full-soc/tb_riscv_full_soc.sv`（手写 · 两形态**共用**）· 期望源 = `.rddf/checks/examples-rtl-expectations.md#riscv-full-rv32i-soc` |
 | 端口命名（具名构造写法 + 已知限制） | `docs/developer_guide/patterns/PORT-NAMING-GUIDE.md`（探针 `tests/test_port_name_named_ctor.cpp`） |
 | JIT compiler | `src/jit/jit_compiler.cpp`, `include/jit/AGENTS.md` |
 | AXI4 interconnect | `include/axi4/` (AGENTS.md), `include/axi4/peripherals/` |
@@ -582,7 +582,10 @@ bash scripts/rv32i_rtl_sim_env.sh
   | `tests/chlib/test_*.cpp` | 51 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 40 | `ls samples/*.cpp \| wc -l`（39 已注册 + 1 已禁用）|
-  | examples 的 main() 程序 | 38 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪）|
+  | examples 的 main() 程序 | 39 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪）|
+    - **2026-12-15**（change `riscv-full-ip-rtl-delivery-2026-12`）：38 → **39**（+1）
+      ⇒ 新增 `examples/riscv-full/tb_rv32i_full_core.cpp`（riscv-full IP 级 RTL 发射入口）
+      ⇒ **`CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` 均不变**（TB 不是 ctest 条目、也不是测试源）
     - **2026-12-11**（change `stream-interface-hw-and-soc-2026-12` b6.5-① 批）：37 → **38**（+1）
       ⇒ 新增 `examples/stream-riscv-mini/tb_stream_riscv_mini.cpp`（mini 线 stream 变体的**产物面发射入口**
       · IP 级四模式）⇒ ⇒ **`CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` 均不变**（TB 不是 ctest 条目、

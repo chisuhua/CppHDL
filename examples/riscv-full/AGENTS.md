@@ -53,6 +53,10 @@ build/examples/riscv-full-soc/tb_riscv_full_soc
 #   ⇒ RESULT: checks=8 fails=0
 
 # ③ RTL 产物面（扁平 / 层次化 · 发射入口 = TB 自身）
+# IP 级（`Rv32iFullCoreTop` · 117 端口 · 扁平 / 层次化）
+build/examples/riscv-full/tb_rv32i_full_core --emit-rtl --out out/core-flat --emit-hygiene
+build/examples/riscv-full/tb_rv32i_full_core --emit-rtl --hierarchical --out out/core-hier --emit-hygiene
+# SoC 级（`Rv32iFullSocTop` · 9 端口 · 扁平 / 层次化）
 build/examples/riscv-full-soc/tb_riscv_full_soc --emit-rtl --out out/flat --emit-hygiene
 build/examples/riscv-full-soc/tb_riscv_full_soc --emit-rtl --hierarchical --out out/hier --emit-hygiene
 #   ⇒ 独立 TB = examples/riscv-full-soc/tb_riscv_full_soc.sv（手写 · 两形态共用）

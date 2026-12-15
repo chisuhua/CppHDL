@@ -11,23 +11,29 @@
 
 ---
 
-## 0. 两个产品单元（ADR-077 D1 · `Accepted` 2026-11-23）
+## 0. 两条产品线 × 两级顶层（ADR-077 D1 · ADR-078）
 
-RV32I 现在有**两级顶层**，各自是独立产品（不是两份实现）：
+RV32I 现在有**两条产品线**（`riscv-mini` TCM 直连 · `riscv-full` 总线化取指 + cache），
+每条线各有**两级顶层**（IP 级 + SoC 级），每级都是独立产品（不是重复实现）：
 
-| 级 | 根组件 | 住址 | 产物 | 判据 |
+| 产品 | 根组件 | 住址 | 产物（层次化 module · 顶层端口） | 判据 |
 |---|---|---|---|---|
-| **IP 级**（核复合体） | `Rv32iCoreTop` | `examples/riscv-mini/src/rv32i_core_top.h` | **8 module** · 34 端口 | 24 条核级判据（`RESULT: checks=24 fails=0`） |
-| **SoC 级** | `Rv32iSocTop` | `examples/riscv-soc/src/rv32i_soc_top.h` | **10 module** · **8** 端口 | 7 条（`RESULT: checks=7 fails=0`） |
+| **riscv-mini · IP 级** | `Rv32iCoreTop` | `examples/riscv-mini/src/rv32i_core_top.h` | **8 module** · **53** 端口 | 24 条（`RESULT: checks=24 fails=0`）|
+| **riscv-mini · SoC 级** | `Rv32iSocTop` | `examples/riscv-soc/src/rv32i_soc_top.h` | **17 module** · **10** 端口 | 16 条（`RESULT: checks=16 fails=0`）|
+| **riscv-full · IP 级** | `Rv32iFullCoreTop` | `examples/riscv-full/src/rv32i_full_core_top.h` | **8 module** · **117** 端口 | C++ 7 条 + SV 19 条（`tb_rv32i_full_core`）|
+| **riscv-full · SoC 级** | `Rv32iFullSocTop` | `examples/riscv-full-soc/src/rv32i_full_soc_top.h` | **18 module** · **9** 端口 | 8 条（`RESULT: checks=8 fails=0`）|
 
 ⚠️ **判据作用域不可混用**：
-- 「交付粒度 8 module」**只**约束核复合体（`rtl-hierarchical-output` 的既有条款）；
-- SoC 根走 ADR-073 的「module 数 == 成层 IP 实例数 + 1」⇒ 按**全树**读法 = **10**。
+- 「交付粒度 8 module」**只**约束 IP 级核复合体（`rtl-hierarchical-output` 的既有条款）；
+- SoC 根走 ADR-073 的「module 数 == 成层 IP 实例数 + 1」⇒ mini SoC = **17**、full SoC = **18**。
 - ⚠️ SoC 级**看不到**核的任何内部信号（`dbg_*` / `obs_*` 不是顶层端口 · ADR-072 D1）
-  ⇒ ⇒ 核级 24 条判据只能留在 `examples/riscv-mini`；SoC 级只有**两个根自有计数**。
+  ⇒ ⇒ 核级判据只能留在 IP 级目录；SoC 级只有**根自有计数**。
+- ⚠️ 两条线的 IP 级端口面**不同**：mini 53（含 I/D-TCM 与 `prog_*`）· full **117**（零 TCM ·
+  AXI4-full `i_*`/`d_*` + DMA 写通道 + AXI4-Lite MMIO 主口 + `prog_*` 已移出到 SoC 根）。
 
-⚠️ **核复合体的 34 端口契约表** = `examples/riscv-soc/AGENTS.md`（单一真相源）
-⇒ 护栏 `scripts/verify_riscv_soc_core_ports.sh`（产物 ↔ 表 ↔ C6 快照三方闭环 · 已挂 CI）。
+⚠️ **端口契约表（单一真相源，住各自 IP 家）**：
+- mini 53 行 = `examples/riscv-mini/AGENTS.md` · full 117 行 = `examples/riscv-full/AGENTS.md`
+⇒ 护栏 `scripts/verify_riscv_soc_core_ports.sh --line <line>`（产物 ↔ 表 ↔ C6 快照三方闭环 · 已挂 CI）。
 
 ---
 
@@ -43,15 +49,19 @@ RV32I 现在有**两级顶层**，各自是独立产品（不是两份实现）�
 | ⑥ | **仿真环境**（一条命令） | `scripts/rv32i_rtl_sim_env.sh` | 生成 → lint → 编译 → 运行 ⇒ 打印 `RESULT: checks=N fails=0` |
 | ⑦ | 固件转储器 / ELF 装载 | `tools/rv32i-fw-dump` | ELF32 + `PT_LOAD` + `.bss` 补零 ⇒ 三格式（`vh` / `mem` / `manifest`） |
 | ⑧ | 覆盖登记 + 护栏 | `.rddf/checks/examples-rtl-sim-targets.tsv` · `scripts/verify_examples_rtl_sim.sh` | 四件套（manifest + 产物 + 独立 TB + 登记）逐项断言 |
-| ⑨ | **SoC 级**发射 + 自检 | `examples/riscv-soc/tb_riscv_soc.cpp` → `--emit-rtl` / `--check-products` | 10 module · 8 端口 · 四件套（含双形态逐拍 + 篡改自证） |
+| ⑨ | **SoC 级**发射 + 自检 | `examples/riscv-soc/tb_riscv_soc.cpp` → `--emit-rtl` / `--check-products` | 17 module · 10 端口 · 四件套（含双形态逐拍 + 篡改自证） |
 | ⑩ | **SoC 级**独立 TB | `examples/riscv-soc/tb_riscv_soc.sv` | 手写（`generated=no`）· 与 C++ 侧同一组手推字面量 · 7 条 |
-| ⑪ | **核端口契约**护栏 | `scripts/verify_riscv_soc_core_ports.sh` | 34 端口 + 无微架构副本 + **两条兄弟边（V5）** · **7** 条投毒各自必红 |
+| ⑪ | **核端口契约**护栏 | `scripts/verify_riscv_soc_core_ports.sh --line <产品线>` | 53 / 117 端口 + 无微架构副本 + **两条兄弟边（V5）** · **7** 条投毒各自必红 |
 
 ---
 
 ## 2. RTL 设计（产物形态）
 
-### 2.1 顶层端口面（34 个）
+### 2.1 顶层端口面（本文以下表为 mini IP 旧表 + 19 根 `axil_*` = 53 个）
+
+⚠️ **下表是 ADR-072 D1 收敛时的 34 根基线**（框架 2 + 核自有 32 观测/诊断/装载）；
+S4a 起新增 19 根 `axil_*`（8 in + 11 out）⇒ 当前 **53 根** ⇒ 完整 53 行契约表 = `examples/riscv-mini/AGENTS.md`。
+⚠️ **full IP = 117 根**（零 TCM ⇒ 无 `prog_*`，新增 `i_*`/`d_*`/`dma_*`/`axil_*`）⇒ 完整表 = `examples/riscv-full/AGENTS.md`。
 
 **顶层端口表 = 框架 2 + 根组件自有 IO**（ADR-072 D1 收敛）⇒ ⇒ 后代组件的 `ch_out`
 一律降为**体内 `logic`**，**不**上顶层 ⇒ ⇒ 端口面**与实现无关**（改内部结构不改端口面）。
@@ -158,12 +168,12 @@ bash scripts/rv32i_rtl_sim_env.sh
 ```
 ── ［flat］① 生成 RTL 产物
    module 数：1（top)
-   顶层端口：34（manifest port_table[] = 34）
+   顶层端口：53（manifest port_table[] = 53）
 ✅ [flat] lint 干净（退出码 0 · 零 %Error）
 ✅ [flat] RESULT: checks=24 fails=0
 ── ［hier］① 生成 RTL 产物
    module 数：8（IfStage IdStage ExStage MemStage WbStage HazardUnit ForwardingMux_32_ top)
-   顶层端口：34（manifest port_table[] = 34）
+   顶层端口：53（manifest port_table[] = 53）
 ✅ [hier] lint 干净（退出码 0 · 零 %Error）
 ✅ [hier] RESULT: checks=24 fails=0
 ✅ rv32i_rtl_sim_env: PASS
@@ -243,7 +253,7 @@ return std::make_unique<Rv32iCoreTop>(nullptr, "top", itcm, dtcm);
 > 以及 **`--firmware <dir>` 模式**（固件来自**真 ELF** 派生的镜像）。
 > ⚠️ **SoC 级**（`examples/riscv-soc`）= `tb_riscv_soc --firmware <dir>`；
 > 它的 `Rv32iSocTop` 也接受 `itcm_init` / `dtcm_init` 构造参数（**零端口变更**），
-> 但根端口面只有 8 ⇒ ⇒ **看不到** `.data` 读回（那条承重判据在**核级**）。
+> 但根端口面只有 10 ⇒ ⇒ **看不到** `.data` 读回（那条承重判据在**核级**）。
 > ⚠️ **层次化形态的 fw_init 变体已可用**（2026-11-22 收口 · 原登记为「独立排期」）：
 > `run_emit_cli` 的 `--hierarchical` 与 `init_data` **正交** ⇒ ⇒ 两个模式标记同时给即可
 > ⇒ ⇒ `tb_rv32i_soc --emit-rtl --hierarchical --firmware-init --out <dir>`，**零新增代码**。
