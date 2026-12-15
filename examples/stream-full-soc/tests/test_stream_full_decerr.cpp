@@ -463,6 +463,7 @@ TEST_CASE("decerr D6: wrapper hooks — B return / SLVERR passthrough / per-leg 
             rig.sim.tick(1);  // AR 握手 ⇒ act=1 / route=s1
             rig.sim.set_input_value(io.m0.arvalid, 0u);
             rig.sim.set_input_value(io.s1.arready, 0u);
+            rig.sim.set_input_value(io.m0.rready, 0u);  // 观测窗口：先拉 0 再采样（防同拍消费）
             int beats = 0;
             bool resp_ok = true, last_ok = true;
             for (int i = 0; i < 6 && beats < 4; ++i) {
@@ -471,14 +472,17 @@ TEST_CASE("decerr D6: wrapper hooks — B return / SLVERR passthrough / per-leg 
                 rig.sim.set_input_value(io.s1.rresp, 2u);  // SLVERR
                 rig.sim.set_input_value(io.s1.rid, 4u);
                 rig.sim.set_input_value(io.s1.rlast, (i == 3) ? 1u : 0u);
-                rig.sim.eval_combinational();  // 沿前采样（末拍沿上清 act）
+                rig.sim.eval_combinational();  // 沿前采样（rready=0 ⇒ 响应保持）
                 if (u64(rig.sim.get_port_value(io.m0.rvalid)) == 1u) {
                     ++beats;
                     if (u64(rig.sim.get_port_value(io.m0.rresp)) != 2u) resp_ok = false;
                     if (u64(rig.sim.get_port_value(io.m0.rlast)) != ((beats == 4) ? 1u : 0u))
                         last_ok = false;
                 }
+                // 消费本拍（rready=1 一拍）⇒ 下一拍换 beat；随后重新拉 0 观测
+                rig.sim.set_input_value(io.m0.rready, 1u);
                 rig.sim.tick(1);
+                rig.sim.set_input_value(io.m0.rready, 0u);
             }
             rig.sim.set_input_value(io.s1.rvalid, 0u);
             CHECK(beats == 4);
