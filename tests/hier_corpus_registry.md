@@ -51,6 +51,8 @@
 | `riscv::ExStage` | **2026-11-14 · B4 · C3 之后才成为复合 DUT**：算术核心由库组件 `riscv::Rv32iAlu` 承担（内联 10 个分支已删）⇒ ⇒ 类体里出现 `ch_module<` ⇒ ⇒ 触发 ③。**它不是层次化输出目标**（它是 `Rv32iPipeline` 的**中间级** ⇒ 单独发射无意义）⇒ ⇒ 它作为流水线的一级被 `test_rv32i_stage_dual`（**flat** 用例）覆盖，且 `Rv32iPipeline` 的层次化形态**目前 fail-closed**（22 条跨 module 边）⇒ ⇒ 故**不纳入**层次化语料 |
 
 | `Rv32iCoreTop` | **2026-11-24 · S4a-0（change `rv32i-commit-event-pulse-2026-11`）新增进 dual-backend 语料**：`examples/riscv-mini/tests/test_rv32i_soc_dual_parity.cpp` 追加 `DUAL_BACKEND_TEST_PAIR(Rv32iCoreTop, "Rv32iSoc - CommitEventPulse", …)` —— 判据是**提交事件端口的脉冲性**（`dbg_wb_write_en` / `obs_data_write_en`），**与层次化无关**。⇒ ⇒ **它的层次化产物另有专门判据**（`rv32i_rtl_sim_env.sh` 的 `checks=24` · `R8′` 顶层端口表 == 手推 **53** 根 · `verify_hierarchical_rtl.sh` R1–R8 + R8′ + R9），但**逐拍 flat≡hier 等价（T1）未覆盖** ⇒ ⇒ 若要纳入层次化语料 MUST 单独立一个 flat≡hier 等价用例（**本 change 未做** ⇒ ⇒ 记 backlog，**不静默声称覆盖**）|
+| `AddrRegCache` | **2026-12-16 登记（既有基线红收口）**：`tests/test_full_fetch_golden.cpp` 的取指 golden 夹具 wrapper（`ch_reg` 驱动 `addr` + `ch_module<ICacheSync>`，令 0/1 拍时序差异可判别）。它**不是层次化输出目标**；flat 行为由该文件的 `DUAL_BACKEND_TEST_PAIR` golden 判据覆盖，**逐拍 flat≡hier 等价（T1）未覆盖** ⇒ ⇒ 显式豁免；若纳入层次化语料 MUST 单独立 flat≡hier 等价用例（记 backlog，不静默声称覆盖）|
+| `WideTop` | **2026-12-16 登记（既有基线红收口）**：ADR-087 D2/D3 的 73 位内部 payload + 端口结构体夹具（`tests/fixtures/struct_73/hier_struct_73_dut.h`；`WideLeaf` 子组件 ⇒ 复合）。**不是层次化语料目标**：两形态发射/成层/lint/端口位宽由专用门 `scripts/verify_struct_73_rtl.sh` 钉住，flat 行为由 `tests/test_struct_73_dual.cpp` 双后端用例覆盖，**逐拍 flat≡hier 等价（T1）未覆盖** ⇒ ⇒ 显式豁免；若纳入层次化语料 MUST 单独立 flat≡hier 等价用例（记 backlog）|
 
 > ⚠️ **豁免表不是垃圾桶**：每条 MUST 有**具体**原因 ⇒ ⇒ 护栏会核对「豁免的 DUT **确实**在语料里」
 > ⇒ ⇒ ⇒ 「为一个早已不存在的 DUT 豁免」会被抓住。
