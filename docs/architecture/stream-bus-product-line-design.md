@@ -3,6 +3,7 @@
 > **性质** = 架构主题文档（ADR-088 **Accepted** 的落地形态展开，决策与判据以 ADR 为准，本文不复制其论证）。
 > **载体**：ADR-088（`docs/adr/ADR-088-stream-bus-product-line.md`）· 关联 change `backlog: stream-interface-hw-and-soc-2026-12`。
 > **rev 2026-12-10b**：吸收 metis 对 improvement 草稿的 P0 裁定（mini 端口基线 34→**51/53** · `N==S` 的 S 来源改为引擎纯常量 · mini 表去 `kSrc` 改 N=S=1 · line_id 取 3 · 不变量章 · V8 反例落点 · 归线/锚点登记链）。
+> **rev 2026-12-15**：新增 §9 IP 级第二形态（`StreamFullCoreTop` · 决策权威 = ADR-090 · D2 点名的 full 核复合体 stream 装配）。
 > **不变式**：不改 IP 内部；不改 legacy full SoC；引擎/端口结构体/`LiteAdapter` **零行为改动**（唯一例外 = §2 的 `kM/kS` 编译期纯常量）。
 
 ## 1. 总拓扑（stream full SoC）
@@ -242,3 +243,51 @@ spike（`/tmp/opencode/stream-spike/spike_t0.cpp` · 不入仓）= `ch_layer` �
 7. `rv32i_full_core_top.h:12`「`i_*`（30 根）」→ **29**（与同文件 `:195` 声明注释一致）；
 8. 根 `AGENTS.md:57`「IP 级 = 核复合体 · 34 端口」→ 51/53 口径（**只改数字行**——根 AGENTS 已 59,607 B > WARN 56 KiB，禁加流水）；
 9. `EngineMS` 增 `kM/kS` 编译期纯常量 + `public-api-surface.md` 登记 + T0 spike 结论回填本文。
+
+## 9. IP 级第二形态 —— `StreamFullCoreTop`（ADR-090 · 2026-12-15）
+
+> 决策权威 = `docs/adr/ADR-090-stream-full-core-ip-form.md`（本文只展开落点，不复制论证）。
+> ⚠️ `Rv32iFullCoreTop` 仍**零 TCM**（ADR-077 S4c-3a 逐字不动）；本形态是 ADR-088 D2 点名的
+> **附加 IP 级装配单元**，不改判旧核、不是新 SoC 根（不走 `kind=soc` / ADR-077 D4′ 枚举）。
+
+- **形态**：新 IP 级顶层 `StreamFullCoreTop`（`examples/stream-full-core/`）= 原样复用的
+  `Rv32iFullCoreTop`（117 口 · **零改动**）+ 内部 I/D-TCM（`TcmAxiSlave<32,32,kTcmAddrWidth>` + 内联 `ch_mem`）
+  + 薄 wrapper `StreamFullCoreIc`（`EngineMS` + `FullAdapter` · 无新适配器类型）。
+  **不是 117 口 drop-in**（旧 117 口核产品与 `tb_rv32i_full_core` 并存零改动）。
+  激励驱动 = **三模式**（默认 C++ / `--emit-rtl` / `--emit-rtl --hierarchical`），独立 SV TB 自带
+  `prog_*` **字索引**装载序列（不是 SoC 级的绝对字节地址）；`rtl-hierarchical-output` 的「8 module」
+  条款不约束本形态（非核复合体/非 SoC 根；层次化判据 = ≥2 module 且含根 `top`）。
+- **根端口面（自有 67 · 产物 69）**：`ext_rst`(1) + `prog_we/prog_addr/prog_data`(3 · 写内部 I-TCM ·
+  `prog_addr` = **字索引**（低 `kTcmAddrWidth` 位，高位截断回绕为已知边界）· 优先于 AXI 写 ·
+  装载期 `ext_rst=1`; `dtcm_init` 是 D-TCM 唯一预装载路径) + `obs_*`(11)/`dbg_*`(17) 直通 +
+  `axil_*`(19 直通根口 · 不进引擎) + `dma_*`(16 直通根口 → 核内共口 mux m1 · ADR-084 D1=B 不变)
+  + 框架 2。`d_*`/`i_*` 移出根口（变内部通道）；不新增 `line_id`/`store_count`/`writeback_count`。
+  构造函数沿用可选 `itcm_init`/`dtcm_init`（route A · 默认空）。
+- **静态输入边界**：IP 级无 MMIO 从设备 ⇒ TB/集成方 MUST 把 `axil_*` 8 输入 tie 0 且程序 MUST NOT 访问 MMIO
+  （核 pre-cache 分流直送 `axil_*`；`AxilMmioMaster` 等 `axil_awready/wready/arready` 等从设备应答，恒 0
+  ⇒ 流水线永久冻结，不是 DECERR）；无 DMA 时
+  `dma_*` 11 输入（`dma_aw_addr/id/len/size/burst/valid` + `dma_w_data/strb/last/valid` + `dma_b_ready`）
+  MUST 显式 tie 0（未驱动输入是未定义值）。
+- **引擎与表**：`StreamFullCoreIc` `__io` = `rst_n`(1) + `FullMasterPorts` `m0{"m0_"}`（30 字段 · D 腿）
+  + `m1{"m1_"}`（30 字段 · I 腿）+ `FullSlavePorts` `itcm{"itcm_"}`/`dtcm{"dtcm_"}`（各 30 字段）；
+  `EngineMS<2,2,32,4,32,4,StreamFullCoreDesc>`；窗表 `{kItcm→s0, kDtcm→s1}`（N==S==2 · 逐窗
+  `static_assert` == 库层表 · 复用 `FullWindowDesc` 守卫 · `N==kS` + N<S/N>S 编译反例 —— 扩展
+  `scripts/verify_stream_ic_compile_guards.sh` 为产品表驱动双产品，token
+  `stream-full-core-ic-guard-n-lt-s` / `stream-full-core-ic-guard-n-gt-s` + P1/P2 自测）。未命中
+  （经 m0/m1 到达的 `kDram`/`kReserved`/其它非 MMIO 地址）⇒ 引擎 ERR
+  ⇒ **DECERR**；取指未映射按 ADR-071 v1.3 陷入。⚠️ **程序级 MMIO 不经引擎**（pre-cache → `axil_*` 根口）；
+  wrapper 腿部直驱探针在 MMIO 地址上未命中仍得 DECERR。IP 形态**不含**
+  `AxiDma`/`AxiDmaLiteRegs`/L2/DRAM/MMIO 外设（数据面写通道仍由 `dma_*` 根口暴露；整机语义用 SoC 级第一形态）。
+- **腿契约**：沿用 §3.1/§3.2/§3.4（D 腿：`awid/wid/arid` tie 0 · `bready` tie 1 · len/size/burst 转接 ·
+  `bid/bresp/bvalid/rid` 不接；I 腿：`wid` tie 0 其余全转接；TCM 从腿：`bid/rid` 真回显；
+  ⚠️ `FullSlavePorts` **不含 `rst_n`** ⇒ `itcm_/dtcm_` 的 29 根 AXI + `TcmAxiSlave.rst_n` 由顶层单独驱动）。
+- **复位**：`ext_rst` 高有效 → 本层单次取反 `rst_n = !ext_rst` 同窗喂 `ic` + 两 `TcmAxiSlave`（I3）；
+  wrapper `rst_n` 登记 + 在途复位/B 代际测试（同 A5/I3）。
+- **T0 纪律**：新组件 MUST 写 `create_ports()` override placement-new；结构体腿全部后代输入显式驱动/tie。
+- **归线/登记**：member = `riscv-full` 线；`examples/CMakeLists.txt` += subdirectory；重生成
+  `product-lines.md`；tsv 两行（`tb_stream_full_core` `kind=target` · `stream-full-core-hier` `kind=hier`）；
+  期望源 `#stream-full-core-rv32i-core`（手推端口表 69 + 判据）；`hier_r8p_expectations.py` 新增 tuple；
+  `.rddf/checks/stream-golden-manifest.md` 追加**独立小节**（不得插入 §2/§3 差分判定输入）登记「IP 级第二形态」
+  （2 窗 `{kItcm,kDtcm}` · 其余全未映射 ⇒ 与 SoC 级 4 窗差异逐段列）。
+- **判据**：ADR-090 V1–V7（端口面+根直通接线 / 表守卫 / 路由+DECERR+陷入+DMA-ID+写出落点 / 复位 /
+  三模式产物 / 手推+变异 / 存量零回归）；ADR-088 D5 legacy 差分对本形态不适用（无独立可跑孪生）。
