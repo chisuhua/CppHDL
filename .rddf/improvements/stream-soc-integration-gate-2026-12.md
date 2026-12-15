@@ -20,7 +20,8 @@ type: process
   P4 清单见 `.rddf/roadmap/stream-soc-integration-track-2026-12.md` §7。
 残余: >-
   **仅余未来义务**：首次真实 stream IP 接入时按清单加行（当前人口为零）⇒ 无当前待办。
-  P4（legacy 替换前置条件）清单已交付（track §7）；替换方向待 architect/用户裁定。
+  P4（legacy 替换前置条件）清单已交付（track §7）且已关闭（2026-12-15 维持并行 · 长期备查 ·
+  决策记录 `.rddf/reviews/p4-legacy-replacement-decision-2026-12-15.md`）。
 evidence: probe:scripts/verify_examples_rtl_sim.sh
 created_at: 2026-12-12
 ---

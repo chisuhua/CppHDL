@@ -3,7 +3,7 @@
 > **角色**：planner · **日期**：2026-12-12 · **触发**：change `stream-interface-hw-and-soc-2026-12`
 > 归档后的 A1 缺陷实测（层次化形态「父侧 inline 输入整类连接缺失 19 条」）。
 > **2026-12-15 更新**：P-IP / P1 / P2 / P3 已收口（P3 仅余「首次真实接入」未来义务）；
-> **P4 替换前置条件清单已交付（§7）**，替换方向待 architect/用户裁定。
+> **P4 已关闭**：用户裁定维持 ADR-088 D2 并行轨（不替换 legacy · §7），清单长期备查。
 > **关联**：`openspec/specs/stream-bus-product-line/spec.md`（5 条 Requirement）·
 > `docs/architecture/stream-bus-product-line-design.md`（设计权威）· ADR-088（产品线决策）·
 > `.rddf/improvements/stream-soc-integration-gate-2026-12.md`（本轨道的**提案**）·
@@ -80,7 +80,7 @@ G3/G4 全量很贵 ⇒ ⇒ 明确**触发条件**，否则门会因太贵而被�
 | **P1** | **防复发的四件事**（2026-12-13 · metis 第 1 轮**大幅收窄**：原「把四门落成护栏」过重 ⇒ 6 个机制解 1 类缺陷 ⇒ 门越重越会被绕过）：① **产品级零驱动门**（`-Wno-fatal -Wwarn-UNDRIVEN` + 扫日志 + 基线双向等式 · 落 `verify_examples_rtl_sim.sh` 的**新检查字母 ⑩** ⇒ **不新建入口**）② **结构 fixture 补「多消费者扇出」**（19 断言）③ **tsv 加 `reason` + `return_condition` 两列 + 列定义对齐（10 列）+ 守恒 guard ⑪** ④ **成本闸门的机械分类器**（路径 glob + diff 内容两条通道 · 未命中 ⇒ 全量 · fail-closed） | 产品级 lint 零「未登记」`UNDRIVEN` · fixture 红绿双向自证 · 集合差**两侧非空**（空集即红）· 分类器 fail-closed · 登记义务齐（复用既有 step ⇒ 无需改 ci.yml）⇒ ⇒ ✅ **2026-12-13 已完成**（`a03eb5f1` 护栏 + 登记面 · `26846bb3` fixture；⚠️ ① 的 flag 组合按实测订正为 `-Wno-fatal -Wwarn-` ⇒ `-Werror-UNDRIVEN` **抑制告警**、用作门会恒绿）| builder |
 | **P2** | **交付门变更**（**(b) 层**）：把「产品线层次化形态**必须两形态全绿**」写入验收口径 | **用户 / architect 批准**后落 · ✅ **2026-12-13 已收口**（ADR-089 Accepted · 落地 change `hier-delivery-evidence-2026-12` 已归档）| architect / 用户 |
 | **P3** | **逐 IP 接入**：每个 stream 化 IP 走 G1→G4 ⇒ 接入完成即登记（`kind=target` / `kind=hier` 行 + 期望源节 + 锚点）| 每 IP 的四门判据全绿 + 登记完备 · **当前无待接入 IP**（人口为零已核 2026-12-14）⇒ 仅余「首次真实接入」未来义务 | planner → builder（逐 IP）|
-| **P4** | **SoC 级收口**：stream 版 SoC 的顶层端口面 / 行为面判据 + legacy 替换前置条件评估 | stream SoC 两形态全绿 · 替换前置条件清单 · ✅ **2026-12-15 清单已交付（§7）** + ⏳ 替换方向待 architect/用户裁定 | planner → builder |
+| **P4** | **SoC 级收口**：stream 版 SoC 的顶层端口面 / 行为面判据 + legacy 替换前置条件评估 | stream SoC 两形态全绿 · 替换前置条件清单 · ✅ **2026-12-15 清单已交付（§7）** + ✅ **已关闭（维持并行 · 2026-12-15 裁定）** | planner → builder |
 
 ## 4. 与已登记提案的关系
 
@@ -112,8 +112,9 @@ G3/G4 全量很贵 ⇒ ⇒ 明确**触发条件**，否则门会因太贵而被�
 
 ## 7. P4 收口：legacy 替换前置条件清单（2026-12-15 · planner 交付）
 
-> **状态**：**清单已交付**；「替换 vs 并行」是**决策**（ADR-088 D2 明定本线为并行轨；就地替换需
-> architect/用户裁定并可能触发 ADR-086 D1 修订）⇒ **本节不承诺任一方向**。
+> **状态**：**✅ 已关闭（2026-12-15）** —— 用户拍板 **维持 ADR-088 D2 并行轨**（不替换 legacy）；
+> 本节清单**长期备查**（不设定期复核，重开条件见决策记录 §3）。
+> **决策记录**：`.rddf/reviews/p4-legacy-replacement-decision-2026-12-15.md`（architect · `3888280f`）。
 > **输入**：builder 证据汇总 `.rddf/handoffs/p4-legacy-replacement-preconditions-2026-12-15.md`（`a66ac52e`）。
 
 ### 7.1 前置条件（逐条有证据）
@@ -128,17 +129,18 @@ G3/G4 全量很贵 ⇒ ⇒ 明确**触发条件**，否则门会因太贵而被�
 | 6 | 地址表单真相 / N==S | ✅ | `stream_full_soc_map.h` 编译期 `static_assert`（N==S · 窗口==库层表） |
 | 7 | 单引擎 + 单表（无第二份路由真相） | ✅ | `StreamFullIc` = `EngineMS<3,4,...>`；legacy `AxiInterconnect4x4`/`AxiLiteCrossbar` 不在 stream 产物 |
 | 8 | 全量回归 | ✅ | A3 最终 tip `68de4a2b` 上 `ctest -L base -j2` **270/270**（3067s） |
-| 9 | **legacy 退役 / 就地替换的决策** | ❌ **未决（决策层）** | ADR-088 D2 = 并行轨；就地替换踩 **ADR-086 D1**（须走已签批 ADR 修订）+ 退役 `test_full_interconnect.cpp` 的 **U6** + 930 断言重回归面 |
+| 9 | **legacy 退役 / 就地替换的决策** | ✅ **已裁定（维持并行）** | 用户 2026-12-15 裁定：**维持 ADR-088 D2 并行轨**，不启动 ADR-086 D1 修订 / 不退役 U6 / 不批 930 断言回归（`.rddf/reviews/p4-legacy-replacement-decision-2026-12-15.md` · `3888280f`） |
 | 10 | 多 outstanding master | ❌ **明确不做** | 设计 §2.5 I2：本线三腿均单 outstanding；接入多 outstanding master = `design_drift` |
 
-### 7.2 需要 architect / 用户拍板的三件事
+### 7.2 architect / 用户三问的裁定结果（2026-12-15 · 用户选择 A）
 
-1. **替换 vs 并行**：维持 ADR-088 D2 并行轨（当前零回退风险），还是启动 ADR-086 D1 的受控修订？
-2. 若启动替换：**U6 退役**与 930 断言重回归预算谁承担、以什么门验收？
-3. 若维持并行：本清单作为**长期备查**，还是随 ADR-088 D2 的前提（legacy 长期保留 + 双份维护成本已接受）定期复核？
+1. **替换 vs 并行** ⇒ **维持 ADR-088 D2 并行轨**（不启动 ADR-086 D1 受控修订）。
+2. **U6 退役与 930 断言回归预算** ⇒ **不适用**（不启动替换 ⇒ 不退役 U6、不批回归预算）。
+3. **清单备查 vs 定期复核** ⇒ **长期备查**（不设定期复核；重开条件三条见决策记录 §3：
+   ADR-088 D2 前提崩塌 / 外部兼容义务要求改 `kReserved` 语义 / 必须单产品线的维护性事件）。
 
 ### 7.3 本阶段的出口
 
 - ✅ stream SoC 两形态全绿（R8′ 4 单元 · `verify_examples_rtl_sim` 24 项）
 - ✅ 替换前置条件清单（§7.1）
-- ⏳ 方向裁定后：若替换 ⇒ 另立 change / ADR 修订（architect）；若并行 ⇒ P4 关闭，本清单备查。
+- ✅ **P4 关闭（2026-12-15 裁定 · 维持并行 · 无新 ADR · 本清单长期备查）**
