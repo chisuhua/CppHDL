@@ -484,8 +484,11 @@ bash scripts/rv32i_rtl_sim_env.sh
      判据 **J1–J8**（新增 J7 异拍 4-beat + J8 异拍 @ 非零偏移）· 组件级 **41 → 65 断言 /
      3 → 5 用例** · `test_full_soc_dual_parity` **620 → 930 断言 / 2 → 3 用例**
      （新增 store 方向 TEST_CASE）⇒ ⇒ **无新增 ctest target / 无新增测试源文件**
-     ⇒ ⇒ 其余锚点（含 `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*`）**逐字不变**。 -->
-- CTEST_TOTAL: lib=291, riscv-mini=3, riscv-full=12
+     ⇒ ⇒ 其余锚点（含 `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*`）**逐字不变**。
+     ⚠️ 2026-12-15（change `stream-full-core-ip-form-2026-12`）：riscv-full 12 → **13**：
+     新增 ctest target `test_stream_full_core`（`examples/stream-full-core/tests/test_stream_full_core.cpp` ·
+     `LABELS "base"` · `TIMEOUT 600` · IP 级第二形态 `StreamFullCoreTop` 的 A1–A4 判据）。 -->
+- CTEST_TOTAL: lib=291, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -553,7 +556,9 @@ bash scripts/rv32i_rtl_sim_env.sh
      TEMPLATE_TEST_CASE / TEMPLATE_PRODUCT_TEST_CASE / SCENARIO）的
      .cpp/.cc/.cxx/.C ∪ (b) 含 `CATCH_` 的同类文件 ∪ (c) `examples/**/tests/`
      下的任意 .cpp/.cc/.cxx/.C，去重。Do not reformat. -->
-- EXAMPLES_TEST_SOURCES: riscv-mini=27, riscv-full=12
+- EXAMPLES_TEST_SOURCES: riscv-mini=27, riscv-full=13
+     <!-- ⚠️ 2026-12-15（change `stream-full-core-ip-form-2026-12`）：riscv-full 12 → **13**：
+     `examples/stream-full-core/tests/test_stream_full_core.cpp`（唯一测试源）。 -->
      <!-- 2026-12-10（change stream-interface-hw-and-soc-2026-12 b1/b3 批）：
      lib 290→291（+test_full_adapter_fields）· riscv-full 8→11（+test_stream_ic_reset
      / test_stream_full_diff / test_stream_full_decerr · change stream-interface-hw-and-soc-2026-12
@@ -577,12 +582,18 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 284 | `cd build && ctest -N -LE perf \| tail -1` |
+  | 其中 non-perf | 296 | `cd build && ctest -N -LE perf \| tail -1` |
   | `tests/test_*.cpp` | 174 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 51 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 40 | `ls samples/*.cpp \| wc -l`（39 已注册 + 1 已禁用）|
-  | examples 的 main() 程序 | 39 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪）|
+  | examples 的 main() 程序 | 40 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪）|
+    - **2026-12-15**（change `stream-full-core-ip-form-2026-12`）：39 → **40**（+1）
+      ⇒ 新增 `examples/stream-full-core/tb_stream_full_core.cpp`（stream-bus 产品线 IP 级第二形态的
+      三模式激励驱动/发射入口）⇒ ⇒ `CTEST_TOTAL` riscv-full 12→13 · `EXAMPLES_TEST_SOURCES` riscv-full 12→13
+      （同批新增唯一测试源 `examples/stream-full-core/tests/test_stream_full_core.cpp`）。
+      ⚠️ `非 perf` 快照同批由 **284（既有陈旧 · main 实测 295）→ 296（实测 · 含新增 1 target）**；
+      只动与本次相关行。
     - **2026-12-15**（change `riscv-full-ip-rtl-delivery-2026-12`）：38 → **39**（+1）
       ⇒ 新增 `examples/riscv-full/tb_rv32i_full_core.cpp`（riscv-full IP 级 RTL 发射入口）
       ⇒ **`CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` 均不变**（TB 不是 ctest 条目、也不是测试源）

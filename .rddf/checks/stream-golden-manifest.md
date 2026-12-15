@@ -90,3 +90,19 @@
 > ② **A5 原文的投毒形态「删登记行 ⇒ R2+R1 必红」在本仓不可满足** —— R2 的反向扫描根
 >    **只含 `include/`** ⇒ examples 侧组件（如 `StreamFullIc`）不在其扫描面 ⇒ 删行不被察觉
 >    （M6b 如实登记为**无效变异**）⇒ ⇒ 实际采用**有判别力的等效形态**：改名判别性用例 ⇒ R3 红（M6 ✓）。
+
+## 7. IP 级第二形态 `StreamFullCoreTop`（ADR-090 · 2026-12-15 · 独立小节）
+
+> ⚠️ **独立小节（不插入 §2/§3 差分判定输入）**：本形态**没有独立可跑孪生** ⇒
+> ADR-088 D5 的 legacy golden 差分对**本形态不适用**（无差分对象）⇒ 交付判据改由
+> **手推期望 + 变异自证**承接（ADR-090 · `stream-bus-product-line` MODIFIED 条）。
+
+| 字段 | 值 |
+|---|---|
+| 形态 | IP 级第二形态 `StreamFullCoreTop`（`examples/stream-full-core/`）· 根端口 69（自有 67 = 23 in + 44 out） |
+| 决策权威 | `docs/adr/ADR-090-stream-full-core-ip-form.md`（Accepted）· 主题文档 §9 |
+| 窗表（本形态 · 与 SoC 级 4 窗故意不同） | 2 窗 `{kItcm→s0, kDtcm→s1}`；`kDram`/`kReserved`/其它非 MMIO 段 ⇒ 引擎 ERR ⇒ DECERR；MMIO 地址经 wrapper 腿直驱同走 ERR ⇒ DECERR（程序级 MMIO 经核 pre-cache 直送 `axil_*` 根口 · 不进引擎） |
+| 判据载体 | `examples/stream-full-core/tests/test_stream_full_core.cpp`（唯一 Catch2 源 · S1 + T1–T9 · A1–A4）· `tb_stream_full_core`（C++ 默认 12 判据）· `tb_stream_full_core.sv`（手写独立 TB · 17 判据 · 两形态共用） |
+| 期望源 | `.rddf/checks/examples-rtl-expectations.md#stream-full-core-rv32i-core`（手推端口表 69 + 程序编码 + 判据） |
+| 变异自证（A6 · 10 条 · 逐条记录改行/编译确认/转红判据/还原重建/复绿） | 见 `openspec/changes/stream-full-core-ip-form-2026-12/design.md` §变异自证 |
+| 与 legacy 差分的关系 | **不适用**（无孪生）· 不更新 §1 基线 / §2 差异 / §3 观测矩阵 |

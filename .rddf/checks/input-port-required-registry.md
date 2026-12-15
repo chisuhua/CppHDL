@@ -31,6 +31,7 @@ evidence: probe:scripts/verify_input_port_required_registry.sh
 |---|---|---|---|
 | `TcmAxiSlave` | `rst_n` | 永久复位 | `tests/test_tcm_axi_slave.cpp` |
 | `StreamFullIc` | `rst_n` | 永久复位 | `examples/stream-full-soc/tests/test_stream_ic_reset.cpp` |
+| `StreamFullCoreIc` | `rst_n` | 永久复位 | `examples/stream-full-core/tests/test_stream_full_core.cpp` |
 | `TcmAxiPortMux` | `rst_n` | 永久复位 | `tests/test_tcm_axi_port_mux.cpp` |
 | `AxiLiteCrossbar` | `rst_n` | 永久复位 | `tests/test_axi_lite_crossbar.cpp` |
 | `AxiLiteSlave` | `rst_n` | 永久复位 | `tests/test_axi_lite_slave_conformance.cpp` |

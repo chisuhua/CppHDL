@@ -2143,3 +2143,83 @@ b 批的 L2 / DRAM 预留窗口 ⇒ 会挂死而非 DECERR）⇒ ⇒ 取 `0x9000
 - 本 IP **零 TCM** ⇒ 独立 TB 自带**简化的 I 侧 AXI4-full 存储模型**（AR 握手 → 4 beat R，`r_last` 仅末拍）；
   其余输入（AXI4-Lite / DMA / D 侧）显式 tie 0（程序不做 MMIO / 访存 / DMA）。
 - `.verif` 迁移未做（跨拍不变量形态超出封闭原语集 ⇒ `generated=no` 终态）。
+
+---
+
+## stream-full-core-rv32i-core {#stream-full-core-rv32i-core}
+
+> `kind=target`（自发行）+ `kind=hier`（同一份 TB）—— 发射入口 = `tb_stream_full_core` 自身
+> （`--emit-rtl` / `--emit-rtl --hierarchical`；**无 `--firmware-init`**）⇒ ADR-090 ·
+> change `stream-full-core-ip-form-2026-12`（stream-bus 产品线 **IP 级第二形态** `StreamFullCoreTop`）。
+>
+> ⚠️ **期望值 = 手推**（C++ 侧与 SV 侧各自独立写死同一组字面量；独立 Python RISC-V 编码式交叉核对；
+> 「两后端一致」不是正确性证据）。
+
+### 顶层端口表（**手推期望集 = 69** = 框架 2 + 根自有 **67**：23 输入 / 44 输出）
+
+> 机判 literal tuple 见 `scripts/lib/hier_r8p_expectations.py::_STREAM_FULL_CORE`。
+
+| 端口组 | 方向 | 根数 / 位宽 | 说明 |
+|---|---|---|---|
+| `default_clock` / `default_reset` | input | 2（1 / 1） | 框架 2 |
+| `top_ext_rst` | input | 1（1） | 根自有复位（高有效 → 本层单次取反同窗喂 ic + 两个 TCM 从口） |
+| `top_prog_we` / `top_prog_addr[31:0]` / `top_prog_data[31:0]` | input | 3（1 / 32 / 32） | I-TCM 装载（`prog_addr` = **字索引** 低 `kTcmAddrWidth` 位 · 高位截断回绕 · 优先于 AXI 写） |
+| `top_axil_*` 输入 8 | input | 1/2/32 | `awready wready bresp[2] bvalid arready rdata[32] rresp[2] rvalid`（无 MMIO 从设备 ⇒ TB 显式 tie 0） |
+| `top_dma_*` 输入 11 | input | 1/2/3/4/32 | `aw_addr[32] aw_id[4] aw_len[4] aw_size[3] aw_burst[2] aw_valid w_data[32] w_strb[4] w_last w_valid b_ready`（无 DMA ⇒ tie 0） |
+| `top_obs_*` | output | 11（32/32/32/1/48/48/32/32/32/32/32） | 观测直通 |
+| `top_dbg_*` | output | 17（32/32/1/1/1/1/1/1/32/5/32/32/32/1/1/1/2） | 诊断直通 |
+| `top_axil_*` 输出 11 | output | 32/2/1/32/4/1/1/32/2/1/1 | AXI4-Lite MMIO 主口（不进引擎） |
+| `top_dma_*` 输出 5 | output | 1/1/4/2/1 | `aw_ready w_ready b_id[4] b_resp[2] b_valid` |
+
+⇒ 无 `d_*`/`i_*` 根口 · 无 `line_id`/`store_count`/`writeback_count`。
+
+### 程序（14 字有效 + 64 字 NOP 填充 · 手推编码）
+
+| word | 指令 | 编码 | 手推依据 |
+|---|---|---|---|
+| 0 | `lui x2, 0x80010` | `0x80010137` | x2 = `0x8001_0000`（`kDtcm.base`） |
+| 1 | `lui x3, 0xDEADB` | `0xDEADB1B7` | x3 = `0xDEAD_B000` |
+| 2 | `addi x3, x3, 0x5A5` | `0x5A518193` | x3 = `0xDEAD_B5A5`（kSentinel） |
+| 3 | `sw x3, 0(x2)` | `0x00312023` | store #1 @ `kDtcm.base` |
+| 4–9 | `nop` ×6 | `0x00000013` | 延时下界（读回前留 6 拍） |
+| 10 | `lw x4, 0(x2)` | `0x00012203` | x4 = kSentinel（读回判据） |
+| 11 | `sw x4, 4(x2)` | `0x00412223` | store #2 @ `kDtcm.base+4`（首笔 B 若未消费 ⇒ 第二笔 AW 被堵） |
+| 12 | `addi x10, x0, 42` | `0x02A00513` | 末次有效写回 rd=10 data=42 |
+| 13 | `jal x0, 0` | `0x0000006F` | 自环 pc = `0x8000_0034`（后继 `0x8000_0038`） |
+
+独立 Python 编码式逐字重算核对（与仓内 `riscv::` 编码器输出逐字一致）；退休下界 = 字 0..13 = **14** 条。
+
+### 判据（C++ 侧 **12** 条 / SV 侧 **17** 条）
+
+| # | C++ 侧（默认模式 · `checks=12`）| SV 侧（`checks=17`）| 手推依据 |
+|---|---|---|---|
+| 1 | 装载期 `obs_perf_instructions==0` 且 `wb_write_en==0` | V1 同判据 | 装载期 `ext_rst=1` ⇒ 核复位屏蔽 |
+| 2 | 首次 ID 有效 pc == `0x8000_0000` | V2 同判据 | PC 复位值 = `kItcm.base` |
+| 3 | store 事件恰 2 次（`kDtcm.base` / `+4` · data kSentinel）| V3 + V3b | 字 3 + 字 11；落点/数据手推 |
+| 4 | 读回写回 `rd=4 data=kSentinel` | V3c 同判据 | `sw` → `lw` 整链（store 落盘 + load 读回）|
+| 5 | 写回事件 ≥ 1 | V4 同判据 | 非空执行 |
+| 6 | 末次写回 rd == 10 | V5 同判据 | 字 12 `addi x10,x0,42`（其后 jal 写 rd=x0 不写回） |
+| 7 | 末次写回 data == 42 | V6 同判据 | 同上 |
+| 8 | 进入自环（连续 60 拍无写回）| V7 尾窗（300/400 拍后）无写回 | `jal x0,0` 自环 |
+| 9 | 稳定取指 pc 集合 == {`0x8000_0034`, `0x8000_0038`} | V8 尾窗集合同判据 | 自环目标 = 自身地址 + 在途顺序取指后继 |
+| 10 | 自环 pc 处指令字 == `0x0000006F` | V9/V9b 同判据 | `enc_j(0,0)` |
+| 11 | 全程 `dbg_illegal_reason==0` + 取指在 I-TCM 窗口 | V10 + V11 分列 | ISA / 地址窗口 |
+| 12 | `axil_awvalid/wvalid/arvalid` 逐拍恒 0 | V12 同判据 | 程序无 MMIO 访问（8 输入 tie 0） |
+| 13 | `obs_perf_cycles>0` 且 `obs_perf_instructions>=14` | V13/V13b 同判据 | 观测量直通 + 退休下界 |
+
+### 产物形态（实测 2026-12-15）
+
+- 扁平：单 `module top`（69 端口的 `port_table[]`）· Verilator lint/编译 rc=0
+- 层次化：**12 module**（`top` · `Rv32iFullCoreTop` · `StreamFullCoreIc` · `TcmAxiSlave` ×2 ·
+  `IfStage`/`IdStage`/`ExStage`/`MemStage`/`WbStage`/`HazardUnit`/`ForwardingMux_32_`）· 端口表 69 同源
+- 双形态同一份 `tb_stream_full_core.sv`：各 `RESULT: checks=17 fails=0`
+- 机判配套：`test_stream_full_core`（Catch2 · S1 + T1–T9 · A1–A4）· `verify_stream_ic_compile_guards.sh`
+  双产品（`stream-full-core` 正例 + N<S/N>S 反例 token）· `verify_examples_rtl_sim.sh` / `verify_hierarchical_rtl.sh`
+  R8′ tuple / `verify_examples_rtl_sim_coverage.sh`（hier 集合 `stream-full-core-hier`）
+
+### 诚实边界
+
+- `axil_*` 8 输入 / `dma_*` 11 输入在默认 TB 显式 tie 0（程序无 MMIO / 无 DMA）；`axil_*` 不进引擎。
+- DMA 写路径走核内共口 mux（`mux.rst_n = !ext_rst`）⇒ **仅 `ext_rst=0` 期间可用**（测试 T2/T7-C 据此设计；
+  `prog_*` 装载路径在 `ext_rst=1` 期间可用）。IP 形态**不含** `AxiDma`/`AxiDmaLiteRegs`/L2/DRAM/MMIO 外设。
+- `.verif` 迁移未做（跨拍不变量形态 / 自环 pc 集合 / 逐拍 axil 不活跃超出封闭原语集 ⇒ `generated=no` 终态）。

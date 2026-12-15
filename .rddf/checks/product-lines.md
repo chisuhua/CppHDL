@@ -11,18 +11,18 @@
 
 | 产品线 | 锚点目录（IP 级） | 成员目录 | 关联 ADR | 关联 capability |
 |---|---|---|---|---|
-| `riscv-full` | `examples/riscv-full` | `examples/riscv-full`<br>`examples/riscv-full-soc`<br>`examples/stream-full-soc` | ADR-078 | `rv32i-product-lines` `rv32i-data-forwarding` |
+| `riscv-full` | `examples/riscv-full` | `examples/riscv-full`<br>`examples/riscv-full-soc`<br>`examples/stream-full-soc`<br>`examples/stream-full-core` | ADR-078 | `rv32i-product-lines` `rv32i-data-forwarding` |
 | `riscv-mini` | `examples/riscv-mini` | `examples/riscv-mini`<br>`examples/riscv-soc`<br>`examples/stream-riscv-mini` | ADR-035 ADR-046 ADR-047 ADR-069 ADR-077 | `rv32i-isa-semantics` `rv32i-data-forwarding` `rv32i-memory-timing` `rv32i-dcache-timing` `cpu-cache-subsystem` `rv32i-mmio-channel` |
 
 ## 2. CI 锚点分组
 
 | 锚点 | 值 | 归组形态 |
 |---|---|---|
-| `CTEST_TOTAL` | `lib=291, riscv-mini=3, riscv-full=12` | 已归组 |
+| `CTEST_TOTAL` | `lib=291, riscv-mini=3, riscv-full=13` | 已归组 |
 | `VERILATOR_E2E_TOTAL` | `lib=87, riscv-mini=1, riscv-full=1` | 已归组 |
 | `DUAL_BACKEND_PARITY_TOTAL` | `riscv-mini=74, riscv-full=1` | 已归组 |
 | `DUAL_BACKEND_PARITY_PAIRS` | `riscv-mini=341, riscv-full=0` | 已归组 |
-| `EXAMPLES_TEST_SOURCES` | `riscv-mini=27, riscv-full=12` | 已归组 |
+| `EXAMPLES_TEST_SOURCES` | `riscv-mini=27, riscv-full=13` | 已归组 |
 
 ## 3. 脚本处置表
 

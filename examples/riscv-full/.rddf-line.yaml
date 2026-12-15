@@ -22,6 +22,7 @@ members:
   - examples/riscv-full
   - examples/riscv-full-soc
   - examples/stream-full-soc
+  - examples/stream-full-core
 
 # 关联 ADR（`docs/adr/ADR-NNN-*.md` MUST 存在）
 adrs:

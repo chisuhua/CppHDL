@@ -89,6 +89,8 @@ set(CH_TRACKED_EXAMPLE_TARGETS
     tb_stream_full_soc
     # stream-bus 产品线 · mini 线变体（ADR-088 D2 · change stream-interface-hw-and-soc-2026-12 · b6.5-①）
     tb_stream_riscv_mini
+    # stream-bus 产品线 · IP 级第二形态（ADR-090 · change stream-full-core-ip-form-2026-12）
+    tb_stream_full_core
 )
 
 # ---------------------------------------------------------------------------
@@ -144,6 +146,9 @@ add_subdirectory(stream-full-soc)
 
 # stream-bus 产品线 · mini 线 stream 变体（ADR-088 · b6 · 归线 riscv-mini）
 add_subdirectory(stream-riscv-mini)
+
+# stream-bus 产品线 · IP 级第二形态（ADR-090 · 归线 riscv-full）
+add_subdirectory(stream-full-core)
 
 # RV32I 平台 · **full 产品线** · **IP 级目录**（ADR-078 · change
 # `rv32i-full-soc-assembly-2026-12` · C2 批）

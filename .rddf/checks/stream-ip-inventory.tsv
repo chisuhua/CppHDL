@@ -57,3 +57,7 @@ stream-full-soc	s2	FullSocL2	layered	match	direct	no	prod	实例 `l2`：36 成�
 stream-full-soc	s3	AxiDmaLiteRegs	layered	match	direct	no	prod	实例 `dma_regs`：29 成员（16 in / 13 out）· 驱动 16（全部 input）· 消费 13（全部 output）· 15 处直连位宽一致 ⇒ 核对通过	-
 stream-full-soc	dma	AxiDma	layered	match	direct	no	prod	实例 `dma`（**非引擎腿** · 挂 `core.dma_*` 共口 mux + `dma_regs` 控制面）：46 成员（17 in / 29 out）· 驱动 17（全部 input）· 消费 22 · 10 处直连位宽一致 ⇒ 核对通过；未消费的 lock/cache/prot/wid 与 legacy 线同型（D 侧腿无对应成员）	-
 stream-full-soc	srcslave	TcmAxiSlave	layered	match	direct	no	prod	实例 `srcslave`（**非引擎腿** · DMA 读通道）：36 成员（20 in / 16 out）· 驱动 20（全部 input · 写侧全 tie-off）· 消费 8 · 7 处直连位宽一致 ⇒ 核对通过	-
+stream-full-core	m0	Rv32iFullCoreTop	layered	match	direct	no	prod	实例 `core`（D 腿 = m0 `FullMasterPorts` 30 成员；`FullMasterPorts` 与核 d_* 22 根转接 + tie；端口面核对通过 2026-12-15）	-
+stream-full-core	m1	Rv32iFullCoreTop	layered	match	direct	no	prod	实例 `core`（I 腿 = m1 `FullMasterPorts` 30 成员；核 i_* 29 根全转接 · `wid=0`；端口面核对通过 2026-12-15）	-
+stream-full-core	itcm	TcmAxiSlave	layered	match	direct	no	prod	实例 `itcm_slave`（s0 → 内部 I-TCM；`TcmAxiSlave` 36 成员 · 顶层驱动 20 全部 input · 消费 16 全部 output · 位宽一致；`prog_*` 装载 mux 在本层内联；核对通过 2026-12-15）	-
+stream-full-core	dtcm	TcmAxiSlave	layered	match	direct	no	prod	实例 `dtcm_slave`（s1 → 内部 D-TCM；`TcmAxiSlave` 36 成员 · 顶层驱动 20 全部 input · 消费 16 全部 output · 位宽一致；`dtcm_init` 为唯一预装载；核对通过 2026-12-15）	-

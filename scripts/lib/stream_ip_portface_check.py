@@ -42,6 +42,7 @@ TYPE_HEADER = {
     "Rv32iPipeline": "include/cpu/pipeline/rv32i_pipeline.h",
     "StreamMiniIc": "examples/stream-riscv-mini/src/stream_mini_ic.h",
     "StreamFullIc": "examples/stream-full-soc/src/stream_full_ic.h",
+    "StreamFullCoreIc": "examples/stream-full-core/src/stream_full_core_ic.h",
     "SocTraceCounter": "examples/riscv-soc/src/soc_trace_counter.h",
 }
 

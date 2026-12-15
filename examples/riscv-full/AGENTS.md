@@ -236,3 +236,31 @@ build/examples/riscv-full-soc/tb_riscv_full_soc --emit-rtl --hierarchical --out 
 | SoC 级顶层 + 产物面 | `examples/riscv-full-soc/`（`src/rv32i_full_soc_top.h` · `tb_riscv_full_soc.cpp` · `tb_riscv_full_soc.sv`） |
 | 期望源（RTL 侧） | `.rddf/checks/examples-rtl-expectations.md#riscv-full-rv32i-soc` |
 | 产品线 marker（唯一真相） | `.rddf-line.yaml`（本目录） |
+
+## stream-bus IP 级第二形态（`examples/stream-full-core/` · ADR-090）
+
+> 同一条 full 产品线的 **stream-bus 装配形态**（IP 级第二形态 · 归本线 `members`）：
+> `StreamFullCoreTop` = 原样 `Rv32iFullCoreTop`（117 口零改动）+ 内部 I/D-TCM +
+> 薄 wrapper `StreamFullCoreIc`（`EngineMS<2,2,...>` · M={m0=D腿,m1=I腿} → S={s0=I-TCM,s1=D-TCM}）。
+> 根端口面 = **69**（自有 67 = 23 输入 / 44 输出 + 框架 2）；**不是** 117 口 drop-in
+> （旧 117 口核产品与 `tb_rv32i_full_core` 并存零改动）。
+
+```bash
+# 判据（唯一 Catch2 源：S1 + T1–T9 · A1–A4）
+cmake --build build --target test_stream_full_core -j$(nproc)
+ctest --test-dir build -R test_stream_full_core --output-on-failure
+
+# 默认验证 / 扁平产物 / 层次化产物（发射入口 = TB 自身 · 无 --firmware-init）
+build/examples/stream-full-core/tb_stream_full_core
+build/examples/stream-full-core/tb_stream_full_core --emit-rtl --out out/sfc-flat --emit-hygiene
+build/examples/stream-full-core/tb_stream_full_core --emit-rtl --hierarchical --out out/sfc-hier --emit-hygiene
+#   ⇒ RESULT: checks=12 fails=0（C++）/ checks=17 fails=0（独立手写 SV TB · 两形态共用）
+```
+
+- **`prog_addr` = 字索引**（低 `kTcmAddrWidth` 位 · 高位截断回绕）—— **不是** SoC 级的绝对字节地址；
+  装载期 `ext_rst=1`（`prog_*` 写内部 I-TCM · 优先于 AXI 写 · 不写 D-TCM）。
+- **静态输入边界**：IP 级无 MMIO 从设备 ⇒ 集成方 MUST 把 `axil_*` 8 输入 tie 0 且程序 MUST NOT 访问 MMIO；
+  无 DMA 时 `dma_*` 11 输入 tie 0。DMA 写路径经核内共口 mux（`rst_n = !ext_rst`）⇒ 仅 `ext_rst=0` 期间可用。
+- **窗表** `{kItcm,kDtcm}`（2 窗）⇒ 表外地址经引擎 ERR 得 **DECERR**；取指未映射按 ADR-071 v1.3 陷入。
+- 判据 = `tests/test_stream_full_core.cpp` · 期望源 = `.rddf/checks/examples-rtl-expectations.md#stream-full-core-rv32i-core` ·
+  设计 §9 + ADR-090。
