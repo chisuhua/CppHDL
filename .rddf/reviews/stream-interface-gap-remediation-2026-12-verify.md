@@ -76,6 +76,34 @@
 - `verify_public_api_visibility` R1×6 红：6 个 2026-12-1x 归档 change 缺「## 用户可见变更」段。
 - `tb_stream_full_soc` 护栏单测超时：空载单跑 38.4s > 30s 阈值（`RESULT: checks=8 fails=0`）—— 环境性能/既有产物耗时问题，与本 change 无关。
 
-## 结论
+## 轮次 1 结论（历史）
 
 **needs-revision** —— 路由回 **build** 修 F1（ADR-057 dated 订正，AC A5）与 F2（护栏自检 continue 类重建）；修后复验（轮次 2/3）。
+
+---
+
+## 轮次 2（复验 · 只验闭合 + 新 diff 无新 BLOCKER）
+
+- **对象**：commit `894ed408`（fix(chlib): 闭合 verifier F1/F2）
+- **已用轮次**：2 / 3
+
+### F1 闭合证据
+
+- `docs/adr/ADR-057-stream-fork-sync-semantics.md:74-82` 新增 dated 订正 blockquote（`grep -n ADR-091` 命中 :74/:76）；`git show 894ed408 --stat` 显示 ADR 文件 **10 insertions / 0 deletions**（只追加，未改 D1–D5 / 表格 / Status / Verification 原文）。
+- 审稿链：oracle 第 1 轮 **REJECT**（注记末句误指「Verification 表第 3 行」）→ 修正条目指针（§5 第 4 项「响亮拒绝」+ 第 8 项变异 + 第 9 项表述 + §4 风险表第 3 行；第 3 项「默认语义」仍有效）→ oracle 窄复审 **APPROVE**（BLOCKER 闭合、无新矛盾）。
+- **A5 现已满足**（spec MODIFIED 落地 + ADR-057 D2 dated 订正）。
+
+### F2 闭合证据
+
+- `scripts/verify_stream_ready_ownership.sh`：`self_test()` 的 `continue` 类（`drop-multidrive-guard` / `rr-feedback-const` / `arbiter-*`）改为设 `need_static_red=0`，统一走 `restore_stream` + `rebuild_for "$c"` + 行为复绿检查；静态判据检查按 `need_static_red` 条件化。
+- `bash -n scripts/verify_stream_ready_ownership.sh` → syntax OK。
+- `bash scripts/verify_stream_ready_ownership.sh --self-test` → **PASS**（16/16 投毒抓住 + 还原复绿）。
+- **自检后不手动重建**直接 `ctest -R 'test_stream_arbiter_dual|test_stream_arbiter_lock_dual|test_stream_gap|test_stream_pipeline_dual'` → **100% tests passed (5/5)**（轮次 1 的 2 个假红已消失）。
+
+### 新 diff 复核
+
+`git show 894ed408 --stat` = 3 files：ADR-057（+10）· `scripts/verify_stream_ready_ownership.sh`（+20/−15）· 本验收报告（+81）。无新 BLOCKER。
+
+## 最终结论
+
+**通过（AC A1–A12 全部满足）** —— 轮次 2/3；F1/F2 均已闭合。可进入归档（`openspec archive` 两个 change + Purpose 同步）。

@@ -570,9 +570,16 @@ ready 所有权」条款 **MUST NOT** 适用于它 ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 这
 #### Scenario: fork 的 synchronous=false MUST 在建图期响亮拒绝
 
 - **WHEN** 调用 `stream_fork(..., false)`
-- **THEN** MUST 在建图期抛出异常（`CHFATAL_EXCEPTION` ⇒ `std::runtime_error`）
-- **AND** MUST NOT 返回一个「看起来像异步 fork」的半成品
-- **AND** MUST 用**抛异常**的机制（`CHERROR` / `CHFATAL` 只打日志不抛 ⇒ 假安全网）
+- **THEN** ⚠️ **2026-12-16 dated 订正（ADR-091 D3.6 · 取代 ADR-057 D2 的「尚未实现 ⇒ 建图期
+      响亮拒绝」终态；原标题按 OpenSpec「按标题匹配 Scenario」保留）**：MUST 实现真异步语义：
+      每输出 1 bit
+  `consumed[i]` 寄存器（复位 0）· `out[i].valid = in.valid & !consumed[i]` ·
+  `out[i].payload = in.payload` · `in.ready = AND_i(consumed[i] | out[i].ready)` ·
+  `consumed[i].next = select(in.fire, false, consumed[i] | out[i].fire)`
+- **AND** `in.fire` MUST 清零全部 `consumed[i]`（防同拍全消费后不清零造成下一拍丢数）
+- **AND** `N_OUTPUTS >= 2` 约束保留；同步 `synchronous = true` 语义 MUST 逐位不变
+- **AND** 行为判据 MUST 覆盖各输出独立消费 / 输入在所有输出消费完才 ready / 同拍全消费清零 /
+  stall 与复位边界，并走双后端 parity
 
 #### Scenario: 输出 ready MUST 是「默认值 + 可覆盖」
 
