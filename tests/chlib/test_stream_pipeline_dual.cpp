@@ -54,9 +54,14 @@
 //           观测: out_valid=post_valid  out_payload=post_payload
 //                 in_ready = (!post_valid) or R      ← 用**边沿后**的寄存器重算
 //
-//     s2m:  post_ready   = R                        （ready_reg <- output.ready）
-//           观测: out_valid=in_valid  out_payload=in_payload
-//                 in_ready = post_ready
+//     s2m（ADR-091 D3.3 skid）:  pre 状态 (pre_r, pre_s, pre_p)
+//           pre in_ready = pre_r & !pre_s
+//           capture      = in_valid & pre in_ready & !R
+//           drain        = pre_s & R
+//           post r'=R · s'=capture?1:(drain?0:pre_s) · p'=capture?in_payload:pre_p
+//           观测: in_ready = r' & !s'
+//                 out_valid= s' | (in_valid & in_ready)
+//                 out_payload = s' ? p' : in_payload
 //
 //     half: out_free_pre = (!pre_valid) or R
 //           accept       = pre_toggle and out_free_pre
@@ -143,8 +148,8 @@ const PipeStep kS2M[] = {
     {1, 0xA1, 1, 1, 1, 0xA1},  // c2 payload/valid **组合直通**（0 拍）
     {0, 0x00, 1, 1, 0, 0x00},  // c3
     {1, 0xB2, 0, 0, 1, 0xB2},  // c4 in_ready 跟随 R=0
-    {1, 0xC3, 0, 0, 1, 0xC3},  // c5
-    {1, 0xC3, 1, 1, 1, 0xC3},  // c6
+    {1, 0xC3, 0, 0, 1, 0xB2},  // c5 冲突拍数据已由 skid 承接 ⇒ 输出保持 0xB2
+    {1, 0xC3, 1, 1, 1, 0xC3},  // c6 skid 被消费并释放 ⇒ 恢复 0 拍直通
     {0, 0x00, 1, 1, 0, 0x00},  // c7
     {1, 0xD4, 1, 1, 1, 0xD4},  // c8
 };
@@ -200,7 +205,8 @@ public:
     }
 };
 
-// `stream_s2m_pipe`：slave→master，payload/valid 组合直通（0 拍），ready 寄存 1 拍
+// `stream_s2m_pipe`：slave→master，无冲突拍 payload/valid 组合直通（0 拍），
+// ready 寄存 1 拍 + 1 深度 skid buffer（冲突拍捕获数据；ADR-091 D3.3）
 class S2MPipeDut : public ch::Component {
 public:
     __io(ch_in<ch_uint<8>> in_payload;
@@ -293,11 +299,11 @@ DUAL_BACKEND_TEST_PAIR(
     });
 
 // ===========================================================================
-// pair 2：`stream_s2m_pipe` —— payload/valid 组合直通 + ready 跟随消费端
+// pair 2：`stream_s2m_pipe` —— 无冲突拍组合直通 + skid 承接冲突拍 + ready 延迟
 // ===========================================================================
 DUAL_BACKEND_TEST_PAIR(
     S2MPipeDut,
-    "stream_s2m_pipe：payload/valid 组合直通（0 拍）/ in_ready 跟随消费端 ready",
+    "stream_s2m_pipe：无冲突拍组合直通（0 拍）/ 冲突拍 skid 承接 / in_ready 含 skid 占用",
     "[chlib][stream][pipeline][s2m][ready][dual]",
     [&]() {
         auto &io = dev.instance().io();

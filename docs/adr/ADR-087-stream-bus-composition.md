@@ -488,6 +488,8 @@
 | D | **`ch_stream<ch_fragment<T>>` 组合子族**（改 `demux` 的 `0_d` + 新增 fragment mux/demux/fifo） | ❌ 未取 | 除"改共享组合子 + `ch_fragment` 现挂 `ch_flow`（无 ready）"外，**硬证据**：`stream_fifo` 内部 `sync_fifo<ch_width_v<T>,…>` 只存原始位、回写 `pop_stream.payload = fifo_result.q_async`（`ch_uint<W>`），而 bundle 只有 `operator=(const Derived&)`（节点重绑定）⇒ **bundle payload 无法从 `ch_uint` 回写** ⇒ D 必须**同时**改造 fifo。Spike A 证明打包形态零改动即达同一目标 |
 | E | **代码生成器文本产出 `__io` 块** | ⏸ **保留为 D3 降级备选** | 可绕开结构体的反射缺口，但引入"生成代码不可读 / 生成器与手写风格漂移"的新债；**仅当 D3 的具名结构体形态有不可解障碍时启用**——注意：数量随 N 变**已由 Spike D 证明可做**（集合+循环命名），故 E **不再**是"数量必须随 N 变"的必需路径 |
 
+> ⚠️ **2026-12-16 dated 订正（ADR-091 D3.1）**：上表方案 D 的事实依据②「bundle payload 无法从 `ch_uint` 回写」已被 ADR-091 D3.1 的 chlib 局部 pack/unpack 策略取代（`serialize`→`ch_uint<W>` 存储/选择→反序列化回填字段）；本 ADR 对方案 D 的结论（不引入 `ch_stream<ch_fragment<T>>` 组合子族）**不变**，仅该事实依据失效。
+
 ---
 
 ## 4. 后果 / 代价

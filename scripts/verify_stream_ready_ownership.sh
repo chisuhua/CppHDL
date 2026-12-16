@@ -60,6 +60,12 @@ BUILDER_TEST_BIN="build/tests/test_stream_builder"
 PIPE_TEST_BIN="build/tests/test_stream_pipeline"
 # ⚠️ **R13（demux / fork 的共享上游驱动）的判别力用例**
 DEMUX_FORK_TEST_BIN="build/tests/test_stream_demux_fork_dual"
+# ⚠️ **仲裁器投毒**的判别力用例在仲裁器二进制里
+#    （ADR-091 D3.4 之后 `stream_arbiter.h` 是薄封装 ⇒ `test_stream` 不再覆盖它）
+#    · `arbiter-*` ⇒ `stream_arbiter_lock`（`stream_arbiter.h` 的唯一内容）
+#    · `rr-*`      ⇒ round_robin 行为（单引擎内，`test_stream_arbiter_dual`）
+ARBITER_LOCK_TEST_BIN="build/tests/test_stream_arbiter_lock_dual"
+ARBITER_TEST_BIN="build/tests/test_stream_arbiter_dual"
 ANALYZER="scripts/lib/stream_ready_ownership.py"
 
 RED='\033[0;31m'; GRN='\033[0;32m'; RST='\033[0m'
@@ -155,6 +161,9 @@ poison_bin() {
         builder-*) echo "$BUILDER_TEST_BIN" ;;
         pipe-*) echo "$PIPE_TEST_BIN" ;;
         demux-fork-*) echo "$DEMUX_FORK_TEST_BIN" ;;
+        arbiter-*) echo "$ARBITER_LOCK_TEST_BIN" ;;
+        rr-*) echo "$ARBITER_TEST_BIN" ;;
+        transaction-*) echo "build/tests/test_stream_gap" ;;
         *) echo "$TEST_BIN" ;;
     esac
 }
@@ -163,6 +172,9 @@ poison_target() {
         builder-*) echo "test_stream_builder" ;;
         pipe-*) echo "test_stream_pipeline" ;;
         demux-fork-*) echo "test_stream_demux_fork_dual" ;;
+        arbiter-*) echo "test_stream_arbiter_lock_dual" ;;
+        rr-*) echo "test_stream_arbiter_dual" ;;
+        transaction-*) echo "test_stream_gap" ;;
         *) echo "test_stream" ;;
     esac
 }
@@ -183,7 +195,7 @@ self_test() {
         "drop-multidrive-guard"
         "forward-upstream-operator-assign"
         "forward-delete-upstream-drive"
-        "arbiter-upstream-operator-assign"
+        "arbiter-delegate-policy-swap"
         "filter-upstream-operator-assign"
         "rr-feedback-const"
         "connect-ready-guard-removed"
@@ -192,6 +204,7 @@ self_test() {
         "pipe-upstream-operator-assign"
         "demux-fork-master-ready-operator-assign"
         "demux-fork-drop-drive"
+        "transaction-drive-operator-assign"
     )
     local c bin
     for c in "${cases[@]}"; do
@@ -228,6 +241,9 @@ self_test() {
             #    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 静态判据仍绿是【正确】的**
             #    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 归入「仅行为判据」类别**
             rr-feedback-const) continue ;;
+            # ⚠️ **ADR-091 D3.4 之后**：`stream_arbiter.h` 是薄封装 ⇒ 策略 swap
+            #    不改变任何 `<<=` / 存在性形态 ⇒ 静态判据仍绿是【正确】的
+            arbiter-*) continue ;;
         esac
         if python3 "$ANALYZER" check >/dev/null 2>&1; then
             fail "自检：投毒 [$c] 后**静态判据仍绿** ⇒ ⇒ 结构判据的判别力为零"
@@ -257,6 +273,8 @@ self_test() {
     cmake --build build --target test_stream_pipeline \
         -j"$(nproc 2>/dev/null || echo 4)" >/dev/null 2>&1
     cmake --build build --target test_stream_demux_fork_dual \
+        -j"$(nproc 2>/dev/null || echo 4)" >/dev/null 2>&1
+    cmake --build build --target test_stream_gap \
         -j"$(nproc 2>/dev/null || echo 4)" >/dev/null 2>&1
     # ⚠️⚠️ **计数 MUST 动态**（从数组长度取）⇒ ⇒ 否则「投毒清单增删」时
     #    这行文案会**静默漂移** ⇒ ⇒ ⇒ **⇒ 本仓登记的「计数锚点」教训**

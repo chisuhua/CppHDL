@@ -35,6 +35,9 @@ STREAM_H = REPO / "include" / "chlib" / "stream.h"
 BUILDER_H = REPO / "include" / "chlib" / "stream_builder.h"
 ARBITER_H = REPO / "include" / "chlib" / "stream_arbiter.h"
 PIPELINE_H = REPO / "include" / "chlib" / "stream_pipeline.h"
+TRANSACTION_H = REPO / "include" / "chlib" / "stream_transaction.h"
+# ⚠️ ADR-091 D3.9：R8 扫描面 = **全部公开 `include/chlib/stream*.h`**
+STREAM_HEADERS = sorted((REPO / "include" / "chlib").glob("stream*.h"))
 BACKUP = pathlib.Path("/tmp/opencode/stream_h_ownership.bak")
 # ⚠️ 「被投毒的内容」快照 —— 用于还原前的**第三方改动检测**
 POISONED_SNAPSHOT = pathlib.Path("/tmp/opencode/stream_h_ownership.poisoned")
@@ -230,7 +233,7 @@ def r5() -> None:
 #    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 「删驱动」投毒后存在性判据**抓不到**
 #    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **（实测：投毒后静态判据仍绿）**
 _UPSTREAM_READY = re.compile(
-    r"(?P<tgt1>\b(?:input_stream|input_streams|input1|input2))\s*"
+    r"(?P<tgt1>\b(?:input_stream|input_streams|input1|input2|select_stream))\s*"
     r"(?:\[[^\]]*\])?\s*\.ready\s*(?P<op1><<=|=(?!=))"
     r"|(?P<tgt2>\bresult)\s*(?:\[[^\]]*\])?\s*\.ready\s*(?P<op2><<=|=(?!=))"
     r"|(?P<tgt3>\bresult)\s*\.output_stream\s*\.ready\s*(?P<op3><<=|=(?!=))")
@@ -239,7 +242,8 @@ _UPSTREAM_READY = re.compile(
 def _iter_stream_functions() -> list[tuple[str, str]]:
     """自动发现 `stream_*` 函数体（**穷举** ⇒ ⇒ 不靠符号清单）。"""
     out: list[tuple[str, str]] = []
-    for f in (STREAM_H, ARBITER_H, PIPELINE_H):
+    # ⚠️ ADR-091 D3.9：扫描面 = 全部公开 `include/chlib/stream*.h`
+    for f in STREAM_HEADERS:
         if not f.exists():
             continue
         code = strip_comments_and_strings(f.read_text(encoding="utf-8"))
@@ -273,7 +277,9 @@ def _is_pure_forwarder(body: str) -> bool:
     #    **没有任何 ready 写入**（⇒ ⇒ 它的 ready 逻辑**全部**在被调者里）
     #    ⚠️⚠️ **MUST 同时要求两者**（⇒ ⇒ 否则「既调用别人又自己漏驱动」的
     #    组合子会被**误判为纯转发** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 漏检**）
-    if not re.search(r"\bstream_[a-z_]+\s*\(", body):
+    # ⚠️ 允许带模板实参的转发调用（`stream_arbiter_engine<T, N, ...>(...)`）——
+    #    ADR-091 D3.4 的薄封装委托形态
+    if not re.search(r"\bstream_[a-z_]+\s*(?:<[^;{}()]*>)?\s*\(", body):
         return False
     return not _UPSTREAM_READY.search(body)
 
@@ -314,6 +320,9 @@ def r8() -> None:
         #    `detail::drive_master_ready`（ADR-056 D5 / ADR-057 D5）
         #    ⇒ ⇒ 调用它就是「驱动了上游」的证据 ⇒ ⇒ helper 自身的 `<<=` 由 R13 判
         if re.search(r"\bdrive_master_ready\s*\(", body):
+            has_drive = True
+        # ⚠️ ADR-091：stream_join_combine 经 detail 助手链驱动（同样落到 drive_master_ready）
+        if re.search(r"\bjoin_combine_drive_ready\s*\(", body):
             has_drive = True
         for m in _UPSTREAM_READY.finditer(body):
             # ⚠️ **输出侧**字段 ⇒ ⇒ 组合子**自己产出** ⇒ ⇒ 驱动它合法
@@ -616,8 +625,8 @@ def r6() -> None:
 POISONS: dict[str, tuple[str, str]] = {
     # 读使能改引用**局部常量节点** ⇒ ⇒ 覆盖**不传播**（钉住承重依赖）
     "read-en-local-const": (
-        "result.pop_stream.ready                            // 读使能（**字段节点本身**）",
-        "({ ch_bool local_r(true); local_r; })               // 读使能（**局部常量** ⇒ 覆盖不传播）",
+        '        result.pop_stream.ready,                           // 读使能（**字段节点本身**）',
+        '        ({ ch_bool local_r(true); local_r; }),                           // 读使能（**字段节点本身**）',
     ),
     # 写使能改回 `valid & ready` ⇒ ⇒ 先读后写 ⇒ ⇒ 组合子不可用
     "write-en-valid-and-ready": (
@@ -656,11 +665,15 @@ POISONS: dict[str, tuple[str, str]] = {
     #    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 进程内全局做不到** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ sidecar
     #    状态文件是必需的**（⇒ ⇒ 守栏自检若不覆盖它 ⇒ ⇒ ⇒ **⇒ N2 的修复
     #    仍是「未验证」** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 本投毒就是那个验证**）
-    "arbiter-upstream-operator-assign": (
-        """        result.input_streams[i].ready <<=
-            (is_selected & result.output_stream.ready);""",
-        """        result.input_streams[i].ready =
-            (is_selected & result.output_stream.ready);""",
+    #    ⚠️ **2026-12-16（ADR-091 D3.4）**：`stream_arbiter.h` 已改为薄封装
+    #    （ready 驱动收归 `stream.h` 的单引擎）⇒ 原「ready `<<=` ⇒ `operator=`」
+    #    形态不复存在 ⇒ 本投毒改为「委托给引擎的策略被换」（`higher_first` ⇒
+    #    `lower_first`）⇒ 行为面 MUST 转红；**仍落在 `stream_arbiter.h`**
+    #    ⇒ 跨文件还原（sidecar）验证价值不变；静态判据看不见（`<<=` 未变）
+    #    ⇒ 归入「仅行为判据」类别（见 shell 侧 `case`）。
+    "arbiter-delegate-policy-swap": (
+        "                                   stream_arbiter_policy::higher_first,",
+        "                                   stream_arbiter_policy::lower_first,",
     ),
     # ⚠️⚠️ **R8 专用投毒（P1-a）**：filters 的上游驱动 `<<=` ⇒ ⇒ `operator=`
     #    ⇒ ⇒ **调用方被孤儿化** ⇒ ⇒ ⇒ **R8 MUST 转红**
@@ -689,10 +702,8 @@ POISONS: dict[str, tuple[str, str]] = {
     ),
     # ⚠️⚠️ **P2 投毒（2026-11-01 · change `stream-arbiter-rr-rotation`）**
     "rr-feedback-const": (
-        "auto arb_result = round_robin_selector<N_INPUTS>(valid_vector, "
-        "last_grant_reg);",
-        "auto arb_result = round_robin_selector<N_INPUTS>(valid_vector, "
-        "ch_uint<N_INPUTS>(0_d));",
+        "round_robin_selector<N_INPUTS>(valid_vector, last_grant_reg);",
+        "round_robin_selector<N_INPUTS>(valid_vector, ch_uint<N_INPUTS>(0_d));",
     ),
     # ⚠️⚠️⚠️ **R10 专用投毒（B1 · ADR-055）**：**完全删掉**链内回接
     #    ⇒ ⇒ `queue()` 里不再有 `drive_pending_ready(` ⇒ ⇒ 存在性判据 MUST 转红
@@ -727,12 +738,27 @@ POISONS: dict[str, tuple[str, str]] = {
         "    upstream.ready <<= driver;",
         "    upstream.ready = driver;",
     ),
+    # ⚠️⚠️ **R8 扫描面扩面（ADR-091 D3.9）**：新增头 `stream_transaction.h` 的
+    #    上游驱动改回 `operator=` ⇒ ⇒ R8（结构）与 test_stream_gap（行为）MUST 转红
+    "transaction-drive-operator-assign": (
+        """    detail::drive_master_ready(input_stream, input_ready,
+                               "stream_transaction_extender");""",
+        """    input_stream.ready = input_ready; // ⚠️ 投毒：operator= 重绑定""",
+    ),
+}
+
+# ⚠️ **替换全部出现**的投毒（默认只替换第一处）
+#    `filter-upstream-operator-assign` 的模式在 `stream_translate_with` /
+#    `stream_map` / `stream_transpose` 三处**逐字相同** ⇒ 单点替换的落点取决于
+#    文件顺序（脆弱）⇒ MUST 全量替换 ⇒ 投毒语义 = 「三个转发类同时失配」。
+POISON_REPLACE_ALL: set[str] = {
+    "filter-upstream-operator-assign",
 }
 
 # ⚠️ **投毒的目标文件**（⇒ ⇒ R8 的投毒可能落在 `stream_arbiter.h`）
 POISON_TARGETS: dict[str, pathlib.Path] = {
     # ⚠️ **跨文件投毒**（⇒ ⇒ 验证 sidecar 状态文件的必要性）
-    "arbiter-upstream-operator-assign": ARBITER_H,
+    "arbiter-delegate-policy-swap": ARBITER_H,
     # ⚠️ R10（builder 链内闭包不变式）⇒ ⇒ 落在 `stream_builder.h`
     "builder-drop-chain-closure": BUILDER_H,
     "builder-upstream-operator-assign": BUILDER_H,
@@ -741,6 +767,8 @@ POISON_TARGETS: dict[str, pathlib.Path] = {
     # ⚠️ R13（demux / fork 共享上游驱动）⇒ ⇒ 落在 `stream.h`
     "demux-fork-master-ready-operator-assign": STREAM_H,
     "demux-fork-drop-drive": STREAM_H,
+    # ⚠️ R8 扩面（ADR-091 D3.9）：新头 `stream_transaction.h`
+    "transaction-drive-operator-assign": TRANSACTION_H,
 }
 
 
@@ -777,14 +805,20 @@ def poison(name: str) -> int:
     if old not in s:
         print(f"POISON_FAIL: 模式未找到 ⇒ 投毒未生效（fail-closed）: {name}", file=sys.stderr)
         return 2
+
+    def _apply(text: str) -> str:
+        # 「替换全部」类投毒见 POISON_REPLACE_ALL（其余只替换第一处）
+        return text.replace(old, new) if name in POISON_REPLACE_ALL else text.replace(old, new, 1)
+
     # ⚠️⚠️ **投毒目标 MUST 落盘**（跨进程 ⇒ ⇒ `restore` 是**另一个**进程）
     POISON_TARGET_FILE.write_text(str(target), encoding="utf-8")
     shutil.copy2(target, BACKUP)
     # ⚠️⚠️ **记录「被投毒的内容」**（用于还原前的**校验**）——
     #    见 `restore()` 的「第三方改动检测」⇒ ⇒ 防止还原**覆盖**备份之后的
     #    工作区改动（本仓「还原源码 ≠ 复原」的**第三个维度**）。
-    POISONED_SNAPSHOT.write_text(s.replace(old, new, 1), encoding="utf-8")
-    target.write_text(s.replace(old, new, 1), encoding="utf-8")
+    poisoned = _apply(s)
+    POISONED_SNAPSHOT.write_text(poisoned, encoding="utf-8")
+    target.write_text(poisoned, encoding="utf-8")
     return 0
 
 
@@ -917,7 +951,19 @@ def r13() -> None:
             fail(f"R13 `{fn}`（{label}）MUST 调用 `drive_master_ready(...)`"
                  "（上游 ready 由组合子驱动 ⇒ 否则上游收不到反压）")
             return
-    ok("R13 demux / fork 的上游驱动齐备（共用 `<<=` 实现 · 3 处响亮拒绝 · 两处全用 · 判据走共享 API）")
+    # ⚠️ ADR-091 D3.1/D3.9：stream_join_combine 的驱动链 MUST 落到 drive_master_ready
+    for fn, needle in (
+        ("join_combine_drive_ready", "join_combine_ready_one<"),
+        ("join_combine_ready_one", "drive_master_ready("),
+    ):
+        b = _function_body(STREAM_H, rf"void\s+{fn}\s*\(")
+        if b is None:
+            fail(f"R13 找不到 `{fn}` 的定义体（stream_join_combine 的驱动链）")
+            return
+        if needle not in b:
+            fail(f"R13 `{fn}` MUST 调用 `{needle}...)`（stream_join_combine 上游驱动链）")
+            return
+    ok("R13 demux / fork 的上游驱动齐备（共用 `<<=` 实现 · 3 处响亮拒绝 · 两处全用 · 判据走共享 API）+ join_combine 驱动链到 drive_master_ready")
 
 
 def main() -> int:

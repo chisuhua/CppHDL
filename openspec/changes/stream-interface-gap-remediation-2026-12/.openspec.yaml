@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-16
+# 本 change 承载 chlib-stream-semantics / chlib-stream-ready-ownership /
+# chlib-stream-arbitration 的 MODIFIED/ADDED delta（正常合并 spec）。
+# Purpose 段修改走配套 skip_specs 载体 change：
+# `stream-interface-gap-remediation-purpose-2026-12`。

@@ -19,6 +19,10 @@
 #include "utils/logger.h"
 #include <array>
 #include <cassert>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 // 添加对bundle/stream_bundle.h的引用，该文件定义了Stream类型
@@ -27,6 +31,94 @@
 namespace chlib {
 
 using namespace ch::core;
+
+namespace detail {
+
+/**
+ * payload 表示策略（ADR-091 D3.1）：
+ *  - 位向量 payload：恒等（零改动）；
+ *  - Bundle payload（`bundle_base` + `CH_BUNDLE_FIELDS_T`）：内部用
+ *    `ch::core::serialize` 打包为 `ch_uint<W>` 存储/选择，输出用
+ *    `deserialize` 回填字段一等节点（MUST NOT 用 `ch_reg<Bundle>` 直接存储）。
+ * 普通 C++ struct 不在支持面（`is_bundle_v` 为 false ⇒ 走位向量分支，
+ * 不满足 `ch_width_v` 时编译失败 = 明确不在支持面）。
+ */
+template <typename T, bool IsBundle = is_bundle_v<std::remove_cvref_t<T>>>
+struct stream_payload_traits;
+
+template <typename T> struct stream_payload_traits<T, false> {
+    using storage_t = T;
+    static constexpr unsigned width = ch_width_v<T>;
+    static storage_t pack(const T &v) { return v; }
+    static T unpack(const storage_t &bits) { return bits; }
+};
+
+template <typename T> struct stream_payload_traits<T, true> {
+    using storage_t = ch_uint<get_bundle_width<T>()>;
+    static constexpr unsigned width = get_bundle_width<T>();
+    static storage_t pack(const T &v) { return ch::core::serialize(v); }
+    static T unpack(const storage_t &bits) {
+        return ch::core::deserialize<T>(bits);
+    }
+};
+
+template <typename T>
+using stream_storage_t = typename stream_payload_traits<T>::storage_t;
+
+template <typename T>
+inline constexpr unsigned stream_payload_width_v =
+    stream_payload_traits<T>::width;
+
+template <typename S> struct stream_value_type;
+template <typename T> struct stream_value_type<ch_stream<T>> {
+    using type = T;
+};
+
+// ── stream_join_combine 的编译期展开助手（无嵌套 lambda）──
+template <std::size_t I, typename TupleT, std::size_t J>
+inline void join_and_other(ch_bool &v, const TupleT &inputs) {
+    if constexpr (I != J) {
+        v = v & std::get<J>(inputs).valid;
+    }
+}
+
+template <std::size_t I, typename TupleT, std::size_t... J>
+inline ch_bool join_others_valid_impl(const TupleT &inputs,
+                                      std::index_sequence<J...>) {
+    ch_bool v(true);
+    (join_and_other<I, TupleT, J>(v, inputs), ...);
+    return v;
+}
+
+template <std::size_t I, typename TupleT>
+inline ch_bool join_others_valid(const TupleT &inputs) {
+    using tuple_t = std::remove_cvref_t<TupleT>;
+    return join_others_valid_impl<I>(
+        inputs, std::make_index_sequence<std::tuple_size_v<tuple_t>>{});
+}
+
+template <std::size_t I, unsigned TOTAL, typename TupleT>
+inline void join_combine_pack_one(TupleT &inputs, ch_bool &all_valid,
+                                  ch_uint<TOTAL> &combined, unsigned &offset) {
+    auto &in = std::get<I>(inputs);
+    using S = std::remove_cvref_t<decltype(in)>;
+    using PayloadT = typename stream_value_type<S>::type;
+    all_valid = all_valid & in.valid;
+    auto packed = stream_payload_traits<PayloadT>::pack(in.payload);
+    combined = bits_update<stream_payload_width_v<PayloadT>>(combined, packed,
+                                                             offset);
+    offset += stream_payload_width_v<PayloadT>;
+}
+
+template <unsigned TOTAL, typename TupleT, std::size_t... I>
+inline void join_combine_pack(TupleT &inputs, ch_bool &all_valid,
+                              ch_uint<TOTAL> &combined,
+                              std::index_sequence<I...>) {
+    unsigned offset = 0;
+    (join_combine_pack_one<I, TOTAL>(inputs, all_valid, combined, offset), ...);
+}
+
+} // namespace detail
 
 /**
  * Stream FIFO - 带反压的FIFO
@@ -64,8 +156,9 @@ template <typename T, unsigned DEPTH> struct StreamFifoResult {
 };
 
 // Forward declaration
-template <typename T, unsigned DEPTH>
-StreamFifoResult<T, DEPTH> stream_fifo(ch_stream<T> input_stream);
+template <typename T, unsigned DEPTH, typename FlushT = ch_bool>
+StreamFifoResult<T, DEPTH> stream_fifo(ch_stream<T> input_stream,
+                                       const FlushT &flush_in = ch_bool(false));
 
 /**
  * @brief 把消费端的 ready 接到 FIFO —— **ADR-054 形态 E（默认值 + 可覆盖）**
@@ -90,9 +183,10 @@ void stream_fifo_connect_ready(StreamFifoResult<T, DEPTH> &result,
  * Stream Queue/Buffer - 创建具有指定深度的流缓冲区（别名为stream_fifo）
  * 类似SpinalHDL的queue()方法
  */
-template <typename T, unsigned DEPTH>
-StreamFifoResult<T, DEPTH> stream_queue(ch_stream<T> input_stream) {
-    return stream_fifo<T, DEPTH>(input_stream);
+template <typename T, unsigned DEPTH, typename FlushT = ch_bool>
+StreamFifoResult<T, DEPTH> stream_queue(ch_stream<T> input_stream,
+                                        const FlushT &flush_in = ch_bool(false)) {
+    return stream_fifo<T, DEPTH>(input_stream, flush_in);
 }
 
 /**
@@ -302,11 +396,167 @@ StreamCombineResult<T1, T2> stream_combine_with(ch_stream<T1> input1, ch_stream<
 }
 
 /**
- * Stream Priority Arbiter - 优先级仲裁器
- * 注意：priority_encoder迭代0到N-1并覆盖结果，选择最高有效索引（最高优先级）
- * 因此，较高索引的输入具有更高优先级
+ * Stream 仲裁策略 / 锁模式（ADR-091 D3.4）
  */
-template <typename T, unsigned N_INPUTS> 
+enum class stream_arbiter_policy {
+    lower_first,      // 低索引优先
+    higher_first,     // 高索引优先（既有 stream_arbiter_priority 语义）
+    round_robin,      // 轮转
+    sequential_order, // 严格顺序（当前期望口；固有 transaction_lock）
+};
+
+enum class stream_arbiter_lock_mode {
+    no_lock,
+    transaction_lock,
+};
+
+template <typename T, unsigned N_INPUTS> struct StreamArbiterResult {
+    std::array<ch_stream<T>, N_INPUTS> input_streams;
+    ch_stream<T> output_stream;
+    ch_uint<compute_idx_width(N_INPUTS)> selected; // 选择的输入索引
+};
+
+/**
+ * 单一参数化仲裁引擎（策略 × 锁；ADR-091 D3.4）。
+ * 既有 `stream_arbiter_priority` / `stream_arbiter_round_robin` /
+ * `stream_arbiter_lock` 为薄封装委托，禁止平行实现。
+ */
+template <typename T, unsigned N_INPUTS,
+          stream_arbiter_policy POLICY = stream_arbiter_policy::lower_first,
+          stream_arbiter_lock_mode LOCK = stream_arbiter_lock_mode::no_lock>
+StreamArbiterResult<T, N_INPUTS>
+stream_arbiter_engine(std::array<ch_stream<T>, N_INPUTS> input_streams) {
+    static_assert(N_INPUTS >= 2, "arbiter requires at least 2 inputs");
+    static_assert(
+        !(POLICY == stream_arbiter_policy::sequential_order &&
+          LOCK != stream_arbiter_lock_mode::transaction_lock),
+        "sequentialOrder 固有 transactionLock（不提供 sequentialOrder x noLock）");
+    constexpr unsigned IdxWidth = compute_idx_width(N_INPUTS);
+    using IdxT = ch_uint<IdxWidth>;
+    using Traits = detail::stream_payload_traits<T>;
+    using StorageT = typename Traits::storage_t;
+
+    StreamArbiterResult<T, N_INPUTS> result;
+    for (unsigned i = 0; i < N_INPUTS; ++i) {
+        result.input_streams[i] = input_streams[i];
+    }
+
+    // valid vector
+    ch_uint<N_INPUTS> valid_vector = 0_d;
+    for (unsigned i = 0; i < N_INPUTS; ++i) {
+        ch_bool is_valid = input_streams[i].valid;
+        ch_uint<N_INPUTS> mask =
+            ch_uint<N_INPUTS>(1_d) << make_uint<IdxWidth>(i);
+        valid_vector = select(is_valid, valid_vector | mask, valid_vector);
+    }
+    ch_bool has_valid = valid_vector != 0_d;
+
+    // 状态寄存器（按策略使用；未用策略的 reg 会被优化期省略）
+    ch_reg<ch_uint<N_INPUTS>> last_grant_reg(0_d, "arb_last_grant");
+    ch_reg<ch_bool> locked_reg(ch_bool(false), "arb_locked");
+    ch_reg<IdxT> locked_channel_reg(IdxT(0_d), "arb_locked_channel");
+    ch_reg<IdxT> expected_reg(IdxT(0_d), "arb_expected");
+
+    // 未加锁状态下的策略选择
+    IdxT arb_idx = 0_d;
+    if constexpr (POLICY == stream_arbiter_policy::round_robin) {
+        auto arb_result =
+            round_robin_selector<N_INPUTS>(valid_vector, last_grant_reg);
+        arb_idx = priority_encoder<N_INPUTS>(arb_result.grant);
+    } else if constexpr (POLICY == stream_arbiter_policy::higher_first) {
+        arb_idx = priority_encoder<N_INPUTS>(valid_vector);
+    } else if constexpr (POLICY == stream_arbiter_policy::lower_first) {
+        // 低索引优先：从高到低迭代，低索引后写（外层）胜出
+        IdxT sel = 0_d;
+        for (unsigned i = N_INPUTS; i-- > 0;) {
+            sel = select(input_streams[i].valid, make_uint<IdxWidth>(i), sel);
+        }
+        arb_idx = sel;
+    } else { // sequential_order
+        arb_idx = IdxT(expected_reg);
+    }
+
+    // 锁状态决定最终选中通道
+    ch_bool locked_now = locked_reg;
+    IdxT locked_idx = locked_channel_reg;
+    IdxT selected_idx = arb_idx;
+    if constexpr (POLICY == stream_arbiter_policy::sequential_order) {
+        selected_idx = IdxT(expected_reg);
+    } else if constexpr (LOCK == stream_arbiter_lock_mode::transaction_lock) {
+        if constexpr (POLICY == stream_arbiter_policy::higher_first) {
+            // 保持既有 stream_arbiter_lock 的标称路径逐位不变
+            selected_idx = select(locked_now, locked_idx,
+                                  select(has_valid, arb_idx, locked_idx));
+        } else {
+            selected_idx = select(locked_now, locked_idx, arb_idx);
+        }
+    }
+
+    ch_bool selected_valid = bit_select(valid_vector, selected_idx);
+
+    // payload（Bundle ⇒ pack 后 mux，再 unpack）
+    std::array<StorageT, N_INPUTS> payloads;
+    for (unsigned i = 0; i < N_INPUTS; ++i) {
+        payloads[i] = Traits::pack(input_streams[i].payload);
+    }
+    StorageT selected_payload = mux<N_INPUTS>(payloads, selected_idx);
+
+    result.output_stream.payload = Traits::unpack(selected_payload);
+    result.output_stream.valid = selected_valid;
+
+    // 形态 E：输出 ready 默认恒就绪 + 可被消费端覆盖
+    ch_bool default_ready(true);
+    result.output_stream.ready <<= default_ready;
+
+    ch_bool out_fire = selected_valid & result.output_stream.ready;
+
+    // 状态更新
+    if constexpr (POLICY == stream_arbiter_policy::round_robin) {
+        // ADR-091 D3.3 dated 订正：last_grant 仅在 output.fire 推进
+        ch_uint<N_INPUTS> selected_onehot = 0_d;
+        for (unsigned i = 0; i < N_INPUTS; ++i) {
+            ch_bool is_sel = (selected_idx == make_uint<IdxWidth>(i));
+            selected_onehot =
+                select(is_sel, ch_uint<N_INPUTS>(1_d) << make_uint<IdxWidth>(i),
+                       selected_onehot);
+        }
+        last_grant_reg->next = select(
+            out_fire, selected_onehot, ch_uint<N_INPUTS>(last_grant_reg));
+    }
+    if constexpr (POLICY == stream_arbiter_policy::sequential_order) {
+        IdxT exp = IdxT(expected_reg);
+        IdxT inc = select(exp == make_uint<IdxWidth>(N_INPUTS - 1),
+                          IdxT(0_d), exp + 1_d);
+        expected_reg->next = select(out_fire, inc, exp);
+    } else if constexpr (LOCK == stream_arbiter_lock_mode::transaction_lock) {
+        ch_bool grant_lock = !locked_now & has_valid;
+        locked_channel_reg->next = select(grant_lock, arb_idx, locked_idx);
+        locked_reg->next = select(out_fire, ch_bool(false),
+                                  select(grant_lock, ch_bool(true), locked_now));
+    }
+
+    // 输入 ready（仅选中通道；MUST 用 `<<=`）
+    for (unsigned i = 0; i < N_INPUTS; ++i) {
+        ch_bool is_selected = (selected_idx == make_uint<IdxWidth>(i));
+        if constexpr (POLICY == stream_arbiter_policy::higher_first) {
+            // 既有 priority / lock 标称路径逐位不变
+            result.input_streams[i].ready <<=
+                (is_selected & result.output_stream.ready);
+        } else {
+            result.input_streams[i].ready <<=
+                (is_selected & result.output_stream.ready & selected_valid);
+        }
+    }
+
+    result.selected = selected_idx;
+    return result;
+}
+
+/**
+ * Stream Priority Arbiter - 固定优先级仲裁器（**高位优先**）
+ * `priority_encoder` 选择最高有效索引 ⇒ 较高索引优先级更高。
+ */
+template <typename T, unsigned N_INPUTS>
 struct StreamPriorityArbiterResult {
     std::array<ch_stream<T>, N_INPUTS> input_streams;
     ch_stream<T> output_stream;
@@ -317,93 +567,78 @@ template <typename T, unsigned N_INPUTS>
 StreamPriorityArbiterResult<T, N_INPUTS>
 stream_arbiter_priority(std::array<ch_stream<T>, N_INPUTS> input_streams) {
     static_assert(N_INPUTS >= 2, "Priority arbiter requires at least 2 inputs");
-    StreamPriorityArbiterResult<T, N_INPUTS> result;
-    
-    // 初始化输入流
-    for (unsigned i = 0; i < N_INPUTS; i++) {
-        result.input_streams[i] = input_streams[i];
-    }
-    
-    // 创建有效向量
-    ch_uint<N_INPUTS> valid_vector = 0_d;
-    for (unsigned i = 0; i < N_INPUTS; i++) {
-        ch_bool is_valid = input_streams[i].valid;
-        ch_uint<N_INPUTS> mask = ch_uint<N_INPUTS>(1_d) << make_uint<compute_idx_width(N_INPUTS)>(i);
-        valid_vector = select(is_valid, valid_vector | mask, valid_vector);
-    }
-    
-    // 使用优先级编码器选择最高优先级的有效输入
-    auto selected_idx = priority_encoder<N_INPUTS>(valid_vector);
-    
-    // 选择payload
-    std::array<T, N_INPUTS> payloads;
-    for (unsigned i = 0; i < N_INPUTS; i++) {
-        payloads[i] = input_streams[i].payload;
-    }
-    T selected_payload = mux<N_INPUTS>(payloads, selected_idx);
-    
-    // 输出
-    result.output_stream.payload = selected_payload;
-    result.output_stream.valid = valid_vector != 0_d;
-    
-    // 只有选中的输入就绪
-    //
-    // ⚠️ `result.output_stream.ready` MUST NOT 在**赋值之前**被读 ——
-    //    此刻它还是**空 proxy** ⇒ 与之做 `&` 会拿到 null 操作数 ⇒
-    //    node_builder 报 "Invalid operands for binary operation"
-    //    （此前**零行为覆盖**）⇒ 改用局部常量 `out_ready`，
-    //    并在最后把它接到 `result.output_stream.ready` 上。
-    // ⚠️⚠️ **ADR-054 形态 E（默认值 + 可覆盖）· P1-a**
-    //
-    // ⚠️ **为什么删掉了局部常量 `out_ready`**（P1-a 的**核心修复**）：
-    //   `ch_bool out_ready = true;` ⇒ ⇒ 组合子**硬编码**「输出恒就绪」
-    //   ⇒ ⇒ ⇒ **无条件忽略消费端的 ready** ⇒ ⇒ ⇒ ⇒ **违反**主 spec
-    //   `chlib-stream-ready-ownership` 的 R1 ⇒ ⇒ ⇒ ⇒ 且**无护栏**能检出
-    //   ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **现状 = 「上游恒不 ready = 死路」**（实测）
-    //   ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 修复不是行为变更 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ 零破坏**成立。
-    //
-    // ⚠️ **为什么「先建默认驱动」再「读 `output_stream.ready`」是安全的**：
-    //   `result.output_stream.ready` 在**建默认驱动之后**才有节点 ⇒ ⇒ ⇒
-    //   与之做 `&` **合法**（⇒ ⇒ 消除此前「空 proxy ⇒ Invalid operands」
-    //   的问题 ⇒ ⇒ **且** 不再需要局部常量）
-    ch_bool default_ready(true);                  // 局部 literal 源（可被覆盖）
-    result.output_stream.ready <<= default_ready; // ② 默认恒就绪（= 既有旧语义）
-    for (unsigned i = 0; i < N_INPUTS; i++) {
-        ch_bool is_selected = (selected_idx == make_uint<compute_idx_width(N_INPUTS)>(i));
-        // ⚠️ **MUST 用 `<<=`**（MUST NOT `operator=`）⇒ ⇒ ⇒ **调用方真收到
-        // 反压**（`ch_stream` 的**拷贝与原对象共享同一 ready 节点** ⇒ ⇒ ⇒
-        // `<<=` 能**穿透副本**驱动到**调用方**）
-        result.input_streams[i].ready <<=
-            (is_selected & result.output_stream.ready);
-    }
-    // ⚠️ `result.output_stream.ready` 已在**上方**建立默认驱动 ⇒ ⇒ 无需再接
-    
-    result.selected = selected_idx;
-    
-    return result;
+    auto r = stream_arbiter_engine<T, N_INPUTS,
+                                   stream_arbiter_policy::higher_first,
+                                   stream_arbiter_lock_mode::no_lock>(
+        input_streams);
+    StreamPriorityArbiterResult<T, N_INPUTS> out;
+    out.input_streams = r.input_streams;
+    out.output_stream = r.output_stream;
+    out.selected = r.selected;
+    return out;
+}
+
+/**
+ * Stream Lower-First Arbiter - 低索引优先（ADR-091 D2#11）
+ */
+template <typename T, unsigned N_INPUTS>
+StreamArbiterResult<T, N_INPUTS>
+stream_arbiter_lower_first(std::array<ch_stream<T>, N_INPUTS> input_streams) {
+    return stream_arbiter_engine<T, N_INPUTS,
+                                 stream_arbiter_policy::lower_first,
+                                 stream_arbiter_lock_mode::no_lock>(
+        input_streams);
+}
+
+/**
+ * Stream Sequential-Order Arbiter - 严格顺序（ADR-091 D2#12 / D3.4）
+ * 只看当前期望口；仅 out.fire 推进；固有 transactionLock。
+ * MUST NOT 复活 `stream_arbiter_sequence`。
+ */
+template <typename T, unsigned N_INPUTS>
+StreamArbiterResult<T, N_INPUTS>
+stream_arbiter_sequential_order(
+    std::array<ch_stream<T>, N_INPUTS> input_streams) {
+    return stream_arbiter_engine<T, N_INPUTS,
+                                 stream_arbiter_policy::sequential_order,
+                                 stream_arbiter_lock_mode::transaction_lock>(
+        input_streams);
+}
+
+/**
+ * Stream Arbiter Round-Robin - 轮转仲裁（无锁；D3.3 stall 期稳定）
+ */
+template <typename T, unsigned N_INPUTS>
+StreamArbiterResult<T, N_INPUTS>
+stream_arbiter_round_robin(std::array<ch_stream<T>, N_INPUTS> input_streams) {
+    return stream_arbiter_engine<T, N_INPUTS,
+                                 stream_arbiter_policy::round_robin,
+                                 stream_arbiter_lock_mode::no_lock>(
+        input_streams);
 }
 
 /**
  * Stream FIFO implementation - 带反压的FIFO
+ *
+ * ADR-091 D3.2：任意深度 `DEPTH >= 1`（`DEPTH=1` 容量 MUST 为 1）；
+ * 末尾可选 `flush`（`flush=1` 的拍接口无握手、内部同步清空）。
  */
-// ⚠️ `DEPTH` MUST 是 2 的幂：`compute_idx_width(DEPTH)` 会把非 2 的幂映射到
-//    **下一个** 2 的幂（`DEPTH=5` ⇒ `compute_idx_width(5)=3` ⇒ 实际深度 8）
-//    ⇒ 「FIFO 深度」本身将未定义。
-//    ⚠️ 外溢面：`include/chlib/stream_builder.h` 的 `StreamBuilder::queue<DEPTH>()`
-//    直接实例化本模板 ⇒ 该约束同时是 `StreamBuilder` 的公开约束。
-//    （ADR-045 裁决 2.3 / capability `chlib-stream-semantics`）
-template <typename T, unsigned DEPTH>
-StreamFifoResult<T, DEPTH> stream_fifo(ch_stream<T> input_stream) {
+template <typename T, unsigned DEPTH, typename FlushT>
+StreamFifoResult<T, DEPTH> stream_fifo(ch_stream<T> input_stream,
+                                       const FlushT &flush_in) {
     static_assert(DEPTH > 0, "stream_fifo DEPTH must be greater than 0");
-    static_assert((DEPTH & (DEPTH - 1)) == 0,
-                  "stream_fifo DEPTH must be a power of 2 "
-                  "(compute_idx_width rounds non-powers-of-2 up to the next "
-                  "power of 2, so the actual depth would differ from DEPTH)");
 
     StreamFifoResult<T, DEPTH> result;
 
-    // 计算地址宽度：log2(DEPTH)
+    using Traits = detail::stream_payload_traits<T>;
+    using StorageT = typename Traits::storage_t;
+    constexpr unsigned DATA_WIDTH = detail::stream_payload_width_v<T>;
+
+    // 计算地址宽度：ceil(log2(DEPTH))
     constexpr unsigned ADDR_WIDTH = compute_idx_width(DEPTH);
+
+    // flush 归一化（接受端口 / 表达式 / 常量）
+    ch_bool flush_b(to_operand(flush_in).impl());
 
     // ⚠️ **ADR-054 形态 E（默认值 + 可覆盖）**
     //
@@ -458,16 +693,19 @@ StreamFifoResult<T, DEPTH> stream_fifo(ch_stream<T> input_stream) {
     //       （该缺陷此前**零行为覆盖**）。
     //
     // ⚠️ **读使能 MUST 引用「结果对象自己的字段节点」**（见上）⇒ ⇒ 覆盖**传播**。
-    auto fifo_result = sync_fifo<ch_width_v<T>, ADDR_WIDTH>(
+    StorageT packed_in = Traits::pack(input_stream.payload);
+    auto fifo_result = sync_fifo<DATA_WIDTH, ADDR_WIDTH, DEPTH>(
         input_stream.valid,                               // 写使能（自保护）
-        input_stream.payload,                              // 写数据
-        result.pop_stream.ready                            // 读使能（**字段节点本身**）
+        packed_in,                                         // 写数据（Bundle ⇒ pack）
+        result.pop_stream.ready,                           // 读使能（**字段节点本身**）
+        flush_b                                            // flush（末尾实参）
     );
 
     // 连接输入到FIFO
     result.push_stream.payload = input_stream.payload;
     result.push_stream.valid = input_stream.valid;
-    result.push_stream.ready = !fifo_result.full; // FIFO未满时就绪
+    result.push_stream.ready =
+        select(flush_b, ch_bool(false), !fifo_result.full); // FIFO未满且非 flush 时就绪
 
     // 连接FIFO到输出
     //
@@ -482,8 +720,9 @@ StreamFifoResult<T, DEPTH> stream_fifo(ch_stream<T> input_stream) {
     //    **下一个**队首 ⇒ 消费者 MUST 在 pop 沿**之前**采样才能拿到
     //    **正在被弹出**的那个元素（与 ADR-044 裁决 5 同型）。
     // ⚠️ `empty` 时 `payload` 是 **don't-care**（MUST NOT 被强制为 0）。
-    result.pop_stream.payload = fifo_result.q_async;
-    result.pop_stream.valid = !fifo_result.empty;
+    result.pop_stream.payload = Traits::unpack(fifo_result.q_async);
+    result.pop_stream.valid =
+        select(flush_b, ch_bool(false), !fifo_result.empty);
     // ⚠️ `result.pop_stream.ready` **已在上方驱动**（默认恒就绪 ⇒ ⇒ 可被调用方
     //    覆盖 ⇒ ⇒ 覆盖**传播**到读使能）⇒ ⇒ 此处 MUST NOT 再赋值。
 
@@ -593,18 +832,33 @@ inline void drive_master_ready(ch_stream<T> &upstream, const D &driver,
     upstream.ready <<= driver;
 }
 
+template <std::size_t I, std::size_t N, typename TupleT>
+inline void join_combine_ready_one(TupleT &inputs, ch_bool out_ready) {
+    auto &in = std::get<I>(inputs);
+    ch_bool others =
+        join_others_valid<I>(inputs);
+    ch_bool ready_i = out_ready & others;
+    drive_master_ready(in, ready_i, "stream_join_combine");
+}
+
+template <typename TupleT, std::size_t... I>
+inline void join_combine_drive_ready(TupleT &inputs, ch_bool out_ready,
+                                     std::index_sequence<I...>) {
+    (join_combine_ready_one<I, sizeof...(I)>(inputs, out_ready), ...);
+}
+
 } // namespace detail
 
 /**
  * Stream Fork - 将输入流复制到多个输出流（**广播**）
  *
- * ⭐ 契约见 **ADR-057**：`input_stream.ready = AND(各输出 ready)`；
+ * ⭐ 同步契约见 **ADR-057**：`input_stream.ready = AND(各输出 ready)`；
  *    每个 `output_streams[i].ready` 是**形态 E 字段**（默认恒就绪 + 消费端
  *    `<<=` 覆盖）；`valid` / `payload` **只依赖输入侧**（MUST NOT 依赖任何 ready）。
  *
- * ⚠️ `synchronous = false`（真异步：每输出独立消费）**尚未实现**
- *    ⇒ ⇒ 传 `false` 会**建图期响亮拒绝**（`CHFATAL_EXCEPTION`，ADR-057 D2）
- *    ⇒ ⇒ 归位条件 = 异步 fork 独立立项。
+ * ⭐ 异步语义（`synchronous = false`）见 **ADR-091 D3.6**（dated 订正
+ *    ADR-057 D2）：每输出 1 bit `consumed[i]` 状态，输出独立消费，
+ *    输入在所有输出消费完（`consumed[i] | ready[i]` 全部成立）后才 ready。
  *
  * ⚠️ **接线纪律**：`input_stream` MUST 先 `as_master()`；
  *    `input_stream.ready` 由本组件驱动 ⇒ 调用方 MUST NOT 自行驱动它。
@@ -617,48 +871,70 @@ template <typename T, unsigned N_OUTPUTS> struct StreamForkResult {
 template <typename T, unsigned N_OUTPUTS>
 StreamForkResult<T, N_OUTPUTS> stream_fork(ch_stream<T> input_stream,
                                            bool synchronous = true) {
-    // ── ADR-057 D2：`synchronous=false` 的真异步语义**尚未实现** ⇒ 响亮拒绝 ──
-    //
-    // ⚠️ **为什么不返回半成品**：修复前的 `false` 分支把**数据面**的 `valid`
-    //    接到**反压面**的 `input_stream.ready` 上（`valid_i = input.valid &
-    //    input.ready`）⇒ ⇒ 上游不就绪时 `valid` 会**消失** ⇒ ⇒ 那是确定性缺陷，
-    //    不是「另一种语义」。
-    //
-    // ⚠️ **为什么现在不实现真异步**：它需要**每输出的持久状态**（谁已经消费过
-    //    本轮）+ 轮次计数器 ⇒ ⇒ **等于新功能**（判据从零、金标需手推）⇒ ⇒
-    //    与本文档的「同步语义」是**两个独立决策**（ADR-057 §2 的 D2 说明）。
-    //    归位条件 = 异步 fork 独立立项。
-    if (!synchronous) {
-        CHFATAL_EXCEPTION(
-            "[stream_fork] synchronous=false 的**真异步语义**（每个输出独立"
-            "消费、输入在所有输出都消费过之后才就绪）**尚未实现** ⇒ ⇒ 建图期"
-            "**响亮拒绝**（MUST NOT 返回一个「看起来像异步 fork」的半成品）。"
-            "临时修法：传 true（同步 fork），或自己用 per-output 寄存器实现。"
-            "归位条件：异步 fork 独立立项（ADR-057 D2）。");
-    }
+    static_assert(N_OUTPUTS >= 2, "stream_fork requires at least 2 outputs");
 
     StreamForkResult<T, N_OUTPUTS> result;
 
-    // ── D3：数据面与反压面分离 ⇒ `valid` / `payload` MUST NOT 依赖任何 `ready` ──
-    //
-    // ── D1：`input_stream.ready = AND(各输出 ready)` ──
-    //
-    // ⚠️ 顺序承重：**先**给每个输出建「默认恒就绪」的驱动（形态 E / ADR-054），
-    //    **再**读它们的 `ready` ⇒ ⇒ 否则读到的是**空 proxy** ⇒ ⇒ `&` 拿到
-    //    null 操作数 ⇒ ⇒ node_builder 报 "Invalid operands"（修复前的老问题）。
-    ch_bool all_ready(true);
-    for (unsigned i = 0; i < N_OUTPUTS; i++) {
-        result.output_streams[i].payload = input_stream.payload;
-        result.output_streams[i].valid = input_stream.valid;
+    if (synchronous) {
+        // ── 同步 fork（ADR-057 · 语义不变）──
+        // ── D3：数据面与反压面分离 ⇒ `valid` / `payload` MUST NOT 依赖任何 `ready` ──
+        // ── D1：`input_stream.ready = AND(各输出 ready)` ──
+        //
+        // ⚠️ 顺序承重：**先**给每个输出建「默认恒就绪」的驱动（形态 E / ADR-054），
+        //    **再**读它们的 `ready` ⇒ ⇒ 否则读到的是**空 proxy** ⇒ ⇒ `&` 拿到
+        //    null 操作数 ⇒ ⇒ node_builder 报 "Invalid operands"（修复前的老问题）。
+        ch_bool all_ready(true);
+        for (unsigned i = 0; i < N_OUTPUTS; i++) {
+            result.output_streams[i].payload = input_stream.payload;
+            result.output_streams[i].valid = input_stream.valid;
 
-        ch_bool default_ready(true);              // 局部 literal 源（可被覆盖）
-        result.output_streams[i].ready <<= default_ready;
+            ch_bool default_ready(true); // 局部 literal 源（可被覆盖）
+            result.output_streams[i].ready <<= default_ready;
 
-        all_ready = all_ready & result.output_streams[i].ready;
+            all_ready = all_ready & result.output_streams[i].ready;
+        }
+
+        // D5：上游 ready 由 fork 驱动（MUST `<<=`；带三处响亮拒绝）
+        detail::drive_master_ready(input_stream, all_ready, "stream_fork");
+    } else {
+        // ── 异步 fork（ADR-091 D3.6 · 方程见 ADR）──
+        // consumed[i]：该输出是否已经消费过当前这一笔输入（复位 0）
+        std::vector<ch_reg<ch_bool>> consumed;
+        consumed.reserve(N_OUTPUTS);
+        for (unsigned i = 0; i < N_OUTPUTS; ++i) {
+            consumed.emplace_back(ch_bool(false),
+                                  "fork_consumed_" + std::to_string(i));
+        }
+
+        ch_bool all_ready(true);
+        for (unsigned i = 0; i < N_OUTPUTS; ++i) {
+            ch_bool consumed_i = consumed[i];
+            result.output_streams[i].payload = input_stream.payload;
+            result.output_streams[i].valid = input_stream.valid & !consumed_i;
+
+            ch_bool default_ready(true); // 局部 literal 源（可被覆盖）
+            result.output_streams[i].ready <<= default_ready;
+
+            // in.ready = AND_i(consumed[i] | out[i].ready)
+            all_ready =
+                all_ready & (consumed_i | result.output_streams[i].ready);
+        }
+
+        // in.fire = in.valid & in.ready（in.ready == all_ready）
+        ch_bool in_fire = input_stream.valid & all_ready;
+
+        // D5：上游 ready 由 fork 驱动（MUST `<<=`；带三处响亮拒绝）
+        detail::drive_master_ready(input_stream, all_ready, "stream_fork");
+
+        for (unsigned i = 0; i < N_OUTPUTS; ++i) {
+            ch_bool consumed_i = consumed[i];
+            ch_bool out_fire_i = result.output_streams[i].valid &
+                                 result.output_streams[i].ready;
+            // consumed[i].next = select(in.fire, false, consumed[i] | out[i].fire)
+            consumed[i]->next = select(in_fire, ch_bool(false),
+                                       consumed_i | out_fire_i);
+        }
     }
-
-    // D5：上游 ready 由 fork 驱动（MUST `<<=`；带三处响亮拒绝）
-    detail::drive_master_ready(input_stream, all_ready, "stream_fork");
 
     // 结果里的 input_stream 只作**只读别名**（整体拷贝 ⇒ 字段共享同一节点）
     // ⚠️ MUST NOT 逐字段写 `result.input_stream.ready = input_stream.ready;`
@@ -706,9 +982,17 @@ stream_join(std::array<ch_stream<T>, N_INPUTS> input_streams) {
     ch_bool default_ready(true);
     result.output_stream.ready <<= default_ready;
 
-    // 当输出就绪时，所有输入都就绪
+    // ADR-091 D3.3（dated 缺陷订正）：input[i].ready = output.ready & AND_{j≠i} valid[j]
+    // （修复错拍先到输入被误消费/下游未收到）
     for (unsigned i = 0; i < N_INPUTS; i++) {
-        result.input_streams[i].ready <<= result.output_stream.ready;
+        ch_bool others_valid(true);
+        for (unsigned j = 0; j < N_INPUTS; j++) {
+            if (j != i) {
+                others_valid = others_valid & input_streams[j].valid;
+            }
+        }
+        result.input_streams[i].ready <<=
+            result.output_stream.ready & others_valid;
     }
 
     // 合并所有输入的payload（这里简化为取第一个，实际应用可能需要合并函数）
@@ -719,130 +1003,52 @@ stream_join(std::array<ch_stream<T>, N_INPUTS> input_streams) {
 }
 
 /**
- * Stream Arbiter - 流仲裁器（轮询方式）
+ * Stream Join Combine - N 路异构 payload 汇合（ADR-091 D2#19 / D3.1）
+ *
+ * `OutBundle` 为输出 payload 的 Bundle 类型（`bundle_base` + `CH_BUNDLE_FIELDS_T`），
+ * 其字段按 layout 顺序依次对应各输入 payload（输入按 `Ts...` 顺序打包，
+ * 低字段 = 第 0 路输入）。总位宽 MUST 相等。
  */
-template <typename T, unsigned N_INPUTS> struct StreamArbiterResult {
-    std::array<ch_stream<T>, N_INPUTS> input_streams;
-    ch_stream<T> output_stream;
-    ch_uint<compute_idx_width(N_INPUTS)> selected; // 选择的输入索引
+template <typename OutBundle, typename... Ts> struct StreamJoinCombineResult {
+    std::tuple<ch_stream<Ts>...> input_streams;
+    ch_stream<OutBundle> output_stream;
 };
 
-template <typename T, unsigned N_INPUTS>
-StreamArbiterResult<T, N_INPUTS>
-stream_arbiter_round_robin(std::array<ch_stream<T>, N_INPUTS> input_streams) {
-    StreamArbiterResult<T, N_INPUTS> result;
+template <typename OutBundle, typename... Ts>
+StreamJoinCombineResult<OutBundle, Ts...>
+stream_join_combine(std::tuple<ch_stream<Ts>...> input_streams) {
+    static_assert(sizeof...(Ts) >= 2,
+                  "stream_join_combine requires at least 2 inputs");
+    static_assert(is_bundle_v<OutBundle>,
+                  "stream_join_combine output payload MUST be a Bundle");
+    constexpr unsigned N_INPUTS = sizeof...(Ts);
+    constexpr unsigned TOTAL_WIDTH =
+        (detail::stream_payload_width_v<Ts> + ... + 0);
+    static_assert(get_bundle_width<OutBundle>() == TOTAL_WIDTH,
+                  "stream_join_combine OutBundle width MUST equal sum of input widths");
 
-    // ⚠️⚠️⚠️ **轮转反馈寄存器**（2026-11-01 修「名为 round-robin、实为
-    //   固定优先级」⇒ ⇒ 饿死）
-    //
-    // ⚠️ **它存「上一次实际授予」的 one-hot `grant`** ⇒ ⇒ ⇒ 喂回
-    //   `round_robin_selector` 的 `last_grant` ⇒ ⇒ ⇒ **扫描起点 = 上次授予
-    //   的下一个** ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 轮转真正发生**
-    //
-    // ⚠️⚠️ **初值 MUST 是 `0_d`（零）** ⇒ ⇒ ⇒ 理由（**实测**，2026-11-01）：
-    //   ① **`ch_reg<T>` 的【表达式】初值在 Verilog codegen 侧失效**
-    //      ⇒ ⇒ 实测对照（探针 `probe_reg_init.cpp`）：
-    //        · `ch_reg<ch_uint<4>>(5_d)` ⇒ 生成 `reg_r <= 4'h5` ⇒ **生效** ✔
-    //        · `ch_reg<ch_uint<4>>(ch_uint<4>(1_d) << make_uint<2>(1))`
-    //          ⇒ 生成 `reg_r <= 1'b0` + `CHWARN("init_node is not type_lit")`
-    //          ⇒ ⇒ **静默回退 0** ✗
-    //      ⇒ ⇒ ⇒ 根因（`src/codegen_verilog.cpp::print_reg`）：init 节点
-    //        只有 `type_lit` 才进 reset 分支，**其余一律回退 `1'b0`**
-    //        ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 若用表达式算初值 `1 << (N-1)` ⇒ 双后端分歧**
-    //        ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 故 MUST 用【字面量】零初值**
-    //      ⚠️ **本条与根 `AGENTS.md` 的 Verilator 契约不矛盾** ——
-    //        AGENTS.md 说的 `INIT_d` 是**字面量**（⇒ ⇒ 生效）；
-    //        失效的只有**表达式**形态（⇒ ⇒ 实测已区分）。
-    //   ② ⇒ ⇒ ⇒ 零初值 ⇒ ⇒ `has_last_grant = false` ⇒ ⇒ `last_grant_idx = 0`
-    //      ⇒ ⇒ ⇒ **⇒ `start_pos = 1` ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 首拍从通道 1 开始**
-    //      ⇒ ⇒ ⇒ ⇒ ⇒ ⚠️ **该相位不写进契约** —— 契约只锁「**无饿死**」这条
-    //      **效果**属性（相位取决于状态初值 ⇒ ⇒ 锁死字面量会冻错主 spec
-    //      ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 逐拍字面量只进判别力用例**）
-    //      ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⚠️ **与 SpinalHDL 的 `RoundRobin` 不同**
-    //      （后者复位时 mask 的最后一位为 1 ⇒ ⇒ 首拍从通道 0 开始）
-    //      ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 已知差异（已登记在 change 的 design.md §2.3）**。
-    //
-    // ⚠️⚠️ **MUST NOT** 用 `ch_reg<ch_uint<...>>(1 << (N-1))` 之类的非零初值
-    //   ⇒ ⇒ ⇒ 理由同 ①。
-    ch_reg<ch_uint<N_INPUTS>> last_grant_reg(0_d, "rr_last_grant");
+    StreamJoinCombineResult<OutBundle, Ts...> result;
+    result.input_streams = input_streams;
 
-    // 初始化输入流
-    for (unsigned i = 0; i < N_INPUTS; i++) {
-        result.input_streams[i] = input_streams[i];
-    }
+    ch_bool all_valid(true);
+    ch_uint<TOTAL_WIDTH> combined = 0_d;
 
-    // 创建一个表示哪些输入有效的向量
-    ch_uint<N_INPUTS> valid_vector = 0_d;
-    for (unsigned i = 0; i < N_INPUTS; i++) {
-        ch_bool is_valid = input_streams[i].valid;
-        ch_uint<N_INPUTS> mask = ch_uint<N_INPUTS>(1_d)
-                                 << make_uint<compute_idx_width(N_INPUTS)>(i);
-        valid_vector = select(is_valid, valid_vector | mask, valid_vector);
-    }
+    // 打包 + 拼接（字段顺序 = Ts... 顺序，低位先）
+    detail::join_combine_pack<TOTAL_WIDTH>(
+        result.input_streams, all_valid, combined,
+        std::make_index_sequence<N_INPUTS>{});
 
-    // 使用round_robin_selector进行仲裁
-    //
-    // ⚠️⚠️ **`last_grant` MUST 是「上一次实际授予」的反馈**（不是常量）
-    //   ⇒ ⇒ ⇒ 此前恒传 `0_d` ⇒ ⇒ ⇒ 每拍扫描起点恒为 1 ⇒ ⇒ ⇒ ⇒ ⇒
-    //   ⇒ ⇒ ⇒ **⇒ 轮转从不发生 ⇒ ⇒ ⇒ 低位输入饿死**
-    //   ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 详见 capability
-    //   `chlib-stream-arbitration` 的 R1**。
-    auto arb_result = round_robin_selector<N_INPUTS>(valid_vector, last_grant_reg);
+    result.output_stream.valid = all_valid;
+    result.output_stream.payload =
+        ch::core::deserialize<OutBundle>(combined);
 
-    // ⚠️⚠️ **反馈更新时机**：**仅当本拍真的授予时**更新 ⇒ ⇒ ⇒ 否则
-    //   「无请求的拍」会把 `last_grant` 写成 0 ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 起点恒为 1
-    //   ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 饿死复现**。
-    //   ⚠️ **第三分支 MUST 是「寄存器自身的当前值」** ⇒ ⇒ ⇒ **不是 `0_d`**
-    //   ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 这是「零破坏」的关键**（⇒ ⇒ 零初值仍能保持相位）。
-    last_grant_reg->next = select(arb_result.valid, arb_result.grant,
-                                  ch_uint<N_INPUTS>(last_grant_reg));
+    ch_bool default_ready(true);
+    result.output_stream.ready <<= default_ready;
 
-    // 获取选中的索引
-    auto selected_idx = priority_encoder<N_INPUTS>(arb_result.grant);
-
-    // 使用mux函数来选择payload，而不是手动循环
-    std::array<T, N_INPUTS> payloads;
-    for (unsigned i = 0; i < N_INPUTS; i++) {
-        payloads[i] = input_streams[i].payload;
-    }
-    T selected_payload = mux<N_INPUTS>(payloads, selected_idx);
-
-    // 输出数据
-    result.output_stream.payload = selected_payload;
-    result.output_stream.valid = arb_result.valid;
-
-    // 只有当输出就绪时，选中的输入才就绪
-    //
-    // ⚠️ `result.output_stream.ready` MUST NOT 在**赋值之前**被读 ——
-    //    此刻它还是**空 proxy** ⇒ 与之做 `&` 会拿到 null 操作数 ⇒
-    //    node_builder 报 "Invalid operands for binary operation"
-    //    （此前**零行为覆盖**）⇒ 改用局部常量 `out_ready`。
-    // ⚠️⚠️ **ADR-054 形态 E（默认值 + 可覆盖）· P1-a**
-    //
-    // ⚠️ **为什么删掉了局部常量 `out_ready`**（P1-a 的**核心修复**）：
-    //   `ch_bool out_ready = true;` ⇒ ⇒ 组合子**硬编码**「输出恒就绪」
-    //   ⇒ ⇒ ⇒ **无条件忽略消费端的 ready** ⇒ ⇒ ⇒ ⇒ **违反**主 spec
-    //   `chlib-stream-ready-ownership` 的 R1 ⇒ ⇒ ⇒ ⇒ 且**无护栏**能检出
-    //   ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **现状 = 「上游恒不 ready = 死路」**（实测）
-    //   ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 修复不是行为变更 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ 零破坏**成立。
-    //
-    // ⚠️ **为什么「先建默认驱动」再「读 `output_stream.ready`」是安全的**：
-    //   `result.output_stream.ready` 在**建默认驱动之后**才有节点 ⇒ ⇒ ⇒
-    //   与之做 `&` **合法**（⇒ ⇒ 消除此前「空 proxy ⇒ Invalid operands」
-    //   的问题 ⇒ ⇒ **且** 不再需要局部常量）
-    ch_bool default_ready(true);                  // 局部 literal 源（可被覆盖）
-    result.output_stream.ready <<= default_ready; // ② 默认恒就绪（= 既有旧语义）
-    for (unsigned i = 0; i < N_INPUTS; i++) {
-        ch_bool is_selected =
-            (selected_idx == make_uint<compute_idx_width(N_INPUTS)>(i));
-        // ⚠️ **MUST 用 `<<=`**（MUST NOT `operator=`）⇒ ⇒ ⇒ **调用方真收到
-        // 反压**（详见同文件 `stream_arbiter_priority` 的注释）
-        result.input_streams[i].ready <<=
-            (is_selected & result.output_stream.ready & arb_result.valid);
-    }
-
-    result.selected = selected_idx;
-    // ⚠️ `result.output_stream.ready` 已在**上方**建立默认驱动 ⇒ ⇒ 无需再接
+    // ready_i = output.ready & AND_{j≠i} valid[j]
+    detail::join_combine_drive_ready(
+        result.input_streams, result.output_stream.ready,
+        std::make_index_sequence<N_INPUTS>{});
 
     return result;
 }
@@ -867,27 +1073,15 @@ stream_mux(std::array<ch_stream<T>, N_INPUTS> input_streams,
     result.input_streams = input_streams;
     result.select = select;
 
-    // 使用chlib中的mux函数来选择payload
-    std::array<T, N_INPUTS> payloads;
+    // 使用chlib中的mux函数来选择payload（Bundle ⇒ pack/mux/unpack；ADR-091 D3.1）
+    using Traits = detail::stream_payload_traits<T>;
+    using StorageT = typename Traits::storage_t;
+    std::array<StorageT, N_INPUTS> payloads;
     for (unsigned i = 0; i < N_INPUTS; i++) {
-        payloads[i] = input_streams[i].payload;
+        payloads[i] = Traits::pack(input_streams[i].payload);
     }
-
-    // 直接使用T::ch_width作为mux的第一个模板参数（如果T是ch_uint的话）
-    // 如果T不是ch_uint类型，则手动实现mux逻辑
-    if constexpr (requires { T::ch_width; }) { // 检查T是否有ch_width成员
-        result.output_stream.payload = mux<N_INPUTS>(payloads, select);
-    } else {
-        // 如果T没有ch_width成员，则手动实现mux功能
-        result.output_stream.payload = payloads[0];
-        for (unsigned i = 1; i < N_INPUTS; ++i) {
-            ch_bool is_selected =
-                (select == make_uint<compute_idx_width(N_INPUTS)>(i));
-            result.output_stream.payload =
-                ch::core::select(is_selected, payloads[i],
-                                 result.output_stream.payload);
-        }
-    }
+    result.output_stream.payload =
+        Traits::unpack(mux<N_INPUTS>(payloads, select));
 
     // 使用chlib中的or gate来计算选中的输入是否有效
     ch_bool selected_valid = false;
@@ -991,7 +1185,11 @@ stream_demux(ch_stream<T> input_stream,
     result.select = select;
 
     // 使用 chlib 的 demux 处理数据面（**当拍**选通，组合 0-cycle）
-    auto demux_outputs = demux<N_OUTPUTS>(input_stream.payload, select);
+    // Bundle ⇒ pack 后 demux，输出逐路 unpack（ADR-091 D3.1）
+    using Traits = detail::stream_payload_traits<T>;
+    using StorageT = typename Traits::storage_t;
+    StorageT packed_in = Traits::pack(input_stream.payload);
+    auto demux_outputs = demux<N_OUTPUTS>(packed_in, select);
 
     // ── ADR-056 D1：`input_stream.ready` = **被选中**输出的 ready（消费端 ⇒ 上游）──
     // ── D4：`select` 越界 ⇒ 全 `valid = 0` **且** `input.ready = 0` ──
@@ -1007,7 +1205,7 @@ stream_demux(ch_stream<T> input_stream,
             (select == make_uint<compute_idx_width(N_OUTPUTS)>(i));
 
         // D3：数据面 —— `valid` 只依赖 `input.valid`（MUST NOT 依赖任何 ready）
-        result.output_streams[i].payload = demux_outputs[i];
+        result.output_streams[i].payload = Traits::unpack(demux_outputs[i]);
         result.output_streams[i].valid = input_stream.valid & is_selected;
 
         // D2：形态 E —— 默认恒就绪 + 消费端 `<<=` 覆盖
@@ -1027,6 +1225,135 @@ stream_demux(ch_stream<T> input_stream,
     detail::drive_master_ready(input_stream, upstream_ready, "stream_demux");
 
     // 结果里的 input_stream 只作**只读别名**（整体拷贝 ⇒ 字段共享同一节点）
+    result.input_stream = input_stream;
+
+    return result;
+}
+
+/**
+ * Stream Mux with Stream-Select —— Safe-select Mux（ADR-091 D3.7）
+ * `joinSel` 式全同步握手：select 是一个 Stream token，恰好随一笔输出事务
+ * 消费一次；`out.ready=0` 时 select 不消费、路由/payload 稳定；
+ * 越界 select ⇒ out.valid=0、全部 input.ready=0、select_stream.ready=0。
+ */
+template <unsigned N_INPUTS, typename T> struct StreamMuxSelectResult {
+    ch_stream<T> output_stream;
+    std::array<ch_stream<T>, N_INPUTS> input_streams;
+    ch_stream<ch_uint<compute_idx_width(N_INPUTS)>> select_stream;
+};
+
+template <unsigned N_INPUTS, typename T>
+StreamMuxSelectResult<N_INPUTS, T>
+stream_mux_with_select(
+    std::array<ch_stream<T>, N_INPUTS> input_streams,
+    ch_stream<ch_uint<compute_idx_width(N_INPUTS)>> select_stream) {
+    static_assert(N_INPUTS >= 2, "stream_mux_with_select requires N >= 2");
+    constexpr unsigned IdxWidth = compute_idx_width(N_INPUTS);
+    using IdxT = ch_uint<IdxWidth>;
+    using Traits = detail::stream_payload_traits<T>;
+    using StorageT = typename Traits::storage_t;
+
+    StreamMuxSelectResult<N_INPUTS, T> result;
+    result.input_streams = input_streams;
+    result.select_stream = select_stream;
+
+    IdxT sel_idx = select_stream.payload;
+
+    // in[sel].valid（越界 ⇒ 0）
+    ch_bool selected_input_valid(false);
+    for (unsigned i = 0; i < N_INPUTS; ++i) {
+        ch_bool is_sel = (sel_idx == make_uint<IdxWidth>(i));
+        selected_input_valid =
+            selected_input_valid | (is_sel & input_streams[i].valid);
+    }
+
+    // payload mux（Bundle ⇒ pack/unpack）
+    std::array<StorageT, N_INPUTS> payloads;
+    for (unsigned i = 0; i < N_INPUTS; ++i) {
+        payloads[i] = Traits::pack(input_streams[i].payload);
+    }
+    result.output_stream.payload =
+        Traits::unpack(mux<N_INPUTS>(payloads, sel_idx));
+
+    // out.valid = sel.valid & in[sel].valid
+    result.output_stream.valid = select_stream.valid & selected_input_valid;
+
+    // 形态 E：输出 ready 默认恒就绪 + 可被消费端覆盖
+    ch_bool default_ready(true);
+    result.output_stream.ready <<= default_ready;
+
+    // sel.ready = in[sel].valid & out.ready
+    result.select_stream.ready <<=
+        selected_input_valid & result.output_stream.ready;
+
+    // in[i].ready = (i == sel) & sel.valid & out.ready
+    for (unsigned i = 0; i < N_INPUTS; ++i) {
+        ch_bool is_sel = (sel_idx == make_uint<IdxWidth>(i));
+        result.input_streams[i].ready <<=
+            is_sel & select_stream.valid & result.output_stream.ready;
+    }
+
+    return result;
+}
+
+/**
+ * Stream Demux with Stream-Select —— Safe-select Demux（ADR-091 D3.7）
+ * `joinSel` 式全同步握手；越界 select ⇒ 全输出 valid=0、input.ready=0、
+ * select_stream.ready=0（不消费 select）。
+ */
+template <typename T, unsigned N_OUTPUTS> struct StreamDemuxSelectResult {
+    ch_stream<T> input_stream;
+    std::array<ch_stream<T>, N_OUTPUTS> output_streams;
+    ch_stream<ch_uint<compute_idx_width(N_OUTPUTS)>> select_stream;
+};
+
+template <typename T, unsigned N_OUTPUTS>
+StreamDemuxSelectResult<T, N_OUTPUTS>
+stream_demux_with_select(
+    ch_stream<T> input_stream,
+    ch_stream<ch_uint<compute_idx_width(N_OUTPUTS)>> select_stream) {
+    static_assert(N_OUTPUTS >= 2, "stream_demux_with_select requires N >= 2");
+    constexpr unsigned IdxWidth = compute_idx_width(N_OUTPUTS);
+    using IdxT = ch_uint<IdxWidth>;
+    using Traits = detail::stream_payload_traits<T>;
+    using StorageT = typename Traits::storage_t;
+
+    StreamDemuxSelectResult<T, N_OUTPUTS> result;
+    result.select_stream = select_stream;
+
+    IdxT sel_idx = select_stream.payload;
+
+    StorageT packed_in = Traits::pack(input_stream.payload);
+    auto demux_outputs = demux<N_OUTPUTS>(packed_in, sel_idx);
+
+    ch_bool in_range(false);
+    ch_bool selected_ready(false);
+
+    for (unsigned i = 0; i < N_OUTPUTS; ++i) {
+        ch_bool is_sel = (sel_idx == make_uint<IdxWidth>(i));
+        in_range = in_range | is_sel;
+
+        result.output_streams[i].payload = Traits::unpack(demux_outputs[i]);
+        result.output_streams[i].valid =
+            select_stream.valid & input_stream.valid & is_sel;
+
+        ch_bool default_ready(true);
+        result.output_streams[i].ready <<= default_ready;
+
+        selected_ready =
+            selected_ready | (is_sel & result.output_streams[i].ready);
+    }
+
+    // input.ready = sel.valid & out[sel].ready（越界 ⇒ 0）
+    ch_bool upstream_ready =
+        select_stream.valid & in_range & selected_ready;
+    detail::drive_master_ready(input_stream, upstream_ready,
+                               "stream_demux_with_select");
+
+    // select_stream.ready = sel.valid & in.valid & out[sel].ready
+    result.select_stream.ready <<= select_stream.valid & input_stream.valid &
+                                   in_range & selected_ready;
+
     result.input_stream = input_stream;
 
     return result;

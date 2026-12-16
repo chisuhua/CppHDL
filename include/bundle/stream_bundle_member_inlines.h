@@ -51,4 +51,10 @@ auto ch_stream<T>::halfPipe() {
     return ::chlib::stream_half_pipe(*this);
 }
 
+template <typename T>
+template <unsigned DEPTH>
+auto ch_stream<T>::queue() {
+    return ::chlib::stream_fifo<T, DEPTH>(*this);
+}
+
 } // namespace ch

@@ -962,17 +962,23 @@ TEST_CASE("Stream: Stream Fork", "[stream][fork]") {
         REQUIRE(sim.get_value(fork_result.output_streams[1].valid) == true);
     }
 
-    // ⚠️ ADR-057 D2：`synchronous=false` 的真异步语义**尚未实现** ⇒ 现为
-    //    **建图期响亮拒绝**（`CHFATAL_EXCEPTION`）⇒ 用例改成断言「会抛」
-    SECTION("Stream Fork asynchronous operation MUST be rejected loudly") {
+    // ⚠️ ADR-091 D3.6（dated 订正 ADR-057 D2）：`synchronous=false` =
+    //    真异步 fork（每输出独立消费；输入在所有输出消费完才 ready）
+    SECTION("Stream Fork asynchronous operation") {
         ch_stream<ch_uint<8>> input_stream;
         input_stream.as_master();
         input_stream.payload = 0x34_h;
         input_stream.valid = true;
 
-        // ⚠️ 模板实参里的逗号会被宏当参数分隔 ⇒ MUST 再加一层括号
-        REQUIRE_THROWS_AS((stream_fork<ch_uint<8>, 2>(input_stream, false)),
-                          std::runtime_error);
+        auto fork_result = stream_fork<ch_uint<8>, 2>(input_stream, false);
+
+        ch::Simulator sim(ctx.get());
+        sim.tick();
+
+        REQUIRE(sim.get_value(fork_result.output_streams[0].payload) == 0x34);
+        REQUIRE(sim.get_value(fork_result.output_streams[1].payload) == 0x34);
+        REQUIRE(sim.get_value(fork_result.output_streams[0].valid) == true);
+        REQUIRE(sim.get_value(fork_result.output_streams[1].valid) == true);
     }
 }
 
@@ -1359,7 +1365,8 @@ TEST_CASE("Stream: 转发类组合子的**上游 MUST 真收到反压**",
         in0.payload = ch_uint<8>(0x11);
         in0.valid = ch_bool(true);
         in1.payload = ch_uint<8>(0x22);
-        in1.valid = ch_bool(false);
+        // ADR-091 D3.3：join ready 与其余输入 valid 合取 ⇒ 两路均 valid 才推进
+        in1.valid = ch_bool(true);
         std::array<ch_stream<ch_uint<8>>, 2> inputs = {in0, in1};
         ch_bool consumer(false);
 

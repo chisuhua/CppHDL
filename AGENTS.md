@@ -494,7 +494,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2026-12-15（change `stream-full-core-ip-form-2026-12`）：riscv-full 12 → **13**：
      新增 ctest target `test_stream_full_core`（`examples/stream-full-core/tests/test_stream_full_core.cpp` ·
      `LABELS "base"` · `TIMEOUT 600` · IP 级第二形态 `StreamFullCoreTop` 的 A1–A4 判据）。 -->
-- CTEST_TOTAL: lib=291, riscv-mini=3, riscv-full=13
+- CTEST_TOTAL: lib=295, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -506,7 +506,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2026-12-05（change `rv32i-full-interconnect-parity-2026-12` p2 批）
      riscv-full 0 → **1**：`test_full_soc_dual_parity` 首次给 full 线带上
      `verilator_e2e` 标签（此前 full 线零 verilator 覆盖）。 -->
-- VERILATOR_E2E_TOTAL: lib=87, riscv-mini=1, riscv-full=1
+- VERILATOR_E2E_TOTAL: lib=88, riscv-mini=1, riscv-full=1
 <!-- CI anchor: 「**双后端 parity 源文件数**」。
      scripts/verify_dual_backend_parity.sh 的第 2 条检查与之比对；
      口径定义见 .rddf/roadmap/objectives/objective-test-coverage-100pct.md §2。
@@ -523,7 +523,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `VerilatorBackend` ⇒ 逐拍比对根端口可变量）⇒ ⇒ `PAIRS` **不变**
      （它不含 `DUAL_BACKEND_TEST_PAIR(` 调用）。
 -->
-- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=74, riscv-full=1
+- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=75, riscv-full=1
 <!-- CI anchor: 「**双后端 parity macro 调用数**」= 上一个锚点的**深度**维度。
      ⚠️ 为什么两个锚点都要：只钉「文件数」的话，**从有多个 dual pair 的文件里
      删掉 1 个 pair** ⇒ 该文件仍被计数 ⇒ 护栏**看不见**（实测：变异 M1 恒绿）
@@ -538,7 +538,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      = C2 批 `tests/test_full_fetch_backpressure.cpp` 新增 **4** 个 dual pair（A4-1/2/3-4-5/6）。
      ⚠️ 2026-12-01（同 change 的 C3 批）315 → 320：
      = C3 批 `tests/test_full_fetch_golden.cpp` 新增 **5** 个 dual pair（A5-1..A5-7）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=341, riscv-full=0
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=347, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
@@ -588,12 +588,18 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 296 | `cd build && ctest -N -LE perf \| tail -1` |
-  | `tests/test_*.cpp` | 174 | `ls tests/test_*.cpp \| wc -l` |
-  | `tests/chlib/test_*.cpp` | 51 | `ls tests/chlib/test_*.cpp \| wc -l` |
+  | 其中 non-perf | 300 | `cd build && ctest -N -LE perf \| tail -1` |
+  | `tests/test_*.cpp` | 175 | `ls tests/test_*.cpp \| wc -l` |
+  | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 40 | `ls samples/*.cpp \| wc -l`（39 已注册 + 1 已禁用）|
   | examples 的 main() 程序 | 40 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪）|
+    - **2026-12-16**（change `stream-interface-gap-remediation-2026-12` / ADR-091）：
+      lib CTEST **291 → 295**（+4：`test_stream_gap` · `test_stream_gap_dual` ·
+      width-adapter padding=false 编译拒收负例 ×2）· `VERILATOR_E2E_TOTAL` lib **87 → 88**
+      （+1 `test_stream_gap_dual`）· `DUAL_BACKEND_PARITY_TOTAL` 75 → **76**（+1 文件）·
+      `PAIRS` 341 → **347**（+6 对 DUT）· `tests/test_*.cpp` 174 → **175** ·
+      `tests/chlib/test_*.cpp` 51 → **52** · non-perf 296 → **300**。
     - **2026-12-15**（change `stream-full-core-ip-form-2026-12`）：39 → **40**（+1）
       ⇒ 新增 `examples/stream-full-core/tb_stream_full_core.cpp`（stream-bus 产品线 IP 级第二形态的
       三模式激励驱动/发射入口）⇒ ⇒ `CTEST_TOTAL` riscv-full 12→13 · `EXAMPLES_TEST_SOURCES` riscv-full 12→13

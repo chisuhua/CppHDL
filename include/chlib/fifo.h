@@ -49,14 +49,28 @@ template <unsigned DATA_WIDTH, unsigned ADDR_WIDTH> struct SyncFifoResult {
     ch_uint<DATA_WIDTH> q_async;
 };
 
-template <unsigned DATA_WIDTH, unsigned ADDR_WIDTH, typename WrenT, typename RdenT>
+/**
+ * 同步 FIFO（支持任意深度 `DEPTH >= 1` 与同步 `flush`）
+ *
+ * - `DEPTH` 默认 `1 << ADDR_WIDTH`（保持存量调用 `sync_fifo<W, A>(...)` 语义）。
+ * - `flush` 为**末尾可选入参**（存量调用不驱动时恒 0）：`flush=1` 的拍抑制读写，
+ *   沿后指针 / count 清零（ADR-091 D3.2）。
+ * - 指针按 `ptr == DEPTH-1 ? 0 : ptr+1` 回绕（`DEPTH=1` 容量 MUST 为 1）。
+ */
+template <unsigned DATA_WIDTH, unsigned ADDR_WIDTH,
+          unsigned DEPTH = (1ULL << ADDR_WIDTH),
+          typename WrenT, typename RdenT, typename FlushT = ch_bool>
 SyncFifoResult<DATA_WIDTH, ADDR_WIDTH>
-sync_fifo(WrenT wren, ch_uint<DATA_WIDTH> din, RdenT rden) {
+sync_fifo(WrenT wren, ch_uint<DATA_WIDTH> din, RdenT rden,
+          const FlushT &flush_in = ch_bool(false)) {
     static_assert(DATA_WIDTH > 0, "Data width must be greater than 0");
     static_assert(ADDR_WIDTH > 0, "Address width must be greater than 0");
+    static_assert(DEPTH > 0, "sync_fifo DEPTH must be greater than 0");
+    static_assert(DEPTH <= (1ULL << ADDR_WIDTH),
+                  "sync_fifo DEPTH must fit into ADDR_WIDTH bits");
 
-    // 内部存储器
-    ch_mem<ch_uint<DATA_WIDTH>, (1ULL << ADDR_WIDTH)> memory("sync_fifo_memory");
+    // 内部存储器（深度 = DEPTH，允许非 2 次幂）
+    ch_mem<ch_uint<DATA_WIDTH>, DEPTH> memory("sync_fifo_memory");
 
     // 读写指针
     ch_reg<ch_uint<ADDR_WIDTH>> read_ptr(0_d, "sync_fifo_read_ptr");
@@ -65,22 +79,38 @@ sync_fifo(WrenT wren, ch_uint<DATA_WIDTH> din, RdenT rden) {
     // 计数器
     ch_reg<ch_uint<ADDR_WIDTH + 1>> count(0_d, "sync_fifo_count");
 
+    // flush 归一化（接受端口 / 表达式 / 常量）
+    ch_bool flush(to_operand(flush_in).impl());
+
     // 读取操作 - 创建读端口
     ch_uint<DATA_WIDTH> read_data;
     read_data <<= memory.sread(read_ptr, ch_bool(true));
-    
+
+    // 满 / 空（阈值 = DEPTH；空 = count == 0）
+    ch_bool full_now = (count == make_uint<ADDR_WIDTH + 1>(DEPTH));
+    ch_bool empty_now = (count == 0_d);
+
     // 计算下一周期计数器值（用于满/空判断）
-    // 使用 select 代替 & 以支持 IO 端口类型
-    ch_bool will_write = select(wren, ch_bool(!is_full(count)), ch_bool(false));
-    ch_bool will_read = select(rden, ch_bool(!is_empty(count)), ch_bool(false));
-    
-    ch_uint<ADDR_WIDTH + 1> next_count;
-    next_count = select(select(will_write, ch_bool(!will_read), ch_bool(false)), count + 1_d,
-                        select(select(ch_bool(!will_write), will_read, ch_bool(false)), count - 1_d, count));
-    
+    // 使用 select 代替 & 以支持 IO 端口类型；`flush` 抑制读写
+    ch_bool will_write = select(
+        flush, ch_bool(false),
+        select(wren, ch_bool(!full_now), ch_bool(false)));
+    ch_bool will_read = select(
+        flush, ch_bool(false),
+        select(rden, ch_bool(!empty_now), ch_bool(false)));
+
+    ch_uint<ADDR_WIDTH + 1> normal_next_count;
+    normal_next_count =
+        select(select(will_write, ch_bool(!will_read), ch_bool(false)),
+               count + 1_d,
+               select(select(ch_bool(!will_write), will_read, ch_bool(false)),
+                      count - 1_d, count));
+    ch_uint<ADDR_WIDTH + 1> next_count =
+        select(flush, ch_uint<ADDR_WIDTH + 1>(0_d), normal_next_count);
+
     // 写入操作
     //
-    // ⚠️ 写使能 MUST 是 `will_write`（= `wren & !is_full(count)`），
+    // ⚠️ 写使能 MUST 是 `will_write`（= `wren & !flush & !full`），
     //    **MUST NOT** 直接用裸 `wren`：
     //    满 FIFO 时 `wren` 仍为高 ⇒ 写指针会回绕并**覆写已读槽位**
     //    ⇒ 数据静默损坏（详见 ADR-045 / change
@@ -102,26 +132,34 @@ sync_fifo(WrenT wren, ch_uint<DATA_WIDTH> din, RdenT rden) {
     ch_uint<DATA_WIDTH> read_data_async;
     read_data_async <<= memory.aread(read_ptr);
 
+    // 指针回绕辅助（`ptr == DEPTH-1 ? 0 : ptr+1`）
+    auto wrap_inc = [](ch_uint<ADDR_WIDTH> ptr) -> ch_uint<ADDR_WIDTH> {
+        ch_bool at_last = (ptr == make_uint<ADDR_WIDTH>(DEPTH - 1));
+        return select(at_last, ch_uint<ADDR_WIDTH>(0_d), ptr + 1_d);
+    };
+
     // 更新写指针
-    ch_uint<ADDR_WIDTH> next_write_ptr =
-        select(will_write, write_ptr + 1_d, write_ptr);
+    ch_uint<ADDR_WIDTH> next_write_ptr = select(
+        flush, ch_uint<ADDR_WIDTH>(0_d),
+        select(will_write, wrap_inc(write_ptr), write_ptr));
     write_ptr->next = next_write_ptr;
 
     // 更新读指针
     //
-    // ⚠️ 读指针 MUST 由 `will_read`（= `rden & !is_empty(count)`）门控：
+    // ⚠️ 读指针 MUST 由 `will_read`（= `rden & !flush & !empty`）门控：
     //    空 FIFO 时 `rden` 仍为高 ⇒ 读指针每拍自由运行 ⇒ 与写指针失步 ⇒
     //    之后写入的元素**永远读不出来**（count 归零但读到的是错槽）。
-    ch_uint<ADDR_WIDTH> next_read_ptr =
-        select(will_read, read_ptr + 1_d, read_ptr);
+    ch_uint<ADDR_WIDTH> next_read_ptr = select(
+        flush, ch_uint<ADDR_WIDTH>(0_d),
+        select(will_read, wrap_inc(read_ptr), read_ptr));
     read_ptr->next = next_read_ptr;
 
     // 更新计数器
     count->next = next_count;
 
     SyncFifoResult<DATA_WIDTH, ADDR_WIDTH> result;
-    result.empty = is_empty(count);
-    result.full = is_full(count);
+    result.empty = empty_now;
+    result.full = full_now;
     result.q = read_data;
     result.count = count;
     result.q_async = read_data_async;

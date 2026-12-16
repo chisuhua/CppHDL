@@ -216,6 +216,38 @@ add_catch_test(test_selector_round_robin chlib/test_selector_round_robin.cpp)
 add_catch_test(test_sequential chlib/test_sequential.cpp)
 add_catch_test(test_simulator_trace chlib/test_simulator_trace.cpp)
 add_catch_test(test_stream chlib/test_stream.cpp)
+# ADR-091 stream 接口组件库补全：裸 context 行为判据（V1~V10）
+add_catch_test(test_stream_gap chlib/test_stream_gap.cpp)
+
+# ADR-091 D3.5：padding=false（默认）对非整数倍宽度 MUST 编译期拒收（负例）
+get_directory_property(_stream_gap_inc INCLUDE_DIRECTORIES)
+list(APPEND _stream_gap_inc
+    ${PROJECT_SOURCE_DIR}/include
+    ${PROJECT_SOURCE_DIR}/include/core
+    ${PROJECT_SOURCE_DIR}/include/ast
+    ${PROJECT_SOURCE_DIR}/include/abstract
+    ${PROJECT_SOURCE_DIR}/include/utils
+    ${PROJECT_SOURCE_DIR}/external/inipp
+    ${LLVM_INCLUDE_DIRS}
+)
+add_test(NAME test_stream_width_adapter_non_integer_n2w_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/width_adapter_non_integer_n2w.cpp
+        "-DTOKEN=stream_narrow_to_wide: non-integer width ratio requires padding=true"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_stream_width_adapter_non_integer_n2w_compile_fail
+    PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_stream_width_adapter_non_integer_w2n_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/width_adapter_non_integer_w2n.cpp
+        "-DTOKEN=stream_wide_to_narrow: non-integer width ratio requires padding=true"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_stream_width_adapter_non_integer_w2n_compile_fail
+    PROPERTIES LABELS "base" TIMEOUT 120)
 add_catch_test(test_switch chlib/test_switch.cpp)
 
 # Cache 相关测试
@@ -655,6 +687,12 @@ add_dual_backend_test(test_stream_width_adapter_dual
 add_dual_backend_test(test_stream_arbiter_lock_dual
     SOURCES chlib/test_stream_arbiter_lock_dual.cpp
     TIMEOUT 300
+)
+
+# ADR-091 stream 接口组件库补全：新增有状态组件 + Bundle payload 的双后端 parity
+add_dual_backend_test(test_stream_gap_dual
+    SOURCES test_stream_gap_dual.cpp
+    TIMEOUT 600
 )
 
 # ⚠️ **路线 C 第 3 批**：RV32I 的三个「含时序状态」组件进双后端 parity

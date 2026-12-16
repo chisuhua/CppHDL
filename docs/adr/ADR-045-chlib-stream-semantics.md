@@ -152,6 +152,8 @@ Catch2 用例。该提交的对抗审稿判定 **REJECT**，实测发现：
 ⚠️ 外溢面：`include/chlib/stream_builder.h:56` 直接实例化 `stream_fifo<T, DEPTH>`
 ⇒ 该约束同时成为 `StreamBuilder` 的公开约束。
 
+> ⚠️ **2026-12-16 dated 修订记录（ADR-091 D3.2）**：本 2 的幂约束已被 `docs/adr/ADR-091-stream-interface-gap-remediation.md` 取代（`sync_fifo` 扩显式 `DEPTH` + 任意 `DEPTH >= 1`）；本条其余论证保留为历史依据。
+
 #### 2.4 `fwft_fifo` **不是** FWFT
 
 实测：写入 0xA1 / 0xB2 后 `q` 恒为 `0x0`，直到发起读才出现 0xA1

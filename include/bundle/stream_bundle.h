@@ -46,6 +46,13 @@ template <typename T> struct ch_stream : public bundle_base<ch_stream<T>> {
     // Check if stream is stalled (valid but not ready)
     [[nodiscard]] ch_bool isStall() const { return this->valid & !(this->ready); }
 
+    // 流是否空闲可接受数据（SpinalHDL `isFree` 语义：`!valid | ready`）
+    [[nodiscard]] ch_bool isFree() const { return !(this->valid) | this->ready; }
+
+    // FIFO queue member（返回 `StreamFifoResult<T, DEPTH>`；定义在
+    // stream_bundle_member_inlines.h —— 不自动接管上游/消费端 ready）
+    template <unsigned DEPTH> auto queue();
+
     // Pipeline member functions - declarations
     // The implementations are defined in stream_bundle_member_inlines.h
     // which must be included AFTER chlib::stream_pipeline.h

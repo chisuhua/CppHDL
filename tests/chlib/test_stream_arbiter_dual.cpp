@@ -53,7 +53,8 @@
 //                  # 起点 = (last_idx + 1) % N（last_idx = onehot_to_binary(last_grant)）
 //                  selected = priority_encoder(grant)          # grant=0 ⇒ selected=0
 //                  ins[i].ready = (selected==i) & out.ready & valid   # ✅ 有 valid 门控
-//                  last_grant_reg->next = select(valid, grant, last_grant_reg)
+//                  last_grant_reg->next = select(out_fire, grant, last_grant_reg)
+//                  # ADR-091 D3.3 dated 订正：仅 output.fire 时推进（stall 期稳定）
 //
 // ⚠️ **读模型**（`Simulator::tick`：边沿前组合求值 → 寄存器提交 → 边沿后组合求值）：
 // **tick 之后读到的端口 = f(边沿后的寄存器, 本拍输入)** ⇒ ⇒ 对 round_robin 而言，
@@ -132,8 +133,9 @@ const ArbiterCase kRoundRobin[] = {
     {0b111, 1, 2, 1, kP2, 0, 0, 1},
     {0b111, 1, 0, 1, kP0, 1, 0, 0},
     {0b111, 1, 1, 1, kP1, 0, 1, 0},
-    // ⚠️ 消费端不就绪 ⇒ 全部 ready=0
-    {0b111, 0, 2, 1, kP2, 0, 0, 0},
+    // ⚠️ 消费端不就绪 ⇒ 全部 ready=0 且 ADR-091 D3.3：stall 期 last_grant 不推进
+    //    ⇒ 选中/ payload 保持上一拍（1 / kP1），不乱跳
+    {0b111, 0, 1, 1, kP1, 0, 0, 0},
 };
 
 // ---------------------------------------------------------------------------
@@ -281,7 +283,7 @@ DUAL_BACKEND_TEST_PAIR(
 // ===========================================================================
 DUAL_BACKEND_TEST_PAIR(
     RoundRobinArbiterDut,
-    "stream_arbiter_round_robin：真轮转（序列 2,0,1…）/ 无请求时相位保持 / ready 被 valid 门控",
+    "stream_arbiter_round_robin：真轮转（序列 2,0,1…）/ 无请求时相位保持 / stall 期选中稳定 / ready 被 valid 门控",
     "[chlib][stream][arbiter][round_robin][grant][ready][dual]",
     [&]() {
         auto &io = dev.instance().io();

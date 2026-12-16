@@ -46,6 +46,7 @@
 #include "chlib/stream_builder.h"
 #include "chlib/stream_operators.h"
 #include "chlib/stream_pipeline.h"
+#include "chlib/stream_transaction.h"
 #include "chlib/stream_width_adapter.h"
 
 // Switch components

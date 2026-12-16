@@ -32,6 +32,7 @@
 
 #include "bundle/stream_bundle.h"
 #include "ch.hpp"
+#include "chlib/stream.h"
 #include "core/bool.h"
 #include "core/lnodeimpl.h"
 #include "core/reg.h"
@@ -116,9 +117,11 @@ template <typename T> struct StreamM2SPipeResult {
  */
 template <typename T>
 StreamM2SPipeResult<T> stream_m2s_pipe(ch_stream<T> input_stream) {
+    using Traits = detail::stream_payload_traits<T>;
+    using StorageT = typename Traits::storage_t;
     StreamM2SPipeResult<T> result;
 
-    ch_reg<T> payload_reg{};
+    ch_reg<StorageT> payload_reg{};
     ch_reg<ch_bool> valid_reg{};
 
     // ① **输出侧** ready ⇒ 带默认驱动、**可被消费端覆盖**（ADR-054 形态 E）
@@ -139,13 +142,14 @@ StreamM2SPipeResult<T> stream_m2s_pipe(ch_stream<T> input_stream) {
     //    （而 `input_fire` 又依赖一个无驱动的 `output.ready` ⇒ ⇒ 该路径
     //    从未被真实使用过）。
     ch_bool accept = out_free & input_stream.valid;
+    StorageT packed_in = Traits::pack(input_stream.payload);
 
-    payload_reg->next = ch::core::select(accept, input_stream.payload,
-                                        payload_reg);
+    payload_reg->next = ch::core::select(accept, packed_in, payload_reg);
     valid_reg->next = accept | (valid_reg & !result.output.ready);
 
     result.output.valid = valid_reg;
-    result.output.payload = payload_reg;
+    StorageT payload_bits = payload_reg;
+    result.output.payload = Traits::unpack(payload_bits);
 
     result.input.valid = input_stream.valid;
     result.input.payload = input_stream.payload;
@@ -174,23 +178,43 @@ template <typename T> struct StreamS2MPipeResult {
  */
 template <typename T>
 StreamS2MPipeResult<T> stream_s2m_pipe(ch_stream<T> input_stream) {
+    using Traits = detail::stream_payload_traits<T>;
+    using StorageT = typename Traits::storage_t;
     StreamS2MPipeResult<T> result;
 
     ch_reg<ch_bool> ready_reg{};
+    ch_reg<ch_bool> skid_valid{};
+    ch_reg<StorageT> skid_payload{};
 
     // ① 输出侧 ready（可被消费端覆盖）
     ch_bool default_ready(true);
     result.output.ready <<= default_ready;
 
-    // ② 上游侧 ready = **寄存**后的下游 ready（1 拍）
+    ch_bool skid_v = skid_valid;
+    StorageT skid_bits = skid_payload;
+
+    // ② 上游侧 ready = **寄存**后的下游 ready 且 skid 空闲（1 拍 ready 延迟；
+    //    含 skid 占用项 —— ADR-091 D3.3）
     ready_reg->next = result.output.ready;
-    result.input.ready = ready_reg;
+    ch_bool input_ready = ready_reg & !skid_v;
+    result.input.ready = input_ready;
     detail::drive_upstream_ready(input_stream, result.input.ready,
                                   "stream_s2m_pipe");
 
-    // ③ 数据通路：payload / valid **组合**通过（0 拍）
-    result.output.payload = input_stream.payload;
-    result.output.valid = input_stream.valid;
+    // ③ 数据通路：skid 空时**无冲突拍** 0 拍直通；skid 占用时输出 skid 数据
+    StorageT packed_in = Traits::pack(input_stream.payload);
+    ch_bool pass_valid = input_stream.valid & input_ready;
+    result.output.valid = skid_v | pass_valid;
+    StorageT output_bits = select(skid_v, skid_bits, packed_in);
+    result.output.payload = Traits::unpack(output_bits);
+
+    // ④ skid 更新：冲突拍（上游 fire 而下游未 ready）捕获本拍数据；
+    //    skid 占用且下游 ready ⇒ 输出被消费并释放
+    ch_bool capture = input_stream.valid & input_ready & !result.output.ready;
+    ch_bool drain = skid_v & result.output.ready;
+    skid_valid->next = select(capture, ch_bool(true),
+                              select(drain, ch_bool(false), skid_v));
+    skid_payload->next = select(capture, packed_in, skid_bits);
 
     result.input.valid = input_stream.valid;
     result.input.payload = input_stream.payload;
@@ -218,9 +242,11 @@ template <typename T> struct StreamHalfPipeResult {
  */
 template <typename T>
 StreamHalfPipeResult<T> stream_half_pipe(ch_stream<T> input_stream) {
+    using Traits = detail::stream_payload_traits<T>;
+    using StorageT = typename Traits::storage_t;
     StreamHalfPipeResult<T> result;
 
-    ch_reg<T> payload_reg{};
+    ch_reg<StorageT> payload_reg{};
     ch_reg<ch_bool> valid_reg{};
     ch_reg<ch_bool> toggle_reg{};
 
@@ -240,14 +266,16 @@ StreamHalfPipeResult<T> stream_half_pipe(ch_stream<T> input_stream) {
 
     // ③ 数据通路：隔拍接收 + **保持**未被消费的数据
     ch_bool take = accept & input_stream.valid;
+    StorageT packed_in = Traits::pack(input_stream.payload);
 
     toggle_reg->next = !toggle_reg; // 自由运行 ⇒ 隔拍（MUST NOT 由传输驱动
                                     // ⇒ 否则「无数据」时 toggle 卡住 ⇒ 死锁）
-    payload_reg->next = select(take, input_stream.payload, payload_reg);
+    payload_reg->next = select(take, packed_in, payload_reg);
     valid_reg->next = take | (valid_reg & !result.output.ready);
 
     result.output.valid = valid_reg;
-    result.output.payload = payload_reg;
+    StorageT payload_bits = payload_reg;
+    result.output.payload = Traits::unpack(payload_bits);
 
     result.input.valid = input_stream.valid;
     result.input.payload = input_stream.payload;
