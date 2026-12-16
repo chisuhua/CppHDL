@@ -246,7 +246,7 @@ build/examples/riscv-full-soc/tb_riscv_full_soc --emit-rtl --hierarchical --out 
 > （旧 117 口核产品与 `tb_rv32i_full_core` 并存零改动）。
 
 ```bash
-# 判据（唯一 Catch2 源：S1 + T1–T9 · A1–A4）
+# 判据（唯一 Catch2 源：S1 + T1–T10 · A1–A4 · T10 = DMA 跨 TCM 窗边界 burst）
 cmake --build build --target test_stream_full_core -j$(nproc)
 ctest --test-dir build -R test_stream_full_core --output-on-failure
 
@@ -264,3 +264,11 @@ build/examples/stream-full-core/tb_stream_full_core --emit-rtl --hierarchical --
 - **窗表** `{kItcm,kDtcm}`（2 窗）⇒ 表外地址经引擎 ERR 得 **DECERR**；取指未映射按 ADR-071 v1.3 陷入。
 - 判据 = `tests/test_stream_full_core.cpp` · 期望源 = `.rddf/checks/examples-rtl-expectations.md#stream-full-core-rv32i-core` ·
   设计 §9 + ADR-090。
+
+## stream-bus SoC 级第一形态（`examples/stream-full-soc/` · ADR-088）
+
+> 同一 full 线的 stream-bus **SoC 级第一形态**（归本线 `members`）：`StreamFullSocTop`（根端口 **9** ·
+> `line_id=3` · `EngineMS<3,4,...>` · 4 窗 `{kItcm,kDtcm,kDram,kDma}` · MMIO 入引擎 · `kReserved` 不进表 ⇒ DECERR）。
+> 判据/发射入口 = `examples/stream-full-soc/{tb_stream_full_soc.cpp,tb_stream_full_soc.sv}`（三模式 · 根端口 9）
+> + `tests/{test_stream_full_diff,test_stream_full_decerr,test_stream_full_trap,test_stream_ic_reset}.cpp`；
+> 设计 = `docs/architecture/stream-bus-product-line-design.md` §1/§2/§6。

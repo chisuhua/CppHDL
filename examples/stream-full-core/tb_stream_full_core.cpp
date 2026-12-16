@@ -3,7 +3,7 @@
 // **StreamFullCoreTop 的激励驱动**（ADR-090 · change `stream-full-core-ip-form-2026-12`）
 //
 // 模式（三模式 · A5=V5）：
-//   · 默认（无参）= C++ 侧验证 ⇒ 协议行 `RESULT: checks=11 fails=0`
+//   · 默认（无参）= C++ 侧验证 ⇒ 协议行 `RESULT: checks=12 fails=0`
 //   · `--emit-rtl --out <dir>` = 扁平产物（发射入口 = TB 自身）
 //   · `--emit-rtl --hierarchical --out <dir>` = 层次化产物（两形态共用同一独立 SV TB）
 //   ⚠️ **无 `--firmware-init`**（三模式定案：SV TB 自带 `prog_*` 字索引装载序列）。

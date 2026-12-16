@@ -422,6 +422,14 @@ ctest --test-dir build -R test_rv32i_official_suite --output-on-failure
 > （核 IP 顶层）。所有可复用的微架构组件现在都在 `include/cpu/`。
 > 护栏：`scripts/verify_no_duplicate_rv32i_headers.sh`。
 
+## stream-bus mini 变体（`examples/stream-riscv-mini/` · ADR-088 D2）
+
+> 同一 mini 线的 stream-bus **IP 级第三形态**（`members` 成员）：`StreamRiscvMiniTop`（根端口 53/51 同集 ·
+> `EngineMS<1,1,...>` · 表 `{kDtcm}` · D 侧 `dcache → StreamMiniIc → dslave` · I 侧直连不进引擎 · `AxilMmioMaster` 根口）。
+> 判据 = `tests/test_stream_riscv_mini.cpp`（N1–N5）· TB/发射入口 = `tb_stream_riscv_mini.cpp`（四模式）+
+> 手写 `tb_stream_riscv_mini.sv` · 期望源 = `.rddf/checks/examples-rtl-expectations.md#stream-mini-rv32i-soc` ·
+> 设计 = `docs/architecture/stream-bus-product-line-design.md` §5。
+
 ## PHASE GATES
 Follow root Zero-Debt Policy: **编译通过 + 测试覆盖 + 文档同步**. For riscv-mini:
 - `.cpp` registered in `CMakeLists.txt` (no untracked binaries)

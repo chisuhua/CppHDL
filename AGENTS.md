@@ -54,8 +54,13 @@ CppHDL/
 │   │                      # ⇒ 详见 `examples/spinalhdl-ported/AGENTS.md`）
 │   ├── axi4/              # AXI4 bus demos
 │   ├── stream/            # Stream Mux/Demux/Arbiter/Fork
+│   ├── stream-riscv-mini/ # stream-bus IP 级第三形态（51/53 端口 · 设计 §5）
+│   ├── stream-full-soc/   # stream-bus SoC 级第一形态（9 端口 · 设计 §1/§2/§6）
+│   ├── stream-full-core/  # stream-bus IP 级第二形态（67/69 端口 · ADR-090 · 设计 §9）
 │   ├── riscv-mini/        # RV32I 5-stage pipeline + TCM（IP 级 = 核复合体 · 51 根自有 / 产物 53 · S4a G-9 后口径）
-│   └── riscv-soc/         # SoC 级产品单元（Rv32iSocTop · 8 端口 · ADR-077 D1 两级顶层）
+│   ├── riscv-soc/         # SoC 级产品单元（Rv32iSocTop · 8 端口 · ADR-077 D1 两级顶层）
+│   ├── riscv-full/        # RV32I full 线核 IP（117 端口）+ tb_rv32i_full_core
+│   └── riscv-full-soc/    # RV32I full 线 SoC 顶层（AxiInterconnect4x4 · 9 端口）
 ├── tests/            # Catch2 unit tests (counts in NOTES §Test counts)
 │   └── chlib/              # Component library tests
 └── docs/             # Architecture plans, usage guides, phase reports
@@ -86,6 +91,7 @@ CppHDL/
 | AXI4 interconnect | `include/axi4/` (AGENTS.md), `include/axi4/peripherals/` |
 | AXI4 examples | `examples/axi4/` (AGENTS.md) · 设计定义 `*_top.h`（无 main）· 激励驱动 `tb_*_example.cpp`（三/双模式）|
 | Stream examples | `examples/stream/` (functional API — no Component subclass), `examples/spinalhdl-ported/stream/` (moved to sibling) |
+| Stream-bus 产品线（三形态） | `docs/architecture/stream-bus-product-line-design.md`（§1/§5/§6/§9）· `examples/stream-full-soc/` · `examples/stream-full-core/` · `examples/stream-riscv-mini/` |
 | Verilator backend (ADR-035) | `include/core/verilator_backend.h`, `src/core/verilator_backend.cpp`, `tests/test_verilator_backend.cpp` |
 | Verilator submodule integration | `docs/developer_guide/verilator-integration.md` + `third_party/verilator/` (git submodule) + `scripts/init-submodules.sh` |
 

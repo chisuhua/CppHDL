@@ -24,6 +24,14 @@
 #
 # 不进 ctest（无测试二进制）⇒ 由 ci.yml 直接调用 · CTEST_TOTAL 不动。
 # 退出码：0 = 全绿 · 1 = 违规 · 2 = 用法/环境错误（fail-closed）。
+#
+# ⚠️ **适用范围 dated 记录（2026-12-16）**：本脚本产品表 = **双产品**（stream-full-soc /
+#   stream-full-core）。`stream-riscv-mini` **不纳入** compile_fail 负例产品表 —— 其
+#   `StreamMiniMap`/`StreamMiniDesc` 内嵌在 `examples/stream-riscv-mini/src/stream_mini_ic.h`
+#   （无独立 map 头 · 正向 `static_assert(N == EngineMS::kS)` 在同头 :35 仍生效），A8 写于
+#   mini 后置批之前、A9 未点名 compile_fail；如需把主 spec `stream-bus-product-line` 的
+#   「N<S/N>S 反例必红」通用条款扩到 mini：先裁决 map 头归属（禁止复制地址真相），再补
+#   两反例 TU + 专属 token + 正例 + 本表行 + `--self-test`（按 ADR-090 V2 同规格）。
 set -uo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"

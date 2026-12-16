@@ -3,7 +3,7 @@
 // **StreamFullSocTop 的激励驱动**（ADR-088 · change stream-interface-hw-and-soc-2026-12 · b4）
 //
 // 模式（与 legacy `tb_riscv_full_soc.cpp` 同型 · A6=V6）：
-//   · 默认（无参）= C++ 侧验证 ⇒ 协议行 `RESULT: checks=16 fails=0`
+//   · 默认（无参）= C++ 侧验证 ⇒ 协议行 `RESULT: checks=8 fails=0`
 //   · `--emit-rtl --out <dir>` = 扁平产物（发射入口 = TB 自身）
 //   · `--emit-rtl --hierarchical --out <dir>` = 层次化产物（两形态共用同一独立 SV TB）
 //

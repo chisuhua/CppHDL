@@ -71,6 +71,11 @@ Rv32iFullCoreTop(117 口 · 复用不改)
   AW 地址 + W 数据握手；与拍序无关）；次选 load 轮询到期望值（manifest 关系列标**下界** · 超时手推）。
 - **I7 空语料守卫**：manifest 的每程序观测 MUST ≥1 个非零观测值 + 全局带一条「故意改错期望 ⇒ 红」负对照，
   防「差分成立」在空集上空洞真。
+- **I8 封装增量钩子 D6 覆盖边界（2026-12-16 登记）**：B 回传 / SLVERR 透传 / per-leg 单 outstanding 三钩子
+  只在 full-soc 代表形态 `examples/stream-full-soc/tests/test_stream_full_decerr.cpp` 判；三形态共用同一
+  `EngineMS`/`FullAdapter` 实现 ⇒ `StreamFullCoreTop` / `StreamRiscvMiniTop` 不单列 D6 等价用例（显式覆盖边界，
+  非缺口）。其中 per-leg 机械判据只覆盖写方向；读方向 per-leg 在 `stream-wrapper-incremental-hooks-2026-12`
+  明示另案（未判）。
 
 ## 3. 逐腿适配器契约
 
@@ -170,6 +175,15 @@ TCM 侧（`tcm_addr/write/wdata/strbe/valid/rdata`）+ `ch_mem` 装载/读回逻
   ⇒ ⇒ **用户裁决 2026-12-11：分期** —— 本 change 按「**扁平形态闭合 + 层次化显式登记**」归档
     （A9 记 PARTIAL · 不静默）；层次化形态的修复**另立独立 work item**（落点 =
     `src/hierarchy_verilog.cpp` 的父侧落点网改接 + 跨模块驱动 `assign` 抑制 · **库层核心** ⇒ 需独立设计 + 独立审稿）。
+- **2026-12-16 收口注记（dated）**：上段「层次化形态未登记 / 另立 work item / `REGISTERED_HIER` 3→4」
+  为 2026-12-11 时点的历史记录；其后已收口 —— 层次化父侧连接修复落地（commit `82fc96d4`），
+  `stream-mini-rv32i-soc-hier` 于 2026-12-13 登记（`.rddf/checks/examples-rtl-sim-targets.tsv:84` ·
+  `checks=8 fails=0` · 9 module），`REGISTERED_HIER` 经 3→4→6（当前 **6** · 同表 `:52`），
+  残留台账 `.rddf/checks/arch-residual-registry.md:64` id=28 已收口。
+  **mini 第三形态规格口径（dated 决定）**：主 spec `openspec/specs/stream-bus-product-line/spec.md`
+  未新增第三条专属 Requirement（只 :6/:12/:46 提到 mini）⇒ 其 A9 契约由本设计 §5 +
+  `openspec/specs/examples-rtl-sim-coverage/spec.md` 承担；如未来要独立 Requirement，PR/change
+  走 spec delta，不直接手改主 spec。
 
 ## 6. TB / 产物面 / 判据-suite 布局（rev b 扩）
 
@@ -177,7 +191,7 @@ TCM 侧（`tcm_addr/write/wdata/strbe/valid/rdata`）+ `ch_mem` 装载/读回逻
 |---|---|---|
 | `tb_stream_full_soc.cpp`（**三模式**：默认 C++ / `--emit-rtl` / `--emit-rtl --hierarchical`） | `examples/stream-full-soc/` | A2/A3/A6 |
 | `tb_stream_full_soc.sv`（独立 TB · 两形态共用 · 端口期望 = 手推 7 声明根 + 框架 2） | 同上 | A6 |
-| `test_stream_full_diff.cpp`（共享语料 × manifest 差分 · **J1 P0 / J2 P2 / J3 I6 写落点 / J4 P3 仅 stream / J5 P1 DRAM** · 期望值一律取**语料常量**（单一真相）） | `examples/stream-full-soc/tests/` | A2 |
+| `test_stream_full_diff.cpp`（共享语料 × manifest 差分 · **J1 P0 / J2 P2 / J3 I6 写落点 / J4 P3 仅 stream / J5 P1 DRAM / J6 DMA boot 同程序差分** · 期望值一律取**语料常量**（单一真相）） | `examples/stream-full-soc/tests/` | A2 |
 | `test_stream_full_decerr.cpp`（D1–D4 穿透 wrapper 的 4-beat DECERR + **D1b I5 前两对的映射半边**（I/D-TCM 段末字 ⇒ 路由 + OKAY 直通）· **D5 mapped arlen 直通 + slave 侧 R 拍数**（A4 反例观测点）· v7A 并发确定性 · v7B MMIO 经引擎表 · **v7C 轮询下界 ≥2 拍/次**） | 同上 | A3/A4/A5/A7 |
 | `test_stream_full_trap.cpp`（**trap 三元组**：未映射取指 ⇒ `reason=2`/`mcause=2`/稳态 `mepc` + **核 I 侧 AR** 跨陷阱增长 + 无 `[FATAL]`（POSIX 抓取）· **SV 侧不判 trap 面**：总线面无可观测的 CSR/陷阱信号，独立 TB 只判 8 条等式协议） | 同上 | A3 |
 | `test_full_adapter_fields.cpp`（腿三型实例化 + `requires` 守卫删减反证 + tie 反例 ×2 路径） | 同上 | A4 |

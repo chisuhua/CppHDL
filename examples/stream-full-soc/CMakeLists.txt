@@ -76,7 +76,7 @@ set_target_properties(test_stream_full_trap PROPERTIES CXX_STANDARD 23 CXX_STAND
 add_test(NAME test_stream_full_trap COMMAND test_stream_full_trap)
 set_tests_properties(test_stream_full_trap PROPERTIES LABELS "base" TIMEOUT 600)
 
-# ── 产品级可执行（四模式：默认验证 / --emit-rtl 扁平 / --hierarchical / fail-closed）──
+# ── 产品级可执行（三模式：默认验证 / --emit-rtl 扁平 / --hierarchical；未知参数 fail-closed）──
 add_executable(tb_stream_full_soc tb_stream_full_soc.cpp)
 target_link_libraries(tb_stream_full_soc PRIVATE cpphdl)
 target_include_directories(tb_stream_full_soc PRIVATE

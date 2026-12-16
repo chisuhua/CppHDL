@@ -38,7 +38,7 @@
 | P2 末 store 读回哨兵（新增 · corpus-addition） | `a9e4c4d62f0d9110`（`stream_corpus.h` · P2/P3 共用头） | 写回计数（= 末 store 读回命中侧）+ m0 腿监视（I6 首选） | **精确** = `store 2 / wb 11`（期望值 = 语料常量 · 单一真相） | 同上 | 300 拍（`e2e::kCycles`） | **M5**（wb 10 = 语料自带失败值 ✓）· **M3a**（期望改错 ⇒ 红） |
 | P3 边界集（I5 · 新增） | `a9e4c4d62f0d9110`（同上头） | store/writeback + **段末字/段外首字 DECERR 形态** + 活性（x5/x8 跨两处 DECERR 续增） | **精确** = `store 2 / wb 8` + DECERR 形态 | 同上 | 300 拍 | **M3b**（段外首字 ↔ 段末字对调 ⇒ 红） |
 | P4 trap 三元组（A3 · 新增 · 仅 stream 侧） | `trap` 程序 4 字（`test_stream_full_trap.cpp` 内联 · 期望逐字写死在测试头注释） | `dbg_illegal_reason` / `mcause_value` / `mepc_value` + **核 I 侧 AR 上升沿计数** | **精确** = `2 / 2 / 0xF000_0000`（稳态陷阱环） | 陷阱触发 + 跨窗口 AR 增长 | 700 拍（手推下界 ~60） | **M8**（错 CSR ⇒ mtvec 未写 ⇒ 红） |
-| DMA boot（full 线既有 · 时序敏感） | *未执行*（**显式缓办 · b6.5**） | 轮询量 / done | **下界**：每次 MMIO 轮询 ≥ **2 拍**（AR 接受 + R 拍）⇒ N 次 ⇒ ≥ 2N 拍（手推 · v7C 已实证该下界） | done=1 + K 拍稳定 | *b6.5 登记* | M2（已执行于 TB 面） |
+| DMA boot J6（change `stream-dma-boot-program-diff-2026-12` · 创建 2026-12-14 / 归档 2026-12-15 · 补录 2026-12-16） | 共享头 `examples/riscv-full-soc/tests/dma_boot_program.h`（`riscv_full_soc::dma_boot` · legacy 原语抽头 · 两线同一符号） | `store_count` / `writeback_count` / `load_clean` / `monotonic` / `tail` 稳定 + 条件控制流（match / mismatch 两变体） | **精确**：`stores` match **5** / mismatch **4**（每条腿两变体差恒 **1**）· `wbs ≥ 9`（手推下界 `kMinWritebacksBranch`）· 两线逐值相等 | 尾段稳定（`tail_*`）· `load_clean` 全真 | `kBootCycles=700`（手推上界 · `kBootLenBytes=20`） | 程序侧变异（J6：比较值 / BNE imm / `src_init` 位置）见 `test_stream_full_diff.cpp:239` 与归档 tasks |
 
 ⚠️ 空语料守卫（I7）：每程序 MUST ≥1 非零观测量 + 全局负对照 M5；「差分成立」不得在空集上空洞真。
 
@@ -93,6 +93,14 @@
 
 ## 7. IP 级第二形态 `StreamFullCoreTop`（ADR-090 · 2026-12-15 · 独立小节）
 
+> **2026-12-16 登记**：§3 的 DMA boot 行已由「未执行（显式缓办 · b6.5）」补录为 J6 已执行态 ——
+> 依据 = change `stream-dma-boot-program-diff-2026-12`（创建 2026-12-14 / 归档 2026-12-15）交付
+> `test_stream_full_diff.cpp` J6（共享头 `riscv_full_soc::dma_boot` · match/mismatch 两变体 ·
+> `kBootLenBytes=20` · `kBootCycles=700`）；legacy 既有文件 `full_soc_program.h` 未动，抽头仅改
+> `test_dma_boot.cpp` 的内联定义（抽到 `dma_boot_program.h` 后改为 include · 断言/期望逐字不变 ·
+> 已由该 change 的 negative control 覆盖）；`full_soc_program.h` 未动。
+> ⚠️ 本节不修改 §1 基线 / §2 差分项。
+
 > ⚠️ **独立小节（不插入 §2/§3 差分判定输入）**：本形态**没有独立可跑孪生** ⇒
 > ADR-088 D5 的 legacy golden 差分对**本形态不适用**（无差分对象）⇒ 交付判据改由
 > **手推期望 + 变异自证**承接（ADR-090 · `stream-bus-product-line` MODIFIED 条）。
@@ -102,7 +110,7 @@
 | 形态 | IP 级第二形态 `StreamFullCoreTop`（`examples/stream-full-core/`）· 根端口 69（自有 67 = 23 in + 44 out） |
 | 决策权威 | `docs/adr/ADR-090-stream-full-core-ip-form.md`（Accepted）· 主题文档 §9 |
 | 窗表（本形态 · 与 SoC 级 4 窗故意不同） | 2 窗 `{kItcm→s0, kDtcm→s1}`；`kDram`/`kReserved`/其它非 MMIO 段 ⇒ 引擎 ERR ⇒ DECERR；MMIO 地址经 wrapper 腿直驱同走 ERR ⇒ DECERR（程序级 MMIO 经核 pre-cache 直送 `axil_*` 根口 · 不进引擎） |
-| 判据载体 | `examples/stream-full-core/tests/test_stream_full_core.cpp`（唯一 Catch2 源 · S1 + T1–T9 · A1–A4）· `tb_stream_full_core`（C++ 默认 12 判据）· `tb_stream_full_core.sv`（手写独立 TB · 17 判据 · 两形态共用） |
+| 判据载体 | `examples/stream-full-core/tests/test_stream_full_core.cpp`（唯一 Catch2 源 · S1 + T1–T10 · A1–A4；T10 = DMA 跨 TCM 窗边界 burst 用例 2026-12-16 补）· `tb_stream_full_core`（C++ 默认 12 判据）· `tb_stream_full_core.sv`（手写独立 TB · 17 判据 · 两形态共用） |
 | 期望源 | `.rddf/checks/examples-rtl-expectations.md#stream-full-core-rv32i-core`（手推端口表 69 + 程序编码 + 判据） |
 | 变异自证（A6 · 10 条 · 逐条记录改行/编译确认/转红判据/还原重建/复绿） | 见 `openspec/changes/stream-full-core-ip-form-2026-12/design.md` §变异自证 |
 | 与 legacy 差分的关系 | **不适用**（无孪生）· 不更新 §1 基线 / §2 差异 / §3 观测矩阵 |

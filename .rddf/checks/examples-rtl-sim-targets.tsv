@@ -46,10 +46,10 @@
 #   `run_all_ported_tests.sh` 的 `rtl_emitters()` 仍取 `$4` ⇒ ⇒ 静默指向了
 #   `component` 列 ⇒ ⇒ 10 个 RTL 发射器失去归属 ⇒ C1 红）。
 #COLUMNS: target kind source component emitter emitter_args interp_checks tb status generated min_checks scenarios spec_checks note
-# REGISTERED_TARGETS: 20   ← 口径 = `kind ∈ {target, dut}` 的行数（**19** · 2026-12-15 起：新增 `tb_rv32i_full_core`（riscv-full IP 级产品单元 · ADR-077 D1）；前值 18 = 2026-12-11 stream-bus 产品线 mini 线行转入）
+# REGISTERED_TARGETS: 20   ← 口径 = `kind ∈ {target, dut}` 的行数（**20** · 2026-12-15 起：新增 `tb_rv32i_full_core`（riscv-full IP 级产品单元 · ADR-077 D1）；前值 18 = 2026-12-11 stream-bus 产品线 mini 线行转入）
 # REGISTERED_SOC: 2        ← 口径 = `kind=soc` 的行数（**SoC 层独立计数** ⇒ 不混进「首批 10」）
 #                             ⚠️ 2026-11-23：1 → 2（新增 `tb_riscv_soc` · ADR-077 D4 的单行 `kind=soc` 口径）
-# REGISTERED_HIER: 6       ← 口径 = `kind=hier` 的行数（**5** · 2026-12-15 起：新增 riscv-full-rv32i-core-hier（riscv-full IP 级层次化形态）；前值 4 = 2026-12-13 stream-mini-rv32i-soc-hier）
+# REGISTERED_HIER: 6       ← 口径 = `kind=hier` 的行数（**6** · 2026-12-15 起：新增 riscv-full-rv32i-core-hier（riscv-full IP 级层次化形态）；前值 4 = 2026-12-13 stream-mini-rv32i-soc-hier）
 #                             ⚠️ 2026-12-11（b6.5-① 批）：mini 变体的层次化形态**未登记** —— 层次化产物里
 #                             **2026-12-12 M19 定稿**：成因 = 层次化形态下「layered `ch_out` → 父侧 inline `ch_in`」**整类连接（19 条）全部缺失**（M19 补齐后 SV TB `checks=8 fails=0`；M18 唯独漏 WVALID 一条 = 4/8 ⇒ 成对变异自证）⇒ ⇒ 原记「回程腿被声明成 output 且无驱动」**已证伪**（方向正确）⇒ ⇒ 落点 = `src/hierarchy_verilog.cpp` 的父侧落点网改接 + 跨模块驱动 `assign` 抑制（裁决记录 §2.8）
 #                             ⇒ D 侧读回断 ⇒ SV TB 红 ⇒ **库层缺陷**（层次化发射的父侧连接）

@@ -19,6 +19,8 @@
 //   T7  `prog_*` 字索引 + 高位截断回绕 · prog_we 优先于 AXI 写 · prog_* 不写 D-TCM
 //   T8  构造初值：`itcm_init` 非空 · `dtcm_init` 非空（短/默认零/末字/超长截断）
 //   T9  静态输入边界：TB 源码 `axil_*` 8 输入 + `dma_*` 11 输入均显式 tie 0（机械核对）
+//   T10 DMA 跨 TCM 窗边界 burst：dma_* 从 kItcm 末字起 2-beat 写 ⇒ beat0 落末字、beat1 回绕到 word0
+//       （TCM 从口取低位回绕 · ADR-090 §4 继承边界）+ 写出落点行为证据（x4=末字哨兵 / x5=回绕 word0 数据）
 //
 // ⚠️ `verify_rst_n_wiring.sh` 纪律：每个提及/模拟 `StreamFullCoreIc` 的 TEST_CASE
 //    MUST 调用 quiet_ic(...)（文件作用域 helper · 内含 `set_input_value(io.rst_n, 1u)`）。
@@ -447,6 +449,116 @@ TEST_CASE("T2 DMA burst write into I-TCM lands and executes; b_id echoes; B held
     CHECK(last_rd == 10u);
     CHECK(last_data == 55u);
     CHECK(u64(sim.get_port_value(io.dbg_illegal_reason)) == 0u);
+}
+
+// ===========================================================================
+// T10 DMA 跨 TCM 窗边界 burst（末字 → 回绕 word0）
+// ===========================================================================
+TEST_CASE("T10 DMA burst crossing I-TCM window end wraps to word0 (low-bit wrap boundary)",
+          "[stream][full-core][dma]") {
+    auto dev = std::make_unique<ch::ch_device<Top>>();
+    Simulator sim(dev->context());
+    auto &io = dev->instance().io();
+    tie_top(io, sim);
+
+    // 手推程序（16 字）：
+    //   w0  初值 NOP（DMA beat1 回绕写入 `addi x10, x0, 55` = 0x03700513 · 本测试经 D 侧读回，不执行它）
+    //   w1  ADDI x1, x0, 16     ⇒ 延时计数
+    //   w2  ADDI x1, x1, -1
+    //   w3  BNE  x1, x0, -4     ⇒ 回 w2
+    //   w4  JAL  x0, 24         ⇒ PC = w4 + 24 = w10
+    //   w10 LUI  x2, 0x80004    ⇒ x2 = 0x8000_4000（kItcm 窗尾后一字）
+    //   w11 ADDI x2, x2, -4     ⇒ x2 = 0x8000_3FFC（kItcm 末字）
+    //   w12 LW   x4, 0(x2)      ⇒ 读回末字（D-L1 4-beat line fill · 地址仍在窗内）
+    //   w13 LUI  x2, 0x80000    ⇒ x2 = 0x8000_0000（kItcm word0）
+    //   w14 LW   x5, 0(x2)      ⇒ 读回回绕落点（beat1 写的 word0）
+    //   w15 JAL  x0, -56        ⇒ 回 w1（重复延时 + 读回，直到 DMA 完成即可观测）
+    std::vector<std::uint32_t> fw(16, riscv::NOP);
+    fw[1] = riscv::ADDI(1, 0, 16);
+    fw[2] = riscv::ADDI(1, 1, -1);
+    fw[3] = riscv::BNE(1, 0, -4);
+    fw[4] = riscv::JAL(0, 24);
+    fw[10] = riscv::LUI(2, 0x80004u);
+    fw[11] = riscv::ADDI(2, 2, -4);
+    fw[12] = riscv::LW(4, 2, 0);
+    fw[13] = riscv::LUI(2, 0x80000u);
+    fw[14] = riscv::LW(5, 2, 0);
+    fw[15] = riscv::JAL(0, -56);
+    load_fw_top(io, sim, fw);
+    sim.tick(1);
+
+    // 手推：beat0 写 kItcm 末字；beat1 地址 +4 = 窗尾（0x8000_4000）经 TCM 从口
+    // `bits<TCM_AW-1,0>(>>2)` 回绕到 word0（ADR-090 §4 继承边界）。
+    constexpr std::uint32_t kLastWordData = 0xDEADBEEFu;
+    constexpr std::uint32_t kWrappedInstr = 0x03700513u;  // addi x10, x0, 55
+    constexpr std::uint64_t kDmaId = 0x6u;
+    const std::uint64_t kLastWordAddr = riscv::kItcm.base + riscv::kItcm.size - 4ull;
+
+    sim.set_input_value(io.dma_aw_addr, kLastWordAddr);
+    sim.set_input_value(io.dma_aw_id, kDmaId);
+    sim.set_input_value(io.dma_aw_len, 1u);  // 2 beat
+    sim.set_input_value(io.dma_aw_size, 2u);
+    sim.set_input_value(io.dma_aw_burst, 1u);
+    sim.set_input_value(io.dma_aw_valid, 1u);
+    bool aw_done = false;
+    for (int c = 0; c < 500 && !aw_done; ++c) {
+        sim.eval_combinational();
+        if (u64(sim.get_port_value(io.dma_aw_ready)) == 1u) aw_done = true;
+        sim.tick(1);
+    }
+    sim.set_input_value(io.dma_aw_valid, 0u);
+    REQUIRE(aw_done);
+
+    auto send_w = [&](std::uint32_t data, bool last) -> bool {
+        sim.set_input_value(io.dma_w_data, data);
+        sim.set_input_value(io.dma_w_strb, 0xFu);
+        sim.set_input_value(io.dma_w_last, last ? 1u : 0u);
+        sim.set_input_value(io.dma_w_valid, 1u);
+        int guard = 0;
+        bool done = false;
+        while (!done && guard < 500) {
+            sim.eval_combinational();
+            done = u64(sim.get_port_value(io.dma_w_ready)) == 1u;
+            sim.tick(1);
+            ++guard;
+        }
+        sim.set_input_value(io.dma_w_valid, 0u);
+        return done;
+    };
+    REQUIRE(send_w(kLastWordData, false));   // beat0 → kItcm 末字
+    REQUIRE(send_w(kWrappedInstr, true));    // beat1 → 回绕 word0
+
+    // B：非零 ID 回显 + OKAY；b_ready=1 消费
+    bool b_seen = false;
+    for (int c = 0; c < 500 && !b_seen; ++c) {
+        sim.eval_combinational();
+        if (u64(sim.get_port_value(io.dma_b_valid)) == 1u) b_seen = true;
+        sim.tick(1);
+    }
+    INFO("b_seen=" << b_seen);
+    REQUIRE(b_seen);
+    sim.eval_combinational();
+    CHECK(u64(sim.get_port_value(io.dma_b_resp)) == 0u);
+    CHECK(u64(sim.get_port_value(io.dma_b_id)) == kDmaId);
+    sim.set_input_value(io.dma_b_ready, 1u);
+    sim.tick(1);
+
+    // 行为证据（落点）：x4 = 末字哨兵（beat0 落点）；x5 = 回绕 word0 的 4 字节（beat1 落点）
+    bool saw_x4 = false, saw_x5 = false, illegal_ever = false;
+    for (std::size_t c = 0; c < 4000 && !(saw_x4 && saw_x5); ++c) {
+        sim.eval_combinational();
+        if (u64(sim.get_port_value(io.dbg_illegal_reason)) != 0u) illegal_ever = true;
+        if (u64(sim.get_port_value(io.dbg_wb_write_en)) == 1u) {
+            const auto rd = u64(sim.get_port_value(io.dbg_wb_rd_addr));
+            const auto data = u64(sim.get_port_value(io.dbg_wb_write_data));
+            if (rd == 4u && data == kLastWordData) saw_x4 = true;
+            if (rd == 5u && data == kWrappedInstr) saw_x5 = true;
+        }
+        sim.tick(1);
+    }
+    CHECK(saw_x4);
+    CHECK(saw_x5);
+    CHECK_FALSE(illegal_ever);
 }
 
 // ===========================================================================

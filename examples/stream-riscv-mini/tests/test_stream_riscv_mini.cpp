@@ -10,6 +10,7 @@
 //      legacy top 自身终值 = 同一手推组（两 top 同期望 ⇒ legacy 行为未被镜像改动带偏）
 //   N4 DECERR 总线探针（StreamMiniIc 腿）：kDtcm 段外（含 kReserved）AR 4-beat 流
 //      ⚠️ **取指 trap 联动在本变体结构性不适用**（I 侧直连不进引擎 · 设计 §5 写明）
+//   N5 wrapper 在途复位 + B 代际：复位清 route ⇒ 复位释放后首拍不得泄漏旧 B；复位后新事务正常（手推）
 #include "catch_amalgamated.hpp"
 
 #include "ch.hpp"
@@ -134,6 +135,43 @@ std::set<std::string> port_decls(const std::string &path) {
     return out;
 }
 
+// N5：wrapper（StreamMiniIc）全输入 tie + rst_n=1（判别性用例要求：模拟该组件的 TEST_CASE 均调用）
+void quiet_mini(stream_riscv_mini::StreamMiniIc &ic, Simulator &sim) {
+    auto &io = ic.io();
+    sim.set_input_value(io.rst_n, 1u);
+    sim.set_input_value(io.m0.awaddr, riscv::kDtcm.base);
+    sim.set_input_value(io.m0.awid, 0u);
+    sim.set_input_value(io.m0.awlen, 0u);
+    sim.set_input_value(io.m0.awsize, 3u);
+    sim.set_input_value(io.m0.awburst, 1u);
+    sim.set_input_value(io.m0.awvalid, 0u);
+    sim.set_input_value(io.m0.wdata, 0u);
+    sim.set_input_value(io.m0.wid, 0u);
+    sim.set_input_value(io.m0.wstrb, 0xFu);
+    sim.set_input_value(io.m0.wlast, 1u);
+    sim.set_input_value(io.m0.wvalid, 0u);
+    sim.set_input_value(io.m0.bready, 1u);
+    sim.set_input_value(io.m0.araddr, riscv::kDtcm.base);
+    sim.set_input_value(io.m0.arid, 0u);
+    sim.set_input_value(io.m0.arlen, 0u);
+    sim.set_input_value(io.m0.arsize, 3u);
+    sim.set_input_value(io.m0.arburst, 1u);
+    sim.set_input_value(io.m0.arvalid, 0u);
+    sim.set_input_value(io.m0.rready, 1u);
+    sim.set_input_value(io.s0.awready, 0u);
+    sim.set_input_value(io.s0.wready, 0u);
+    sim.set_input_value(io.s0.bid, 0u);
+    sim.set_input_value(io.s0.bresp, 0u);
+    sim.set_input_value(io.s0.bvalid, 0u);
+    sim.set_input_value(io.s0.arready, 0u);
+    sim.set_input_value(io.s0.rdata, 0u);
+    sim.set_input_value(io.s0.rid, 0u);
+    sim.set_input_value(io.s0.rresp, 0u);
+    sim.set_input_value(io.s0.rlast, 1u);
+    sim.set_input_value(io.s0.rvalid, 0u);
+    sim.tick(1);
+}
+
 }  // namespace
 
 TEST_CASE("mini A9-N1: drop-in root port declarations equal to frozen core top",
@@ -215,4 +253,60 @@ TEST_CASE("mini A9-N4: D-TCM-outer AR gets 4-beat DECERR through the engine legs
     sim.tick(1);
     CHECK(u64(sim.get_port_value(io.s0.arvalid)) == 1u);
     sim.set_input_value(io.m0.arvalid, 0u);
+}
+
+TEST_CASE("mini A9-N5: wrapper in-flight reset clears route; no stale-B leak; new txn works",
+          "[stream][mini][rst_n]") {
+    ch::ch_device<stream_riscv_mini::StreamMiniIc> dev;
+    ch::Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+    quiet_mini(dev.instance(), sim);
+    sim.set_input_value(io.m0.bready, 0u);  // 压住 B 消费 ⇒ 旧 B 悬置跨复位窗口
+    sim.tick(1);
+
+    // ── 前置：m0 写路由 s0（kDtcm）⇒ AW 握手（act=1 · route=1）──
+    sim.set_input_value(io.m0.awaddr, riscv::kDtcm.base);
+    sim.set_input_value(io.m0.awid, 5u);
+    sim.set_input_value(io.m0.awvalid, 1u);
+    sim.tick(1);
+    CHECK(u64(sim.get_port_value(io.s0.awvalid)) == 1u);
+    sim.set_input_value(io.s0.awready, 1u);
+    sim.tick(1);
+    sim.set_input_value(io.m0.awvalid, 0u);
+    sim.set_input_value(io.s0.awready, 0u);
+    sim.set_input_value(io.s0.bvalid, 1u);  // 旧事务 B 挂起（bready=0 ⇒ 不消费）
+    sim.set_input_value(io.s0.bid, 5u);
+    sim.tick(1);
+    CHECK(u64(sim.get_port_value(io.m0.bvalid)) == 1u);
+
+    // ── 复位一拍：act/route 清零；s0.bvalid 悬置不动 ──
+    sim.set_input_value(io.rst_n, 0u);
+    sim.tick(1);
+    sim.set_input_value(io.rst_n, 1u);
+    sim.tick(1);
+    // 代际主判据：route/act 若残留 ⇒ m0.bvalid 会镜像 s0 旧 B ⇒ 红
+    CHECK(u64(sim.get_port_value(io.m0.bvalid)) == 0u);
+
+    // ── 复位后新事务（m0 → s0）完整走通 ──
+    sim.set_input_value(io.m0.awaddr, riscv::kDtcm.base);
+    sim.set_input_value(io.m0.awvalid, 1u);
+    sim.tick(1);
+    CHECK(u64(sim.get_port_value(io.s0.awvalid)) == 1u);
+    sim.set_input_value(io.s0.awready, 1u);
+    sim.tick(1);
+    sim.set_input_value(io.m0.awvalid, 0u);
+    sim.set_input_value(io.s0.awready, 0u);
+    sim.set_input_value(io.s0.bvalid, 1u);
+    sim.tick(1);
+    CHECK(u64(sim.get_port_value(io.m0.bvalid)) == 1u);
+    sim.set_input_value(io.m0.bready, 1u);
+    sim.tick(1);  // b_fire ⇒ act 清
+    sim.set_input_value(io.s0.bvalid, 0u);
+    sim.tick(1);
+    CHECK(u64(sim.get_port_value(io.m0.bvalid)) == 0u);
+    // 在途门控已释放：新 AW 可再次路由
+    sim.set_input_value(io.m0.awvalid, 1u);
+    sim.tick(1);
+    CHECK(u64(sim.get_port_value(io.s0.awvalid)) == 1u);
+    sim.set_input_value(io.m0.awvalid, 0u);
 }

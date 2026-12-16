@@ -32,6 +32,7 @@ evidence: probe:scripts/verify_input_port_required_registry.sh
 | `TcmAxiSlave` | `rst_n` | 永久复位 | `tests/test_tcm_axi_slave.cpp` |
 | `StreamFullIc` | `rst_n` | 永久复位 | `examples/stream-full-soc/tests/test_stream_ic_reset.cpp` |
 | `StreamFullCoreIc` | `rst_n` | 永久复位 | `examples/stream-full-core/tests/test_stream_full_core.cpp` |
+| `StreamMiniIc` | `rst_n` | 永久复位 | `examples/stream-riscv-mini/tests/test_stream_riscv_mini.cpp` |
 | `TcmAxiPortMux` | `rst_n` | 永久复位 | `tests/test_tcm_axi_port_mux.cpp` |
 | `AxiLiteCrossbar` | `rst_n` | 永久复位 | `tests/test_axi_lite_crossbar.cpp` |
 | `AxiLiteSlave` | `rst_n` | 永久复位 | `tests/test_axi_lite_slave_conformance.cpp` |
@@ -103,3 +104,11 @@ evidence: probe:scripts/verify_input_port_required_registry.sh
 |---|---|---|
 | `scripts/verify_rst_n_wiring.sh` | **永久复位**类的**驱动检测**（per-TEST-CASE 粒度 + wrapper 转发 + helper 识别）| 不负责「哪些端口是必需的」（= 本表）|
 | `scripts/verify_input_port_required_registry.sh` | **本表的双向校验**（登记 ⊆ 实际端口 · 实际端口 ⊆ 登记 · 判别性用例存在 · **写入放大**类的 file 级驱动网）+ **写入放大**类的驱动检测 | 不重复实现「永久复位」类的 per-case 检测（⇒ 避免两份实现漂移）|
+
+## ⚠️ R2 扫描边界注记（**诚实登记 · 2026-12-16**）
+
+`scripts/lib/input_port_registry.py::r2` 的**反向扫描根 = `include/**` only** ⇒ examples 侧声明了
+`ch_in<ch_bool> rst_n` 的 wrapper（如 `StreamFullIc` / `StreamFullCoreIc` / `StreamMiniIc` / 未来的新 wrapper）
+**不会被 R2 自动抓**。它们靠**主动登记**（本表行）+ R3 判别性用例指针承重；新增 examples wrapper
+MUST 仍主动登记，不得以「R2 扫不到」为由留空。此口径与设计文档
+`docs/architecture/stream-bus-product-line-design.md` §4 的「已知边界（写进登记表注记）」同源。
