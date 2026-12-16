@@ -233,23 +233,28 @@ self_test() {
         #    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **MUST NOT** 对它强制「静态也红」
         #    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ （⇒ 实测：强制 ⇒ ⇒ 自检失败 ⇒ ⇒
         #    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **误报**）
+        # ⚠️⚠️ **静态判据的适用面按类分**：
+        #  · 「仅行为判据」类（`drop-multidrive-guard` / `rr-feedback-const` /
+        #    `arbiter-*`）⇒ 静态判据仍绿是【正确】的（结构判据看不见这种变异：
+        #    `<<=` 仍是 `<<=`、驱动仍存在 / 策略 swap 不改结构形态）
+        #  · 其余类 ⇒ **MUST 静态判据也转红**（结构判据的判别力证明 · P1-a）
+        # ⚠️⚠️ **但无论哪类，都 MUST 走下面的 `restore_stream` + `rebuild_for "$c"`**
+        #    （2026-12-16 verifier F2：原 `continue` 跳过了还原/重建 ⇒ 被投毒的
+        #     target 二进制**残留** ⇒ 后续 `ctest` 假红；「还原源码 ≠ 复原 -
+        #     二进制也是状态」的同型实例）
+        local need_static_red=1
         case "$c" in
-            read-en-local-const|write-en-valid-and-ready|default-driver-operator-assign) ;;
-            drop-multidrive-guard) continue ;;
-            # ⚠️⚠️ **P2（2026-11-01）**：轮转反馈 ⇒ 常量 ⇒ ⇒ **轮转消失**
-            #    ⇒ ⇒ 但**结构判据看不见**（`<<=` 仍是 `<<=`、驱动仍存在）
-            #    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 静态判据仍绿是【正确】的**
-            #    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 归入「仅行为判据」类别**
-            rr-feedback-const) continue ;;
-            # ⚠️ **ADR-091 D3.4 之后**：`stream_arbiter.h` 是薄封装 ⇒ 策略 swap
-            #    不改变任何 `<<=` / 存在性形态 ⇒ 静态判据仍绿是【正确】的
-            arbiter-*) continue ;;
+            drop-multidrive-guard|rr-feedback-const|arbiter-*) need_static_red=0 ;;
         esac
-        if python3 "$ANALYZER" check >/dev/null 2>&1; then
-            fail "自检：投毒 [$c] 后**静态判据仍绿** ⇒ ⇒ 结构判据的判别力为零"
-            restore_stream; rebuild_for "$c"; return 1
+        if [ "$need_static_red" = 1 ]; then
+            if python3 "$ANALYZER" check >/dev/null 2>&1; then
+                fail "自检：投毒 [$c] 后**静态判据仍绿** ⇒ ⇒ 结构判据的判别力为零"
+                restore_stream; rebuild_for "$c"; return 1
+            fi
+            ok "自检：投毒 [$c] ⇒ 静态判据转红"
+        else
+            ok "自检：投毒 [$c] ⇒ 仅行为判据（静态判据仍绿属正确）"
         fi
-        ok "自检：投毒 [$c] ⇒ 静态判据转红"
         restore_stream
         if ! rebuild_for "$c"; then
             fail "自检：还原后重建失败"
@@ -259,7 +264,7 @@ self_test() {
             fail "自检：还原后行为用例**仍红** ⇒ ⇒ 还原写坏了文件"
             return 1
         fi
-        if ! python3 "$ANALYZER" check >/dev/null 2>&1; then
+        if [ "$need_static_red" = 1 ] && ! python3 "$ANALYZER" check >/dev/null 2>&1; then
             fail "自检：还原后**静态判据仍红** ⇒ ⇒ 还原写坏了文件"
             return 1
         fi

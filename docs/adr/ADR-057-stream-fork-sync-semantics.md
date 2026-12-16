@@ -71,6 +71,16 @@ if (synchronous) {
 > 决策，**不构成**第二个独立决策（异步 fork 的**真语义**是另一篇 ADR 的事，
 > 本 ADR 只把它登记为**已知残留**）。
 
+> ⚠️ **2026-12-16 dated 订正（ADR-091 D3.6）**：本 D2 的「`synchronous=false`
+> MUST 在建图期响亮拒绝（`CHFATAL_EXCEPTION`）」已被
+> `docs/adr/ADR-091-stream-interface-gap-remediation.md` D3.6 取代 —— 现按每输出
+> 1 bit `consumed[i]` + `in.fire` 清零的方程实现**真异步语义**（同步
+> `synchronous=true` 契约（D1）与 `N_OUTPUTS >= 2` 约束不变）；
+> D2 的论证与下方「D2 的代价」按历史依据保留。被取代的验收判据是 §5 Verification
+> 第 4 项「响亮拒绝」（连同第 8 项变异「删掉拒绝」与第 9 项命名诚实性中「`false`
+> 目前拒绝」的表述；§4 风险表第 3 行同属历史条目），第 3 项「默认语义」等其余判据
+> 仍然有效。
+
 > **D3（数据面与反压面分离）**：`valid` / `payload` MUST NOT 依赖任何 `ready`
 > 信号（含 `input_stream.ready`）。⇒ 现状 ③ 被判为**缺陷**，不是设计选择。
 
