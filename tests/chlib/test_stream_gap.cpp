@@ -55,6 +55,30 @@ struct GapJoinOut : public ch::core::bundle_base<GapJoinOut> {
     CH_BUNDLE_FIELDS_T(x, y)
 };
 
+// 嵌套 Bundle：ADR-091 V3 要求「多字段 / 嵌套 / ch_uint 字段」均覆盖
+struct GapNestedInner : public ch::core::bundle_base<GapNestedInner> {
+    using Self = GapNestedInner;
+    ch_uint<4> lo;
+    ch_uint<4> hi;
+    CH_BUNDLE_FIELDS_T(lo, hi)
+};
+
+struct GapNestedPayload : public ch::core::bundle_base<GapNestedPayload> {
+    using Self = GapNestedPayload;
+    ch_uint<8> a;
+    GapNestedInner in;
+    CH_BUNDLE_FIELDS_T(a, in)
+};
+
+// 3 路异构 join_combine 输出 Bundle（8 + 4 + 1 = 13 bits）
+struct GapThreeOut : public ch::core::bundle_base<GapThreeOut> {
+    using Self = GapThreeOut;
+    ch_uint<8> x;
+    ch_uint<4> y;
+    ch_bool z;
+    CH_BUNDLE_FIELDS_T(x, y, z)
+};
+
 } // namespace
 
 // ===========================================================================
@@ -294,6 +318,52 @@ TEST_CASE("StreamGap: stream_fifo arbitrary depth 5", "[chlib][stream][gap][v2][
         sim.tick();
     }
     REQUIRE(u64of(sim, fifo.occupancy) == 0);
+    REQUIRE(u64of(sim, fifo.pop_stream.valid) == 0);
+}
+
+TEST_CASE("StreamGap: stream_fifo arbitrary depth 6",
+          "[chlib][stream][gap][v2][fifo]") {
+    auto ctx = std::make_unique<ch::core::context>("gap_v2_depth6");
+    ch::core::ctx_swap sw(ctx.get());
+
+    ch_uint<8> payload(0);
+    ch_bool valid(false), consumer(false);
+
+    ch_stream<ch_uint<8>> in;
+    in.payload = payload;
+    in.valid = valid;
+
+    auto fifo = stream_fifo<ch_uint<8>, 6>(in);
+    stream_fifo_connect_ready(fifo, consumer);
+
+    ch::Simulator sim(ctx.get());
+    sim.set_value(valid, 1);
+    sim.set_value(consumer, 0);
+    // 手推：DEPTH=6 ⇒ 第 6 个写入后 count=6/full=1；队首保持第 0 个
+    for (int i = 0; i < 6; ++i) {
+        sim.set_value(payload, static_cast<uint64_t>(0x20 + i));
+        sim.tick();
+        REQUIRE(u64of(sim, fifo.occupancy) == static_cast<uint64_t>(i + 1));
+        REQUIRE(u64of(sim, fifo.pop_stream.payload) == 0x20);
+    }
+    REQUIRE(u64of(sim, fifo.full) == 1);
+    REQUIRE(u64of(sim, fifo.push_stream.ready) == 0);
+    // 满时第 7 个被挡住（不覆写）
+    sim.set_value(payload, 0xEE);
+    sim.tick();
+    REQUIRE(u64of(sim, fifo.occupancy) == 6);
+    REQUIRE(u64of(sim, fifo.pop_stream.payload) == 0x20);
+
+    sim.set_value(valid, 0);
+    sim.set_value(consumer, 1);
+    for (int i = 0; i < 6; ++i) {
+        REQUIRE(u64of(sim, fifo.pop_stream.valid) == 1);
+        REQUIRE(u64of(sim, fifo.pop_stream.payload) ==
+                static_cast<uint64_t>(0x20 + i));
+        sim.tick();
+    }
+    REQUIRE(u64of(sim, fifo.occupancy) == 0);
+    REQUIRE(u64of(sim, fifo.empty) == 1);
     REQUIRE(u64of(sim, fifo.pop_stream.valid) == 0);
 }
 
@@ -718,6 +788,326 @@ TEST_CASE("StreamGap: Bundle payload pipes (m2s/s2m/half)",
 }
 
 // ===========================================================================
+// V3（嵌套 Bundle）：多字段 / 嵌套 / ch_uint 字段均须覆盖（ADR-091 V3）
+// ===========================================================================
+TEST_CASE("StreamGap: nested Bundle payload fifo/mux/demux/pipes",
+          "[chlib][stream][gap][v3][bundle][nested]") {
+    // ── fifo ──
+    {
+        auto ctx = std::make_unique<ch::core::context>("gap_v3_nested_fifo");
+        ch::core::ctx_swap sw(ctx.get());
+
+        ch_uint<8> a(0);
+        ch_uint<4> lo(0), hi(0);
+        ch_bool valid(false), consumer(false);
+
+        GapNestedPayload p;
+        p.a = a;
+        p.in.lo = lo;
+        p.in.hi = hi;
+
+        ch_stream<GapNestedPayload> in;
+        in.payload = p;
+        in.valid = valid;
+
+        auto fifo = stream_fifo<GapNestedPayload, 3>(in);
+        stream_fifo_connect_ready(fifo, consumer);
+
+        ch::Simulator sim(ctx.get());
+        sim.set_value(a, 0x5C);
+        sim.set_value(lo, 0xA);
+        sim.set_value(hi, 0x7);
+        sim.set_value(valid, 1);
+        sim.set_value(consumer, 0);
+        sim.tick();
+        REQUIRE(u64of(sim, fifo.occupancy) == 1);
+        REQUIRE(u64of(sim, fifo.pop_stream.valid) == 1);
+        REQUIRE(u64of(sim, fifo.pop_stream.payload.a) == 0x5C);
+        REQUIRE(u64of(sim, fifo.pop_stream.payload.in.lo) == 0xA);
+        REQUIRE(u64of(sim, fifo.pop_stream.payload.in.hi) == 0x7);
+    }
+
+    // ── mux ──
+    {
+        auto ctx = std::make_unique<ch::core::context>("gap_v3_nested_mux");
+        ch::core::ctx_swap sw(ctx.get());
+
+        ch_uint<8> a0(0), a1(0);
+        ch_uint<4> lo0(0), hi0(0), lo1(0), hi1(0);
+        ch_bool v0(false), v1(false), consumer(false);
+        ch_uint<1> sel(0_d);
+
+        GapNestedPayload p0, p1;
+        p0.a = a0; p0.in.lo = lo0; p0.in.hi = hi0;
+        p1.a = a1; p1.in.lo = lo1; p1.in.hi = hi1;
+
+        ch_stream<GapNestedPayload> s0, s1;
+        s0.as_master();
+        s1.as_master();
+        s0.payload = p0; s0.valid = v0;
+        s1.payload = p1; s1.valid = v1;
+        std::array<ch_stream<GapNestedPayload>, 2> ins = {s0, s1};
+
+        auto m = stream_mux<2, GapNestedPayload>(ins, sel);
+        m.output_stream.ready <<= consumer;
+
+        ch::Simulator sim(ctx.get());
+        sim.set_value(a0, 0x12); sim.set_value(lo0, 0x3); sim.set_value(hi0, 0x5);
+        sim.set_value(a1, 0x34); sim.set_value(lo1, 0x9); sim.set_value(hi1, 0xC);
+        sim.set_value(v0, 1); sim.set_value(v1, 1);
+        sim.set_value(consumer, 1);
+
+        sim.set_value(sel, 0);
+        sim.tick();
+        REQUIRE(u64of(sim, m.output_stream.valid) == 1);
+        REQUIRE(u64of(sim, m.output_stream.payload.a) == 0x12);
+        REQUIRE(u64of(sim, m.output_stream.payload.in.lo) == 0x3);
+        REQUIRE(u64of(sim, m.output_stream.payload.in.hi) == 0x5);
+
+        sim.set_value(sel, 1);
+        sim.tick();
+        REQUIRE(u64of(sim, m.output_stream.valid) == 1);
+        REQUIRE(u64of(sim, m.output_stream.payload.a) == 0x34);
+        REQUIRE(u64of(sim, m.output_stream.payload.in.lo) == 0x9);
+        REQUIRE(u64of(sim, m.output_stream.payload.in.hi) == 0xC);
+    }
+
+    // ── demux ──
+    {
+        auto ctx = std::make_unique<ch::core::context>("gap_v3_nested_demux");
+        ch::core::ctx_swap sw(ctx.get());
+
+        ch_uint<8> a(0);
+        ch_uint<4> lo(0), hi(0);
+        ch_bool valid(false), consumer(false);
+        ch_uint<1> sel(0_d);
+
+        GapNestedPayload p;
+        p.a = a; p.in.lo = lo; p.in.hi = hi;
+
+        ch_stream<GapNestedPayload> in;
+        in.as_master();
+        in.payload = p;
+        in.valid = valid;
+
+        auto d = stream_demux<GapNestedPayload, 2>(in, sel);
+        d.output_streams[0].ready <<= consumer;
+        d.output_streams[1].ready <<= consumer;
+
+        ch::Simulator sim(ctx.get());
+        sim.set_value(a, 0x77); sim.set_value(lo, 0xB); sim.set_value(hi, 0x2);
+        sim.set_value(valid, 1);
+        sim.set_value(sel, 1);
+        sim.set_value(consumer, 1);
+        sim.tick();
+        REQUIRE(u64of(sim, d.output_streams[1].valid) == 1);
+        REQUIRE(u64of(sim, d.output_streams[0].valid) == 0);
+        REQUIRE(u64of(sim, d.output_streams[1].payload.a) == 0x77);
+        REQUIRE(u64of(sim, d.output_streams[1].payload.in.lo) == 0xB);
+        REQUIRE(u64of(sim, d.output_streams[1].payload.in.hi) == 0x2);
+    }
+
+    // ── pipes（m2s / s2m / half）──
+    {
+        auto ctx = std::make_unique<ch::core::context>("gap_v3_nested_pipes");
+        ch::core::ctx_swap sw(ctx.get());
+
+        ch_uint<8> a(0);
+        ch_uint<4> lo(0), hi(0);
+        ch_bool valid(false);
+
+        GapNestedPayload p;
+        p.a = a; p.in.lo = lo; p.in.hi = hi;
+
+        ch_stream<GapNestedPayload> in_m2s, in_s2m, in_half;
+        in_m2s.as_master();
+        in_s2m.as_master();
+        in_half.as_master();
+        in_m2s.payload = p; in_m2s.valid = valid;
+        in_s2m.payload = p; in_s2m.valid = valid;
+        in_half.payload = p; in_half.valid = valid;
+
+        auto m2s = stream_m2s_pipe(in_m2s);
+        auto s2m = stream_s2m_pipe(in_s2m);
+        auto half = stream_half_pipe(in_half);
+
+        ch::Simulator sim(ctx.get());
+        sim.set_value(a, 0x66);
+        sim.set_value(lo, 0xA);
+        sim.set_value(hi, 0x3);
+        sim.set_value(valid, 1);
+        sim.tick();
+        REQUIRE(u64of(sim, s2m.output.valid) == 1);
+        REQUIRE(u64of(sim, s2m.output.payload.a) == 0x66);
+        REQUIRE(u64of(sim, s2m.output.payload.in.lo) == 0xA);
+        REQUIRE(u64of(sim, s2m.output.payload.in.hi) == 0x3);
+        sim.tick();
+        REQUIRE(u64of(sim, m2s.output.valid) == 1);
+        REQUIRE(u64of(sim, m2s.output.payload.a) == 0x66);
+        REQUIRE(u64of(sim, m2s.output.payload.in.lo) == 0xA);
+        REQUIRE(u64of(sim, m2s.output.payload.in.hi) == 0x3);
+        REQUIRE(u64of(sim, half.output.valid) == 1);
+        REQUIRE(u64of(sim, half.output.payload.a) == 0x66);
+        REQUIRE(u64of(sim, half.output.payload.in.lo) == 0xA);
+        REQUIRE(u64of(sim, half.output.payload.in.hi) == 0x3);
+    }
+}
+
+TEST_CASE("StreamGap: nested Bundle payload fork/join/arbiter/join_combine",
+          "[chlib][stream][gap][v3][bundle][nested]") {
+    // ── fork（同步）──
+    {
+        auto ctx = std::make_unique<ch::core::context>("gap_v3_nested_fork");
+        ch::core::ctx_swap sw(ctx.get());
+
+        ch_uint<8> a(0);
+        ch_uint<4> lo(0), hi(0);
+        ch_bool valid(false);
+
+        GapNestedPayload p;
+        p.a = a; p.in.lo = lo; p.in.hi = hi;
+
+        ch_stream<GapNestedPayload> in;
+        in.as_master();
+        in.payload = p;
+        in.valid = valid;
+
+        auto f = stream_fork<GapNestedPayload, 2>(in);
+        ch::Simulator sim(ctx.get());
+        sim.set_value(a, 0x21);
+        sim.set_value(lo, 0x4);
+        sim.set_value(hi, 0xD);
+        sim.set_value(valid, 1);
+        sim.tick();
+        REQUIRE(u64of(sim, f.output_streams[0].valid) == 1);
+        REQUIRE(u64of(sim, f.output_streams[1].valid) == 1);
+        REQUIRE(u64of(sim, f.output_streams[0].payload.a) == 0x21);
+        REQUIRE(u64of(sim, f.output_streams[1].payload.in.lo) == 0x4);
+        REQUIRE(u64of(sim, f.output_streams[1].payload.in.hi) == 0xD);
+    }
+
+    // ── join（同型）──
+    {
+        auto ctx = std::make_unique<ch::core::context>("gap_v3_nested_join");
+        ch::core::ctx_swap sw(ctx.get());
+
+        ch_uint<8> a0(0), a1(0);
+        ch_bool v0(false), v1(false), consumer(false);
+        GapNestedPayload p0, p1;
+        p0.a = a0; p1.a = a1;
+        p0.in.lo = ch_uint<4>(0_d);
+        p0.in.hi = ch_uint<4>(0_d);
+        p1.in.lo = ch_uint<4>(0_d);
+        p1.in.hi = ch_uint<4>(0_d);
+
+        ch_stream<GapNestedPayload> s0, s1;
+        s0.as_master();
+        s1.as_master();
+        s0.payload = p0; s0.valid = v0;
+        s1.payload = p1; s1.valid = v1;
+        std::array<ch_stream<GapNestedPayload>, 2> ins = {s0, s1};
+
+        auto jn = stream_join<GapNestedPayload, 2>(ins);
+        jn.output_stream.ready <<= consumer;
+
+        ch::Simulator sim(ctx.get());
+        sim.set_value(a0, 0xAB);
+        sim.set_value(a1, 0xCD);
+        sim.set_value(v0, 1);
+        sim.set_value(v1, 1);
+        sim.set_value(consumer, 1);
+        sim.tick();
+        REQUIRE(u64of(sim, jn.output_stream.valid) == 1);
+        REQUIRE(u64of(sim, jn.output_stream.payload.a) == 0xAB);
+        REQUIRE(u64of(sim, jn.input_streams[0].ready) == 1);
+        REQUIRE(u64of(sim, jn.input_streams[1].ready) == 1);
+    }
+
+    // ── arbiter（priority = 高索引优先）──
+    {
+        auto ctx = std::make_unique<ch::core::context>("gap_v3_nested_arb");
+        ch::core::ctx_swap sw(ctx.get());
+
+        ch_uint<8> a0(0), a1(0);
+        ch_bool v0(false), v1(false);
+        GapNestedPayload p0, p1;
+        p0.a = a0; p1.a = a1;
+        p0.in.lo = ch_uint<4>(0_d);
+        p0.in.hi = ch_uint<4>(0_d);
+        p1.in.lo = ch_uint<4>(0_d);
+        p1.in.hi = ch_uint<4>(0_d);
+
+        ch_stream<GapNestedPayload> s0, s1;
+        s0.as_master();
+        s1.as_master();
+        s0.payload = p0; s0.valid = v0;
+        s1.payload = p1; s1.valid = v1;
+        std::array<ch_stream<GapNestedPayload>, 2> ins = {s0, s1};
+
+        auto arb = stream_arbiter_priority<GapNestedPayload, 2>(ins);
+
+        ch::Simulator sim(ctx.get());
+        sim.set_value(a0, 0x11);
+        sim.set_value(a1, 0x22);
+        sim.set_value(v0, 1);
+        sim.set_value(v1, 1);
+        sim.tick();
+        REQUIRE(u64of(sim, arb.output_stream.valid) == 1);
+        REQUIRE(u64of(sim, arb.output_stream.payload.a) == 0x22);
+        REQUIRE(u64of(sim, arb.selected) == 1);
+    }
+
+    // ── join_combine（嵌套 Bundle 输出 + 嵌套 Bundle 输入）──
+    {
+        auto ctx = std::make_unique<ch::core::context>("gap_v3_nested_join_combine");
+        ch::core::ctx_swap sw(ctx.get());
+
+        ch_uint<8> x(0);
+        ch_uint<4> lo(0), hi(0);
+        ch_bool vx(false), vin(false), consumer(false);
+
+        GapNestedInner inner;
+        inner.lo = lo;
+        inner.hi = hi;
+
+        ch_stream<ch_uint<8>> sx;
+        ch_stream<GapNestedInner> sinner;
+        sx.as_master();
+        sinner.as_master();
+        sx.payload = x;
+        sx.valid = vx;
+        sinner.payload = inner;
+        sinner.valid = vin;
+
+        auto jc = stream_join_combine<GapNestedPayload>(std::make_tuple(sx, sinner));
+        jc.output_stream.ready <<= consumer;
+
+        ch::Simulator sim(ctx.get());
+        sim.set_value(x, 0x74);
+        sim.set_value(lo, 0x9);
+        sim.set_value(hi, 0xD);
+        sim.set_value(vx, 1);
+        sim.set_value(vin, 1);
+        sim.set_value(consumer, 1);
+        sim.tick();
+        REQUIRE(u64of(sim, jc.output_stream.valid) == 1);
+        REQUIRE(u64of(sim, jc.output_stream.payload.a) == 0x74);
+        REQUIRE(u64of(sim, jc.output_stream.payload.in.lo) == 0x9);
+        REQUIRE(u64of(sim, jc.output_stream.payload.in.hi) == 0xD);
+        REQUIRE(u64of(sim, std::get<0>(jc.input_streams).ready) == 1);
+        REQUIRE(u64of(sim, std::get<1>(jc.input_streams).ready) == 1);
+
+        // 错拍：x 无效 ⇒ output.valid=0；x.ready = out.ready & inner.valid = 1，
+        // inner.ready = out.ready & x.valid = 0
+        sim.set_value(vx, 0);
+        sim.tick();
+        REQUIRE(u64of(sim, jc.output_stream.valid) == 0);
+        REQUIRE(u64of(sim, std::get<0>(jc.input_streams).ready) == 1);
+        REQUIRE(u64of(sim, std::get<1>(jc.input_streams).ready) == 0);
+    }
+}
+
+// ===========================================================================
 // V4：仲裁策略 × 锁
 // ===========================================================================
 TEST_CASE("StreamGap: arbiter lowerFirst picks lowest valid index",
@@ -966,6 +1356,55 @@ TEST_CASE("StreamGap: async fork per-output independent consumption",
     REQUIRE(u64of(sim, f.output_streams[0].payload) == 0x55);
 
     // t6: r0=1, r1=1 ⇒ 输出 0 消费完，in.fire 清 consumed
+    sim.set_value(r0, 1);
+    sim.set_value(r1, 1);
+    sim.tick();
+    REQUIRE(u64of(sim, in.ready) == 1);
+    REQUIRE(u64of(sim, f.output_streams[0].valid) == 1);
+    REQUIRE(u64of(sim, f.output_streams[1].valid) == 1);
+}
+
+TEST_CASE("StreamGap: async fork reset boundary clears consumed",
+          "[chlib][stream][gap][v5][fork][reset]") {
+    auto ctx = std::make_unique<ch::core::context>("gap_v5_async_fork_reset");
+    ch::core::ctx_swap sw(ctx.get());
+
+    ch_uint<8> payload(0);
+    ch_bool valid(false), r0(false), r1(false);
+    ch_stream<ch_uint<8>> in;
+    in.as_master();
+    in.payload = payload;
+    in.valid = valid;
+
+    auto f = stream_fork<ch_uint<8>, 2>(in, false);
+    f.output_streams[0].ready <<= r0;
+    f.output_streams[1].ready <<= r1;
+
+    ch::Simulator sim(ctx.get());
+    // 进入部分消费状态：输出 0 已消费，输出 1 待消费（consumed[0]=1）
+    sim.set_value(payload, 0x11);
+    sim.set_value(valid, 1);
+    sim.set_value(r0, 1);
+    sim.set_value(r1, 0);
+    sim.tick();
+    REQUIRE(u64of(sim, in.ready) == 0);
+    REQUIRE(u64of(sim, f.output_streams[0].valid) == 0);
+    REQUIRE(u64of(sim, f.output_streams[1].valid) == 1);
+
+    // 复位边界：寄存器态清零 ⇒ consumed[0] 回到 0（两路重新呈现同一笔输入）
+    sim.reset();
+    sim.set_value(payload, 0x22);
+    sim.set_value(valid, 1);
+    sim.set_value(r0, 0);
+    sim.set_value(r1, 0);
+    sim.tick();
+    REQUIRE(u64of(sim, f.output_streams[0].valid) == 1);
+    REQUIRE(u64of(sim, f.output_streams[1].valid) == 1);
+    REQUIRE(u64of(sim, f.output_streams[0].payload) == 0x22);
+    REQUIRE(u64of(sim, f.output_streams[1].payload) == 0x22);
+    REQUIRE(u64of(sim, in.ready) == 0);
+
+    // 复位后正常事务仍可完成（同拍全消费 ⇒ in.fire 清 consumed）
     sim.set_value(r0, 1);
     sim.set_value(r1, 1);
     sim.tick();
@@ -1453,6 +1892,42 @@ TEST_CASE("StreamGap: width adapter large-width shift no 8-bit overflow",
     REQUIRE(static_cast<uint64_t>(sim.get_value(hi)) == 0xAB);
 }
 
+TEST_CASE("StreamGap: width adapter wide->narrow large-width shift no 8-bit overflow",
+          "[chlib][stream][gap][v8][width_adapter]") {
+    // 512-bit wide from 8-bit narrow: 64 words; last slice shift = 63*8 = 504 > 255
+    auto ctx = std::make_unique<ch::core::context>("gap_v8_large_shift_w2n");
+    ch::core::ctx_swap sw(ctx.get());
+
+    ch_bool valid(false), out_ready(false);
+    ch_stream<ch_uint<512>> in;
+    in.as_master();
+    // 高字节 0xAB 位于 bit 504..511
+    in.payload = ch_uint<512>(0xAB) << ch_uint<10>(504);
+    in.valid = valid;
+
+    auto out = stream_wide_to_narrow<ch_uint<8>, ch_uint<512>>(in);
+    out.ready <<= out_ready;
+
+    ch::Simulator sim(ctx.get());
+    sim.set_value(out_ready, 1);
+    sim.set_value(valid, 1);
+    sim.tick(); // 装载：第 0 字 = bits[0..7] = 0
+    REQUIRE(u64of(sim, out.valid) == 1);
+    REQUIRE(u64of(sim, out.payload) == 0);
+    sim.set_value(valid, 0);
+    for (int k = 1; k < 64; ++k) {
+        sim.tick();
+        if (k < 63) {
+            REQUIRE(u64of(sim, out.payload) == 0);
+        } else {
+            // 第 63 个窄字 = bits[504..511] = 0xAB
+            REQUIRE(u64of(sim, out.payload) == 0xAB);
+        }
+    }
+    sim.tick();
+    REQUIRE(u64of(sim, out.valid) == 0);
+}
+
 // ===========================================================================
 // V9 / V10：join 缺陷订正 + s2m skid（s2m 见 dual，这里补 join 边界）
 // ===========================================================================
@@ -1494,4 +1969,63 @@ TEST_CASE("StreamGap: stream_join ready gating defect fix",
     sim.tick();
     REQUIRE(u64of(sim, jn.input_streams[0].ready) == 0);
     REQUIRE(u64of(sim, jn.input_streams[1].ready) == 0);
+}
+
+TEST_CASE("StreamGap: stream_join_combine 3-way heterogeneous + ready gating",
+          "[chlib][stream][gap][v9][join][join_combine]") {
+    auto ctx = std::make_unique<ch::core::context>("gap_v9_join_combine3");
+    ch::core::ctx_swap sw(ctx.get());
+
+    ch_uint<8> x(0);
+    ch_uint<4> y(0);
+    ch_bool z(false), vx(false), vy(false), vz(false), consumer(false);
+
+    ch_stream<ch_uint<8>> sx;
+    ch_stream<ch_uint<4>> sy;
+    ch_stream<ch_bool> sz;
+    sx.as_master();
+    sy.as_master();
+    sz.as_master();
+    sx.payload = x; sx.valid = vx;
+    sy.payload = y; sy.valid = vy;
+    sz.payload = z; sz.valid = vz;
+
+    auto jc = stream_join_combine<GapThreeOut>(std::make_tuple(sx, sy, sz));
+    jc.output_stream.ready <<= consumer;
+
+    ch::Simulator sim(ctx.get());
+    sim.set_value(x, 0x9C);
+    sim.set_value(y, 0x5);
+    sim.set_value(z, 1);
+    sim.set_value(vx, 1);
+    sim.set_value(vy, 1);
+    sim.set_value(vz, 1);
+    sim.set_value(consumer, 1);
+    sim.tick();
+    REQUIRE(u64of(sim, jc.output_stream.valid) == 1);
+    REQUIRE(u64of(sim, jc.output_stream.payload.x) == 0x9C);
+    REQUIRE(u64of(sim, jc.output_stream.payload.y) == 0x5);
+    REQUIRE(u64of(sim, jc.output_stream.payload.z) == 1);
+    REQUIRE(u64of(sim, std::get<0>(jc.input_streams).ready) == 1);
+    REQUIRE(u64of(sim, std::get<1>(jc.input_streams).ready) == 1);
+    REQUIRE(u64of(sim, std::get<2>(jc.input_streams).ready) == 1);
+
+    // 错拍：z 无效 ⇒ output.valid=0；
+    // ready_i = out.ready & AND_{j≠i} valid[j]
+    // x/y: 其余含 z.valid=0 ⇒ 0；z: 其余 x,y 均有效 ⇒ 1
+    sim.set_value(vz, 0);
+    sim.tick();
+    REQUIRE(u64of(sim, jc.output_stream.valid) == 0);
+    REQUIRE(u64of(sim, std::get<0>(jc.input_streams).ready) == 0);
+    REQUIRE(u64of(sim, std::get<1>(jc.input_streams).ready) == 0);
+    REQUIRE(u64of(sim, std::get<2>(jc.input_streams).ready) == 1);
+
+    // 消费端不就绪 ⇒ 三路 ready 全 0
+    sim.set_value(vz, 1);
+    sim.set_value(consumer, 0);
+    sim.tick();
+    REQUIRE(u64of(sim, jc.output_stream.valid) == 1);
+    REQUIRE(u64of(sim, std::get<0>(jc.input_streams).ready) == 0);
+    REQUIRE(u64of(sim, std::get<1>(jc.input_streams).ready) == 0);
+    REQUIRE(u64of(sim, std::get<2>(jc.input_streams).ready) == 0);
 }
