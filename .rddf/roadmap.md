@@ -19,11 +19,6 @@
 | phase-6 | 层次化父侧落点收口 + mem 端口实参跨层支持 + RV32I ISA 缺口 + PortPolicy 三档分化 | active | 2026-11 | |
 <!-- AUTO-INDEX -->
 
-> ⚠️ **Phase 表 `Status` 列 ≠ phase 文件 frontmatter `status:`**（**两套词表 · 语义不同**）：
-> · **本表**（`## Phase Skeleton`）的 `Status` 走 schema 枚举 `active|deferred|completed|archived` ⇒ 已收口 phase 一律写 `archived`（2026-11-27 订正：phase-5 原写 `done` ⇒ 越界 ⇒ 改 `archived`）。
-> · **`.rddf/roadmap/phases/phase-*.md` 的 frontmatter** 走 **fragment loader** 语义：`archived` ⇒ **被逐出 fragment 索引**（`_lib/roadmap_state.py::load_fragments` 默认排除）⇒ ⇒ 已收口但**仍需出现在 fragment 索引**的 phase 必须写 **`done`**（phase-1..5 现状）。
-> ⇒ ⇒ **禁**把 phase 文件的 `status: done`「统一」成 `archived`（会触发 doctor `roadmap-phases.index-drift` × N）。
-
 ## Fragment Index (auto-generated)
 
 ### Phases
@@ -37,6 +32,7 @@
 ### Features
 - `feat-cache-rewrite` — cache 子系统从 C-style 数组重写为 ch_mem（ADR-039）+ Sync/Async 双变体（ADR-041）+ stub 物理退役（ADR-037） (refs: phase-4, phase-5)
 - `feat-dual-backend-coverage` — 单元测试统一跑 interpreter + verilator 双后端（5 阶段推进） (refs: phase-4, phase-5)
+- `feat-generic-interconnect` — 通用可插拔互连（协议可插拔互连 + 自定义 NoC 接口协议） (refs: phase-6)
 - `feat-hdl-logical-deprecation` — ADR-036 逻辑算子 deprecation 标记 → 全量迁移 → 移除（removal gate） (refs: phase-4, phase-5)
 - `feat-hierarchical-rtl-output` — 真层次化 RTL 输出（成层粒度由用户显式声明 · 默认 inline · 与扁平逐字节一致） (refs: phase-5, phase-6)
 - `feat-platform-matrix` — CI 平台矩阵 = 仅 Ubuntu（macOS/Windows 明确不做 · 2026-11-03 裁决） (refs: phase-3, phase-5)

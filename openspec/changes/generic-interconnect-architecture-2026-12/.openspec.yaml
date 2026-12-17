@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-17
+# 本 change 承载新 capability `generic-interconnect-contract` 的 ADDED delta
+# （正常合并 spec；不设 skip_specs）。
+# 新建 capability 的 `## Purpose` 由 archive 骨架生成（delta 的 Purpose 不会被合并）
+# ⇒ 归档后按本 change delta 的 Purpose 文案手工替换主 spec 的占位行。
