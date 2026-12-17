@@ -33,3 +33,11 @@
 - [x] `verify_examples_rtl_sim.sh`（新两行）与 `verify_hierarchical_rtl.sh` R8′ 通过
 - [x] `verify_examples_rtl_sim_coverage.sh` 守恒通过（tracked 31 == covered ∪ excluded）
 - [x] 文档漂移清理完成且 `verify_docs_links.sh` / `verify_roadmap_fragments.sh` 通过
+
+## 用户可见变更
+
+- 新增 riscv-full **IP 级 RTL 产品单元**的发射入口与独立 TB：
+  `examples/riscv-full/tb_rv32i_full_core.cpp`（扁平 / 层次化两形态）+
+  `examples/riscv-full/tb_rv32i_full_core.sv`（手写独立 TB）；同步登记 `examples-rtl-sim-coverage`
+  与期望源；订正端口/模块数文档漂移（34/8/10 → 53/10/17 等）。无库层公开 API 变化，
+  既有 SoC 级 / legacy 产物行为不变。

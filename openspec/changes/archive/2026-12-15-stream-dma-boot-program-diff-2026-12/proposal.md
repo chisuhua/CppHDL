@@ -104,3 +104,8 @@
 - [ ] **不回归**：既有 J1–J4 + D1–D5 + v7A/B/C 零回归；`ctest -L base` 全绿。
 - [ ] **锚点**：**不变**（同文件新增 `TEST_CASE` ⇒ `CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` 不变）。
 
+## 用户可见变更
+
+- 无公开 API / 产品行为变更：仅补 DMA boot 同程序差分判据（抽共享 program 头 · `run<Top>()` 扩
+  初值参数 · 同文件新增 `TEST_CASE`）；legacy 行为与断言逐字不变。
+

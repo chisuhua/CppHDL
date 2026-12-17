@@ -86,3 +86,9 @@
       `select_integration_gates.sh --self-test` 对发射层路径命中 **G3b + G3c**。
 - [ ] **V8 上游回填**：`stream-soc-integration-gate-2026-12` 的 `残余` 更新（P2 → 已由本 change 收口 + change 名）。
 
+## 用户可见变更
+
+- 无公开 C++ API / 产品行为变更：仅新增/强化判据与证据义务（`examples-rtl-sim-coverage` 新增
+  Requirement · `verify_hierarchical_rtl.sh` R8′ 扩到 4 个交付单元 · 期望 tuple / 证据模板 /
+  门定义登记）；既有 RTL 产物与测试行为不变。
+

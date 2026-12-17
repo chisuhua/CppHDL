@@ -72,6 +72,12 @@ ready 字段。
   **2026-11-02 落地**（change `stream-demux-fork-ready-semantics-2026-11`
   ⇒ ⇒ 判据 = `tests/test_stream_demux_fork_dual.cpp`（双后端）
   ⇒ ⇒ ⇒ 护栏 = **R13** + 2 种原地投毒）⇒ ⇒ ⇒ ⇒ ⇒ **「未收口者」集合为空**；
+
+> ⚠️ **2026-12-16 dated 更新（ADR-091 D3.6）**：上段为 2026-11-01 历史进度签；
+> `stream_fork(..., false)` 现已按 ADR-091 D3.6 实现**真异步**（每输出独立
+> `consumed[i]`，不再建图期拒绝）；现行契约见本文件下方
+> 「fork 的 synchronous=false MUST 在建图期响亮拒绝」Scenario（标题保留、内容已 dated 订正）。
+
 - ✅ **另有一项独立的真实缺陷已修复**（⇒ ⇒ **不属于**本 capability）：builder 的
   链式 `queue<>()` **上游反压从未建立**（曾实测 `source.ready` **恒 0** ⇒ ⇒ ⇒
   上游若遵守 ready 协议 ⇒ ⇒ ⇒ **永远推不动 = 死路**）⇒ ⇒ ⇒

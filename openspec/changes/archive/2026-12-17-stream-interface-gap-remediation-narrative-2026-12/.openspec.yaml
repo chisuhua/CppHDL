@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-17
+# 本 change 只是主 spec 非 Requirement 叙述（历史状态段）的 dated 同步载体：
+# openspec delta 无法携带叙事段 ⇒ 沿用 Purpose 载体通道
+# `skip_specs: true`，归档后手工在目标叙述段追加 dated 说明。
+skip_specs: true

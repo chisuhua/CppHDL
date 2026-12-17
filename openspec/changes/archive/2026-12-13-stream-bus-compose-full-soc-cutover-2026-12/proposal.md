@@ -43,3 +43,7 @@
 
 - AC1–AC6 见 improvement §3；`test_full_soc_dual_parity`（930 断言 DRAM）+ `test_full_soc_l2`(7) + `test_rv32i_full_soc` + `test_dma_boot` + 双后端 parity + Verilator 产物面。
 - `verify_openspec_delta`（skip_specs）/ docs-links / 产物面护栏全绿。
+
+## 用户可见变更
+
+- 无（本 change 从未实施，已被 ADR-088 并行轨方案取代并归档留存；无代码 / 公开 API / 行为 / spec 变化）。

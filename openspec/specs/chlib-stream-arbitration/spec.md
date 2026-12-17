@@ -31,6 +31,11 @@ MUST 为**薄封装委托**。**名字承诺的语义 MUST 兑现**：round-robi
 回归禁令 = 结构护栏 R12）⇒ ⇒ 本 capability 的仲裁器清单收敛为 **3 个**。
 ⇒ ⇒ 来源：`openspec/changes/archive/2026-11-01-stream-arbiter-rr-rotation-2026-11/`。
 
+> ⚠️ **2026-12-16 dated 更新（ADR-091 D3.4）**：上段为 2026-11-01 历史状态签；现行仲裁器为
+> 单一参数化引擎 `stream_arbiter_engine` + `stream_arbiter_lower_first` /
+> `stream_arbiter_sequential_order`（既有三仲裁器为薄封装）⇒ 公开清单不再是「3 个」；
+> 现行契约见 `## Purpose` 与下方「仲裁策略 × 锁矩阵 MUST 被定义」Requirement。
+
 ⇒ ⇒ ⇒ **当前状态（2026-11-03 · ADR-065）**：`stream_arbiter_lock` 与
 `round_robin_arbiter` 的**两处「建图期求值」缺陷**已修 —— ① 锁定仲裁器的选择
 逻辑原写成**普通 C++ `if/else`** ⇒ 恒选通道 0 且**输出别的通道的 payload**

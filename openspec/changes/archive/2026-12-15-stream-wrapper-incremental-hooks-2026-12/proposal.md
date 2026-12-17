@@ -113,3 +113,8 @@
       （`CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` / `DUAL_BACKEND_PARITY_*` / `VERILATOR_E2E_TOTAL`）；
       ⚠️ 若改双后端 ⇒ 上述锚点**必须**同步。
 
+## 用户可见变更
+
+- 无公开 API / 产品行为变更：仅补封装层三钩子回归判据（B 转发 / SLVERR 透传 /
+  per-leg 单 outstanding · 同文件新增 `TEST_CASE`）；引擎与库层不改，既有行为语义不变。
+
