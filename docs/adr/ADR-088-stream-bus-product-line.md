@@ -4,8 +4,8 @@
 - **Date**: 2026-12-09（rev 2026-12-10）
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-086（Accepted · D1 只管 legacy full SoC）· ADR-087（Accepted · stream 引擎 EngineMS）· ADR-081（地址表派生守卫）· ADR-084（共口 mux）
-- **关联 change**: `backlog: stream-interface-hw-and-soc-2026-12`（待立项）
-- **AC 映射**: 待关联 change 立项后回填（每条判据标注 change AC 编号）
+- **关联 change**: `openspec/changes/archive/2026-12-11-stream-interface-hw-and-soc-2026-12/`（2026-12-11 归档）
+- **AC 映射**: V1→A1 · V2→A2 · V3→A3 · V4→A4 · V5→A5 · V6→A6 · V7→A7 · V8→A8 · V9→A9（另 A10 = 文档同步 / A11 = 回滚；逐条见归档 change `proposal.md` 的 Acceptance Criteria）
 - **审稿指针**: `.rddf/reviews/ADR-088-stream-bus-product-line.md`（oracle/critic 过程记录在此，正文不复制）
 
 ---
@@ -126,18 +126,23 @@ ADR-087 交付的通用 stream 互连引擎 `EngineMS` 已 spec 合规并归档�
 - 引擎族既有资产（`EngineMS`/`FullWindowDesc`/`LiteAdapter`）为归档交付物，回滚时**保留**（fixtures 消费者仍在）；
 - 唯一不可逆面 = 库层文档订正（`rv32i_mem_map.h` dated 注释、AGENTS 段）⇒ 均为纯注释/文档，语义上不依赖 stream 线存续。
 
-## 5. Verification（前瞻验收判据 · 待关联 change 立项后映射 AC）
+## 5. Verification（前瞻验收判据 —— 可勾选；实施后逐条回填 · AC 映射见元数据）
 
-- [ ] **V1** golden manifest 生效：基线 commit + 程序/固件哈希 + 期望矩阵 + 允许变更面齐备；legacy 三面（地址语义 / 互连装配 / U6）对基线 diff 为空。**基线 = manifest 登记态**；登记态随**已过审**的行为变更型 bugfix 推进（逐条登记 + 禁反向刷新），⇒ V1 恒对「最近一次登记态」判定，不随 HEAD 漂移、也不因已登记变更而恒红。**diff 机械对象 = manifest 记录的基线 commit**（字段定义 MUST 含「基线 commit + 已登记偏差清单」两列，已登记偏差单列比对，不得由护栏实现者自选 diff 对象）。
-- [ ] **V2** stream SoC 差分 = 共享语料（同固件同期望同 harness）在 manifest 基线上的观测矩阵逐程序成立：写路径全部带落点证据（读回哨兵或总线监视）；「末次 store W 拍被删 ⇒ 红」变异通过；语料不含 `kReserved` 访问。
-- [ ] **V3** 未映射 DECERR **穿透实际交付 wrapper / FullAdapter 路径**（非仅引擎 fixture）：4-beat 读（`arlen=3` ⇒ `arlen+1` 拍、每拍 DECERR、末拍 `rlast=1`、ID 回显）；写（末 W 拍被收后才产生**保持型** B）；`0xF000_0000` 段 + 未实现 MMIO 段同形态；总线面无挂死。
+> **2026-12-17 回填**：V1–V8 已满足并勾选（关联 change 已归档；验收报告轮 2 见
+> `.rddf/reviews/stream-interface-hw-and-soc-2026-12-verify.md`）。**V9 保持不勾选**：
+> 行为面 PASS，但层次化产物面经用户裁决 2026-12-11 分期（A9 记 PARTIAL，扁平产物已落）；
+> A11 回滚机械判据亦为显式缓办登记。
+
+- [x] **V1** golden manifest 生效：基线 commit + 程序/固件哈希 + 期望矩阵 + 允许变更面齐备；legacy 三面（地址语义 / 互连装配 / U6）对基线 diff 为空。**基线 = manifest 登记态**；登记态随**已过审**的行为变更型 bugfix 推进（逐条登记 + 禁反向刷新），⇒ V1 恒对「最近一次登记态」判定，不随 HEAD 漂移、也不因已登记变更而恒红。**diff 机械对象 = manifest 记录的基线 commit**（字段定义 MUST 含「基线 commit + 已登记偏差清单」两列，已登记偏差单列比对，不得由护栏实现者自选 diff 对象）。
+- [x] **V2** stream SoC 差分 = 共享语料（同固件同期望同 harness）在 manifest 基线上的观测矩阵逐程序成立：写路径全部带落点证据（读回哨兵或总线监视）；「末次 store W 拍被删 ⇒ 红」变异通过；语料不含 `kReserved` 访问。
+- [x] **V3** 未映射 DECERR **穿透实际交付 wrapper / FullAdapter 路径**（非仅引擎 fixture）：4-beat 读（`arlen=3` ⇒ `arlen+1` 拍、每拍 DECERR、末拍 `rlast=1`、ID 回显）；写（末 W 拍被收后才产生**保持型** B）；`0xF000_0000` 段 + 未实现 MMIO 段同形态；总线面无挂死。
   **联动判据（ISA 侧既有语义 · 复用 P6-3 判据框架）**：取指落未映射段 ⇒ `dbg_illegal_reason=2` + `mepc`/`mcause=2` 写入 + PC→`mtvec` 重定向可观测（终态 = handler 执行或 trap loop，**非冻结非挂死**，ADR-071 v1.3）。
-- [ ] **V4** 装配形态：薄 wrapper、端口结构体在 `__io` 内（护栏可见）、非「脱离 `__io`」内联；D4 逐字段契约表交付（**基线根数：D-L1 腿 22 / I 腿 29 / Lite 外设 19**，`rv32i_full_core_top.h:157-234`）+ 每个 tie / len 类转接字段带行为反例（`ar_len` 误 tie ⇒ 红；`bready` 误 tie ⇒ 红）。
-- [ ] **V5** rst_n：交付 wrapper 完成登记（落点覆盖 D6 缺口裁定）+ **对交付 wrapper 本身**做在途复位测试（非 fixture 代验）+ R3 判别变异自证。
-- [ ] **V6** 产物面：扁平与层次化两种产物（`--emit-rtl` / `--emit-rtl --hierarchical`）经**同一独立 SV TB** + 固定判据集（显式 checks/fails）+ 顶层端口表 == 手推期望集 + 层次化非退化判据（≥2 module 含根）；台账同步。
-- [ ] **V7** MMIO 迁移面：`AxiDmaLiteRegs` 经引擎访问语义不变（boot 程序轮询量按**下界**断言）；未实现 MMIO 段 DECERR；D 访问与取指跨从口并发（per-slave 仲裁行为证据）。
+- [x] **V4** 装配形态：薄 wrapper、端口结构体在 `__io` 内（护栏可见）、非「脱离 `__io`」内联；D4 逐字段契约表交付（**基线根数：D-L1 腿 22 / I 腿 29 / Lite 外设 19**，`rv32i_full_core_top.h:157-234`）+ 每个 tie / len 类转接字段带行为反例（`ar_len` 误 tie ⇒ 红；`bready` 误 tie ⇒ 红）。
+- [x] **V5** rst_n：交付 wrapper 完成登记（落点覆盖 D6 缺口裁定）+ **对交付 wrapper 本身**做在途复位测试（非 fixture 代验）+ R3 判别变异自证。
+- [x] **V6** 产物面：扁平与层次化两种产物（`--emit-rtl` / `--emit-rtl --hierarchical`）经**同一独立 SV TB** + 固定判据集（显式 checks/fails）+ 顶层端口表 == 手推期望集 + 层次化非退化判据（≥2 module 含根）；台账同步。
+- [x] **V7** MMIO 迁移面：`AxiDmaLiteRegs` 经引擎访问语义不变（boot 程序轮询量按**下界**断言）；未实现 MMIO 段 DECERR；D 访问与取指跨从口并发（per-slave 仲裁行为证据）。
   **「失控」可判定定义**：① 需要修改本判据口径（程序清单 / 观测量 / 期望关系）⇒ 即刻 `design_drift` 交回 architect；② 同一判据修复重试 >3 轮仍红（与 verifier 预算对齐）⇒ 同上。**禁止**在实现侧静默回退成双互联。
-- [ ] **V8** 编译期守卫：stream 装配 TU 的 `static_assert(N==S)` 生效；`N<S` / `N>S` 两个反例文件编译必红（投毒即判别力自证）。
+- [x] **V8** 编译期守卫：stream 装配 TU 的 `static_assert(N==S)` 生效；`N<S` / `N>S` 两个反例文件编译必红（投毒即判别力自证）。
 - [ ] **V9** mini stream 变体（`StreamRiscvMini`）：① 复用同一 `FullAdapter`/`LiteAdapter` 契约（零新增适配形态）；② 差分 = mini 线既有 golden 程序在共享语料 + 读回签名上按 D5 观测矩阵成立（不并入 full 线差分）；③ `Rv32iCoreTop` 既有文件与 golden 判据 diff 为空；④ 产物面同 V6 结构（两形态 + lint + 固定判据集）。
 
 ## 6. 已排除的替代方案

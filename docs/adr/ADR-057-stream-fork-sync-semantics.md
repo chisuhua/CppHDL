@@ -1,4 +1,4 @@
-# ADR-057: `stream_fork` 的**同步语义** —— `input.ready = AND(各输出 ready)`；`synchronous=false` 响亮拒绝
+# ADR-057: `stream_fork` 的同步语义 —— `input.ready = AND(各输出 ready)`（`synchronous=false` 见 ADR-091 D3.6 dated 订正）
 
 - Status: **Accepted**（2026-11-01 · 用户授权 architect 裁决 · 见
   `.rddf/checks/architect-decisions-pending-2026-11.md` 的 **B3**）
@@ -7,6 +7,8 @@
 - Parent: **ADR-045**（stream 语义）· **ADR-054**（ready 所有权形态 E）·
   **ADR-052**（接受面：要么语义正确、要么响亮拒绝）· **ADR-056**（同批的 demux）
 - 关联 capability：`chlib-stream-ready-ownership` + `chlib-stream-arbitration`（命名诚实性）
+- 关联 change：`openspec/changes/archive/2026-11-02-stream-demux-fork-ready-semantics-2026-11/`
+  （D2 的 `synchronous=false` 部分由 ADR-091 D3.6 / change `stream-interface-gap-remediation-2026-12` 取代）
 - 关联台账：`.rddf/improvements/stream-forward-ready-closure-2026-10.md#fork`
 
 ---
@@ -76,9 +78,9 @@ if (synchronous) {
 > `docs/adr/ADR-091-stream-interface-gap-remediation.md` D3.6 取代 —— 现按每输出
 > 1 bit `consumed[i]` + `in.fire` 清零的方程实现**真异步语义**（同步
 > `synchronous=true` 契约（D1）与 `N_OUTPUTS >= 2` 约束不变）；
-> D2 的论证与下方「D2 的代价」按历史依据保留。被取代的验收判据是 §5 Verification
-> 第 4 项「响亮拒绝」（连同第 8 项变异「删掉拒绝」与第 9 项命名诚实性中「`false`
-> 目前拒绝」的表述；§4 风险表第 3 行同属历史条目），第 3 项「默认语义」等其余判据
+> D2 的论证与下方「D2 的代价」按历史依据保留。§5 原第 4 项「响亮拒绝」（连同第 8 项
+> 变异「删掉拒绝」与第 9 项命名诚实性中「`false` 目前拒绝」的表述）已按现行实现改写
+> （2026-12-17 回填，见下）；§4 风险表第 3 行同属历史条目，第 3 项「默认语义」等其余判据
 > 仍然有效。
 
 > **D3（数据面与反压面分离）**：`valid` / `payload` MUST NOT 依赖任何 `ready`
@@ -108,6 +110,10 @@ example** 会从「静默跑错」变成「建图期抛异常」⇒ 调用点 MU
 | 3 | **删掉 `synchronous` 参数**（只保留同步） | ❌ 否决 | ① 会把「异步 fork」这条未来方向**从 API 上抹掉**（改名/加回都是破坏性变更）；② 且它**不能**表达「这里需要但还没实现」⇒ 而选项 1 的拒绝消息**正是**那段信息 |
 | 4 | 保持现状（`false` 静默走错误路径） | ❌ 否决 | ③ 是**数据面被反压面污染**的确定性缺陷 ⇒ 保持 = 保留缺陷 |
 
+> ⚠️ **2026-12-16 dated 更新（ADR-091 D3.6）**：选项 2「实现真异步语义」后来以
+> ADR-091 D3.6 独立立项并落地（每输出 `consumed[i]` + `in.fire` 清零方程）；上表仍是
+> 2026-11-01 的原始取舍记录，不重写历史。
+
 ### 3.2 同步语义的形状
 
 | # | 选项 | 结论 | 理由 |
@@ -123,14 +129,15 @@ example** 会从「静默跑错」变成「建图期抛异常」⇒ 调用点 MU
 ### 正面
 - `stream_fork` 的 `synchronous=true` **首次具备真实语义**（此前名称承诺的行为从未存在）；
 - 数据面/反压面**分离**（③ 消除）⇒ `valid` 不再随上游 `ready` 消失；
-- `synchronous=false` 从「静默错」变为「响亮拒绝 + 归位条件」；
+- `synchronous=false` 从「静默错」变为「响亮拒绝 + 归位条件」（历史；2026-12-16 起已由
+  ADR-091 D3.6 改为**真异步**语义）；
 - 该组件进入 `chlib-stream-ready-ownership` 的覆盖范围，并有判别性判据。
 
 ### 负面
 - **行为变更**：同步模式下 `input.ready` 的源从「输入侧」变成「各输出 ready 的 AND」；
 - `synchronous=false` 的 3 处调用点必须迁移（`tests/chlib/test_stream.cpp` ×2 +
-  `examples/stream/stream_fork_demo.cpp` 用 `true` ⇒ 无需改）；
-- 异步 fork 变成**显式欠账**（独立立项），不再有「看起来能用」的假象。
+  `examples/stream/stream_fork_demo.cpp` 用 `true` ⇒ 无需改）（历史；ADR-091 D3.6 已迁移旧拒绝用例）；
+- 异步 fork 变成**显式欠账**（独立立项），不再有「看起来能用」的假象（历史；已由 ADR-091 D3.6 收口）。
 
 ### 风险
 
@@ -138,26 +145,39 @@ example** 会从「静默跑错」变成「建图期抛异常」⇒ 调用点 MU
 |---|---|---|
 | 1 | 既有 fork 测试因 `input_stream.ready = true` 的旧写法变成「自行驱动」而红 | 调用点 MUST 删掉该自赋值；判定以 `ctest` 为准 |
 | 2 | 误把「默认恒就绪」当成「同步语义生效」 | 判别性判据 MUST 是：「只有**一个**输出 `ready=0` ⇒ `input.ready=0`」（两面命中才证明 AND） |
-| 3 | D2 的拒绝被绕过（有人加个 `if` 分支返回半成品） | 护栏 MUST 对 `synchronous=false` 路径设结构判据（该分支内 MUST 只有 `CHFATAL_EXCEPTION`，MUST NOT 有 `<<=` 驱动） |
+| 3 | D2 的拒绝被绕过（有人加个 `if` 分支返回半成品） | 护栏 MUST 对 `synchronous=false` 路径设结构判据（该分支内 MUST 只有 `CHFATAL_EXCEPTION`，MUST NOT 有 `<<=` 驱动）（历史条目；ADR-091 D3.6 后 D2 拒绝已不存在，`synchronous=false` 走真异步方程） |
 
 ---
 
-## 5. Verification（**前瞻**验收判据，MUST 可勾选）
+## 5. Verification（前瞻验收判据 —— 可勾选；实施后逐条回填）
 
-- [ ] **AND 判据（两面）**：两输出 `ready` 均高 ⇒ `input_stream.ready == 1`；
+> **2026-12-17 回填**：同步 fork（D1/D3/D4/D5）已满足并勾选；原第 4 项「响亮拒绝」由
+> ADR-091 D3.6 取代并改写为异步语义判据（其行为判据由 ADR-091 V5 承接）。证据 =
+> 归档 change `stream-demux-fork-ready-semantics-2026-11` · `tests/test_stream_demux_fork_dual.cpp` ·
+> `tests/chlib/test_stream_gap.cpp` `[v5]` · `tests/test_stream_gap_dual.cpp` pair3 ·
+> `verify_stream_ready_ownership.sh --self-test`（16/16 投毒）。⚠️ 第 8 项中「AND→OR」变异
+> 未在仓内留痕 ⇒ 该项保持不勾选。
+
+- [x] **AND 判据（两面）**：两输出 `ready` 均高 ⇒ `input_stream.ready == 1`；
       **任一**为低 ⇒ `== 0`（只测一面 ⇒ 与「OR」「取第一个」不可区分）
-- [ ] **数据面独立**：`input_stream.ready` 为低时，各输出 `valid` / `payload`
+- [x] **数据面独立**：`input_stream.ready` 为低时，各输出 `valid` / `payload`
       **MUST 不变**（= ③ 的回归锁）
-- [ ] **默认语义**：消费端不驱动任何输出 `ready` ⇒ `input_stream.ready == 1`（零破坏）
-- [ ] **响亮拒绝**：`stream_fork(in, false)` ⇒ 建图期抛 `std::runtime_error`
-      （⚠️ MUST 用 `CHFATAL_EXCEPTION`；`CHERROR` / `CHFATAL` **只打日志不抛**）
-- [ ] **无组合环**：含 fork 的设计 MUST 通过拓扑排序
-- [ ] **双后端 parity**：MUST 走 `DUAL_BACKEND_TEST_PAIR`（该组件此前**零 dual 覆盖**）
-- [ ] **护栏**：`stream_fork` MUST 进 R8 扫描面（**移出豁免清单**）
-- [ ] **变异**：把 AND 改成 OR / 改回「输入侧驱动」/ 删掉拒绝 ⇒ 判据 MUST 转红
-      （**先确认编译成功**）
-- [ ] **命名诚实性**：`synchronous` 参数的存在 MUST 在头注释里如实说明
-      「`false` 目前拒绝，归位条件 = 异步 fork 独立立项」
+- [x] **默认语义**：消费端不驱动任何输出 `ready` ⇒ `input_stream.ready == 1`（零破坏）
+- [x] **异步语义（原「响亮拒绝」项 · 2026-12-16 dated 订正 ADR-091 D3.6）**：
+      `stream_fork(in, false)` 实现真异步（每输出 `consumed[i]` · `in.ready = AND_i(consumed[i] | out[i].ready)` ·
+      `in.fire` 清 consumed）；旧「建图期抛 `std::runtime_error`」判据已退役
+- [x] **无组合环**：含 fork 的设计 MUST 通过拓扑排序（既有同步/异步 fork 用例均构造 `Simulator` 通过；
+      异步新增 `consumed` 寄存器无组合环）
+- [x] **双后端 parity**：同步见 `test_stream_demux_fork_dual`（`DUAL_BACKEND_TEST_PAIR`）；
+      异步见 `test_stream_gap_dual` pair3
+- [x] **护栏**：`stream_fork` MUST 进 R8 扫描面（**移出豁免清单**）；R13 共享 helper 判据 +
+      `--self-test` 16/16 投毒
+- [ ] **变异**：把 AND 改成 OR / 改回「输入侧驱动」⇒ 判据 MUST 转红
+      （**先确认编译成功**；R8/R13 的 helper 投毒已覆盖「改回输入侧驱动」；⚠️「AND→OR」变异
+      在仓内**无留痕**，保持不勾选；原「删掉拒绝」变异随 ADR-091 D3.6 退役）
+- [x] **命名诚实性**：`synchronous` 参数的存在 MUST 在头注释里如实说明
+      「`true` = 同步 AND 语义；`false` = 真异步（ADR-091 D3.6）」
+      （头注释自 2026-12-16 起按此更新）
 
 ---
 
@@ -166,3 +186,5 @@ example** 会从「静默跑错」变成「建图期抛异常」⇒ 调用点 MU
 | 日期 | 变更 |
 |---|---|
 | 2026-11-01 | **创建**（D1 AND 同步语义 · D2 `false` 响亮拒绝 · D3 数据面/反压面分离 · D4 形态 E · D5 接线纪律）。依据 = B3 裁决 + 「两条分支的 ready 都错、③ 是数据面污染」的实测 + ARD-052 的接受面原则 |
+| 2026-12-16 | **D2 dated 订正**（ADR-091 D3.6）：`synchronous=false` 由建图期拒绝改为真异步（每输出 `consumed[i]` + `in.fire` 清零方程）；同步契约 D1 与 `N_OUTPUTS >= 2` 不变 |
+| 2026-12-17 | 审查对齐：更新标题/§3.1/§4 历史标注；Verification 逐条回填（第 4/8/9 项按现行实现改写；第 8 项 AND→OR 变异无留痕保持不勾） |

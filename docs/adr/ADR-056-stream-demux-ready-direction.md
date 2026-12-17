@@ -7,6 +7,7 @@
 - Parent: **ADR-045**（stream 语义）· **ADR-054**（ready 所有权形态 E）·
   **ADR-055**（链内闭包不变式：只界定链内中间级，**不适用于**对外暴露的组合子）
 - 关联 capability：`chlib-stream-ready-ownership`（主文本落此处）
+- 关联 change：`openspec/changes/archive/2026-11-02-stream-demux-fork-ready-semantics-2026-11/`
 - 关联台账：`.rddf/improvements/stream-forward-ready-closure-2026-10.md#demux`
 
 ---
@@ -120,17 +121,23 @@ demux：一上游 → 多消费端）。
 
 ---
 
-## 5. Verification（**前瞻**验收判据，MUST 可勾选）
+## 5. Verification（前瞻验收判据 —— 可勾选；实施后逐条回填）
 
-- [ ] **方向判据**：消费端把**被选中**输出的 `ready` 拉低 ⇒ `input_stream.ready == 0`
-- [ ] **非选中隔离**：把**未选中**输出的 `ready` 拉低 ⇒ `input_stream.ready` **不变**
-- [ ] **默认语义**：消费端不驱动任何输出 `ready` ⇒ `input_stream.ready == 1`（= 旧语义，零破坏）
-- [ ] **越界**：`select >= N_OUTPUTS` ⇒ 全 `valid == 0` **且** `input_stream.ready == 0`
-- [ ] **数据面**：选中输出拿到 `payload` 与 `valid`；未选中输出 `valid == 0`
-- [ ] **无组合环**：含 demux 的设计 MUST 通过拓扑排序（`initialize()` 不抛 `CHFATAL`）
-- [ ] **双后端 parity**：MUST 走 `DUAL_BACKEND_TEST_PAIR`（该组件此前**零 dual 覆盖**）
-- [ ] **护栏**：`stream_demux` MUST 进 R8 扫描面（**移出豁免清单**）
-- [ ] **变异**：把 `input.ready` 改回 `operator=` / 改回「输入侧驱动」⇒ 判据 MUST 转红（**先确认编译成功**）
+> **2026-12-17 回填**：D1–D5 已满足并勾选；证据 = 归档 change
+> `stream-demux-fork-ready-semantics-2026-11` · `tests/test_stream_demux_fork_dual.cpp`
+> （`DemuxReadyDut`：方向 / 非选中隔离 / 越界 / 数据面）· `verify_stream_ready_ownership.sh --self-test`
+> （16/16 投毒，含 `demux-fork-master-ready-operator-assign` / `demux-fork-drop-drive`）。
+> 默认语义由代码形态 E（`default_ready = ch_bool(true)`）与既有 Simulator 用例复核。
+
+- [x] **方向判据**：消费端把**被选中**输出的 `ready` 拉低 ⇒ `input_stream.ready == 0`
+- [x] **非选中隔离**：把**未选中**输出的 `ready` 拉低 ⇒ `input_stream.ready` **不变**
+- [x] **默认语义**：消费端不驱动任何输出 `ready` ⇒ `input_stream.ready == 1`（= 旧语义，零破坏）
+- [x] **越界**：`select >= N_OUTPUTS` ⇒ 全 `valid == 0` **且** `input_stream.ready == 0`
+- [x] **数据面**：选中输出拿到 `payload` 与 `valid`；未选中输出 `valid == 0`
+- [x] **无组合环**：含 demux 的设计 MUST 通过拓扑排序（`initialize()` 不抛 `CHFATAL`）
+- [x] **双后端 parity**：MUST 走 `DUAL_BACKEND_TEST_PAIR`（该组件此前**零 dual 覆盖**）
+- [x] **护栏**：`stream_demux` MUST 进 R8 扫描面（**移出豁免清单**）
+- [x] **变异**：把 `input.ready` 改回 `operator=` / 改回「输入侧驱动」⇒ 判据 MUST 转红（**先确认编译成功**）
 
 ---
 
@@ -139,3 +146,4 @@ demux：一上游 → 多消费端）。
 | 日期 | 变更 |
 |---|---|
 | 2026-11-01 | **创建**（D1 消费端 ⇒ 上游 · D2 形态 E · D3 当拍采样 · D4 越界 `ready=0` · D5 接线纪律）。依据 = B2 裁决 + `stream_mux` 的既有正确形态 + 「三处测试对 ready 零判别力」的实测 |
+| 2026-12-17 | 审查对齐：补关联 change；Verification 逐条回填（全勾选）；确认与现行 `stream_demux` 实现一致（ADR-091 D3.7 的 safe-select 变体是独立新组件，不改本 ADR 的 `stream_demux` 契约） |

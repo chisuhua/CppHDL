@@ -18,8 +18,8 @@
 - **Author**: architect 角色（build agent）
 - **Parent**: capability `chlib-stream-semantics`（ADR-045）· `chlib-stream-ready-ownership`（ADR-054/055/056/057）·
   `axi-interconnect-routing`（互连 8 条不变量）· `axi4-full-slave-burst` · ADR-042 D5（顶层不用 bundle 承载 TB 接口）
-- **关联 change**: `openspec/changes/stream-bus-composition-2026-12`（**change A** · 立项 change · 承载 **5 条** MODIFIED delta —— rev.3 起）
-  + `openspec/changes/stream-bus-composition-purpose-2026-12`（**change B** · `skip_specs:true` · `## Purpose` 专用载体）
+- **关联 change**: `openspec/changes/archive/2026-12-09-stream-bus-composition-2026-12/`（**change A** · 立项 change · 承载 **5 条** MODIFIED delta —— rev.3 起）
+  + `openspec/changes/archive/2026-12-09-stream-bus-composition-purpose-2026-12/`（**change B** · `skip_specs:true` · `## Purpose` 专用载体）
   ⇒ AC 映射 = 母 improvement `.rddf/improvements/stream-bus-composition-2026-12.md` §3 的 V1a–V21 + 前置门（见下方「AC 映射」行）
 - **关联 ADR**: **ADR-082**（从口面收敛 = 不采纳 · 与本篇**正交**：那篇论「是否**加**窄总线」，本篇论「已有总线**内部**怎么组合」）·
   **ADR-083**（地址单一真相 · D6 明示不引入自动分配）· **ADR-081**（窗口表不重叠守卫 · 本篇沿用）
@@ -471,7 +471,7 @@
 > ⚠️ **体量自检（rev.3 · 如实登记）**：本文正文 **642 行** > 250 建议线；其中 **§2.8 = 141 行**（rev.2 ≈ 100 行）。
 > ⇒ ⇒ **自检结论**：§2.8 **不是**设计规格（不含可枚举的改动清单 / 逐文件裁决 / 实现步骤）⇒ ⇒ **保留在正文**。
 > ⇒ ⇒ 其中**逐字条款文本 + 可执行机械断言**已外移到 `docs/architecture/2026-12-08-adr-087-rev2-d8-delta-handoff.md`
-> （§3 / §3b / §4c）；**实施步骤与验收**在 `openspec/changes/stream-bus-composition-2026-12/{tasks,design}.md`。
+> （§3 / §3b / §4c）；**实施步骤与验收**在 `openspec/changes/archive/2026-12-09-stream-bus-composition-2026-12/{tasks,design}.md`。
 > ⇒ ⇒ **留在正文的理由**：§2.8.3 的**授权边界**是执行依据（handoff 与本文不一致时**以本文为准**）⇒ ⇒ 不能外移。
 > ⚠️ **未做的瘦身**（记录在此，不在本轮范围内）：若后续再增决策面，MUST 把 §2.8.1 的**证据列**（`file:line`）
 > 迁到 handoff / 审稿记录，正文只留事实**编号 + 结论**。
@@ -531,6 +531,11 @@
 ---
 
 ## 5. Verification（前瞻 · 可勾选）
+
+> **2026-12-17 审查对齐**：关联 change 系列已全部归档（change A / Purpose 载体 /
+> `2026-12-09-stream-bus-composition-mapped-fixes-2026-12` / `...-compliance-2026-12`）；
+> 验收记录见 `.rddf/reviews/stream-bus-composition-compliance-2026-12-verify.md` 等。
+> 本表保留为前瞻判据，本轮未逐条重勾（曾由对应 change 实施与验收）。
 
 - [ ] **V1a（Lite 等价 · 单请求者 · 逐拍 + 载荷精确）**：新引擎 Lite 实例与既有 `AxiLiteCrossbar` 在**单请求者**
       激励下**逐拍 + 载荷精确**等价（覆盖 2×7 全路由、DECERR、`rst_n` 中途复位）；

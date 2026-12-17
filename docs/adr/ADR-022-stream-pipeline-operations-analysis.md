@@ -1,8 +1,15 @@
 # ADR-022: SpinalHDL 流管道操作实现分析
 
-**状态**: ✅ 已采纳
+**状态**: ✅ 已采纳（历史分析 · 2026-12-17 复核见下）
 **日期**: 2026-05-08
 **决策人**: Sisyphus
+
+> ⚠️ **2026-12-17 审查（dated 历史说明）**：本文件是 2026-05-08 的历史分析，**不是现行 API 契约**；
+> 文中行号、测试文件名与聚合头状态已过时。复核现状：`include/chlib.h` 已包含
+> `chlib/stream_pipeline.h` 与 `bundle/stream_bundle_member_inlines.h`（G1/G2 已闭合），
+> `chlib/stream_operators.h` 也已在聚合头中（G3 已闭合）；`stream_s2m_pipe` 已由 ADR-091 D3.3
+> 补 1 深度 skid buffer（「payload 0 拍」仅限无冲突拍）；现行管道契约以
+> `include/chlib/stream_pipeline.h` 及 ADR-090/091 为准。
 
 ---
 
@@ -140,6 +147,7 @@ G1+G2 的修复需确保包含顺序正确：
 | 日期 | 版本 | 变更 | 作者 |
 |------|------|------|------|
 | 2026-05-08 | v1.0 | 初始版本：记录 SpinalHDL 流管道操作实际实现现状和残余集成缺口 | Sisyphus |
+| 2026-12-17 | v1.1 | 审查补充 dated 历史说明：G1–G3 已闭合；`stream_s2m_pipe` skid 订正见 ADR-091 D3.3；本文件非现行 API 契约 | 审查 |
 
 ---
 

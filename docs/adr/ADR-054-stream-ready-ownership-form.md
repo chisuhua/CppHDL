@@ -1,7 +1,7 @@
 # ADR-054: stream 组合子的 ready 所有权 —— **实施形态**裁决（修订 ADR-045 决策 0-B）
 
 - **Status**: Accepted（**2026-10-31 修订** —— 实施期**证伪**形态 B ⇒ 改裁为**形态 E**；
-  修订依据 = `openspec/changes/chlib-stream-ready-ownership-2026-10/design.md` §9
+  修订依据 = `openspec/changes/archive/2026-10-31-chlib-stream-ready-ownership-2026-10/design.md` §9
   的**实测** + critic 审查（`REJECT`，2 BLOCKER）的**具体条款**）
 - ✅ **状态：形态 E = 「已裁决 · 【已验证成立】」**（2026-10-31，实施完成）
   ⇒ ⇒ **零回归**：`ctest -LE perf` **194/194** · samples **39/39** ·
@@ -176,7 +176,7 @@ ADR-045 决策 0-B 裁决了 ready 所有权**归属**（组合子不拥有入�
 2. ⚠️⚠️ **转发类（mux / demux / arbiter）MUST 采用形态 E（默认值 + 可覆盖）**
    ⇒ ⇒ **单阶段**（**2026-11-01 修订** —— 原条款「MUST 保持决策 0-B 的**两阶段**
    形态」**已被 P1-a 的实测证伪** ⇒ ⇒ 推导与证据见
-   `openspec/changes/stream-forward-ready-closure-p1a-2026-11/design.md` §2）：
+   `openspec/changes/archive/2026-11-01-stream-forward-ready-closure-p1a-2026-11/design.md` §2）：
    - **转发类现状 = 「上游恒不 ready = 死路」** ⇒ ⇒ ⇒ ⇒ **收口是「把死路变成
      活路」⇒ ⇒ ⇒ ⇒ ⇒ **MUST NOT** 被当作**行为变更** ⇒ ⇒ ⇒ ⇒ ⇒ **零破坏**
      成立；
@@ -289,6 +289,10 @@ ADR-045 决策 0-B 裁决了 ready 所有权**归属**（组合子不拥有入�
 
 > ⚠️ 本章只列**验收判据**；实施期的实测记录 MUST 落在 change 的 `design.md`，
 > **不得**写进本 ADR（过程日志不进架构文档）。
+>
+> **2026-12-17 审查对齐**：形态 E（默认恒就绪 + 消费端 `<<=` 覆盖）仍是现行契约
+> （ADR-091 后续新增组合子全部沿用形态 E / 共享 `drive_master_ready`）；本表保留为
+> 2026-10-31 的前瞻判据，其中 ⏸ 长期方向与 🔴 源侧非空抛异常（P1）按原文仍未收口，未重勾。
 
 - [ ] `stream_fifo` 的读使能 MUST **NOT** 硬编码常量（ADR-045:160）
       ⇒ ⇒ **效果判据**：消费端 ready == 0 ⇒ ⇒ FIFO **不**弹出元素

@@ -6,10 +6,17 @@
 - Parent: **ADR-054**（ready 形态 E：默认值 + 可覆盖）· **ADR-055**（链内中间级 ready 所有权）
   · **ADR-042**（bundle 字段一等节点）· **ADR-045**（FIFO 自保护）
 - 关联 improvement: `.rddf/improvements/stream-width-adapters-crash-on-simulate-2026-11.md`
+- 关联 change: `openspec/changes/archive/2026-11-03-chlib-stream-width-adapter-rewrite-2026-11/`
 - 关联 capability: `chlib-stream-ready-ownership`（**MODIFIED ×1 + ADDED ×1**）
   ⇒ 归档**禁** `--skip-specs`
 - 前置证据：三个独立探针（`/tmp/opencode/probe_wa1.cpp` 复现崩溃 ·
   `probe_wa2.cpp` 三模式对照），**不入仓**
+
+> ⚠️ **2026-12-16 dated 交叉引用（ADR-091 D3.5）**：宽度适配器后续新增 `ORDER`
+> （`stream_width_order::LOWER_FIRST` / `HIGHER_FIRST`）与 `PADDING` 模板参；默认值
+> `LOWER_FIRST` / `padding=false` 保持本篇 D3/D4/D5 的寄存输出与整数倍位放置契约；
+> 非整数倍宽度默认编译期 `static_assert` 拒收（旧静默截断从来不是合法契约）。
+> 详见 `docs/adr/ADR-091-stream-interface-gap-remediation.md` D3.5。
 
 ---
 
@@ -198,28 +205,33 @@ input.ready = select(is_full, result.ready, ch_bool(true));   // 🔴 mux 的操
 
 ## 5. Verification（前瞻验收判据 —— **可勾选**；实施后逐条回填）
 
+> **2026-12-17 回填**：下列判据均已满足并勾选（change
+> `chlib-stream-width-adapter-rewrite-2026-11` 已归档；`test_stream_width_adapter_dual`
+> 4 pair / `test_stream_width_adapter` 8 用例 + ADR-091 D3.5 补测通过）。
+> ADR-091 D3.5 的 `ORDER`/`PADDING` 扩展不改变默认路径契约。
+
 ### 5.1 不再崩溃（D2）
 
-- [ ] `stream_narrow_to_wide` / `stream_wide_to_narrow` / `stream_width_adapter`
+- [x] `stream_narrow_to_wide` / `stream_wide_to_narrow` / `stream_width_adapter`
       构造 `Simulator` **不崩溃**（同宽、窄→宽、宽→窄 三种）
-- [ ] 上游 `ready` 由**调用方持有的 handle** 观测到（不是组合子内部副本）
+- [x] 上游 `ready` 由**调用方持有的 handle** 观测到（不是组合子内部副本）
 
 ### 5.2 数据通路（D4 / D5）
 
-- [ ] `narrow_to_wide` 8→32：`a0..a3` ⇒ 宽字 `0xA3A2A1A0`（**含最后一个字**）
-- [ ] 第二组 `b0..b3` ⇒ `0xB3B2B1B0`（**无跨组污染**）
-- [ ] 输入 `valid=0` 的拍 ⇒ 计数器不推进、累积器不变
-- [ ] `wide_to_narrow` 32→8：`0xA3A2A1A0` ⇒ 依次 `0xA0` / `0xA1` / `0xA2` / `0xA3`
-- [ ] **背压**：下游 `ready=0` ⇒ 上游 `ready=0` 且输出保持不变
+- [x] `narrow_to_wide` 8→32：`a0..a3` ⇒ 宽字 `0xA3A2A1A0`（**含最后一个字**）
+- [x] 第二组 `b0..b3` ⇒ `0xB3B2B1B0`（**无跨组污染**）
+- [x] 输入 `valid=0` 的拍 ⇒ 计数器不推进、累积器不变
+- [x] `wide_to_narrow` 32→8：`0xA3A2A1A0` ⇒ 依次 `0xA0` / `0xA1` / `0xA2` / `0xA3`
+- [x] **背压**：下游 `ready=0` ⇒ 上游 `ready=0` 且输出保持不变
 
 ### 5.3 输出形态（D3）
 
-- [ ] `valid` / `payload` 都是寄存器 ⇒ `tick()` 后读即得（不依赖组合重求值时序）
-- [ ] `valid` 保持到 `ready`；`valid` 期间 `payload` 稳定
+- [x] `valid` / `payload` 都是寄存器 ⇒ `tick()` 后读即得（不依赖组合重求值时序）
+- [x] `valid` 保持到 `ready`；`valid` 期间 `payload` 稳定
 
 ### 5.4 删除（D7）
 
-- [ ] `stream_extend` / `stream_truncate` **不存在**（编译期断言或 grep 判据；二者从未被单独导出）
+- [x] `stream_extend` / `stream_truncate` **不存在**（编译期断言或 grep 判据；二者从未被单独导出）
 
 ### 5.5 变异验证（每条**先确认编译成功** ⇒ 否则跑的是旧二进制 ⇒ 假绿）
 
@@ -233,9 +245,9 @@ input.ready = select(is_full, result.ready, ch_bool(true));   // 🔴 mux 的操
 
 ### 5.6 契约与计数
 
-- [ ] `chlib-stream-ready-ownership` 的 MODIFIED + ADDED 已合并（禁 `--skip-specs`）
-- [ ] 三个适配器进 `DUAL_BACKEND_TEST_PAIR`（⇒ parity 源文件数 +1）
-- [ ] `ctest -LE perf` 零回归
+- [x] `chlib-stream-ready-ownership` 的 MODIFIED + ADDED 已合并（禁 `--skip-specs`）
+- [x] 三个适配器进 `DUAL_BACKEND_TEST_PAIR`（⇒ parity 源文件数 +1）
+- [x] `ctest -LE perf` 零回归
 
 ---
 

@@ -5,6 +5,7 @@
 - Author: build-agent
 - Parent: ADR-035（Verilator 后端）、ADR-042（bundle 字段一等节点）、ADR-044（`fifo_bundle` 读数据通路）
 - 关联 OpenSpec change：`chlib-stream-semantics-2026-10`（新 capability `chlib-stream-semantics`）
+- 关联 change（§2.3 dated 订正）：`openspec/changes/archive/2026-12-16-stream-interface-gap-remediation-2026-12/`（ADR-091 D3.2）
 - 前置审查：对提交 `2991eed`（`fix(samples): restore 9 disabled samples + fix 3 chlib null-operand defects`）的对抗审稿判定 **REJECT**
 
 ## Context
@@ -145,7 +146,7 @@ Catch2 用例。该提交的对抗审稿判定 **REJECT**，实测发现：
   `stream_fifo::pop_stream.payload` 是「**队首 show-ahead**」语义（0-cycle）。
   两者 MUST NOT 被当作可互换。
 
-#### 2.3 `DEPTH` MUST 是 2 的幂
+#### 2.3 `DEPTH` MUST 是 2 的幂（已由 ADR-091 D3.2 取代 · 见下 dated 注记）
 
 `compute_idx_width(DEPTH)` 使非 2 的幂的 `DEPTH` 映射到**下一个** 2 的幂
 （`DEPTH=5` ⇒ 深度 8）⇒ 「FIFO 深度」本身未定义。
