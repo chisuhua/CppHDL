@@ -47,6 +47,7 @@ evidence: probe:scripts/verify_hierarchical_p8.sh
 | `include/hierarchy_analysis.h` | 层次化分析 + **诊断 API**（P6） | 2026-11-07 |
 | `include/hierarchy_equivalence.h` | **等价性 helper**（P8 · 本 change 新增） | 2026-11-07 |
 | `include/hierarchy_verilog.h` | 层次化 Verilog 发射入口（T3-005 已裁决） | 2026-11-07 |
+| `include/interconnect.h` | 通用可插拔互连层公共聚合入口（ADR-092/093） | 2026-12-17 |
 | `include/module.h` | 模块生命周期入口 | 2026-11-07 |
 | `include/simulator.h` | 仿真器入口 | 2026-11-07 |
 | `include/core/verilator_backend.h` | Verilator backend（T3-005 已裁决） | 2026-11-07 |

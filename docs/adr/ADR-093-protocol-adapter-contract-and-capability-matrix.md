@@ -4,8 +4,8 @@
 - **Date**: 2026-12-17
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092（分层与规范模型）· ADR-087（`FullAdapter`/`LiteAdapter` 先例）· ADR-042 D5 · ADR-008 D2 · ADR-054 形态 E · ADR-091
-- **关联 change**: `backlog: generic-interconnect-architecture`（待 planner 立项；AC 映射待回填）
-- **AC 映射**: 待回填
+- **关联 change**: `openspec/changes/generic-interconnect-architecture-2026-12/`（P0；P1/P2 另立 change）
+- **AC 映射**: V1→A2a/A2b/A2c/A6 · V2→A3 · V3→A6 · V4→A6 · V5→A5 · V6→A2c/A7 · V7→A4/A2d/A7 · V8→A3
 - **审稿指针**: `.rddf/reviews/ADR-093-protocol-adapter-contract-and-capability-matrix.md`
 - **与既有 ADR 关系**: 不修订 ADR-087/088/091。
 

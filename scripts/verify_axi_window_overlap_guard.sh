@@ -137,7 +137,14 @@ done
 
 # ── G5：反向面（发现式扫描 ⇔ 接入清单，双向）────────────────────────────
 echo "── G5：消费者集合（读 Map::windows 的互连组件）与接入清单双向一致"
-derived="$(grep -rl 'Map::windows' "$REPO_ROOT/include/axi4" --include='*.h' \
+# ADR-092 D3：G5 发现根扩至 include/interconnect/**；扫的是**接上 axi4 侧守卫
+# helper 调用点** (`axi_windows_non_overlapping(`) 的消费者 —— 中立层
+# (`include/interconnect/window_desc.h`) 走中立 helper（由
+# `verify_interconnect_window_guard.sh` 共享向量双跑守），不依赖 axi4。
+derived="$(grep -rl 'axi_windows_non_overlapping(' \
+             "$REPO_ROOT/include/axi4" "$REPO_ROOT/include/interconnect" \
+             --include='*.h' 2>/dev/null \
+           | xargs -r grep -l 'Map::windows' 2>/dev/null \
            | sed "s|^$REPO_ROOT/||" | sort)"
 known="$(printf '%s\n' "${CONSUMER_HEADERS[@]}" | sort)"
 if [ "$derived" != "$known" ]; then

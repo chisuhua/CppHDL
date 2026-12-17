@@ -36,11 +36,12 @@ CppHDL/
 │   ├── lnode/        # Logic node implementations
 │   ├── bv/           # Bit-vector math (gmp/mpfr wrapper)
 │   ├── axi4/         # AXI4-Lite bundle + interconnect
+│   ├── interconnect/ # 通用可插拔互连层（canonical/core/proto · AGENTS.md）
 │   ├── utils/        # Cross-cutting helpers (logger, format, source_info)
 │   └── cpu/          # Cache, pipeline, RV32I
 │   （顶层头：ch.hpp / chlib.h / component.h / module.h / device.h /
 │     simulator.h / codegen_verilog.h / codegen_dag.h / codegen_naming.h /
-│     hierarchy_analysis.h / hierarchy_verilog.h）
+│     hierarchy_analysis.h / hierarchy_verilog.h / interconnect.h）
 ├── src/              # Library implementations
 │   ├── ast/          # Instruction eval() implementations
 │   ├── core/         # Context + lnodeimpl
@@ -390,7 +391,7 @@ A Phase is **NOT** complete until ALL three pass:
 > 只做了增量构建的开发者会看到失败 ⇒ 先跑
 > `cmake --build build --target all-examples`。
 
-## 护栏索引（57 个 · CI 全跑）
+## 护栏索引（60 个 · CI 全跑）
 
 > **唯一真相** = `.rddf/checks/guard-reachability.md`（派生自 `ci.yml` ⇒ `verify_guard_reachability.sh`
 > 双向 1:1 校验：引用存在 / 可执行位 / gate × 环境对齐）。
@@ -400,7 +401,7 @@ A Phase is **NOT** complete until ALL three pass:
 
 | 领域 | 护栏（`scripts/` 下的名字） |
 |---|---|
-| 互连 / 地址映射 | `verify_axi_window_overlap_guard` |
+| 互连 / 地址映射 | `verify_axi_window_overlap_guard` · `verify_interconnect_protocol_isolation` · `verify_interconnect_field_contracts` · `verify_interconnect_window_guard` |
 | 端口 / IO 驱动 | `verify_input_port_additions` · `verify_input_port_required_registry` · `verify_rst_n_wiring` |
 | 命名 | `verify_port_naming` · `verify_component_naming` · `verify_hierarchical_port_naming` · `verify_chlib_naming_honesty` |
 | chlib 语义 / 接线 | `verify_chlib_dtor_composability` · `verify_conditional_assign_integrity` · `verify_fsm_next_wiring` · `verify_if_stmt_wiring` · `verify_multi_if_width` · `verify_multi_if_output_assignability` · `verify_stream_ready_ownership` · `verify_stream_domain_closure` |
@@ -429,7 +430,7 @@ cmake --build build --target all-examples -j$(nproc)
 # Run all samples (regression guard for samples/ — Linux: `timeout`, macOS: `gtimeout`)
 bash scripts/run_all_samples.sh
 
-# 护栏（57 个 · 按领域的索引见 §护栏索引 · 每个都支持 --self-test：
+# 护栏（60 个 · 按领域的索引见 §护栏索引 · 每个都支持 --self-test：
 #   **例外**：`verify_rv32i_official_rtl` 无独立 `--self-test` 标志 —— 它的判别力由
 #   **每次运行内建**的负向对照 + 反向自证承担（形态比 `--self-test` 更强）；
 #   投毒 → 必红 → 还原复绿）。最常手动跑的三个：
@@ -497,7 +498,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `LABELS "base"` · `TIMEOUT 600` · IP 级第二形态 `StreamFullCoreTop` 的 A1–A4 判据）。
      ⚠️ 2026-12-17（change `stream-interface-gap-remediation-2026-12` 补测）：lib 295 → **296**：
      新增 compile-fail 负例 `test_stream_arbiter_sequential_no_lock_compile_fail`（ADR-091 D3.4 / V4 非法矩阵）。 -->
-- CTEST_TOTAL: lib=297, riscv-mini=3, riscv-full=13
+- CTEST_TOTAL: lib=316, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -509,7 +510,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2026-12-05（change `rv32i-full-interconnect-parity-2026-12` p2 批）
      riscv-full 0 → **1**：`test_full_soc_dual_parity` 首次给 full 线带上
      `verilator_e2e` 标签（此前 full 线零 verilator 覆盖）。 -->
-- VERILATOR_E2E_TOTAL: lib=89, riscv-mini=1, riscv-full=1
+- VERILATOR_E2E_TOTAL: lib=91, riscv-mini=1, riscv-full=1
 <!-- CI anchor: 「**双后端 parity 源文件数**」。
      scripts/verify_dual_backend_parity.sh 的第 2 条检查与之比对；
      口径定义见 .rddf/roadmap/objectives/objective-test-coverage-100pct.md §2。
@@ -526,7 +527,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `VerilatorBackend` ⇒ 逐拍比对根端口可变量）⇒ ⇒ `PAIRS` **不变**
      （它不含 `DUAL_BACKEND_TEST_PAIR(` 调用）。
 -->
-- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=76, riscv-full=1
+- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=78, riscv-full=1
 <!-- CI anchor: 「**双后端 parity macro 调用数**」= 上一个锚点的**深度**维度。
      ⚠️ 为什么两个锚点都要：只钉「文件数」的话，**从有多个 dual pair 的文件里
      删掉 1 个 pair** ⇒ 该文件仍被计数 ⇒ 护栏**看不见**（实测：变异 M1 恒绿）
@@ -545,7 +546,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `tests/test_stream_gap_dual.cpp` 新增 safe-select mux / demux（v6）· `stream_join`
      门控 + `stream_join_combine`（v9）· transaction counter（v7）· width adapter
      padding=true narrow→wide / wide→narrow（v8）⇒ 7 个 `DUAL_BACKEND_TEST_PAIR`（文件数不变）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=357, riscv-full=0
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=361, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
@@ -595,12 +596,17 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 302 | `cd build && ctest -N -LE perf \| tail -1` |
-  | `tests/test_*.cpp` | 176 | `ls tests/test_*.cpp \| wc -l` |
+  | 其中 non-perf | 321 | `cd build && ctest -N -LE perf \| tail -1` |
+  | `tests/test_*.cpp` | 183 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 45 | `ls samples/*.cpp \| wc -l`（44 已注册 + 1 已禁用 · 2026-12-17 新增 5 个 ADR-091 stream 示例）|
   | examples 的 main() 程序 | 41 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪 · 2026-12-17 新增 `tb_stream_safe_select_demo`）|
+    - **2026-12-17**（change `generic-interconnect-architecture-2026-12` P0）：
+      lib CTEST **297 → 316**（+19：5 个 pilot/core 单测 + 2 个双后端 target + 11 个编译负例 + 1 个正例对照）·
+      `VERILATOR_E2E_TOTAL` lib **89 → 91**（+2：`test_interconnect_dual` / `test_interconnect_wide`）·
+      `DUAL_BACKEND_PARITY_TOTAL` 77 → **79**（+2 文件）· `PAIRS` 357 → **361**（+4 对 DUT）·
+      `tests/test_*.cpp` 176 → **183** · non-perf 302 → **321**。
     - **2026-12-17**（Flow ↔ Stream 转换 API 收口）：
       lib CTEST **296 → 297**（+1：`test_ch_flow_dual`）· `VERILATOR_E2E_TOTAL` lib **88 → 89** ·
       `DUAL_BACKEND_PARITY_TOTAL` 76 → **77**（+1 文件）· `PAIRS` 354 → **357**（+3 对 DUT）·

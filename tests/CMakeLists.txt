@@ -1644,6 +1644,112 @@ add_spinalhdl_ported_test(rv32i_phase3 rv32i_phase3_test)
 add_spinalhdl_ported_test(branch_predictor_v2 test_branch_predictor_v2)
 
 # ============================================================================
+# 通用可插拔互连（ADR-092 / ADR-093 · change generic-interconnect-architecture-2026-12）
+# ============================================================================
+add_catch_test(test_interconnect_scaffold test_interconnect_scaffold.cpp)
+add_catch_test(test_interconnect_core test_interconnect_core.cpp)
+add_catch_test(test_interconnect_mem_mapped test_interconnect_mem_mapped.cpp)
+add_catch_test(test_interconnect_stream_link test_interconnect_stream_link.cpp)
+add_catch_test(test_interconnect_packet_channel test_interconnect_packet_channel.cpp)
+add_dual_backend_test(test_interconnect_dual SOURCES test_interconnect_dual.cpp TIMEOUT 300)
+add_dual_backend_test(test_interconnect_wide SOURCES test_interconnect_wide.cpp TIMEOUT 300)
+add_test(NAME test_interconnect_burst_single_beat_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_burst_single_beat.cpp
+        "-DTOKEN=interconnect-burst-single-beat"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_burst_single_beat_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_wrap_unsupported_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_wrap_unsupported.cpp
+        "-DTOKEN=interconnect-wrap-unsupported"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_wrap_unsupported_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_multi_outstanding_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_multi_outstanding.cpp
+        "-DTOKEN=interconnect-multi-outstanding"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_multi_outstanding_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_disabled_opcode_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_disabled_opcode.cpp
+        "-DTOKEN=interconnect-opcode-disabled"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_disabled_opcode_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_cross_family_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_cross_family.cpp
+        "-DTOKEN=interconnect-cross-family"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_cross_family_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_window_overlap_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_window_overlap.cpp
+        "-DTOKEN=interconnect-window-overlap"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_window_overlap_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_n_ne_s_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_n_ne_s.cpp
+        "-DTOKEN=interconnect-window-n-ne-s"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_n_ne_s_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_extra_header_too_wide_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_extra_header_too_wide.cpp
+        "-DTOKEN=interconnect-extra-header-too-wide"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_extra_header_too_wide_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_no_tlast_multibeat_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_no_tlast_multibeat.cpp
+        "-DTOKEN=interconnect-streamlink-no-tlast-multibeat"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_no_tlast_multibeat_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_ports_outside_io_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_ports_outside_io.cpp
+        "-DTOKEN=interconnect-ports-outside-io"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_ports_outside_io_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_rst_n_in_ports_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_rst_n_in_ports.cpp
+        "-DTOKEN=interconnect-rst-n-in-ports"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_rst_n_in_ports_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_positive_control_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_positive_control.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_interconnect_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
+# ============================================================================
 # Performance Benchmarks
 # ============================================================================
 add_subdirectory(benchmark)

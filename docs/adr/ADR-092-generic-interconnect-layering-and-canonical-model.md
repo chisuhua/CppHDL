@@ -4,8 +4,8 @@
 - **Date**: 2026-12-17
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-042 D5 · ADR-008 D2 · ADR-054/056 · ADR-087/088（stream-bus）· ADR-091（chlib stream 与 Bundle 约束）· 主题文档 `docs/architecture/generic-interconnect-architecture.md`
-- **关联 change**: `backlog: generic-interconnect-architecture`（待 planner 立项；AC 映射待回填）
-- **AC 映射**: 待回填
+- **关联 change**: `openspec/changes/generic-interconnect-architecture-2026-12/`（P0；P1/P2 另立 change）
+- **AC 映射**: V1→A1 · V2→A2a/A2b/A2c/A2d · V3→A3 · V4→A4 · V5→A5 · V6→A7/A8
 - **审稿指针**: `.rddf/reviews/ADR-092-generic-interconnect-layering-and-canonical-model.md`
 - **与既有 ADR 关系**: 不修订 ADR-087/088/091；新增层独立并行；不越出 ADR-091 D3.1 Bundle 支持面。
 

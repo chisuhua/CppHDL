@@ -1,0 +1,23 @@
+# interconnect/ — 通用可插拔互连层
+
+## 边界
+
+- L0 = `ch_stream`（`include/chlib/stream.h`，不改）；
+- L1 = `core/**`（协议无关 Fabric Core）+ `canonical/**`（三族规范 profile 类型）；
+- L2 = `proto/<proto>/**`（协议适配器：Ports + Adapter + 可选 Traits）；
+- 中立窗口描述符 = `window_desc.h`（不得反向依赖 `include/axi4/**`）。
+
+## 铁律
+
+- `core/**` 与 `canonical/**` MUST NOT 出现协议专属字段名/协议分支（协议无关性扫描守）；
+  L2 `proto/**` 豁免；`--self-test` 见 `scripts/verify_interconnect_protocol_isolation.sh`。
+- 禁止在 L1/L2 实现路由算法 / VC / credit / QoS / 多跳 fabric；自定义路由策略归 L1 之上使用方组合。
+- 规范 bundle 必须是 `bundle_base` + `CH_BUNDLE_FIELDS_T`（ADR-091 D3.1），
+  叶子限 `ch_bool` / `ch_uint<N>` / 嵌套 Bundle；`opcode`/`resp`/`burst` 一律 `ch_uint<N>`。
+- `XxxPorts` MUST 位于宿主 `__io`（递归叶子全 `ch_in/ch_out`）；`rst_n` 留在 wrapper 根级。
+- 能力不足 MUST 编译期 fail-closed（`static_assert` / concepts）；缺失字段 tie 必须登记
+  `.rddf/checks/interconnect-adapter-field-contracts.md` 并绑定捕获测试名。
+- 未实施协议不得创建占位适配器文件；不得预置无消费者空 Trait / 空模板参数。
+- 本层组件**不登记** `.rddf/checks/chlib-naming-honesty-registry.md`（ADR-092 D3 dated 澄清 2026-12-17）。
+- 既有 `stream-bus`（`EngineMS` / `FullAdapter` / `LiteAdapter` / `StreamFull*Top` /
+  `include/axi4/**`）保存不动；本层独立并行。

@@ -159,6 +159,7 @@ rebuild() {
 poison_bin() {
     case "$1" in
         builder-*) echo "$BUILDER_TEST_BIN" ;;
+        interconnect-*) echo "build/tests/test_interconnect_mem_mapped" ;;
         pipe-*) echo "$PIPE_TEST_BIN" ;;
         demux-fork-*) echo "$DEMUX_FORK_TEST_BIN" ;;
         arbiter-*) echo "$ARBITER_LOCK_TEST_BIN" ;;
@@ -170,6 +171,7 @@ poison_bin() {
 poison_target() {
     case "$1" in
         builder-*) echo "test_stream_builder" ;;
+        interconnect-*) echo "test_interconnect_mem_mapped" ;;
         pipe-*) echo "test_stream_pipeline" ;;
         demux-fork-*) echo "test_stream_demux_fork_dual" ;;
         arbiter-*) echo "test_stream_arbiter_lock_dual" ;;
@@ -205,6 +207,7 @@ self_test() {
         "demux-fork-master-ready-operator-assign"
         "demux-fork-drop-drive"
         "transaction-drive-operator-assign"
+        "interconnect-wskid-operator-assign"
     )
     local c bin
     for c in "${cases[@]}"; do

@@ -1,3 +1,19 @@
+## 2026-12-18 — **通用可插拔互连层 P0**（ADR-092 / ADR-093 · change `generic-interconnect-architecture-2026-12`）
+
+**新增公开 API**（独立并行新层；既有 `stream-bus` / `include/axi4/**` / `include/chlib/**` / `src/**` 零改动）：
+
+- 聚合头 `include/interconnect.h`（`window_desc.h` + `canonical/**` + `core/**` + 三个 pilot 适配器）。
+- 三族规范 profile：`MemMapped` 五条规范流（`rd_req`/`rd_beat`/`wr_addr`/`wr_beat`/`wr_resp`）、
+  `StreamLink`（`ch_stream<StreamLinkBeat>`，TLAST 强制 + 可选 sideband）、
+  `PacketChannel`（每通道 payload + 强制 `dst`/`opcode`/`last` + 可选 `ExtraHeader`）。
+- L1 协议无关 Core：`MemMappedCore`（静态译码 / per-slave 串行 / framing 锁 / DECERR / 公平仲裁）与
+  `PacketChannelCore`（每通道独立缓冲）。
+- L2 pilot 适配器：`pilot_mem`（合成 MemMapped 协议，非 AXI4；W-before-AW skid）、
+  `axi4_stream`（真实 AXI4-Stream；TLAST 强制）、`pilot_noc`（自定义 NoC 合成协议；`ExtraHeader` 透传）。
+- 两张登记表 `.rddf/checks/interconnect-{canonical-fields,adapter-field-contracts}.md`；
+  新护栏 `verify_interconnect_{protocol_isolation,field_contracts,window_guard}.sh`；
+  R8b 扩至 `include/interconnect/**`；窗口守卫 G5 多根；双后端 parity 与宽 payload 产物面 lint 用例。
+
 ## 2026-12-17 — **ch_flow ↔ ch_stream 转换 API 收口**（`include/bundle/flow_bundle.h`）
 
 - 新增 `ch_flow<T>::toStream(const ch_bool &ready)`（显式 ready，保留反压语义）

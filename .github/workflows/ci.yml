@@ -788,6 +788,35 @@ jobs:
       shell: bash
       run: scripts/verify_axi_window_overlap_guard.sh --self-test
 
+    - name: Verify interconnect protocol isolation (A1)
+      # ADR-092 D3: L1 core/** + canonical/** must stay protocol-agnostic
+      # (blacklist derived from adapter contracts minus canonical fields;
+      # comments/strings stripped; exact word boundaries).
+      shell: bash
+      run: scripts/verify_interconnect_protocol_isolation.sh
+
+    - name: Verify interconnect protocol isolation (self-test)
+      shell: bash
+      run: scripts/verify_interconnect_protocol_isolation.sh --self-test
+
+    - name: Verify interconnect field contracts (A6)
+      # Two registries schema + required canonical fields + capture-test existence.
+      shell: bash
+      run: scripts/verify_interconnect_field_contracts.sh
+
+    - name: Verify interconnect field contracts (self-test)
+      shell: bash
+      run: scripts/verify_interconnect_field_contracts.sh --self-test
+
+    - name: Verify interconnect window guard (A7)
+      # Neutral window_desc.h vs axi4 helpers double-run on shared vectors.
+      shell: bash
+      run: scripts/verify_interconnect_window_guard.sh
+
+    - name: Verify interconnect window guard (self-test)
+      shell: bash
+      run: scripts/verify_interconnect_window_guard.sh --self-test
+
     - name: Verify stream interconnect N==S compile guards
       # ADR-088 D3/V8: the stream product map TU must compile (N == EngineMS::kS)
       # and the two counterexample TUs (N<S / N>S) must fail WITH their own

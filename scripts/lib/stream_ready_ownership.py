@@ -38,6 +38,8 @@ PIPELINE_H = REPO / "include" / "chlib" / "stream_pipeline.h"
 TRANSACTION_H = REPO / "include" / "chlib" / "stream_transaction.h"
 # ⚠️ ADR-091 D3.9：R8 扫描面 = **全部公开 `include/chlib/stream*.h`**
 STREAM_HEADERS = sorted((REPO / "include" / "chlib").glob("stream*.h"))
+# ⚠️ ADR-092 D3：R8 扫描面扩至 include/interconnect/**（新发现规则见 r8b）
+INTERCONNECT_DIR = REPO / "include" / "interconnect"
 BACKUP = pathlib.Path("/tmp/opencode/stream_h_ownership.bak")
 # ⚠️ 「被投毒的内容」快照 —— 用于还原前的**第三方改动检测**
 POISONED_SNAPSHOT = pathlib.Path("/tmp/opencode/stream_h_ownership.poisoned")
@@ -365,6 +367,94 @@ def r8() -> None:
         return
     ok(f"R8 转发类上游 ready 全部用 `<<=`（已收口 {len(settled)} 个："
        + ", ".join(sorted(set(settled))) + "）")
+
+
+def _iter_interconnect_stream_functions() -> list[tuple[str, str]]:
+    """发现 include/interconnect/** 里与 ch_stream 相关的函数（按签名/体自动发现）。
+
+    新发现规则（ADR-092 D3）：不依赖 `stream_*` 前缀 ⇒ 捕获适配器/Core 里
+    `ch_stream<...> &` 形参函数、以及 `stream_fifo`/`pop_stream`/`push_stream` 使用者。
+    """
+    found: list[tuple[str, str]] = []
+    if not INTERCONNECT_DIR.is_dir():
+        return found
+    skip = {"if", "for", "while", "switch", "catch", "return", "sizeof",
+            "static_cast", "requires", "decltype", "alignas"}
+    for f in sorted(INTERCONNECT_DIR.rglob("*.h")):
+        code = code_of(f)
+        for m in re.finditer(r"\b([A-Za-z_]\w*)\s*\(", code):
+            name = m.group(1)
+            if name in skip:
+                continue
+            # 匹配右括号
+            i = m.end() - 1
+            depth = 0
+            j = i
+            while j < len(code):
+                if code[j] == "(":
+                    depth += 1
+                elif code[j] == ")":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j += 1
+            if j >= len(code):
+                continue
+            # 跳到函数体 '{'（跳过 const / noexcept / -> 返回类型）
+            k = j + 1
+            while k < len(code) and code[k] not in "{;":
+                k += 1
+            if k >= len(code) or code[k] != "{":
+                continue
+            # 花括号配平
+            bdepth = 0
+            e = k
+            while e < len(code):
+                if code[e] == "{":
+                    bdepth += 1
+                elif code[e] == "}":
+                    bdepth -= 1
+                    if bdepth == 0:
+                        break
+                e += 1
+            if e >= len(code):
+                continue
+            body = code[k:e + 1]
+            header = code[m.start():j + 1]
+            if ("ch_stream" in header or "ch_stream" in body
+                    or "pop_stream" in body or "push_stream" in body
+                    or "stream_fifo" in body):
+                found.append((name, body))
+    return found
+
+
+def r8b() -> None:
+    """R8 扩面（ADR-092 D3）：include/interconnect/** 的 ch_stream ready 所有权。
+
+    - 非空计数断言：发现面 MUST > 0（否则扩面空转恒绿）；
+    - 判据：任何 `.ready =`（operator= 重绑定）⇒ 红；`.ready <<=` 或
+      `stream_fifo_connect_ready(` 属合规驱动；
+    - 旧面（chlib stream*.h）由 R8 原样保留 ⇒ 不退化。
+    """
+    funcs = _iter_interconnect_stream_functions()
+    if not funcs:
+        fail("R8b include/interconnect/** 未发现任何 ch_stream 相关函数"
+             "（⇒ 扩面空转恒绿：非空计数断言失败）")
+        return
+    viol: list[str] = []
+    settled: list[str] = []
+    for name, body in funcs:
+        if re.search(r"\.ready\s*=(?!=)", body):
+            viol.append(name)
+        elif re.search(r"\.ready\s*<<=", body) or "stream_fifo_connect_ready(" in body \
+                or "drive_master_ready(" in body:
+            settled.append(name)
+    if viol:
+        fail("R8b include/interconnect/** 的 ch_stream ready 误用 operator=："
+             + ", ".join(sorted(set(viol))))
+        return
+    ok(f"R8b include/interconnect/** ch_stream 扫描面 {len(funcs)} 个函数"
+       f"（合规驱动 {len(set(settled))} 个）；非空计数>0 且无 operator= 误用")
 
 
 # ── R6：调用点判据 —— 调 `stream_fifo` / `stream_queue` 后 MUST 接 ready ─────
@@ -740,6 +830,11 @@ POISONS: dict[str, tuple[str, str]] = {
     ),
     # ⚠️⚠️ **R8 扫描面扩面（ADR-091 D3.9）**：新增头 `stream_transaction.h` 的
     #    上游驱动改回 `operator=` ⇒ ⇒ R8（结构）与 test_stream_gap（行为）MUST 转红
+    # ⚠️ ADR-092 D3：扩面后的 include/interconnect/** 投毒（ready operator= 误用）
+    "interconnect-wskid-operator-assign": (
+        "            chlib::stream_fifo_connect_ready(fifo, ch_bool(s.wr_beat_ready.impl()));",
+        "            fifo.pop_stream.ready = ch_bool(s.wr_beat_ready.impl()); // ⚠️ 投毒：operator= 重绑定",
+    ),
     "transaction-drive-operator-assign": (
         """    detail::drive_master_ready(input_stream, input_ready,
                                "stream_transaction_extender");""",
@@ -769,6 +864,8 @@ POISON_TARGETS: dict[str, pathlib.Path] = {
     "demux-fork-drop-drive": STREAM_H,
     # ⚠️ R8 扩面（ADR-091 D3.9）：新头 `stream_transaction.h`
     "transaction-drive-operator-assign": TRANSACTION_H,
+    # ⚠️ ADR-092 D3：新层 include/interconnect/** 投毒
+    "interconnect-wskid-operator-assign": REPO / "include" / "interconnect" / "proto" / "pilot_mem" / "pilot_mem_adapter.h",
 }
 
 
@@ -975,6 +1072,7 @@ def main() -> int:
         r5()
         r6()
         r8()
+        r8b()
         r9()
         r10()
         r11()
