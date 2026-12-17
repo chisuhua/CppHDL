@@ -198,7 +198,7 @@ Catch2 用例。该提交的对抗审稿判定 **REJECT**，实测发现：
 - `sync_fifo::q_async` 是**公开 API 新增字段**。
 - `stream_fifo` 的 `pop_stream.payload` 时序从 1-cycle 变 0-cycle ⇒
   消费方 MUST 在 pop 沿**之前**采样（ADR-044 裁决 5 同型）。
-- `DEPTH` 的 2 的幂约束是**新的公开约束**（影响 `StreamBuilder`）。
+- `DEPTH` 的 2 的幂约束是**新的公开约束**（影响 `StreamBuilder`）。（历史；2026-12-16 已由 ADR-091 D3.2 取代）
 
 ### 不在本次范围
 

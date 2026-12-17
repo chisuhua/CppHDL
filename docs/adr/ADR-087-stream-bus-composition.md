@@ -535,9 +535,14 @@
 > **2026-12-17 审查对齐**：关联 change 系列已全部归档（change A / Purpose 载体 /
 > `2026-12-09-stream-bus-composition-mapped-fixes-2026-12` / `...-compliance-2026-12`）；
 > 验收记录见 `.rddf/reviews/stream-bus-composition-compliance-2026-12-verify.md` 等。
-> 本表保留为前瞻判据，本轮未逐条重勾（曾由对应 change 实施与验收）。
+> 按归档记录回填已满足项：V1a（`v1a_equiv_lite.cpp`）· V3/V15（compliance AC1–AC3
+> `err_full`/`err_lite` 非默认映射）· V9（T6.1 三个既有互连套件全绿）· V11（compliance AC1 /
+> b1.2 `len+1` W + `bid` 回显）· V16（`v16_equiv_4x4.cpp`）· V18（`b1_live_lock.cpp`）。
+> **其余保持不勾**：归档 change 自盘已登记未覆盖 / 未独立测（V1b / V1b′ EngineMS 层轮转 ·
+> V2 无独立编号测试 · V4 仅结构 · V5 Full 面 · V6 · V7（4 护栏只扩 2/4）· V8 · V10 · V12 ·
+> V13 · V14 · V17 Full 复位仅 Lite 用例）⇒ 未补测前不得视为已满足。
 
-- [ ] **V1a（Lite 等价 · 单请求者 · 逐拍 + 载荷精确）**：新引擎 Lite 实例与既有 `AxiLiteCrossbar` 在**单请求者**
+- [x] **V1a（Lite 等价 · 单请求者 · 逐拍 + 载荷精确）**：新引擎 Lite 实例与既有 `AxiLiteCrossbar` 在**单请求者**
       激励下**逐拍 + 载荷精确**等价（覆盖 2×7 全路由、DECERR、`rst_n` 中途复位）；
       且**每个 master 连续 ≥2 笔事务**（专抓 `active` 永不清零 ⇒ 第 2 笔 `awready` 恒 0）。
       变异「路由档差一 / owner 反查错 / `active` 释放条件错」⇒ **必红**。
@@ -545,7 +550,7 @@
       每个请求最终被服务、单 slave 不并发、无 beat 丢失（**不**判 grant 序列相同）。
 - [ ] **V2（Full 多拍路由）**：一笔 `len ≥ 1` 的 INCR burst 经新引擎路由到唯一从口，**全程**路由锁不变；
       `rlast`/`bid`/`rid` 与手推期望一致。变异「中途按 beat 重算 route」⇒ **必红**。
-- [ ] **V3（未映射 burst 不退化）**：未映射 **Full** 读回 **`len+1` 拍** DECERR（末拍 `rlast=1`）；
+- [x] **V3（未映射 burst 不退化）**：未映射 **Full** 读回 **`len+1` 拍** DECERR（末拍 `rlast=1`）；
       未映射 **Lite** 恒 **1 拍**。变异「Full 只回 1 拍」⇒ master 等 `rlast` 挂死 ⇒ **必红**。
 - [ ] **V4（在途门控 / 幻影拒绝）**：master 在途期间举起下一笔 AW/AR ⇒ 不被转发给 slave、`awready`/`arready` 为 0。
       变异「去掉在途门控」⇒ **必红**（幻影 AW）。
@@ -556,13 +561,13 @@
       （每护栏 `--self-test` 投毒证据）；窗口重叠守卫 G5 把新引擎**发现**为消费者（未登记 ⇒ 红）。
 - [ ] **V8（泛化边界）**：D4「必须显式写」的项在代码中**各自独立**（不得被模板参数吞掉）——
       判据 = 修改 Lite 的 DECERR 拍数不影响 Full，反之亦然；`active` 释放判据在两侧可独立替换。
-- [ ] **V9（既有面零回归）**：既有 `AxiLiteCrossbar` / `AxiInterconnect4x4` 的测试全绿；产品端口面与既有 golden 逐字节不变。
+- [x] **V9（既有面零回归）**：既有 `AxiLiteCrossbar` / `AxiInterconnect4x4` 的测试全绿；产品端口面与既有 golden 逐字节不变。
 - [ ] **V10（stall 期间选择信号稳定性）**：`valid && !ready` 窗口内**从口看到的 payload/addr MUST 逐拍不变**。
       变异按平面分：**W/B/R** 变异「把锁存路由换成当拍活选择」；**AW/AR** 变异「去掉 live-until-locked、全程用组合
       `live_grant`」⇒ 另一 master 加入 ⇒ 从口选择/载荷变化 ⇒ **必红**（Spike C 实测形态：payload `0xA5→0x13C`）。
       ⚠️ **前置条件**：AW/AR 的变异要求复位后 `last_grant = 0` 的争用激励（`round_robin_selector` 的 `start_pos`
       从 `last_grant_idx+1` 起，若 `last_grant` 恰指向另一 master 则该变异可能不切换 grant ⇒ 恒绿）。
-- [ ] **V11（未映射写：`len+1` 个 W beat 全收 + ID 回显）**：未映射写 MUST 收满 `len+1` 个 W beat **之后**才置 `bvalid`，
+- [x] **V11（未映射写：`len+1` 个 W beat 全收 + ID 回显）**：未映射写 MUST 收满 `len+1` 个 W beat **之后**才置 `bvalid`，
       且 `bid` 回显锁存的 `awid`。变异「只回 1 拍 B」⇒ 必红。
 - [ ] **V12（`active` 释放判据 · Full 侧）**：变异「把 Full 的 `rd_active` 清 0 条件从**末拍 R** 改成**任一 `r_fire`**」
       ⇒ 后续 R beat 被静默丢弃 + master 挂死 ⇒ **必红**（同一变异对 Lite 应**不**变红 —— 证明判据确实按协议分离）。
@@ -606,16 +611,16 @@
         ⚠️ **补首拍变异**：只观测「完成后的下一笔」会**漏掉**「在**首拍**（非末拍）推进」这一最可能的 Full 误移植
         （终态相同、只在 burst 途中的授权决策上可观测）⇒ ⇒ MUST 另加一条判据观测**在途期间对另一 slave 的新授权顺序**。
         ⚠️ 写侧同样补时序前提：B 响应 MUST **晚于**末拍 `wlast`（否则「用 `wlast` 代替 B 握手」的变异不可观测）。
-- [ ] **V18（命令平面 live-until-locked）**：AW/AR 的 `stream_mux` select MUST 是 **live-until-locked**
+- [x] **V18（命令平面 live-until-locked）**：AW/AR 的 `stream_mux` select MUST 是 **live-until-locked**
       （空闲 = `live_grant`，`valid && !ready` = `grant_lat`）。
       变异「全程用纯组合 `live_grant`」+ 激励「复位后 `last_grant=0`、m0 指向 s3 且 `s3_awready=0` 期间 m1 加入请求」
       ⇒ 从口 `s3_awvalid`/`s3_awaddr` 在未完成握手下变化 ⇒ **必红**。
       ⚠️ 必须同时验证 **0 拍等价**（空闲态用 `live_grant` ⇒ AW/AR 转发与 golden 同拍，不是 +1 拍）。
 - [ ] **V14（AW→W 相位分离）**：W 晚于 AW 若干拍到达（含同拍 AW+W 时该拍 W **不**被接受），
       写侧路由 MUST 用 **AW 握手锁存**的地址、MUST NOT 用当拍活 `awaddr`。变异「用活 `awaddr` 解码」⇒ **必红**。
-- [ ] **V15（非默认映射下测 DECERR）**：V3 的 DECERR 用例 MUST 用**非默认映射**实例化
+- [x] **V15（非默认映射下测 DECERR）**：V3 的 DECERR 用例 MUST 用**非默认映射**实例化
       （默认映射铺满全地址 ⇒ DECERR 分支不可达 ⇒ V3 在默认映射下不可构造）。
-- [ ] **V16（Full golden 等价）**：新引擎的 Full 实例与 `AxiInterconnect4x4`（只读 golden）
+- [x] **V16（Full golden 等价）**：新引擎的 Full 实例与 `AxiInterconnect4x4`（只读 golden）
       在**单请求者**激励下逐拍 + 载荷精确等价；争用场景按 V1b 的契约判据。
 - [ ] **V17（复位窗口 · Full）**：Full 实例的中途 `rst_n` 与下游 slave 同窗口复位（V1a 只覆盖 Lite）。
 
