@@ -493,8 +493,10 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⇒ ⇒ 其余锚点（含 `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*`）**逐字不变**。
      ⚠️ 2026-12-15（change `stream-full-core-ip-form-2026-12`）：riscv-full 12 → **13**：
      新增 ctest target `test_stream_full_core`（`examples/stream-full-core/tests/test_stream_full_core.cpp` ·
-     `LABELS "base"` · `TIMEOUT 600` · IP 级第二形态 `StreamFullCoreTop` 的 A1–A4 判据）。 -->
-- CTEST_TOTAL: lib=295, riscv-mini=3, riscv-full=13
+     `LABELS "base"` · `TIMEOUT 600` · IP 级第二形态 `StreamFullCoreTop` 的 A1–A4 判据）。
+     ⚠️ 2026-12-17（change `stream-interface-gap-remediation-2026-12` 补测）：lib 295 → **296**：
+     新增 compile-fail 负例 `test_stream_arbiter_sequential_no_lock_compile_fail`（ADR-091 D3.4 / V4 非法矩阵）。 -->
+- CTEST_TOTAL: lib=296, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -588,7 +590,7 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 300 | `cd build && ctest -N -LE perf \| tail -1` |
+  | 其中 non-perf | 301 | `cd build && ctest -N -LE perf \| tail -1` |
   | `tests/test_*.cpp` | 175 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
@@ -600,6 +602,10 @@ bash scripts/rv32i_rtl_sim_env.sh
       （+1 `test_stream_gap_dual`）· `DUAL_BACKEND_PARITY_TOTAL` 75 → **76**（+1 文件）·
       `PAIRS` 341 → **347**（+6 对 DUT）· `tests/test_*.cpp` 174 → **175** ·
       `tests/chlib/test_*.cpp` 51 → **52** · non-perf 296 → **300**。
+    - **2026-12-17**（同 change 补测 · commit `265be860` 后续）：
+      lib CTEST **295 → 296**（+1：`test_stream_arbiter_sequential_no_lock_compile_fail`）·
+      `test_stream_gap` TEST_CASE 24 → **32**（断言 340 → **553**）· non-perf 300 → **301**；
+      `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*` 不变。
     - **2026-12-15**（change `stream-full-core-ip-form-2026-12`）：39 → **40**（+1）
       ⇒ 新增 `examples/stream-full-core/tb_stream_full_core.cpp`（stream-bus 产品线 IP 级第二形态的
       三模式激励驱动/发射入口）⇒ ⇒ `CTEST_TOTAL` riscv-full 12→13 · `EXAMPLES_TEST_SOURCES` riscv-full 12→13

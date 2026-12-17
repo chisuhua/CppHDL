@@ -248,6 +248,16 @@ add_test(NAME test_stream_width_adapter_non_integer_w2n_compile_fail
         -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
 set_tests_properties(test_stream_width_adapter_non_integer_w2n_compile_fail
     PROPERTIES LABELS "base" TIMEOUT 120)
+# ADR-091 D3.4 / V4：sequential_order × no_lock 非法矩阵 MUST 编译期拒收（负例）
+add_test(NAME test_stream_arbiter_sequential_no_lock_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/stream_arbiter_sequential_no_lock.cpp
+        "-DTOKEN=sequentialOrder 固有 transactionLock"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_stream_arbiter_sequential_no_lock_compile_fail
+    PROPERTIES LABELS "base" TIMEOUT 120)
 add_catch_test(test_switch chlib/test_switch.cpp)
 
 # Cache 相关测试

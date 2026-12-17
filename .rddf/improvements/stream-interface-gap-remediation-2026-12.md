@@ -38,11 +38,12 @@ ready 未门控、s2m_pipe 无 skid、DEPTH 2 次幂约束/`DEPTH=1` 容量 2、
 ## Acceptance
 
 - [x] A1–A12 == ADR-091 V1–V12（逐条见归档 change `proposal.md` Acceptance Criteria）：
-  判据 = `tests/chlib/test_stream_gap.cpp`（30 TEST_CASE / 514 assertions；2026-12-17 补测
-  DEPTH=6 / 嵌套 Bundle / async fork reset / wide→narrow 大位宽 / 3 路 join_combine）·
+  判据 = `tests/chlib/test_stream_gap.cpp`（32 TEST_CASE / 553 assertions；2026-12-17 补测
+  DEPTH=6 / 嵌套 Bundle / async fork reset / wide→narrow 大位宽 / 3 路 join_combine /
+  extender 背靠背连续事务 / counter done+trigger 同拍）·
   `tests/test_stream_gap_dual.cpp`（6 pairs / 12 TEST_CASE / 348 assertions）·
-  width adapter padding=false 编译拒收负例 ×2 · 既有 `test_stream*` 迁移后全绿 ·
-  护栏自测 + 共享回归面。
+  width adapter padding=false 编译拒收负例 ×2 + `sequential_order × no_lock` 非法矩阵
+  编译拒收负例 ×1 · 既有 `test_stream*` 迁移后全绿 · 护栏自测 + 共享回归面。
 
 ## Capabilities
 

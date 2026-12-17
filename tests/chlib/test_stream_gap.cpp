@@ -2029,3 +2029,123 @@ TEST_CASE("StreamGap: stream_join_combine 3-way heterogeneous + ready gating",
     REQUIRE(u64of(sim, std::get<1>(jc.input_streams).ready) == 0);
     REQUIRE(u64of(sim, std::get<2>(jc.input_streams).ready) == 0);
 }
+
+// ===========================================================================
+// V7 补充：连续事务边界（extender 背靠背 + counter done/trigger 同拍）
+// ===========================================================================
+TEST_CASE("StreamGap: transaction extender back-to-back transactions after idle bubble",
+          "[chlib][stream][gap][v7][transaction][extender]") {
+    auto ctx = std::make_unique<ch::core::context>("gap_v7_extender_b2b");
+    ch::core::ctx_swap sw(ctx.get());
+
+    ch_uint<8> payload(0);
+    ch_uint<4> cnt(0);
+    ch_bool iv(false), consumer(false);
+
+    ch_stream<ch_uint<8>> in;
+    in.as_master();
+    in.payload = payload;
+    in.valid = iv;
+
+    auto ext = stream_transaction_extender<ch_uint<8>, 4>(
+        in, cnt, [](ch_uint<4> id, ch_uint<8> p, ch_bool last) {
+            return ch::core::select(
+                last, ch_uint<8>(p | ch_uint<8>(0x80)),
+                ch_uint<8>(p ^ ch_uint<8>(id)));
+        });
+    ext.output_stream.ready <<= consumer;
+
+    ch::Simulator sim(ctx.get());
+    sim.set_value(consumer, 1);
+
+    // t1: 事务 1（payload=0x10, count=1）在 Idle 接受 → Working id=0（非 last）
+    sim.set_value(payload, 0x10);
+    sim.set_value(cnt, 1);
+    sim.set_value(iv, 1);
+    sim.tick();
+    REQUIRE(u64of(sim, ext.working) == 1);
+    REQUIRE(u64of(sim, ext.output_stream.valid) == 1);
+    REQUIRE(u64of(sim, ext.output_stream.payload) == 0x10);
+    REQUIRE(u64of(sim, ext.done) == 0);
+    REQUIRE(u64of(sim, in.ready) == 0);
+
+    // 事务 2（payload=0x22, count=0）已在输入准备好，但 Working 期 in.ready=0 ⇒ 不接受
+    sim.set_value(payload, 0x22);
+    sim.set_value(cnt, 0);
+    sim.tick(); // t2: 事务 1 的 id=0 fire → id=1 == count ⇒ last 输出（done=1）
+    REQUIRE(u64of(sim, ext.working) == 1);
+    REQUIRE(u64of(sim, ext.output_stream.payload) == 0x90);
+    REQUIRE(u64of(sim, ext.done) == 1);
+    REQUIRE(u64of(sim, in.ready) == 0);
+
+    sim.tick(); // t3: 事务 1 last fire ⇒ 回 Idle（1 拍气泡）；事务 2 尚未接受
+    REQUIRE(u64of(sim, ext.working) == 0);
+    REQUIRE(u64of(sim, ext.output_stream.valid) == 0);
+    REQUIRE(u64of(sim, ext.done) == 0);
+    REQUIRE(u64of(sim, in.ready) == 1);
+
+    sim.tick(); // t4: Idle 立即接受事务 2（count=0）⇒ 单笔 last 输出
+    REQUIRE(u64of(sim, ext.working) == 1);
+    REQUIRE(u64of(sim, ext.output_stream.valid) == 1);
+    REQUIRE(u64of(sim, ext.output_stream.payload) == 0xA2);
+    REQUIRE(u64of(sim, ext.done) == 1);
+    REQUIRE(u64of(sim, in.ready) == 0);
+
+    sim.set_value(iv, 0);
+    sim.tick(); // t5: 事务 2 last fire ⇒ 回 Idle
+    REQUIRE(u64of(sim, ext.working) == 0);
+    REQUIRE(u64of(sim, ext.output_stream.valid) == 0);
+    REQUIRE(u64of(sim, ext.done) == 0);
+}
+
+TEST_CASE("StreamGap: transaction counter done + trigger same cycle starts new transaction",
+          "[chlib][stream][gap][v7][transaction][counter]") {
+    auto ctx = std::make_unique<ch::core::context>("gap_v7_counter_done_trigger");
+    ch::core::ctx_swap sw(ctx.get());
+
+    ch_bool trigger(false), target(false);
+    ch_uint<4> cnt(0);
+
+    auto c = stream_transaction_counter<4>(trigger, target, cnt);
+    ch::Simulator sim(ctx.get());
+
+    // t1: trigger 捕获 count=1 → working，counter=0
+    sim.set_value(trigger, 1);
+    sim.set_value(target, 0);
+    sim.set_value(cnt, 1);
+    sim.tick();
+    REQUIRE(u64of(sim, c.working) == 1);
+    REQUIRE(u64of(sim, c.value) == 0);
+    REQUIRE(u64of(sim, c.last) == 0);
+    REQUIRE(u64of(sim, c.available) == 0);
+
+    // t2: target fire ⇒ counter=1 ⇒ last=(1>=1)，done = last & target_fire = 1
+    sim.set_value(trigger, 0);
+    sim.set_value(target, 1);
+    sim.tick();
+    REQUIRE(u64of(sim, c.working) == 1);
+    REQUIRE(u64of(sim, c.value) == 1);
+    REQUIRE(u64of(sim, c.last) == 1);
+    REQUIRE(u64of(sim, c.done) == 1);
+    REQUIRE(u64of(sim, c.available) == 1);
+
+    // t3: done 同拍 trigger（新 count=2）⇒ 旧事务同拍完成，新事务当拍开始
+    sim.set_value(trigger, 1);
+    sim.set_value(target, 1);
+    sim.set_value(cnt, 2);
+    sim.tick();
+    REQUIRE(u64of(sim, c.working) == 1);
+    REQUIRE(u64of(sim, c.value) == 0);
+    REQUIRE(u64of(sim, c.last) == 0);
+    REQUIRE(u64of(sim, c.done) == 0);
+    REQUIRE(u64of(sim, c.available) == 0);
+
+    // t4/t5: 新事务（count=2）计数：1 → 2（last 置位，等待下一次 target 完成）
+    sim.set_value(trigger, 0);
+    sim.tick();
+    REQUIRE(u64of(sim, c.value) == 1);
+    REQUIRE(u64of(sim, c.last) == 0);
+    sim.tick();
+    REQUIRE(u64of(sim, c.value) == 2);
+    REQUIRE(u64of(sim, c.last) == 1);
+}
