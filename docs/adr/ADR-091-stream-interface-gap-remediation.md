@@ -32,7 +32,7 @@
 > 判定：**实施** = 纳入本 ADR 的补全范围；**暂缓** = 记为已知未对齐、另案/按需再议；**不做** = 被既有 ADR 明确排除或有充分理由不做。
 > 优先级：P0 = 核心高频/影响 IP 组合能力；P1 = 常用但可后置；— = 不做/暂缓。
 
-| # | 类别 | 条目（SpinalHDL 对应） | 当前缺口 / 现状 | 判定 | 优先 |
+| # | 类别 | 条目（SpinalHDL 对应） | 起草时缺口 / 现状 | 判定 | 优先 |
 |---|---|---|---|---|---:|
 | 1 | 核心接口 | `Stream.isFree` | `ch_stream` 只有 `fire()`/`isStall()`（`stream_bundle.h:44,47`） | **实施** | P1 |
 | 2 | 核心接口 | `stream.queue(size)` 成员 | 仅 `stream_queue` 自由函数 / `StreamBuilder::queue<DEPTH>()`；`ch_stream` 无成员方法 | **实施**（返回 `StreamFifoResult<T,DEPTH>`；不自动接管上游/消费端 ready） | P1 |
@@ -57,6 +57,10 @@
 | 21 | 仿真辅助 | `StreamMonitor` / `StreamDriver` / `StreamReadyRandomizer` / `ScoreboardInOrder` | 无 | **暂缓**（非硬件 IP；验证基础设施另案） | — |
 | 22 | 文档 | `docs/usage_guide/06-spinalhdl-comparison.md` 当前 API 过时 | 活跃指南含三参 `stream_fifo(clk,rst,input)`、`stream_fork(...,false)`（现为重复拒绝/将可用）、旧 arbiter 签名；工具清单不全 | **实施**（随关联 change 同步订正为现行 API 与工具清单） | P1 |
 | 23 | 既有缺陷订正 | `stream_s2m_pipe` 无 skid buffer | ready 寄存 1 拍、valid/payload 0 拍 ⇒ 下游沿上拉低 ready 时上游 fire 的数据丢失（`stream_pipeline.h:186-193`） | **实施**（补 1 深度 skid buffer；`input.ready` 必须含 skid 占用项；冲突拍按 skid 承接，**仅无冲突拍保持 0 拍直通**；D3.3 dated 缺陷订正） | P0 |
+
+> ⚠️ **2026-12-17 实施状态**：本表中判定「实施」的 16 项已全部落地（关联 change 已归档 · AC A1–A12 验收通过）；
+> 判定「暂缓 / 不做」的 7 项仍维持原判定，未越界引入。本表仍是 chlib stream 接口组件库补全的**唯一范围清单**
+> （改范围需新 ADR）；「起草时缺口 / 现状」列保留 2026-12-16 决策时的基线描述。
 
 **范围边界**：`stream-bus` 产品线本身不使用 `ch_stream<T>`，其后续事项属 ADR-088/090 轨道；既有约束继续有效（ADR-008 D2 单时钟域、ADR-087 残留④⑦、ADR-057 同步 fork 契约、spec Scenario + 护栏 R12 禁 `stream_arbiter_sequence`）；不触碰 `include/axi4/stream_interconnect*`。注意回归面：`EngineMS` 使用 `chlib::round_robin_selector`，`AxiLiteCrossbar` 使用 `chlib::stream_mux`/`stream_demux` 21 处（`axi_lite_crossbar.h:543-762`），`examples/stream/*` 与 `examples/spinalhdl-ported/fifo/*` 也是消费者；修改共享组件须把上述列入必跑回归（`ctest -L base` + `./run_all_ported_tests.sh` + `bash scripts/run_all_samples.sh`）。
 
@@ -174,17 +178,20 @@
 - 风险：`sync_fifo` 深度/flush 扩展、Bundle pack/unpack、skid buffer 改动导致既有位向量路径回归 ⇒ 现有 `test_stream_fifo_dual`/`test_stream_builder_backpressure_dual`/`test_stream_pipeline_dual`/`test_stream_arbiter_dual`/`test_axi_lite_crossbar` 等回归面 + 新增边界用例（非 2 次幂、DEPTH=1、flush、Bundle roundtrip、stall/skid）承接。
 - 回滚路径：按项回退——删除新增 API/可选参数与对应测试；恢复 `stream_fifo` 的 2 次幂断言/容量语义及 `stream_fork(false)` 拒绝（同步恢复 ADR-057 D2 dated 订正记录与 ADR-045 修订指针）；撤销 D3.3 缺陷订正并恢复旧测试预期（须同时恢复被冻结缺陷的登记）；`stream-bus` 产品线无需回滚（未被本 ADR 触及），共享 selector 原语保留。
 
-## 5. Verification（前瞻验收判据 · 待关联 change 立项后映射 AC）
+## 5. Verification（前瞻验收判据 —— 可勾选；实施后逐条回填 · AC 映射见元数据）
 
-- [ ] **V1 核心接口**：`ch_stream::isFree()` 对 `!valid` / `valid&&!ready` / `valid&&ready` 真值手推正确；`ch_stream::queue<DEPTH>()` 返回 `StreamFifoResult<T,DEPTH>` 且与 `stream_queue<DEPTH>` 行为等价，不自动改写调用方 ready/连接，消费端反压仍可由 `stream_fifo_connect_ready`/`<<=` 生效；既有 `fire()`/`isStall()` 回归不变。
-- [ ] **V2 FIFO 扩展**：`sync_fifo` 显式 DEPTH 支持任意 `>=1`（含 `DEPTH=1` 容量=1、3/5/6 非 2 次幂）push/pop 顺序/容量/occupancy/full/empty 手推正确；`flush` 真值表（flush=1 拍接口无握手、内部抑制读写、沿后清空、flush=0 正常；R2/R4 canonical 实参保持且护栏复跑绿）；既有 2 次幂与 `StreamBuilder::queue` 回归全绿；`stream_ready_ownership` 自测绿。
-- [ ] **V3 payload 泛化**：D3.1 封闭清单的每个组合子对 Bundle（`bundle_base`+`CH_BUNDLE_FIELDS_T`，含多字段/嵌套/ch_uint 字段）编译且逐字段往返一致（fifo/mux/demux/arbiter/pipe/fork/join）；**禁止** `ch_reg<Bundle>` 直接存储（变异：改回直接 reg/proxy ⇒ 字段读 0 ⇒ 判据红）；普通 C++ struct 明确不在支持面；位向量路径逐位不变。
-- [ ] **V4 仲裁策略与锁**：`lowerFirst` 在 0/1 同时有效时 0 获胜（与现有 priority 选 1/2 高索引优先对照）；`sequentialOrder` 严格顺序（当前期望口无 valid 时阻塞后续口、仅 `out.fire` 推进、回绕到 0、无 end-of-frame 语义）；`roundRobin + transactionLock` stall 期不换人、`output.fire` 才推进（`last_grant` 仅在 fire 更新）；合法矩阵 `{lowerFirst, roundRobin} × {noLock, transactionLock}` + `sequentialOrder`；既有 priority/roundRobin/lock 标称路径与新单引擎回归绿；`stream_arbiter_sequence` 符号不出现（spec Scenario + 护栏 R12）；`stream_ready_ownership` R8 扫描面扩至全部公开 stream 头 + `stream_` 前缀自由函数形态（或扩发现规则）+ 自测投毒绿。
-- [ ] **V5 异步 fork**：按 D3.6 方程手推逐拍真值（各输出独立消费、输入在所有输出消费完才 ready、`consumed` 同拍全消费后清零、N>=2、stall/reset 边界）；变异（删/错更新 `consumed` 或 in.fire 清零分支 ⇒ 红）；旧「必须抛异常」用例迁移；同步 fork 回归不变；ADR-057 D2 dated 订正与 spec MODIFIED 落地。
-- [ ] **V6 Safe-select Mux/Demux**：按 D3.7 `joinSel` 式手推判据：select token 恰好随一笔输出 fire 被消费一次；`out.ready=0` 时 select 不消费、路由/payload 稳定；`sel.valid=0` 时 out.valid=0 且 input.ready=0；**Mux 与 Demux 越界均**全 valid=0、input.ready=0、sel.ready=0；普通 `ch_uint` select 的既有 API/行为回归不变。
-- [ ] **V7 事务展长/计数**：D3.8 的 `Idle→Working→done→Idle` 状态表手推逐拍判据：`count` 在输入/trigger fire 拍捕获、输出 `count+1` 次、`id`/`last`/`done`/`working`/`available` 逐拍正确；反压/复位/`count=0`/连续事务边界；`StreamTransactionExtender` 与 `StreamTransactionCounter` 计数一致；`noDelay=true` 未引入。
-- [ ] **V8 WidthAdapter 选项**：`order=LOWER_FIRST/HIGHER_FIRST` 两个方向的位放置与输出顺序手推；默认 `padding=false` 对非整数倍宽度编译期拒收反例（旧静默截断必须变红）；`padding=true` 非整数倍窄→宽/宽→窄规则与边界；大位宽（`k*NB` 超过 8 位范围）移位正确；输出寄存（+1 拍）形态不变；整数倍默认调用既有测试逐位不变。
-- [ ] **V9 N 路 Join 与 join 缺陷订正**：旧 `stream_join` 错拍到达时先到输入 ready=0（不被消费）、全 valid 同拍行为逐位不变；新 `stream_join_combine` 2 路异型/N 路全部有效才 fire、ready 门控正确、bundle payload 字段逐项手推；变异（去掉 `AND_{j≠i} valid` 项 ⇒ 红）；既有 `stream_combine_with` 回归不变。
-- [ ] **V10 s2m_pipe 缺陷订正**：无冲突拍保持 0 拍 valid/payload 直通；下游在沿上拉低 ready 的冲突拍上游本拍发送数据不丢失（skid 接住并在后续输出）；`input.ready` 含 skid 占用项（不再纯 `RegNext(output.ready)`）；旧「无缓冲」期望迁移为 skid 行为判据并订正 `chlib-naming-honesty-registry` 的 s2m_pipe 行；变异（禁用 skid ⇒ 丢拍 ⇒ 红）；m2s/half pipe 回归不变。
-- [ ] **V11 文档与登记**：`docs/usage_guide/06-spinalhdl-comparison.md` 的 CppHDL 示例全部改为现行可编译 API（删三参 `stream_fifo(clk,rst,input)`、旧 `stream_fork(...,false)` 不可用描述/旧 arbiter 签名），工具清单含本 ADR 实施项，文档给出 Dispatcher 替代组合范式（`stream_demux` + `StreamTransactionCounter`）；capability spec delta（含 `chlib-stream-semantics`/`chlib-stream-arbitration` Purpose 与 `chlib-stream-ready-ownership` fork Scenario，其余 Scenario 逐字保留）与 Purpose `skip_specs`/人工同步登记落地；`chlib-naming-honesty-registry.md` 登记 + proposal `touched-components` 声明；新增测试按仓规登记/锚点同步；无静默 TODO/半截实现/被 skip 测试。
-- [ ] **V12 边界与共享回归**：验证不做项未被越界引入——无 CDC 组件、无 `ch_stream<ch_fragment<T>>` 组合子族、无 `stream_arbiter_sequence` 符号复活、未改 `include/axi4/stream_interconnect*` 与 `stream-bus` 产品线；`chlib::selector_arbiter.h` 原语（`round_robin_selector` 等）保留不被删除；共享组件回归面必跑：`AxiLiteCrossbar`（21 处使用 `stream_mux/demux`）、`EngineMS`（使用 `round_robin_selector`）、`examples/stream/*`、`examples/spinalhdl-ported/fifo/*` 相关既有测试（`ctest -L base` + `./run_all_ported_tests.sh` + `bash scripts/run_all_samples.sh`）。
+> 2026-12-17 回填：V1–V12 全部满足；关联 change 已归档（AC A1–A12 验收通过）；
+> 测试证据与补测记录见 `.rddf/improvements/stream-interface-gap-remediation-2026-12.md`。
+
+- [x] **V1 核心接口**：`ch_stream::isFree()` 对 `!valid` / `valid&&!ready` / `valid&&ready` 真值手推正确；`ch_stream::queue<DEPTH>()` 返回 `StreamFifoResult<T,DEPTH>` 且与 `stream_queue<DEPTH>` 行为等价，不自动改写调用方 ready/连接，消费端反压仍可由 `stream_fifo_connect_ready`/`<<=` 生效；既有 `fire()`/`isStall()` 回归不变。
+- [x] **V2 FIFO 扩展**：`sync_fifo` 显式 DEPTH 支持任意 `>=1`（含 `DEPTH=1` 容量=1、3/5/6 非 2 次幂）push/pop 顺序/容量/occupancy/full/empty 手推正确；`flush` 真值表（flush=1 拍接口无握手、内部抑制读写、沿后清空、flush=0 正常；R2/R4 canonical 实参保持且护栏复跑绿）；既有 2 次幂与 `StreamBuilder::queue` 回归全绿；`stream_ready_ownership` 自测绿。
+- [x] **V3 payload 泛化**：D3.1 封闭清单的每个组合子对 Bundle（`bundle_base`+`CH_BUNDLE_FIELDS_T`，含多字段/嵌套/ch_uint 字段）编译且逐字段往返一致（fifo/mux/demux/arbiter/pipe/fork/join）；**禁止** `ch_reg<Bundle>` 直接存储（变异：改回直接 reg/proxy ⇒ 字段读 0 ⇒ 判据红）；普通 C++ struct 明确不在支持面；位向量路径逐位不变。
+- [x] **V4 仲裁策略与锁**：`lowerFirst` 在 0/1 同时有效时 0 获胜（与现有 priority 选 1/2 高索引优先对照）；`sequentialOrder` 严格顺序（当前期望口无 valid 时阻塞后续口、仅 `out.fire` 推进、回绕到 0、无 end-of-frame 语义）；`roundRobin + transactionLock` stall 期不换人、`output.fire` 才推进（`last_grant` 仅在 fire 更新）；合法矩阵 `{lowerFirst, roundRobin} × {noLock, transactionLock}` + `sequentialOrder`；既有 priority/roundRobin/lock 标称路径与新单引擎回归绿；`stream_arbiter_sequence` 符号不出现（spec Scenario + 护栏 R12）；`stream_ready_ownership` R8 扫描面扩至全部公开 stream 头 + `stream_` 前缀自由函数形态（或扩发现规则）+ 自测投毒绿。
+- [x] **V5 异步 fork**：按 D3.6 方程手推逐拍真值（各输出独立消费、输入在所有输出消费完才 ready、`consumed` 同拍全消费后清零、N>=2、stall/reset 边界）；变异（删/错更新 `consumed` 或 in.fire 清零分支 ⇒ 红）；旧「必须抛异常」用例迁移；同步 fork 回归不变；ADR-057 D2 dated 订正与 spec MODIFIED 落地。
+- [x] **V6 Safe-select Mux/Demux**：按 D3.7 `joinSel` 式手推判据：select token 恰好随一笔输出 fire 被消费一次；`out.ready=0` 时 select 不消费、路由/payload 稳定；`sel.valid=0` 时 out.valid=0 且 input.ready=0；**Mux 与 Demux 越界均**全 valid=0、input.ready=0、sel.ready=0；普通 `ch_uint` select 的既有 API/行为回归不变。
+- [x] **V7 事务展长/计数**：D3.8 的 `Idle→Working→done→Idle` 状态表手推逐拍判据：`count` 在输入/trigger fire 拍捕获、输出 `count+1` 次、`id`/`last`/`done`/`working`/`available` 逐拍正确；反压/复位/`count=0`/连续事务边界；`StreamTransactionExtender` 与 `StreamTransactionCounter` 计数一致；`noDelay=true` 未引入。
+- [x] **V8 WidthAdapter 选项**：`order=LOWER_FIRST/HIGHER_FIRST` 两个方向的位放置与输出顺序手推；默认 `padding=false` 对非整数倍宽度编译期拒收反例（旧静默截断必须变红）；`padding=true` 非整数倍窄→宽/宽→窄规则与边界；大位宽（`k*NB` 超过 8 位范围）移位正确；输出寄存（+1 拍）形态不变；整数倍默认调用既有测试逐位不变。
+- [x] **V9 N 路 Join 与 join 缺陷订正**：旧 `stream_join` 错拍到达时先到输入 ready=0（不被消费）、全 valid 同拍行为逐位不变；新 `stream_join_combine` 2 路异型/N 路全部有效才 fire、ready 门控正确、bundle payload 字段逐项手推；变异（去掉 `AND_{j≠i} valid` 项 ⇒ 红）；既有 `stream_combine_with` 回归不变。
+- [x] **V10 s2m_pipe 缺陷订正**：无冲突拍保持 0 拍 valid/payload 直通；下游在沿上拉低 ready 的冲突拍上游本拍发送数据不丢失（skid 接住并在后续输出）；`input.ready` 含 skid 占用项（不再纯 `RegNext(output.ready)`）；旧「无缓冲」期望迁移为 skid 行为判据并订正 `chlib-naming-honesty-registry` 的 s2m_pipe 行；变异（禁用 skid ⇒ 丢拍 ⇒ 红）；m2s/half pipe 回归不变。
+- [x] **V11 文档与登记**：`docs/usage_guide/06-spinalhdl-comparison.md` 的 CppHDL 示例全部改为现行可编译 API（删三参 `stream_fifo(clk,rst,input)`、旧 `stream_fork(...,false)` 不可用描述/旧 arbiter 签名），工具清单含本 ADR 实施项，文档给出 Dispatcher 替代组合范式（`stream_demux` + `StreamTransactionCounter`）；capability spec delta（含 `chlib-stream-semantics`/`chlib-stream-arbitration` Purpose 与 `chlib-stream-ready-ownership` fork Scenario，其余 Scenario 逐字保留）与 Purpose `skip_specs`/人工同步登记落地；`chlib-naming-honesty-registry.md` 登记 + proposal `touched-components` 声明；新增测试按仓规登记/锚点同步；无静默 TODO/半截实现/被 skip 测试。
+- [x] **V12 边界与共享回归**：验证不做项未被越界引入——无 CDC 组件、无 `ch_stream<ch_fragment<T>>` 组合子族、无 `stream_arbiter_sequence` 符号复活、未改 `include/axi4/stream_interconnect*` 与 `stream-bus` 产品线；`chlib::selector_arbiter.h` 原语（`round_robin_selector` 等）保留不被删除；共享组件回归面必跑：`AxiLiteCrossbar`（21 处使用 `stream_mux/demux`）、`EngineMS`（使用 `round_robin_selector`）、`examples/stream/*`、`examples/spinalhdl-ported/fifo/*` 相关既有测试（`ctest -L base` + `./run_all_ported_tests.sh` + `bash scripts/run_all_samples.sh`）。
