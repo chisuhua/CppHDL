@@ -183,7 +183,8 @@ public:
 - **`fragmentLock`**、**`StreamDispatcherSequencial`**（上游已弃用）：不做
 - FIFO 配置项（`withAsyncRead` / `withBypass` / `forFMax` / `useVec` / `initPayload`）、
   低延迟 FIFO、仿真辅助类：暂缓 / 另案
-- Flow 工具函数：另案（本指南只讲 Stream）
+- Flow 工具函数：另案（本指南只讲 Stream；Flow ↔ Stream 转换见
+  [06-spinalhdl-comparison.md](06-spinalhdl-comparison.md) §Flow ↔ Stream 转换）
 
 ---
 

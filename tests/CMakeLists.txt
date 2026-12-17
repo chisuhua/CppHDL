@@ -1175,6 +1175,11 @@ add_catch_test(test_fifo_example test_fifo_example.cpp)
 
 # Flow / Stream Bundle 测试
 add_catch_test(test_ch_flow test_ch_flow.cpp)
+# Flow ↔ Stream 转换（toStream(ready) / toStream() / fromStream）双后端 parity
+add_dual_backend_test(test_ch_flow_dual
+    SOURCES test_ch_flow_dual.cpp
+    TIMEOUT 300
+)
 add_catch_test(test_stream_width_adapter test_stream_width_adapter.cpp)
 
 # 其它测试

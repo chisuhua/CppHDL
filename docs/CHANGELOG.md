@@ -1,3 +1,12 @@
+## 2026-12-17 — **ch_flow ↔ ch_stream 转换 API 收口**（`include/bundle/flow_bundle.h`）
+
+- 新增 `ch_flow<T>::toStream(const ch_bool &ready)`（显式 ready，保留反压语义）
+  与 `ch_flow<T>::fromStream(const ch_stream<T> &)`（只取 payload / valid，丢弃 ready）。
+- `ch_flow<T>::toStream()` 无参重载保留（ready 恒 1），文档明确标注「仅下游永不反压时可用」。
+- `flow_bundle.h` 补齐自包含 include（`bundle/stream_bundle.h`），并补 Flow 无反压语义说明。
+- 新增双后端 parity 测试 `tests/test_ch_flow_dual.cpp`（3 个 pair：显式 ready / 无参 ready 恒 1 / fromStream 丢弃 ready），
+  `tests/test_ch_flow.cpp` 补图结构 / 返回类型断言；`samples/stream_flow_basic_example.cpp` 补转换示例与自检。
+
 ## 2026-12-17 — **文档：Stream 组件与复杂设计组合指南**（`docs/usage_guide/07-stream-components.md`）
 
 新增用户使用指南 `07-stream-components.md`：`ch_stream<T>` 基本模型与方向/查询方法、

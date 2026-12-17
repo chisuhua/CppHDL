@@ -290,3 +290,65 @@ TEST_CASE("Flow - CombinationalOutput", "[flow][combinational]") {
     // payload应该能直接传递（无需ready反压）
     REQUIRE(flow.payload.impl() != nullptr);
 }
+
+// ============ Flow ↔ Stream 转换（显式 ready / fromStream） ============
+
+TEST_CASE("Flow - ToStreamWithExplicitReady", "[flow][conversion]") {
+    auto ctx = std::make_unique<ch::core::context>("test_ctx");
+    ch::core::ctx_swap ctx_guard(ctx.get());
+
+    ch_flow<ch_uint<8>> flow;
+    flow.as_master();
+    ch_bool ready(false);
+
+    ch_stream<ch_uint<8>> st = flow.toStream(ready);
+
+    // payload / valid 共享源 Flow 节点；ready 由调用方实参驱动
+    REQUIRE(st.payload.impl() == flow.payload.impl());
+    REQUIRE(st.valid.impl() == flow.valid.impl());
+    REQUIRE(st.ready.impl() == ready.impl());
+}
+
+TEST_CASE("Flow - ToStreamDefaultReadyIsConstantTrue", "[flow][conversion]") {
+    auto ctx = std::make_unique<ch::core::context>("test_ctx");
+    ch::core::ctx_swap ctx_guard(ctx.get());
+
+    ch_flow<ch_uint<8>> flow;
+    flow.as_master();
+
+    ch_stream<ch_uint<8>> st = flow.toStream();
+
+    // 无参重载：payload / valid 共享源节点，ready 是一个非空常量节点
+    REQUIRE(st.payload.impl() == flow.payload.impl());
+    REQUIRE(st.valid.impl() == flow.valid.impl());
+    REQUIRE(st.ready.impl() != nullptr);
+}
+
+TEST_CASE("Flow - FromStreamDropsReady", "[flow][conversion]") {
+    auto ctx = std::make_unique<ch::core::context>("test_ctx");
+    ch::core::ctx_swap ctx_guard(ctx.get());
+
+    ch_stream<ch_uint<8>> stream;
+    stream.as_master();
+
+    ch_flow<ch_uint<8>> flow = ch_flow<ch_uint<8>>::fromStream(stream);
+
+    // payload / valid 共享源 Stream 节点；ready 无对应字段（被丢弃）
+    REQUIRE(flow.payload.impl() == stream.payload.impl());
+    REQUIRE(flow.valid.impl() == stream.valid.impl());
+    STATIC_REQUIRE(!has_field_named_v<decltype(flow), structural_string{"ready"}>);
+}
+
+TEST_CASE("Flow - ConversionReturnTypes", "[flow][conversion]") {
+    STATIC_REQUIRE(std::is_same_v<
+                   decltype(std::declval<ch_flow<ch_uint<8>>>().toStream()),
+                   ch_stream<ch_uint<8>>>);
+    STATIC_REQUIRE(std::is_same_v<
+                   decltype(std::declval<ch_flow<ch_uint<8>>>().toStream(
+                       std::declval<ch_bool>())),
+                   ch_stream<ch_uint<8>>>);
+    STATIC_REQUIRE(std::is_same_v<
+                   decltype(ch_flow<ch_uint<8>>::fromStream(
+                       std::declval<ch_stream<ch_uint<8>>>())),
+                   ch_flow<ch_uint<8>>>);
+}

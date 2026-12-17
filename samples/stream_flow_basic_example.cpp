@@ -54,6 +54,27 @@ int main() {
     stream_io.as_master();
     flow_io.as_slave();
 
+    // ---- Flow ↔ Stream 转换 ----
+    // 1) toStream(ready)：下游有反压时必须显式给出 ready
+    ch_flow<ch_uint<8>> conv_flow;
+    conv_flow.payload = make_uint<8>(0x3C);
+    conv_flow.valid = ch_bool(true);
+    ch_bool downstream_ready(false);
+    ch_stream<ch_uint<8>> conv_stream = conv_flow.toStream(downstream_ready);
+
+    // 2) toStream()：无参重载把 ready 恒置 1（仅下游永不反压时可用）
+    ch_stream<ch_uint<8>> conv_stream_always =
+        conv_flow.toStream();
+
+    // 3) fromStream：只取 payload / valid，ready 被丢弃
+    ch_flow<ch_uint<8>> back_to_flow =
+        ch_flow<ch_uint<8>>::fromStream(stream_io);
+
+    // ⚠️ fire() 会建组合节点 ⇒ MUST 在 Simulator 构造之前创建
+    ch_bool conv_fire = conv_stream.fire();
+    ch_bool conv_always_fire = conv_stream_always.fire();
+    ch_bool back_fire = back_to_flow.fire();
+
     ch::Simulator sim(&ctx);
     sim.tick();
 
@@ -66,6 +87,57 @@ int main() {
 
     std::cout << "Stream configured as master" << std::endl;
     std::cout << "Flow configured as slave" << std::endl;
+
+    // ---- Flow ↔ Stream 转换自检 ----
+    std::cout << "\nFlow <-> Stream Conversion Example:" << std::endl;
+
+    // toStream(ready=false)：payload/valid 透传，ready 跟随实参 ⇒ fire=0
+    const uint64_t cs_payload =
+        static_cast<uint64_t>(sim.get_value(conv_stream.payload));
+    const bool cs_valid =
+        static_cast<uint64_t>(sim.get_value(conv_stream.valid)) != 0;
+    const bool cs_ready =
+        static_cast<uint64_t>(sim.get_value(conv_stream.ready)) != 0;
+    const bool cs_fire =
+        static_cast<uint64_t>(sim.get_value(conv_fire)) != 0;
+    std::cout << "toStream(ready=false): payload=0x" << std::hex
+              << cs_payload << std::dec << " valid=" << cs_valid
+              << " ready=" << cs_ready << " fire=" << cs_fire << std::endl;
+    if (cs_payload != 0x3C || !cs_valid || cs_ready || cs_fire) {
+        std::cerr << "ERROR: toStream(ready=false) conversion mismatch"
+                  << std::endl;
+        return 1;
+    }
+
+    // toStream()：ready 恒 1 ⇒ fire == valid
+    const bool ca_ready =
+        static_cast<uint64_t>(sim.get_value(conv_stream_always.ready)) != 0;
+    const bool ca_fire =
+        static_cast<uint64_t>(sim.get_value(conv_always_fire)) != 0;
+    std::cout << "toStream(): ready=" << ca_ready << " fire=" << ca_fire
+              << std::endl;
+    if (!ca_ready || !ca_fire) {
+        std::cerr << "ERROR: default toStream() must tie ready to 1"
+                  << std::endl;
+        return 1;
+    }
+
+    // fromStream(stream_io)：ready=false 被丢弃 ⇒ flow valid=1 ⇒ fire=1
+    const uint64_t bf_payload =
+        static_cast<uint64_t>(sim.get_value(back_to_flow.payload));
+    const bool bf_valid =
+        static_cast<uint64_t>(sim.get_value(back_to_flow.valid)) != 0;
+    const bool bf_fire =
+        static_cast<uint64_t>(sim.get_value(back_fire)) != 0;
+    std::cout << "fromStream(stream_io): payload=0x" << std::hex << bf_payload
+              << std::dec << " valid=" << bf_valid << " fire=" << bf_fire
+              << std::endl;
+    if (bf_payload != 0x5A || !bf_valid || !bf_fire) {
+        std::cerr << "ERROR: fromStream() must preserve payload/valid and drop "
+                     "ready"
+                  << std::endl;
+        return 1;
+    }
 
     // 演示 Stream 握手协议
     std::cout << "\nStream Handshake Example:" << std::endl;

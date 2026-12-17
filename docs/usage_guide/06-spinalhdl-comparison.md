@@ -150,6 +150,29 @@ void as_slave() override {
 | 事务控制 | `stream_transaction_extender`（展长 `count+1` 笔）· `stream_transaction_counter`（目标事件计数） |
 | Bundle payload | `stream_fifo`/`queue`/pipe/mux/demux/fork/join/join_combine/arbiter 均支持 Bundle（`bundle_base` + `CH_BUNDLE_FIELDS_T`） |
 
+### Flow ↔ Stream 转换（现行 API）
+
+`ch_flow<T>` 只有 `payload` + `valid`，**不承载反压语义**；需要接入 Stream 链路时用显式转换：
+
+```cpp
+ch_flow<ch_uint<8>> flow;
+flow.payload <<= io().din;
+flow.valid   <<= io().din_valid;
+
+// 1) 推荐：显式给出下游 ready（保留反压语义）
+ch_stream<ch_uint<8>> st = flow.toStream(io().downstream_ready);
+
+// 2) 便捷重载：ready 恒置 1 —— 仅下游永不反压时可用（会丢弃反压）
+ch_stream<ch_uint<8>> st_always = flow.toStream();
+
+// 3) Stream → Flow：只取 payload / valid，ready 被丢弃
+ch_flow<ch_uint<8>> fl = ch_flow<ch_uint<8>>::fromStream(st);
+```
+
+- `toStream(ready)` / `fromStream(...)` 的 payload、valid 与源对象**共享节点**（零额外逻辑）。
+- 无参 `toStream()` 的 `ready` 恒为 1 ⇒ `fire() ≡ valid`；下游若可能停等 MUST 用 `toStream(ready)`。
+- Flow 组合子库（FIFO/mux/join 等）与 CDC 仍不提供：本仓 ADR-091 D2 限 Stream，Flow 另案。
+
 ### 明确不做 / 暂缓（ADR-091 D2 + 既有 ADR）
 
 - **CDC**（`StreamFifoCC` / `StreamCCByToggle` / `FlowCCByToggle`）：**不做** ——
@@ -159,7 +182,8 @@ void as_slave() override {
   `@deprecated Do not use`；替代组合范式见 §8.5。
 - **StreamFifoLowLatency**、FIFO 配置项（`withAsyncRead`/`withBypass`/`forFMax`/`useVec`/
   `initPayload`）、仿真辅助类（Monitor/Driver/ReadyRandomizer/Scoreboard）：暂缓/另案。
-- **Flow** 工具函数：本 ADR 限 Stream，Flow 另案。
+- **Flow** 工具函数：本 ADR 限 Stream，Flow 另案（Flow ↔ Stream 转换
+  `toStream(ready)` / `toStream()` / `fromStream()` 已补，见上一节；Flow 组合子库仍暂缓）。
 
 ## 6. 传输语义对比
 
