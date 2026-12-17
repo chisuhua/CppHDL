@@ -155,8 +155,10 @@ example** 会从「静默跑错」变成「建图期抛异常」⇒ 调用点 MU
 > ADR-091 D3.6 取代并改写为异步语义判据（其行为判据由 ADR-091 V5 承接）。证据 =
 > 归档 change `stream-demux-fork-ready-semantics-2026-11` · `tests/test_stream_demux_fork_dual.cpp` ·
 > `tests/chlib/test_stream_gap.cpp` `[v5]` · `tests/test_stream_gap_dual.cpp` pair3 ·
-> `verify_stream_ready_ownership.sh --self-test`（16/16 投毒）。⚠️ 第 8 项中「AND→OR」变异
-> 未在仓内留痕 ⇒ 该项保持不勾选。
+> `verify_stream_ready_ownership.sh --self-test`（16/16 投毒）。第 8 项「AND→OR」变异已于
+> 2026-12-17 补做并落盘留痕 =
+> `.rddf/reviews/ADR-057-stream-fork-sync-semantics-mutations.md`（投毒 ⇒ 编译成功 ⇒ 双后端
+> 判据转红 ⇒ 还原重编译复绿）。
 
 - [x] **AND 判据（两面）**：两输出 `ready` 均高 ⇒ `input_stream.ready == 1`；
       **任一**为低 ⇒ `== 0`（只测一面 ⇒ 与「OR」「取第一个」不可区分）
@@ -172,9 +174,10 @@ example** 会从「静默跑错」变成「建图期抛异常」⇒ 调用点 MU
       异步见 `test_stream_gap_dual` pair3
 - [x] **护栏**：`stream_fork` MUST 进 R8 扫描面（**移出豁免清单**）；R13 共享 helper 判据 +
       `--self-test` 16/16 投毒
-- [ ] **变异**：把 AND 改成 OR / 改回「输入侧驱动」⇒ 判据 MUST 转红
-      （**先确认编译成功**；R8/R13 的 helper 投毒已覆盖「改回输入侧驱动」；⚠️「AND→OR」变异
-      在仓内**无留痕**，保持不勾选；原「删掉拒绝」变异随 ADR-091 D3.6 退役）
+- [x] **变异**：把 AND 改成 OR / 改回「输入侧驱动」⇒ 判据 MUST 转红
+      （**先确认编译成功**；R8/R13 的 helper 投毒已覆盖「改回输入侧驱动」；「AND→OR」变异
+      2026-12-17 补做留痕 = `.rddf/reviews/ADR-057-stream-fork-sync-semantics-mutations.md`；
+      原「删掉拒绝」变异随 ADR-091 D3.6 退役）
 - [x] **命名诚实性**：`synchronous` 参数的存在 MUST 在头注释里如实说明
       「`true` = 同步 AND 语义；`false` = 真异步（ADR-091 D3.6）」
       （头注释自 2026-12-16 起按此更新）
@@ -188,3 +191,4 @@ example** 会从「静默跑错」变成「建图期抛异常」⇒ 调用点 MU
 | 2026-11-01 | **创建**（D1 AND 同步语义 · D2 `false` 响亮拒绝 · D3 数据面/反压面分离 · D4 形态 E · D5 接线纪律）。依据 = B3 裁决 + 「两条分支的 ready 都错、③ 是数据面污染」的实测 + ARD-052 的接受面原则 |
 | 2026-12-16 | **D2 dated 订正**（ADR-091 D3.6）：`synchronous=false` 由建图期拒绝改为真异步（每输出 `consumed[i]` + `in.fire` 清零方程）；同步契约 D1 与 `N_OUTPUTS >= 2` 不变 |
 | 2026-12-17 | 审查对齐：更新标题/§3.1/§4 历史标注；Verification 逐条回填（第 4/8/9 项按现行实现改写；第 8 项 AND→OR 变异无留痕保持不勾） |
+| 2026-12-17 | 第 8 项补做 AND→OR 变异并留痕（`.rddf/reviews/ADR-057-stream-fork-sync-semantics-mutations.md`）⇒ 勾选；`verify_stream_ready_ownership.sh --self-test` 16/16 复核 PASS |
