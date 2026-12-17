@@ -37,6 +37,11 @@ set(CH_SAMPLE_TARGETS
     stream_fork_example
     stream_join_example
     stream_fifo_example
+    stream_safe_select_example
+    stream_transaction_example
+    stream_arbiter_strategies_example
+    stream_join_bundle_example
+    stream_width_padding_example
     advanced_pod_bundle_serialization
     large_pod_bundle_example
     spinalhdl_stream_example

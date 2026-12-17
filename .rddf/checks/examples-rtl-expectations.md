@@ -1752,6 +1752,102 @@ VERIF-CHECKS: 38
 （「`last_grant` 恒传 `0_d` ⇒ ⇒ 轮转从不发生 ⇒ ⇒ 低位通道饿死」）⇒ ⇒
 **相位无关**的 `WAIT` 判据能抓住它 ⇒ ⇒ 这就是「不锁相位」仍能有判别力的证据。
 
+## tb_stream_safe_select_demo {#stream-safe-select-demo}
+
+### 上游语义（**spec-derived** · capability `chlib-stream-ready-ownership` · ADR-091 D3.7）
+
+被测单元 = `examples/stream/stream_safe_select_top.h`
+（`chlib::stream_mux_with_select<3, ch_uint<8>>` 的具名端口包装）。
+`joinSel` 式全同步握手（select 是一个 Stream token，恰好随一笔输出事务消费一次）：
+
+| 端口 | 语义 | 出处 |
+|---|---|---|
+| `out_valid` | `sel.valid & in[sel].valid` | ADR-091 D3.7 Mux 方程 |
+| `out_payload` | `in[sel].payload`（组合 0-cycle） | ADR-091 D3.7 Mux 方程 |
+| `sel_ready` | `in[sel].valid & out.ready`（**不**由 `sel.valid` 门控） | ADR-091 D3.7 Mux 方程 |
+| `in[i].ready` | `(i == sel) & sel.valid & out.ready` | ADR-091 D3.7 Mux 方程 |
+| 越界 `sel >= 3` | `out_valid=0` · 全部 `in.ready=0` · `sel_ready=0`（不消费 select） | ADR-091 D3.7 越界条款 |
+
+### impl-contract（本实现的取值）
+
+- **框架复位**把全部数据输入置 0 ⇒ 复位后 `sel_payload=0` / `sel_valid=0` /
+  `out_ready=0` / 三路 `valid=0` ⇒ `out_payload=0`（选中 `in0` 的 0）。
+- 组合逻辑 ⇒ `SET → SETTLE → EXPECT` 即可观测（无需 `TICK`）。
+- 越界时 `out_payload` 不登记判据（`mux` 的越界回退值属实现取值，非契约条款）。
+
+### 判据
+
+| # | 判据 | 级别 | 期望 |
+|---|---|---|---|
+| 1 | 复位后 `out_valid` / 全部 `ready` / `out_payload` | impl-contract | 全 0 |
+| 2 | `sel=0..2` 时 `out_payload` | spec-derived | 依次 = `0x11` / `0x22` / `0x33` |
+| 3 | 三路有效 + `sel.valid=1` + `out.ready=1` 时 `out_valid` | spec-derived | 1 |
+| 4 | 仅被选中路 `in.ready=1`（其余 0）· `sel_ready=1` | spec-derived | 反压只扇出到被选中路 |
+| 5 | `out.ready=0` ⇒ `sel_ready=0` · `in[sel].ready=0` | spec-derived | select 不消费 |
+| 6 | `out.ready=0` 时 `out_valid` | spec-derived | 仍为 1（valid 与 ready 独立） |
+| 7 | `sel.valid=0` ⇒ `out_valid=0` · 全部 `in.ready=0` · `sel_ready=1` | spec-derived | `sel_ready` 不含 `sel.valid` 门控 |
+| 8 | `sel.valid=1` 且被选中路无效 ⇒ `out_valid=0` · `sel_ready=0` · `in[sel].ready=1` | spec-derived | `sel_ready` 依赖 `in[sel].valid` |
+| 9 | 越界 `sel=3` ⇒ `out_valid=0` · 全部 `in.ready=0` · `sel_ready=0` | spec-derived | 越界不消费 select |
+
+### 验证源（`.verif` · 单一语义来源）
+
+**断言条数（人工登记）= 33** ⇒ 三方等式：本行 == `tb_stream_safe_select_demo.verif` 的
+静态展开（`EXPECT` + `WAIT` 计数）== 运行期 `RESULT: checks`。
+
+VERIF-CHECKS: 33
+
+⚠️ 上面的 `VERIF-CHECKS:` 行是**机器可读**的**第一边**（由**人**登记 ⇒ 禁由生成器
+输出回填 ⇒ 否则「生成器少发断言」时两侧同时变 ⇒ 判据恒绿）。
+⚠️ 本节的 `#### scenario:` 锚点与验证源的 `@scenario` **双向 1:1**（粒度 = scenario）。
+
+| scenario | 判据出处（本节的哪一段） |
+|---|---|
+| `reset_defaults` | 判据 1 |
+| `payload_follows_select` | 判据 2 · 3 · 4 |
+| `backpressure_gates_select_and_inputs` | 判据 5 · 6 |
+| `select_valid_gates_handshake` | 判据 7 · 8 |
+| `out_of_range_select` | 判据 9 |
+
+### 产物形态（**手推**）
+
+- **module 集 = {`top`}**（1 个 —— 本设计无 `ch_layer` ⇒ 层次化 = 扁平）。
+- **顶层端口表 = 17 根** = 框架 2（`default_clock` · `default_reset`）+ 根自有 **15**
+  （3 路输入流 × {payload[7:0], valid, ready} + select 流 {payload[1:0], valid, ready}
+  + 输出流 {payload[7:0], valid, ready}）。
+- 产物端口名 = `top_<C++ 成员名>`（ADR-075 E1 · 端口全部具名 ⇒ 无 `top_unnamed_*`）。
+- 纯组合（无寄存器）。
+
+### C++ 侧 vs TB 侧（**两侧各自登记**）
+
+- C++ 侧（解释器路径，`tb_stream_safe_select_demo.cpp` 默认模式）= **33** 条 ⇒ `interp_checks = 33`。
+- TB 侧（Verilog 产物，`tb_stream_safe_select_demo.sv`）= **33** 条 ⇒ `min_checks = 33`。
+- **两侧同源**（同一份 `.verif` 派生）⇒ 相等是预期 ⇒ 但 MUST **各自登记**。
+
+#### scenario: reset_defaults
+
+框架复位后全部数据输入置 0 ⇒ `out_payload=0` · `out_valid=0` · 三路 `in*_ready=0` ·
+`sel_ready=0`（6 条）。
+
+#### scenario: payload_follows_select
+
+三路有效 + `sel.valid=1` + `out.ready=1`：`sel=0..2` ⇒ `out_payload` = `0x11` / `0x22` /
+`0x33`；`out_valid=1`；仅被选中路 `in.ready=1`；`sel_ready=1`（10 条）。
+
+#### scenario: backpressure_gates_select_and_inputs
+
+`out.ready=0` ⇒ `sel_ready=0` · `in1_ready=0` · `out_valid=1` · `out_payload=0x22`
+（valid 与 ready 独立）；恢复 `out.ready=1` ⇒ `sel_ready=1` · `in1_ready=1`（6 条）。
+
+#### scenario: select_valid_gates_handshake
+
+`sel.valid=0` ⇒ `out_valid=0` · `in1_ready=0` · `sel_ready=1`（`sel_ready` 不依赖
+`sel.valid`）；`sel.valid=1` 且 `in1.valid=0` ⇒ `out_valid=0` · `in1_ready=1` ·
+`sel_ready=0`（6 条）。
+
+#### scenario: out_of_range_select
+
+`sel_payload=3`（≥ N=3）⇒ `out_valid=0` · 三路 `in*_ready=0` · `sel_ready=0`（5 条）。
+
 ## rv32i-official-rtl {#rv32i-official-rtl}
 
 **载体**：`examples/riscv-mini/tb_rv32i_official.sv`（交付物级 TB · **镜像无关**）

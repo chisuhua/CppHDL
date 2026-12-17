@@ -539,8 +539,12 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2026-12-01（change `rv32i-full-fetch-bus-2026-11` 的 C1+C2 批）311 → 315：
      = C2 批 `tests/test_full_fetch_backpressure.cpp` 新增 **4** 个 dual pair（A4-1/2/3-4-5/6）。
      ⚠️ 2026-12-01（同 change 的 C3 批）315 → 320：
-     = C3 批 `tests/test_full_fetch_golden.cpp` 新增 **5** 个 dual pair（A5-1..A5-7）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=347, riscv-full=0
+     = C3 批 `tests/test_full_fetch_golden.cpp` 新增 **5** 个 dual pair（A5-1..A5-7）。
+     ⚠️ 2026-12-17（ADR-091 后续补测）347 → **354**（+7，同文件 macro 调用）：
+     `tests/test_stream_gap_dual.cpp` 新增 safe-select mux / demux（v6）· `stream_join`
+     门控 + `stream_join_combine`（v9）· transaction counter（v7）· width adapter
+     padding=true narrow→wide / wide→narrow（v8）⇒ 7 个 `DUAL_BACKEND_TEST_PAIR`（文件数不变）。 -->
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=354, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
@@ -594,8 +598,8 @@ bash scripts/rv32i_rtl_sim_env.sh
   | `tests/test_*.cpp` | 175 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
-  | `samples/*.cpp` | 40 | `ls samples/*.cpp \| wc -l`（39 已注册 + 1 已禁用）|
-  | examples 的 main() 程序 | 40 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪）|
+  | `samples/*.cpp` | 45 | `ls samples/*.cpp \| wc -l`（44 已注册 + 1 已禁用 · 2026-12-17 新增 5 个 ADR-091 stream 示例）|
+  | examples 的 main() 程序 | 41 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪 · 2026-12-17 新增 `tb_stream_safe_select_demo`）|
     - **2026-12-16**（change `stream-interface-gap-remediation-2026-12` / ADR-091）：
       lib CTEST **291 → 295**（+4：`test_stream_gap` · `test_stream_gap_dual` ·
       width-adapter padding=false 编译拒收负例 ×2）· `VERILATOR_E2E_TOTAL` lib **87 → 88**

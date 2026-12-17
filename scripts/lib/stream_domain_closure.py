@@ -492,11 +492,15 @@ def r10() -> None:
 
     ⇒ ⇒ **判据是结构性的**（MUST NOT 词法 grep 整个文件）：
     `sync_fifo` 的**函数体内** MUST 同时出现
-      ① `will_write`（写口自保护：`wren & !is_full(count)`）
-      ② `will_read`（读口自保护：`rden & !is_empty(count)`）
-      ③ `is_full(count)` ④ `is_empty(count)`
-    ⇒ ⇒ 四者缺一 ⇒ ⇒ 「计数与指针脱钩」⇒ ⇒ ⇒ 满写被覆写 / 空读读出脏槽
-    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **（ADR-045 §2.1 的条款本体）**
+      ① `will_write`（写口自保护：与 count 的 full 门控同源）
+      ② `will_read`（读口自保护：与 count 的 empty 门控同源）
+      ③ 由 `count` 派生的 full / empty 门控 —— **两种合法形态**：
+         · 旧形态（2 的幂深度时代）：`is_full(count)` + `is_empty(count)`
+         · 新形态（ADR-091 任意深度 · 2026-12-16）：`full_now` / `empty_now`
+           由 `count ==` 比较派生，且 `will_write` 用 `!full_now`、
+           `will_read` 用 `!empty_now`（阈值 = 模板参 `DEPTH`）
+    ⇒ ⇒ 缺一 ⇒ ⇒ 「计数与指针脱钩」⇒ ⇒ ⇒ 满写被覆写 / 空读读出脏槽
+    ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **（ADR-045 §2.1 的条款本体；2026-12-17 随 ADR-091 D3.2 扩形态）**
     """
     if not FIFO_H.exists():
         fail("R10 缺少 include/chlib/fifo.h")
@@ -524,11 +528,20 @@ def r10() -> None:
         fail("R10 `sync_fifo` 的函数体花括号不配平")
         return
     body = code[i:end + 1]
-    missing = [mk for mk in ("will_write", "will_read", "is_full(count)",
-                             "is_empty(count)") if mk not in body]
+    missing = [mk for mk in ("will_write", "will_read") if mk not in body]
     if missing:
         fail("R10 `sync_fifo` 的自保护结构缺 " + " / ".join(missing)
              + "（⇒ ⇒ 写口/读指针与 count 脱钩 ⇒ ⇒ 满写被覆写 / 空读读脏槽）")
+        return
+    legacy_gate = ("is_full(count)" in body and "is_empty(count)" in body)
+    depth_gate = ("full_now" in body and "empty_now" in body
+                  and "count ==" in body
+                  and "!full_now" in body and "!empty_now" in body)
+    if not (legacy_gate or depth_gate):
+        fail("R10 `sync_fifo` 的自保护结构缺 count 同源 full/empty 门控"
+             "（需 `is_full(count)`/`is_empty(count)` 或 "
+             "`full_now`/`empty_now` + `!full_now`/`!empty_now`）"
+             "（⇒ ⇒ 写口/读指针与 count 脱钩 ⇒ ⇒ 满写被覆写 / 空读读脏槽）")
         return
     ok("R10 `sync_fifo` 自保护结构完整（will_write / will_read 与 count 同源）")
 

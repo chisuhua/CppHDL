@@ -30,3 +30,12 @@ target_include_directories(tb_stream_fork_demo PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 set_target_properties(tb_stream_fork_demo PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 target_compile_definitions(tb_stream_fork_demo PRIVATE CPPHDL_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 install(TARGETS tb_stream_fork_demo RUNTIME DESTINATION bin/examples/stream)
+
+# ADR-091 D3.7 Safe-select Mux —— 设计定义 `stream_safe_select_top.h` + 激励驱动
+# `tb_stream_safe_select_demo.cpp`（默认模式由 `.verif` 驱动 · 组合 0-cycle）
+add_executable(tb_stream_safe_select_demo tb_stream_safe_select_demo.cpp)
+target_link_libraries(tb_stream_safe_select_demo PRIVATE cpphdl)
+target_include_directories(tb_stream_safe_select_demo PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+set_target_properties(tb_stream_safe_select_demo PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+target_compile_definitions(tb_stream_safe_select_demo PRIVATE CPPHDL_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+install(TARGETS tb_stream_safe_select_demo RUNTIME DESTINATION bin/examples/stream)

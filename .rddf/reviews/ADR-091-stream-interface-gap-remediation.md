@@ -45,6 +45,7 @@
 ## 收口状态
 
 - **Status**: Accepted（2026-12-16）。
-- **关联 change**: `backlog: stream-interface-gap-remediation-2026-12`（待 planner 立项；AC 映射待回填）。
+- **关联 change**: `openspec/changes/archive/2026-12-16-stream-interface-gap-remediation-2026-12/`（2026-12-16 归档；+ Purpose 载体 `openspec/changes/archive/2026-12-16-stream-interface-gap-remediation-purpose-2026-12/`）。
+- **AC 映射**: V1→A1 · V2→A2 · V3→A3 · V4→A4 · V5→A5 · V6→A6 · V7→A7 · V8→A8 · V9→A9 · V10→A10 · V11→A11 · V12→A12（逐条见归档 change `proposal.md` 的 Acceptance Criteria）。
 - **ADR 修订联动**: `docs/adr/ADR-045-chlib-stream-semantics.md` §2.3 后追加 dated 修订记录（2 次幂约束被 ADR-091 D3.2 取代）；`docs/adr/ADR-087-stream-bus-composition.md` §3 方案 D 后追加 dated 订正（事实依据②失效，结论不变）。
 - **遗留**: 无未闭 BLOCKER；1 项残留 SF 已并入 ADR 正文。

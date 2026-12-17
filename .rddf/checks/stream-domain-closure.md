@@ -18,7 +18,7 @@ evidence: test:tests/chlib/test_stream.cpp#[ready]
 > **本清单不可能自相矛盾**（⇒ ⇒ 「说谎」在结构上不可达）。
 
 <!-- COUNT-ANCHOR
-TOTAL_ROWS: 16
+TOTAL_ROWS: 20
 UNPAID_ROWS: 0
 -->
 
@@ -48,10 +48,14 @@ UNPAID_ROWS: 0
 | 09 | `stream_fifo` 行为 MUST 有双后端 parity 覆盖 | `spec:chlib-stream-semantics#的行为 MUST 有双后端 parity 覆盖` | `code:include/chlib/stream.h#stream_fifo` | `test:tests/test_stream_fifo_dual.cpp#DUAL_BACKEND_TEST_PAIR` | `guard:scripts/verify_dual_backend_parity.sh#DUAL_BACKEND_PARITY_TOTAL` | — | ✅ |
 | 10 | FIFO 指针 MUST 受空/满门控（自保护） | `spec:chlib-stream-semantics#FIFO 数据通路的指针 MUST 受空/满门控` | `code:include/chlib/fifo.h#will_write` | `test:tests/chlib/test_fifo.cpp#[fifo][sync_fifo]` | `guard:scripts/lib/stream_domain_closure.py#def r10()` | — | ✅ |
 | 11 | demux ready 方向（消费端 ⇒ 上游；**非选中输出隔离** · 越界挡住上游） | `spec:chlib-stream-ready-ownership#分流 / 分叉类组合子的 ready 语义 MUST 是` | `code:include/chlib/stream.h#stream_demux` | `test:tests/test_stream_demux_fork_dual.cpp#DUAL_BACKEND_TEST_PAIR` | `guard:scripts/lib/stream_ready_ownership.py#def r13()` | — | ✅ |
-| 12 | fork 同步语义（`input ready` = AND(各 output ready)）· 数据面不随 ready 变 · `synchronous=false` 响亮拒绝 | `spec:chlib-stream-ready-ownership#分流 / 分叉类组合子的 ready 语义 MUST 是` | `code:include/chlib/stream.h#stream_fork` | `test:tests/test_stream_demux_fork_dual.cpp#DUAL_BACKEND_TEST_PAIR` | `guard:scripts/lib/stream_ready_ownership.py#def r13()` | — | ✅ |
+| 12 | fork 同步语义（`input ready` = AND(各 output ready)）· 数据面不随 ready 变（`synchronous=false` 异步语义见第 17 行） | `spec:chlib-stream-ready-ownership#分流 / 分叉类组合子的 ready 语义 MUST 是` | `code:include/chlib/stream.h#stream_fork` | `test:tests/test_stream_demux_fork_dual.cpp#DUAL_BACKEND_TEST_PAIR` | `guard:scripts/lib/stream_ready_ownership.py#def r13()` | — | ✅ |
 | 13 | builder 链**上游反压**（链内闭包不变式：中间级读使能 ← 下一级容量信号） | `spec:chlib-stream-ready-ownership#链内中间级的读使能 MUST 由` | `code:include/chlib/stream_builder.h#queue` | `test:tests/test_stream_builder_backpressure_dual.cpp#DUAL_BACKEND_TEST_PAIR` | `guard:scripts/lib/stream_ready_ownership.py#def r10()` | — | ✅ |
 | 13b | `stream_pipeline.h` 的 3 个 pipe（上游 ready 归属 + `output.ready` 可覆盖 + 数据通路保持） | `spec:chlib-stream-ready-ownership#链内中间级的读使能 MUST 由` | `code:include/chlib/stream_pipeline.h#stream_m2s_pipe` | `test:tests/test_stream_pipeline.cpp#[stream][pipeline][ready]` | `guard:scripts/lib/stream_ready_ownership.py#def r11()` | — | ✅ |
 | 14 | 命名诚实性 —— `fwft_fifo` 实例**已消除**（物理删除 + 回归禁令 R11）· **通用条款已立法**（B8：被改动/名字说过谎的组件 MUST 登记 + 绑定判别性行为用例，护栏 R14） | `spec:chlib-stream-arbitration#仲裁器的命名与文档 MUST 与实现行为一致` | `code:include/chlib/fifo.h#q_async` | `test:tests/chlib/test_stream.cpp#[stream][arbiter][round_robin][rotation]` | `guard:scripts/lib/chlib_naming_honesty.py#def r2()` | — | ✅ |
+| 15 | FIFO 任意深度（`DEPTH >= 1` · 非 2 次幂 · `DEPTH=1` 容量 1） | `spec:chlib-stream-semantics#DEPTH MUST 是 2 的幂` | `code:include/chlib/fifo.h#sync_fifo` | `test:tests/chlib/test_stream_gap.cpp#[chlib][stream][gap][v2][fifo]` | `guard:scripts/verify_dual_backend_parity.sh#DUAL_BACKEND_PARITY_PAIRS` | — | ✅ |
+| 16 | FIFO `flush` 语义（接口层无握手 + 内部抑制读写/沿后清零） | `spec:chlib-stream-semantics#FIFO flush 语义 MUST 被定义` | `code:include/chlib/stream.h#flush_b` | `test:tests/chlib/test_stream_gap.cpp#[chlib][stream][gap][v2][fifo][flush]` | `guard:scripts/verify_dual_backend_parity.sh#DUAL_BACKEND_PARITY_PAIRS` | — | ✅ |
+| 17 | `stream_fork(synchronous=false)` 真异步语义（`consumed[i]` 方程） | `spec:chlib-stream-ready-ownership#fork 的 synchronous=false MUST 在建图期响亮拒绝` | `code:include/chlib/stream.h#stream_fork` | `test:tests/test_stream_gap_dual.cpp#[chlib][stream][gap][v5][fork][async][dual]` | `guard:scripts/lib/stream_ready_ownership.py#def r13()` | — | ✅ |
+| 18 | 仲裁策略 × 锁矩阵（单引擎 · lowerFirst / sequentialOrder / roundRobin stall 稳定） | `spec:chlib-stream-arbitration#仲裁策略 × 锁矩阵 MUST 被定义` | `code:include/chlib/stream.h#stream_arbiter_engine` | `test:tests/chlib/test_stream_gap.cpp#[chlib][stream][gap][v4][arbiter]` | `guard:scripts/lib/stream_domain_closure.py#R12` | — | ✅ |
 
 ## 能力面说明（**为什么这样切**）
 
@@ -69,6 +73,10 @@ UNPAID_ROWS: 0
 - **14** = 「名字/文档 over-promise」类缺陷 —— `fwft_fifo` 实例**已消除**（物理
   删除 + R11 回归禁令）· **通用条款**（B8）已立法 + 护栏 R14（登记表 ↔ 实现/测试
   的机械对齐）⇒ ⇒ 故本行**兑现**。
+- **15–16** = FIFO 任意深度 + `flush`（ADR-091 D3.2 · 2026-12-16）—— 已有
+  capability Requirement / Scenario 载体（`chlib-stream-semantics`）。
+- **17** = `stream_fork(synchronous=false)` 异步语义（ADR-091 D3.6 dated 订正）。
+- **18** = 仲裁策略 × 锁矩阵（ADR-091 D3.4 · 单引擎 + lowerFirst / sequentialOrder）。
 
 ## 已知边界（如实声明）
 
@@ -76,6 +84,16 @@ UNPAID_ROWS: 0
   `stream_arbiter.h` · `stream_builder.h` · `fifo.h` · **`stream_pipeline.h`**）
   ⇒ ⇒ **不含** `stream_operators.h` / `stream_width_adapter.h`
   ⇒ ⇒ ⇒ **若将来扩面，MUST 同时扩清单**（⇒ ⇒ 否则清单自身会成为「缩面」）。
+- ⚠️ **ADR-091（2026-12-16）新增能力面的入矩阵边界**：只有**已有 capability
+  Requirement / Scenario 契约**的部分进入本清单（第 15–18 行 = FIFO 任意深度 /
+  flush · fork 异步语义 · 仲裁策略×锁矩阵）。**其余**（`ch_stream::isFree` /
+  `queue<DEPTH>()` · Bundle payload pack/unpack · width adapter `order` / `padding` ·
+  safe-select Mux/Demux · `stream_join_combine` · `stream_transaction_extender` /
+  `stream_transaction_counter`）的契约**只落在 ADR-091 D2/D3**，**无 capability
+  Requirement** ⇒ 它们**不在本清单的 ✅ 判定范围**（不为其伪造 `spec:` 指针）；
+  ⇒ ⇒ 若要让它们入矩阵，MUST 先走 openspec change 增补 capability Requirement。
+  其判据/护栏目前仍由 `tests/chlib/test_stream_gap.cpp` + `tests/test_stream_gap_dual.cpp`
+  + `scripts/verify_stream_ready_ownership.sh`（R8 扫描面已扩至全部 `stream*.h`）承接。
   ⚠️ `stream_pipeline.h` 的纳入是 **2026-11-01（ADR-055）** 的事：此前它
   **不在** R8 扫描面内 ⇒ ⇒ 三个 pipe **不在任何 ready 契约的覆盖范围内**。
 - ⚠️ 本清单**不断言**「stream 域已收官」⇒ ⇒ **收官的判据 = 本清单无 ❌ 行**
@@ -114,3 +132,4 @@ UNPAID_ROWS: 0
 | 2026-11-02 | **第 14 行 → ✅**（命名诚实性：**通用条款**已立法（B8）· 登记表 ↔ 实现/测试 的机械对齐由新护栏 `scripts/lib/chlib_naming_honesty.py`（R1 登记漂移 · R2 判别力消失 · R3 per-change 义务）守住）⇒ 锚点 `16/1 → 16/0` ⇒ ⇒ **stream 域收官** | 归档 change `chlib-naming-honesty-clause-2026-11`。⚠️ **收官 ≠ 不会再有新的说谎组件** ⇒ ⇒ 仍靠每条 capability 的契约 + 判据 + 护栏逐项守住；且 R3 只覆盖「**最近的** chlib change」⇒ ⇒ 更早的 change 不再被回溯核对（如实登记） |
 | 2026-11-02 | **第 11 / 12 行 → ✅**（`demux` 方向 · `fork` 同步语义：ADR-056 / ADR-057）⇒ 锚点 `16/3 → 16/1` ⇒ ⇒ **能力面全部兑现**，只剩第 14 行（B8 的「通用条款」） | 归档 change `stream-demux-fork-ready-semantics-2026-11`。⚠️ 第 11/12 行的 `guard` 指针指向 **R13**（`demux`/`fork` 共享上游驱动的结构判据）⇒ ⇒ 与 R8 **不可互相替代**（helper 的 `<<=` 被改成 `=` 时两个组件同时静默失效而 R8 仍绿） |
 | 2026-11-01 | 第 14 行：`fwft_fifo` **实例已消除**（物理删除）⇒ `实现` 指针改指**真 FWFT**（`fifo.h#q_async`）· 补 `护栏` 指针（**R11 回归禁令**）· `欠账` 改指 **B8**（命名诚实性的**通用条款**仍未兑现）⇒ ⇒ **该行保持 ❌** | ⚠️ **不是「删了实例就改成 ✅」**：该行的 `test` 列**没有真实判据可填**（删除的正确性属于「不存在性」，只能由**结构护栏**守，无法由运行期断言证明）⇒ ⇒ 而**通用义务**（新增/改动组件 MUST 有行为用例锁定其声称语义）确实**未完成** ⇒ ⇒ ⇒ 保持 ❌ 才是诚实的口径 |
+| 2026-12-17 | **同步 ADR-091**：第 12 行删去已过期的 `synchronous=false 响亮拒绝` 描述（改指第 17 行）· 新增第 15–18 行（FIFO 任意深度 / flush · fork 异步语义 · 仲裁策略×锁矩阵）· 锚点 `16/0 → 20/0` · 「已知边界」登记 ADR-091 中**无 capability Requirement** 的能力面不入矩阵（不伪造 spec 指针） | 归档 change `stream-interface-gap-remediation-2026-12`（ADR-091 V1–V12）；复核时发现第 12 行文案陈旧 + 新能力面无行 |

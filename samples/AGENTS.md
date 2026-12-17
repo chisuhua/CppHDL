@@ -18,7 +18,7 @@ Key files:
 | FIFOs | fifo_example.cpp, fifo_bundle.cpp, minimal_fifo_bundle.cpp |
 | Pipelines | pipeline.cpp, shift_register.cpp |
 | Bundles | bundle_demo.cpp, bundle_advanced_features.cpp, nested_bundle_demo.cpp |
-| Streams | stream_fifo_example.cpp, stream_arbiter_example.cpp, stream_fork_example.cpp |
+| Streams | stream_fifo_example.cpp, stream_arbiter_example.cpp, stream_fork_example.cpp, stream_safe_select_example.cpp, stream_transaction_example.cpp, stream_arbiter_strategies_example.cpp, stream_join_bundle_example.cpp, stream_width_padding_example.cpp |
 | Protocols | axi_lite_demo.cpp, simple_io.cpp |
 | Control | conditional_demo.cpp, if_demo.cpp, switch_demo.cpp |
 
@@ -37,10 +37,13 @@ Key files:
   `bash scripts/run_all_samples.sh` 守护（CI job `samples-regression`，
   **Linux-only**：macOS 无 GNU `timeout`，脚本内做 `timeout` → `gtimeout` 回退）。
 - **新增 sample MUST 同时注册进 `samples/CMakeLists.txt` 的 `CH_SAMPLE_TARGETS`**，
-  否则护栏的 **C1 注册一致性**会失败。⇒ 现状：**40 个源文件 = 39 已注册 +
+  否则护栏的 **C1 注册一致性**会失败。⇒ 现状：**45 个源文件 = 44 已注册 +
   1 已禁用**（`samples/disabled_samples.txt`；⚠️ **2026-10-31**
   `stream_component_example` / `stream_handshake_example` 归位
-  ⇒ 37 → **39** / 3 → **1**）。
+  ⇒ 37 → **39** / 3 → **1**；⚠️ **2026-12-17** ADR-091 新组件示例归位
+  ⇒ 39 → **44** / 1 → **1**：`stream_safe_select_example` ·
+  `stream_transaction_example` · `stream_arbiter_strategies_example` ·
+  `stream_join_bundle_example` · `stream_width_padding_example`）。
 - **禁用清单**（`samples/disabled_samples.txt`）每行格式
   `<sample 名> <TAB> 为什么不能编 <TAB> 归位条件` ⇒ 「为什么它没被编译」不再失传。
   ⚠️ 本清单只做**登记**，不负责修复；归位条件达成后 MUST 移除该行并补进

@@ -19,6 +19,7 @@
 #include "utils/logger.h"
 #include <array>
 #include <cassert>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -451,17 +452,37 @@ stream_arbiter_engine(std::array<ch_stream<T>, N_INPUTS> input_streams) {
     }
     ch_bool has_valid = valid_vector != 0_d;
 
-    // 状态寄存器（按策略使用；未用策略的 reg 会被优化期省略）
-    ch_reg<ch_uint<N_INPUTS>> last_grant_reg(0_d, "arb_last_grant");
-    ch_reg<ch_bool> locked_reg(ch_bool(false), "arb_locked");
-    ch_reg<IdxT> locked_channel_reg(IdxT(0_d), "arb_locked_channel");
-    ch_reg<IdxT> expected_reg(IdxT(0_d), "arb_expected");
+    // 状态寄存器：**只创建本策略/锁模式实际使用的**（`std::optional` 延迟创建）
+    // ⚠️ 未用策略的 reg **不会**被优化期省略 —— `src/codegen_verilog.cpp::print_reg`
+    //    对无 `next` 的寄存器仍发射 hold-state `always_ff` ⇒ MUST 条件创建。
+    constexpr bool kHasRoundRobin =
+        POLICY == stream_arbiter_policy::round_robin;
+    constexpr bool kHasExpected =
+        POLICY == stream_arbiter_policy::sequential_order;
+    constexpr bool kHasLock =
+        !kHasExpected && LOCK == stream_arbiter_lock_mode::transaction_lock;
+
+    std::optional<ch_reg<ch_uint<N_INPUTS>>> last_grant_reg;
+    std::optional<ch_reg<ch_bool>> locked_reg;
+    std::optional<ch_reg<IdxT>> locked_channel_reg;
+    std::optional<ch_reg<IdxT>> expected_reg;
+
+    if constexpr (kHasRoundRobin) {
+        last_grant_reg.emplace(0_d, "arb_last_grant");
+    }
+    if constexpr (kHasExpected) {
+        expected_reg.emplace(IdxT(0_d), "arb_expected");
+    }
+    if constexpr (kHasLock) {
+        locked_reg.emplace(ch_bool(false), "arb_locked");
+        locked_channel_reg.emplace(IdxT(0_d), "arb_locked_channel");
+    }
 
     // 未加锁状态下的策略选择
     IdxT arb_idx = 0_d;
     if constexpr (POLICY == stream_arbiter_policy::round_robin) {
         auto arb_result =
-            round_robin_selector<N_INPUTS>(valid_vector, last_grant_reg);
+            round_robin_selector<N_INPUTS>(valid_vector, *last_grant_reg);
         arb_idx = priority_encoder<N_INPUTS>(arb_result.grant);
     } else if constexpr (POLICY == stream_arbiter_policy::higher_first) {
         arb_idx = priority_encoder<N_INPUTS>(valid_vector);
@@ -473,16 +494,16 @@ stream_arbiter_engine(std::array<ch_stream<T>, N_INPUTS> input_streams) {
         }
         arb_idx = sel;
     } else { // sequential_order
-        arb_idx = IdxT(expected_reg);
+        arb_idx = IdxT(*expected_reg);
     }
 
     // 锁状态决定最终选中通道
-    ch_bool locked_now = locked_reg;
-    IdxT locked_idx = locked_channel_reg;
     IdxT selected_idx = arb_idx;
     if constexpr (POLICY == stream_arbiter_policy::sequential_order) {
-        selected_idx = IdxT(expected_reg);
-    } else if constexpr (LOCK == stream_arbiter_lock_mode::transaction_lock) {
+        selected_idx = IdxT(*expected_reg);
+    } else if constexpr (kHasLock) {
+        ch_bool locked_now = *locked_reg;
+        IdxT locked_idx = *locked_channel_reg;
         if constexpr (POLICY == stream_arbiter_policy::higher_first) {
             // 保持既有 stream_arbiter_lock 的标称路径逐位不变
             selected_idx = select(locked_now, locked_idx,
@@ -511,7 +532,7 @@ stream_arbiter_engine(std::array<ch_stream<T>, N_INPUTS> input_streams) {
     ch_bool out_fire = selected_valid & result.output_stream.ready;
 
     // 状态更新
-    if constexpr (POLICY == stream_arbiter_policy::round_robin) {
+    if constexpr (kHasRoundRobin) {
         // ADR-091 D3.3 dated 订正：last_grant 仅在 output.fire 推进
         ch_uint<N_INPUTS> selected_onehot = 0_d;
         for (unsigned i = 0; i < N_INPUTS; ++i) {
@@ -520,19 +541,23 @@ stream_arbiter_engine(std::array<ch_stream<T>, N_INPUTS> input_streams) {
                 select(is_sel, ch_uint<N_INPUTS>(1_d) << make_uint<IdxWidth>(i),
                        selected_onehot);
         }
-        last_grant_reg->next = select(
-            out_fire, selected_onehot, ch_uint<N_INPUTS>(last_grant_reg));
+        (*last_grant_reg)->next =
+            select(out_fire, selected_onehot,
+                   ch_uint<N_INPUTS>(*last_grant_reg));
     }
-    if constexpr (POLICY == stream_arbiter_policy::sequential_order) {
-        IdxT exp = IdxT(expected_reg);
+    if constexpr (kHasExpected) {
+        IdxT exp = IdxT(*expected_reg);
         IdxT inc = select(exp == make_uint<IdxWidth>(N_INPUTS - 1),
                           IdxT(0_d), exp + 1_d);
-        expected_reg->next = select(out_fire, inc, exp);
-    } else if constexpr (LOCK == stream_arbiter_lock_mode::transaction_lock) {
+        (*expected_reg)->next = select(out_fire, inc, exp);
+    } else if constexpr (kHasLock) {
+        ch_bool locked_now = *locked_reg;
+        IdxT locked_idx = *locked_channel_reg;
         ch_bool grant_lock = !locked_now & has_valid;
-        locked_channel_reg->next = select(grant_lock, arb_idx, locked_idx);
-        locked_reg->next = select(out_fire, ch_bool(false),
-                                  select(grant_lock, ch_bool(true), locked_now));
+        (*locked_channel_reg)->next = select(grant_lock, arb_idx, locked_idx);
+        (*locked_reg)->next =
+            select(out_fire, ch_bool(false),
+                   select(grant_lock, ch_bool(true), locked_now));
     }
 
     // 输入 ready（仅选中通道；MUST 用 `<<=`）

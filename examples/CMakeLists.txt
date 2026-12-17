@@ -62,6 +62,7 @@ set(CH_TRACKED_EXAMPLE_TARGETS
     tb_stream_demux_demo
     tb_stream_arbiter_demo
     tb_stream_fork_demo
+    tb_stream_safe_select_demo
 
     # PHASE: Phase 3A: AXI4 总线
     tb_axi4_lite_example
