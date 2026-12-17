@@ -30,6 +30,10 @@ Purpose ⇒ 只能归档后手工写入。承载 Requirements delta 的 change �
 - 目标：两 capability 的 Purpose 与 ADR-091 实施后的当前能力面一致。
 - 非目标：不改 Requirements；不引入代码。
 
+## 用户可见变更
+
+- 无（本载体只同步两份 capability spec 的 `## Purpose` 文本，不改变公开 API / 行为）
+
 ## 验证
 
 - [ ] 归档后 `openspec/specs/chlib-stream-semantics/spec.md` `## Purpose` 含「任意 `DEPTH >= 1`」

@@ -4,8 +4,8 @@
 - **Date**: 2026-12-16
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-045（chlib stream 语义；本篇 D3.2 **取代其 §2.3 的 DEPTH 2 的幂约束**）· ADR-054/055/056/057（ready 所有权 / 链内闭包 / demux ready / fork 同步语义）· ADR-064（width adapter）· ADR-065（arbiter 建图期缺陷）· ADR-008（单时钟域约束 D2）· ADR-087（stream-bus composition；残留④⑦；D2 选项 D 事实依据②被本篇 D3.1 失效，见 D3.9）· ADR-088/090（stream-bus 产品线；与本篇正交）
-- **关联 change**: `openspec/changes/stream-interface-gap-remediation-2026-12/`（+ Purpose 载体 `stream-interface-gap-remediation-purpose-2026-12`）
-- **AC 映射**: V1→A1 · V2→A2 · V3→A3 · V4→A4 · V5→A5 · V6→A6 · V7→A7 · V8→A8 · V9→A9 · V10→A10 · V11→A11 · V12→A12（逐条见 change `proposal.md` 的 Acceptance Criteria）
+- **关联 change**: `openspec/changes/archive/2026-12-16-stream-interface-gap-remediation-2026-12/`（2026-12-16 归档；+ Purpose 载体 `openspec/changes/archive/2026-12-16-stream-interface-gap-remediation-purpose-2026-12/`）
+- **AC 映射**: V1→A1 · V2→A2 · V3→A3 · V4→A4 · V5→A5 · V6→A6 · V7→A7 · V8→A8 · V9→A9 · V10→A10 · V11→A11 · V12→A12（逐条见归档 change `proposal.md` 的 Acceptance Criteria）
 - **审稿指针**: `.rddf/reviews/ADR-091-stream-interface-gap-remediation.md`（oracle/critic 过程记录在此，正文只留指针）
 
 ---

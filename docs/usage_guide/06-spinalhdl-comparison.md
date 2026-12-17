@@ -132,6 +132,8 @@ void as_slave() override {
 > ⚠️ 现行实现为**自由函数**（`include/chlib/stream.h` / `stream_pipeline.h` /
 > `stream_arbiter.h` / `stream_width_adapter.h` / `stream_transaction.h`），
 > 通过 `#include "chlib.h"`（或对应子头）使用；`ch_stream<T>` 成员别名/方法见下。
+> ⚠️ `chlib.h` 同时声明 `ch::chlib`（assert / simulator_trace 等）与顶层 `::chlib`
+> ⇒ 使用下面的组件示例时 MUST 写 `using namespace ::chlib;`（否则 `chlib` 二义）。
 > 所有组合子均为**形态 E**（默认恒就绪 + 消费端 `<<=` 覆盖），调用方
 > `input_stream.as_master()` 建立字段节点（组合子负责驱动上游 `ready`）。
 
@@ -217,7 +219,7 @@ class StreamFifoExample extends Component {
 #include "chlib.h"
 using namespace ch;
 using namespace ch::core;
-using namespace chlib;
+using namespace ::chlib;
 
 template <unsigned DATA_WIDTH>
 struct StreamFifoExample {
@@ -259,7 +261,7 @@ class StreamForkExample extends Component {
 #include "chlib.h"
 using namespace ch;
 using namespace ch::core;
-using namespace chlib;
+using namespace ::chlib;
 
 template <unsigned DATA_WIDTH>
 struct StreamForkExample {
@@ -296,7 +298,7 @@ class StreamJoinExample extends Component {
 #include "chlib.h"
 using namespace ch;
 using namespace ch::core;
-using namespace chlib;
+using namespace ::chlib;
 
 // 输出 Bundle（bundle_base + CH_BUNDLE_FIELDS_T）：字段顺序 = 输入顺序（低位先）
 struct JoinOut : public ch::core::bundle_base<JoinOut> {
@@ -339,7 +341,7 @@ class StreamArbiterExample extends Component {
 #include "chlib.h"
 using namespace ch;
 using namespace ch::core;
-using namespace chlib;
+using namespace ::chlib;
 
 template <unsigned DATA_WIDTH>
 struct StreamArbiterExample {
@@ -368,7 +370,7 @@ CppHDL **不提供**该组件。等价功能用 `stream_demux`（按 select 路�
 #include "chlib.h"
 using namespace ch;
 using namespace ch::core;
-using namespace chlib;
+using namespace ::chlib;
 
 // 每笔输入事务路由到 select 指定的输出，用 target_fire 计数到 count+1 笔后完成
 template <typename T, unsigned N>

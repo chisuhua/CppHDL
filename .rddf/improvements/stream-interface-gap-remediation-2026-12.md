@@ -15,8 +15,8 @@ evidence: measured
 # Improvement: chlib stream 接口组件库补全（ADR-091 全量落地）
 
 - **关联 ADR**：`docs/adr/ADR-091-stream-interface-gap-remediation.md`（Accepted）
-- **关联 change**：`openspec/changes/stream-interface-gap-remediation-2026-12/`
-  + Purpose 载体 `stream-interface-gap-remediation-purpose-2026-12`
+- **关联 change**：`openspec/changes/archive/2026-12-16-stream-interface-gap-remediation-2026-12/`
+  + Purpose 载体 `openspec/changes/archive/2026-12-16-stream-interface-gap-remediation-purpose-2026-12/`
 - **Status**: 已完成（2026-12-16 · V1–V12 / A1–A12 全部落地并归档）
 
 ## Why
@@ -37,8 +37,9 @@ ready 未门控、s2m_pipe 无 skid、DEPTH 2 次幂约束/`DEPTH=1` 容量 2、
 
 ## Acceptance
 
-- [x] A1–A12 == ADR-091 V1–V12（逐条见 change `proposal.md` Acceptance Criteria）：
-  判据 = `tests/chlib/test_stream_gap.cpp`（24 TEST_CASE / 340 assertions）·
+- [x] A1–A12 == ADR-091 V1–V12（逐条见归档 change `proposal.md` Acceptance Criteria）：
+  判据 = `tests/chlib/test_stream_gap.cpp`（30 TEST_CASE / 514 assertions；2026-12-17 补测
+  DEPTH=6 / 嵌套 Bundle / async fork reset / wide→narrow 大位宽 / 3 路 join_combine）·
   `tests/test_stream_gap_dual.cpp`（6 pairs / 12 TEST_CASE / 348 assertions）·
   width adapter padding=false 编译拒收负例 ×2 · 既有 `test_stream*` 迁移后全绿 ·
   护栏自测 + 共享回归面。

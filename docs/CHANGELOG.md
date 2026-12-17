@@ -1,3 +1,28 @@
+## 2026-12-16 — **chlib stream 接口组件库缺口补全**（ADR-091 · change `stream-interface-gap-remediation-2026-12`）
+
+**用户可见变更**（公开 API 新增 + dated 行为订正；`stream-bus` 产品线与 `include/axi4/stream_interconnect*` 零改动）。
+
+### Added
+
+- `ch_stream::isFree()` / `ch_stream::queue<DEPTH>()`；`sync_fifo` / `stream_fifo` / `stream_queue`
+  支持任意 `DEPTH >= 1` + 末尾可选 `flush`（取代 ADR-045 §2.3 的 2 的幂约束）。
+- Bundle payload 支持（`bundle_base` + `CH_BUNDLE_FIELDS_T`，pack/unpack）：
+  `stream_fifo` / `stream_queue` / pipe 族 / `stream_mux` / `stream_demux` / `stream_fork` /
+  `stream_join` / `stream_join_combine` / `stream_arbiter_*`。
+- 参数化仲裁引擎 `stream_arbiter_engine`（策略 × 锁）+ `stream_arbiter_lower_first` /
+  `stream_arbiter_sequential_order`；safe-select `stream_mux_with_select` /
+  `stream_demux_with_select`；`stream_join_combine`；`stream_transaction_extender` /
+  `stream_transaction_counter`；width adapter `stream_width_order` + `ORDER`/`PADDING` 模板参。
+
+### Changed（dated 行为订正）
+
+- `stream_arbiter_round_robin` stall 期选中/payload 稳定（`last_grant` 仅在 `output.fire` 推进）·
+  `stream_join` ready 门控（`output.ready & AND_{j≠i} valid[j]`）· `stream_s2m_pipe` 补 1 深度
+  skid buffer · width adapter 非整数倍宽度默认 `static_assert` 拒收（`padding=true` 显式允许）·
+  `stream_fork(..., false)` 改为真异步（取代 ADR-057 D2 的建图期拒绝）。
+- 详情：`docs/adr/ADR-091-stream-interface-gap-remediation.md`；capability 契约见
+  `chlib-stream-semantics` / `chlib-stream-ready-ownership` / `chlib-stream-arbitration`。
+
 ## 2026-12-13 — **层次化两形态交付的证据义务落地**（ADR-089 · change `hier-delivery-evidence-2026-12`）
 
 判据面 + 门义务载体。**公开 API 零变化**（只改护栏、检查脚本、文档与 spec）。
@@ -3754,8 +3779,9 @@ specifications.
   逐字保留**；「可组合形态」的检出 MUST 是 **fail-closed** 的（ADR-067 决策 ②）。
 - **stream 组合子的 ready 语义**（下游若依赖旧行为 MUST 复核）：`stream_demux` 的 ready
   方向改为**消费端 ⇒ 上游**（ADR-056 · 2026-11-01，与 `stream_mux` 对称）· `stream_fork`
-  同步语义为 `input.ready = AND(各输出 ready)`，`synchronous=false` **响亮拒绝**
-  （ADR-057 · 2026-11-01）· 组合子的 ready **所有权**形态 = ADR-054（2026-10-31 修订）。
+  同步语义为 `input.ready = AND(各输出 ready)`（ADR-057 · 2026-11-01；
+  ⚠️ 2026-12-16 ADR-091 D3.6 dated 订正：`synchronous=false` 已改为真异步，
+  不再是建图期响亮拒绝）· 组合子的 ready **所有权**形态 = ADR-054（2026-10-31 修订）。
 - **`stream_width_adapter` 重写**（ADR-064 · 2026-11-03）：三族 adapter 的语义与
   命名对齐（详见 `.rddf/checks/chlib-naming-honesty-registry.md`）。
 - **节点命名 / 归属策略**（ADR-059 · 2026-11-02）：生成的 Verilog 中**子模块端口名**
