@@ -8,11 +8,12 @@ source: >-
 phase: phase-6
 category: axi4
 type: feature
-状态: approved
+状态: "✅ **已完成并归档**（2026-12-16 归档） · 原记录：approved（planner 2026-12-15）"
 状态依据: >-
   planner 2026-12-15 起草（5 段 + 验收标准）并完成 metis 第 1 轮 review 逐条处置
   （见 `## metis 结论`）；设计权威 = ADR-090（Accepted）；批准登记 =
-  `.rddf/improvement-approved.md`（已批准提案表）；可交 builder P0 生成 openspec change。
+  `.rddf/improvement-approved.md`（已批准提案表）⇒ 已实施并归档（验收 PASS · 0 fail；
+  change = `openspec/changes/archive/2026-12-16-stream-full-core-ip-form-2026-12/`）。
 created_at: 2026-12-15
 evidence: unmeasured
 ---
@@ -21,6 +22,7 @@ evidence: unmeasured
 
 **主题**: stream-bus 产品线并行轨（ADR-088 · FullAdapter · stream SoC · golden 差分）
 - **关联 ADR**: **ADR-090**（Accepted · 2026-12-15 · IP 级第二形态设计权威）· ADR-088 D2/D3/D4/D5/D6（产品线并行轨）· ADR-077 D1（两级顶层）· ADR-078 D1（产品线归线）· ADR-084 D1=B（共口 mux · DMA 数据面腿不上引擎）· ADR-087（stream 引擎）· ADR-081（窗口表守卫）· ADR-071 v1.3（未映射取指 ⇒ 陷入）
+- **关联 change**: `openspec/changes/archive/2026-12-16-stream-full-core-ip-form-2026-12/`
 - **审稿指针**: `.rddf/reviews/ADR-090-stream-full-core-ip-form.md`
 - **上游**: ADR-088 D2 点名但从未设计/实现；现有 stream 产品线仅 SoC 级第一形态 `StreamFullSocTop` + IP 级第三形态 `StreamRiscvMiniTop`
 

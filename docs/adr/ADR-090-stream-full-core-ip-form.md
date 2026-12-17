@@ -4,8 +4,8 @@
 - **Date**: 2026-12-15
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-088（D2 点名「IP 级第二形态 · full 核复合体 `Rv32iFullCoreTop` · 117 端口面的 stream 装配」；D2 同时把「新顶层端口取舍」归设计步，本篇据 D2/D4 把拓扑与端口取舍定死）· ADR-077 D1（两级顶层分工；S4c-3a 的「核复合体零 TCM」逐字不动）· ADR-078 D1（产品线归线）· ADR-087（stream 引擎）· ADR-084 D1=B（共口 mux；DMA 数据面腿不上引擎）· ADR-081（窗口表不重叠守卫）· ADR-071 v1.3（未映射取指 ⇒ 陷入）
-- **关联 change**: `backlog: stream-full-core-ip-form-2026-12`（待 planner 立项；立项后回填 change 路径与 AC 编号）
-- **AC 映射**: 待关联 change 立项后回填（每条判据标注 change AC 编号）
+- **关联 change**: `openspec/changes/archive/2026-12-16-stream-full-core-ip-form-2026-12/`（2026-12-16 归档）
+- **AC 映射**: V1→A1 · V2→A2 · V3→A3 · V4→A4 · V5→A5 · V6→A6 · V7→A7（另 A8 = 登记 / 文档 / 回滚；逐条见归档 change `proposal.md` 的 Acceptance）
 - **审稿指针**: `.rddf/reviews/ADR-090-stream-full-core-ip-form.md`（oracle/critic 过程记录在此，正文不复制）
 
 ---
@@ -182,20 +182,25 @@ SoC 根枚举/`kind=soc` 归属），只裁定：
   + 重生成 `product-lines.md` ⇒ legacy 117 口核与 SoC 级/mini 级 stream 产品**零变化**；
 - 引擎/适配器/库层无改动（回滚仅删新产品资产）。
 
-## 5. Verification（前瞻验收判据 · 待关联 change 立项后映射 AC）
+## 5. Verification（前瞻验收判据 —— 可勾选；实施后逐条回填 · AC 映射见元数据）
+
+> **2026-12-17 回填**：V1–V6 已满足并勾选（关联 change 已归档；验收 PASS，0 fail；AC-1 的命名差异已由
+> 本 ADR D2 承接，AC-6 的 DMA 跨窗边界已由 post-archive T10 补测）。**V7 保持不勾选**：全量
+> `ctest -L base` 与 `verify_example_test_wiring.sh` C3 尚未完整重跑（未把「未跑」当通过）——
+> 残余风险见 `.rddf/reviews/stream-post-archive-recheck-2026-12-16.md` §2.3。
 
 > **差分口径**：ADR-088 D5 的 legacy golden 差分对**本形态不适用**（legacy 117 口核零 TCM、无独立可跑的
 > 孪生产品；`full_core_harness.h` 是 test-only 装配）。判据由**手推期望 + 变异自证 + 行为等式**承接；
 > 若 change 增设与 `FullCoreHarness` 的同程序终值对照，须先用共享语料本体并保持手推期望同源（不得替代本判据）。
 
-- [ ] **V1 端口面与复用边界**：`StreamFullCoreTop` 自有 67 / 产物 69（框架 2）的端口表**手推**且机械核对
+- [x] **V1 端口面与复用边界**：`StreamFullCoreTop` 自有 67 / 产物 69（框架 2）的端口表**手推**且机械核对
   （名 / 方向 / 位宽）；`Rv32iFullCoreTop` 与 `tb_rv32i_full_core` diff 为空；无新增适配器类型
   （复用 `FullAdapter`/引擎）；顶层无 `d_*`/`i_*`/`line_id` 等 D2 移出/不新增端口；**根直通接线判据**：
   obs/dbg 代表性信号随运行变化（行为证据）、dma 16 根由 V3 的 DMA 写判据覆盖（行为证据）；
   **axil 19 根按 D2 默认配置（无 MMIO 从设备）判**：8 根输入 MUST 已显式 tie 0（不得为未驱动）、
   11 根输出在无 MMIO 访问时 MUST 恒不活跃 —— 以结构检查 + 发射器 undriven 检查判定
   （**不要求** TB 从设备驱动下的行为证据；若另做该模式须按 V3 的限定执行，本形态参考 TB 默认不启用）。
-- [ ] **V2 表与编译期守卫**：`StreamFullCoreMap` 两窗逐窗 `static_assert ==` 库层 `kItcm`/`kDtcm`；
+- [x] **V2 表与编译期守卫**：`StreamFullCoreMap` 两窗逐窗 `static_assert ==` 库层 `kItcm`/`kDtcm`；
   `static_assert(StreamFullCoreDesc::N == StreamFullCoreEngine::kS)`；扩展后的
   `scripts/verify_stream_ic_compile_guards.sh` **产品表驱动**（不得复制粘贴第二段）覆盖：
   SoC 正例+反例原样 + 新 map 正例编译过 + `examples/stream-full-core/compile_fail/stream_full_core_ic_n_lt_s.cpp` /
@@ -203,7 +208,7 @@ SoC 根枚举/`kind=soc` 归属），只裁定：
   `stream-full-core-ic-guard-n-gt-s`），并含逐产品生成的 P1/P2 自测（恒真投毒 / token 涂抹必红）；
   反例 TU MUST 含 `static_assert(sizeof(Dut) > 0, "")` 以强制实例化（ADR-081 D1′：仅类型别名不为
   `FullWindowDesc` 类作用域 `static_assert` 求值）；脚本挂 CI + guard-reachability 双向登记（不新建入口）。
-- [ ] **V3 路由 / DECERR / 陷入 / 接线（穿透交付 wrapper 与顶层）**：
+- [x] **V3 路由 / DECERR / 陷入 / 接线（穿透交付 wrapper 与顶层）**：
   - 映射语义：手推固件在 `StreamFullCoreTop` 上跑通（I-TCM 取指经 I 腿→引擎→s0；D-TCM 写/读经 D 腿→引擎→s1；
     终值/自环/写回值手推，不抄仿真）；
   - **写出落点证据（继承 ADR-088 D5 + 设计 I6）**：每条写路径 MUST 有落点证据 —— 首选 test-only 总线监视
@@ -224,10 +229,10 @@ SoC 根枚举/`kind=soc` 归属），只裁定：
     程序不含 MMIO 访问（核对程序字表）；无 DMA 时 `dma_*` 11 输入 tie 0（核对驱动表）。
     若某判据另挂 AXI-Lite 从设备，该配置须显式声明由从设备驱动 8 输入（不得 tie 0）且固件访问 MMIO；
     本形态默认参考 TB 不启用该配置。
-- [ ] **V4 复位**：`StreamFullCoreIc` 的 `rst_n` 登记（`.rddf/checks/input-port-required-registry.md` +
+- [x] **V4 复位**：`StreamFullCoreIc` 的 `rst_n` 登记（`.rddf/checks/input-port-required-registry.md` +
   派生清单）；对交付 wrapper 本身做在途复位 + B 代际判据；`ext_rst` 单次取反、同窗驱动
   `ic` + 两 `TcmAxiSlave`（含 `verify_rst_n_wiring` / `verify_input_port_required_registry` 护栏绿）。
-- [ ] **V5 产物面**：TB MUST 支持**三模式**（默认 C++ 验证 / `--emit-rtl` / `--emit-rtl --hierarchical` ·
+- [x] **V5 产物面**：TB MUST 支持**三模式**（默认 C++ 验证 / `--emit-rtl` / `--emit-rtl --hierarchical` ·
   与设计 §6 的「SV TB 自带 `prog_*` 装载 ⇒ 无需 firmware-init」一致）；两种发射产物经**同一份独立 SV TB**
   `tb_stream_full_core.sv` + 固定判据集（显式 `checks/fails` 打印 `RESULT: checks=N fails=0`）；
   SV TB 的 `prog_*` 装载序列 MUST 按**字索引**编码（**不是** SoC 级的绝对字节地址，不得照抄
@@ -235,7 +240,7 @@ SoC 根枚举/`kind=soc` 归属），只裁定：
   **作用域说明**：`rtl-hierarchical-output` 的「8 module」条款只约束核复合体交付，本形态既非核复合体
   也非 SoC 根 ⇒ **不受该数字约束**（同 ADR-077 D1 对 SoC 根的 dated 处置；关联 change 的 spec delta /
   记录须落下该作用域澄清）；tsv 两行 + 期望源节 + R8′ tuple + 归线/product-lines/coverage 三项登记守恒。
-- [ ] **V6 手推期望与变异自证**：所有期望值手推（禁抄仿真）；至少覆盖
+- [x] **V6 手推期望与变异自证**：所有期望值手推（禁抄仿真）；至少覆盖
   「错误窗表/删一个映射 ⇒ 红」「`d` 腿 `ar_len` 误 tie ⇒ 红」「`bready` 误 tie ⇒ 红」
   「TCM 从腿 `bid/rid` 误 tie 0 ⇒ 红」「删任一 `dma_*` 根接线 ⇒ 红」「删末次 store W 拍 ⇒ 红」
   「复位连线取反/断开 ⇒ 红」等变异，还原后全量重建再判绿（变异清单落 change 侧）；
