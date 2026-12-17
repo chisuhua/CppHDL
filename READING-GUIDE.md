@@ -67,5 +67,6 @@
 ## 从 SpinalHDL 迁过来
 
 1. [`docs/usage_guide/06-spinalhdl-comparison.md`](docs/usage_guide/06-spinalhdl-comparison.md) —— Stream / Flow 逐条对照
-2. [`docs/usage_guide/01-simulator-api.md`](docs/usage_guide/01-simulator-api.md) —— 仿真 API 的差异
-3. [`docs/usage_guide/02-component-design.md`](docs/usage_guide/02-component-design.md) —— 组件装配的差异
+2. [`docs/usage_guide/07-stream-components.md`](docs/usage_guide/07-stream-components.md) —— Stream 组件用法与复杂设计组合
+3. [`docs/usage_guide/01-simulator-api.md`](docs/usage_guide/01-simulator-api.md) —— 仿真 API 的差异
+4. [`docs/usage_guide/02-component-design.md`](docs/usage_guide/02-component-design.md) —— 组件装配的差异

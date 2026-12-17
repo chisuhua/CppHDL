@@ -1,3 +1,13 @@
+## 2026-12-17 — **文档：Stream 组件与复杂设计组合指南**（`docs/usage_guide/07-stream-components.md`）
+
+新增用户使用指南 `07-stream-components.md`：`ch_stream<T>` 基本模型与方向/查询方法、
+ready 归属与接线纪律（`as_master()` / `<<=` / 形态 E / FIFO 例外）、全套 chlib stream
+组合子速查与分组用法（FIFO/flush · pipe · fork/join · mux/demux 与 safe-select ·
+arbiter 策略/引擎 · width adapter · 过滤变换 · transaction · StreamBuilder · Bundle payload）、
+复杂设计组合范式、陷阱表、验证与调试入口。同步更新 `docs/usage_guide/README.md`、
+`docs/README.md`、`docs/DOCUMENT-ARCHITECTURE.md`、`README.md`、`READING-GUIDE.md`、
+`QUICK_REFERENCE.md` 的索引与计数（用户指南 6 篇 → 7 篇）。
+
 ## 2026-12-16 — **chlib stream 接口组件库缺口补全**（ADR-091 · change `stream-interface-gap-remediation-2026-12`）
 
 **用户可见变更**（公开 API 新增 + dated 行为订正；`stream-bus` 产品线与 `include/axi4/stream_interconnect*` 零改动）。

@@ -34,7 +34,8 @@ The repository is organized into several components:
 For detailed documentation, please refer to the following guides in the `docs/` directory:
 
 - **[Documentation Hub](docs/README.md)**: The single entry point for all current documentation (user / developer / architecture / ADR / archived)
-- **[Usage Guide Index](docs/usage_guide/README.md)**: Entry point of the user-facing guides (simulator API / component design / bundle patterns / testbench / Verilator backend / Stream-Flow comparison)
+- **[Usage Guide Index](docs/usage_guide/README.md)**: Entry point of the user-facing guides (simulator API / component design / bundle patterns / testbench / Verilator backend / Stream-Flow comparison / Stream components)
+- **[Stream Components & Complex Designs](docs/usage_guide/07-stream-components.md)**: Guide to `ch_stream` components (FIFO / pipe / fork / join / mux / arbiter / width adapter / transaction) and composing them into larger dataflow designs
 - **[Stream/Flow Usage Comparison](docs/usage_guide/06-spinalhdl-comparison.md)**: Comparison between CppHDL and SpinalHDL Stream/Flow usage patterns
 - **[Bundle Usage Patterns](docs/usage_guide/03-bundle-patterns.md)**: Guide for using Bundle types
 - **[Stream Connection Features Comparison](docs/archive/spinalhdl-comparison/SpinalHDL_Stream_Connection_Features_Comparison.md)**: Comprehensive comparison of SpinalHDL Stream connection operators and CppHDL ch_stream connection operations (连接功能对比) — *archived*

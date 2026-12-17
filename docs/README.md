@@ -10,7 +10,7 @@
 | 你是 | 去这里 |
 |---|---|
 | **第一次用 CppHDL** | [项目概览](PROJECT-OVERVIEW.md) → [用户指南](usage_guide/README.md) |
-| **写硬件设计** | [用户指南](usage_guide/README.md)（6 篇：Simulator / Component / Bundle / Testbench / Verilator / SpinalHDL 对比） |
+| **写硬件设计** | [用户指南](usage_guide/README.md)（7 篇：Simulator / Component / Bundle / Testbench / Verilator / SpinalHDL 对比 / Stream 组件） |
 | **改框架内部** | [开发者指南](developer_guide/README.md)（9 篇：架构 / 模式 / 集成） |
 | **查某个 API 怎么用** | [速查表](skills/simulator-api-quickref.md) · [技能库](skills/README.md) |
 | **找架构决策为什么这么定** | [`adr/`](adr/)（决策正本）· [`architecture/`](architecture/README.md)（主题推导） |
@@ -27,14 +27,15 @@ docs/
 ├── PROJECT-OVERVIEW.md          # 项目概览
 ├── CHANGELOG.md                 # 变更流水（按日期倒序）
 │
-├── usage_guide/                 # 📘 用户指南 · 6 篇
+├── usage_guide/                 # 📘 用户指南 · 7 篇
 │   ├── README.md
 │   ├── 01-simulator-api.md          # Simulator API（设置/读取信号、tick、故障排除）
 │   ├── 02-component-design.md       # Component 设计（多层模块 / 跨层连线 / 成员接口 / RTL 输出）
 │   ├── 03-bundle-patterns.md        # Bundle 使用模式
 │   ├── 04-testbench-guide.md        # Testbench 编写
 │   ├── 05-verilator-backend.md      # Verilator 仿真后端
-│   └── 06-spinalhdl-comparison.md   # 与 SpinalHDL 的 Stream/Flow 用法对比
+│   ├── 06-spinalhdl-comparison.md   # 与 SpinalHDL 的 Stream/Flow 用法对比
+│   └── 07-stream-components.md      # Stream 组件与复杂设计组合指南
 │
 ├── developer_guide/             # 🔧 开发者指南 · 9 篇
 │   ├── README.md

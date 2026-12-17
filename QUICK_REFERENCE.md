@@ -195,7 +195,7 @@ CppHDL/
 ├── samples/                    # 快速示例
 ├── examples/                   # 完整项目
 └── docs/                       # 文档（详见 docs/README.md）
-    ├── usage_guide/            # 📘 用户指南（01–06）
+    ├── usage_guide/            # 📘 用户指南（01–07）
     ├── developer_guide/        # 🔧 开发者指南
     ├── architecture/           # 🏛 架构主题
     ├── skills/                 # ⚡ 技能库 / 速查
@@ -272,7 +272,7 @@ A: 使用 `thread_local` 存储当前上下文，每个线程独立。
 ## 10. 相关文档
 
 - [文档中心](docs/README.md) - 全部活文档的总入口（按角色 / 任务导航）
-- [用户指南](docs/usage_guide/README.md) - 6 篇：Simulator / Component / Bundle / Testbench / Verilator / SpinalHDL 对比
+- [用户指南](docs/usage_guide/README.md) - 7 篇：Simulator / Component / Bundle / Testbench / Verilator / SpinalHDL 对比 / Stream 组件
 - [开发者指南](docs/developer_guide/README.md) - 架构 / 模式 / 集成
 - [架构主题](docs/architecture/README.md) - 设计推导与当前态权威
 - [ADR](docs/adr/) - 决策正本

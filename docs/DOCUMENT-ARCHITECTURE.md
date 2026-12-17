@@ -57,9 +57,10 @@ CppHDL/
 │   ├── PROJECT-OVERVIEW.md      # 项目概览
 │   ├── CHANGELOG.md             # 变更流水（按日期倒序）
 │   │
-│   ├── usage_guide/             # 📘 用户指南 · 6 篇 + README（编号 01–06 连续）
+│   ├── usage_guide/             # 📘 用户指南 · 7 篇 + README（编号 01–07 连续）
 │   │   ├── 01-simulator-api.md · 02-component-design.md · 03-bundle-patterns.md
 │   │   └── 04-testbench-guide.md · 05-verilator-backend.md · 06-spinalhdl-comparison.md
+│   │       · 07-stream-components.md
 │   │
 │   ├── developer_guide/         # 🔧 开发者指南 · 9 篇
 │   │   ├── verilator-integration.md · openspec-specs-guide.md · rv32i-rtl-delivery-and-sim.md
@@ -237,7 +238,7 @@ sim.set_input_value(data, x);  // x 未定义
 
 | 类别 | 数量 | 说明 |
 |------|-----|------|
-| usage_guide | **6 篇** + README | 编号 01–06 连续（旧 04/05/06/09/10/11 已重排） |
+| usage_guide | **7 篇** + README | 编号 01–07 连续（01–06 重排自旧 04/05/06/09/10/11；07 为 2026-12-17 新增） |
 | developer_guide | **9 篇** | 3 指南 + 1 架构 + 4 模式 + 1 README |
 | simulation | **1 篇** | 只留 `ARCHITECTURE.md` |
 | architecture | **4 篇** + 索引 | 只留当前态权威（历史 26 篇已归档） |
