@@ -10,7 +10,7 @@ type: feature
 状态: approved
 状态依据: >-
   planner 2026-12-18 起草（5 段 + 验收标准）；设计权威 = ADR-094/095（Accepted · 用户签批）；
-  metis 第 1 轮 gap 分析已逐条处置（见 `## metis 结论`）；planner 2026-12-18 批准（登记 `.rddf/improvement-approved.md`）
+  metis 第 1 轮 gap 分析已逐条处置（见 `## metis 结论`）；planner 2026-12-18 批准（登记 `.rddf/improvement-approved.md`）· architect dated addenda G1–G4 已关闭（commit `d8c35e4e`）
 created_at: 2026-12-18
 evidence: unmeasured
 ---
@@ -53,22 +53,25 @@ evidence: unmeasured
      `verify_agents_size.sh`（≤72 KiB）通过；`examples/CMakeLists.txt` / 落选表头部计数注释同步；
   5. 禁止 `TEST_CASE` 与 `examples/interconnect/tests/`；示例不造第二套权威。
 
-### 立项前置（待 architect dated addendum，planner 不写 ADR）
+### 立项前置 G1–G4 —— **已关闭**（2026-12-18 · architect dated addendum，commit `d8c35e4e`）
 
-以下为 ADR-094/095 已签批文本在实施前需要 architect 以 dated addendum 补齐/消歧的 4 项（不占本 improvement 的 metis 预算）：
+architect 已在 ADR-094 §6 / D2 表 / D2b 与 ADR-095 V5 落 dated addendum（oracle 首轮 REJECT（AF-01～AF-07）→ 修订 →
+增量复核 **APPROVE**；critic 审稿因模型不可用按降级路径以内置自检代替）。本 change 实施以 ADR-094 §6 为权威：
 
-- **G1 TL-C/CHI 编码契约**：ADR-094 D2b(5) 声明「本 ADR 钉死 TL-C / CHI 协议层 `opcode` 编码表」但未给数值表
-  ⇒ 需补 TL-C A–E 各通道与 CHI REQ/RSP/SNP/DAT 的 opcode 数值表、`dst` 填充规则，并裁决
-  `interconnect-canonical-fields.md` 的承载 schema（扩列 vs 独立表，须不破坏 `interconnect_field_contracts.py` R1
-  表头精确匹配与 `(profile, stream, field)` 唯一键）。
-- **G2 `WSkid` 默认参数冲突**：ADR-094 D3 要求必填 `WSkid(MP &p, ch_bool rst_n)`（fail-closed），ADR-095 V5 写「新参可带
-  默认值保持源码兼容」⇒ 需 dated addendum 收紧为**无默认值**（本 improvement 按 ADR-094 D3 执行）。
-- **G3 窄传输首期处置**：`size < log2(DW/8)`（窄传输字节道）未在 ADR-094 裁定 ⇒ 需明确首期「运行期显式 `SlaveErr`
-  拒收」或「支持并转接字节道」；本 improvement 按「全宽 `size = log2(DW/8)` + 任意 `wstrb` 支持；窄传输显式
-  `SlaveErr`」执行（若 architect 另裁，以 dated addendum 为准）。
-- **G4 非法 burst/长度运行期应答形态确认**：本 improvement 按「读 `len+1` 拍 `SlaveErr` 末拍 `last` + ID 回显；
-  写收完 W 末拍后保持型 `wr_resp` `SlaveErr` + ID 回显；不发总线事务」写 AC（与 ADR-092 D2 DECERR 同型），需
-  architect dated addendum 确认。
+- **G1（§6.1）**：TL 各通道 / CHI Issue E 四通道 opcode 数值表 + canonical 4-bit 按协议/通道命名空间表；
+  **表外 opcode = 闭集拒收**（L2 显式拒收，禁止别名到已定义码）；`dst = TgtID`（CHI 四通道），`DST_W` 钉死
+  （CHI=7 / TL-C=4）；TL-C E `opcode` tie 0；字段表在 `interconnect-canonical-fields.md` 末尾追加独立小节
+  （不改主表 `CANON_COLS`、不另立文件），`interconnect_field_contracts.py` **MUST 增 R5** 校验（含 `--self-test` 投毒）；
+  `fields.h` 的 `kOp*` 常量仅用于 MemMapped；G4 错误表仅适用 MemMapped（PacketChannel 不合成协议级错误包）。
+- **G2（§6.2 / ADR-095 V5）**：`WSkid(MP &p, ch_bool rst_n)` **必填、无默认值**；旧「可带默认值」措辞作废。
+- **G3（§6.3）**：全宽 beat + 任意 `wstrb`（及 TL PutPartial `a_mask`）支持；逐拍窄传 `size != log2(DW/8)` 的
+  `SlaveErr` 规则只适用**本期新增且保留 `size` 端口的真实协议 L2**（`axi4_full`/`axi4_lite` 的 `awsize/arsize`、
+  `ahb_lite` 的 `HSIZE`）；**既有 `pilot_mem` 显式豁免**（size=1/0 透传用例继续通过）；TL `a_size < size` 视为
+  子字访问（`size=log2(DW/8), len=0` + 对齐 `a_mask`，禁负移位）；TL-UL 多拍/非法参数 ⇒ `Denied`（`d_denied=1`）。
+- **G4（§6.4）**：Core 只兜底未映射/`OPCODE_MASK`（`DecErr`）；`SlaveErr` 类由 master 侧 L2（外部非法 burst/size）
+  与 slave 侧 L2（`len!=0`/单拍超限）承担，不得重复应答；三条不变量（拒收不发总线事务且不向 Core 置正常 valid；
+  写拒收排空至 `wlast`（master 侧 pop `WSkid`、slave 侧拉高 `wr_beat_ready`）；canonical id 一律回显请求 id）。
+- 另同步修订：D2 表 AXI4-Lite `awsize/arsize` **转接**（非 tie）+ AHB-Lite `HSIZE/HTRANS/HBURST/HPROT` 端口（`HSIZE↔size` 转接）。
 
 ## 范围
 
@@ -184,19 +187,24 @@ evidence: unmeasured
 - [ ] **AC-2（ADR-094 V2）能力 fail-closed 与运行期非法应答**：每协议编译负例 TU（不支持配置）+ 固定 `static_assert` 子串 +
   正例对照编译通过；运行期 WRAP/非法 burst ⇒ 读 `len+1` 拍 `SlaveErr` 末拍 `last` + ID 回显、写收完 W 末拍后保持型
   `wr_resp` `SlaveErr` + ID 回显（不发总线事务）；单拍协议 slave 收到 `len != 0` ⇒ 同型 `SlaveErr` 显式报错；
-  窄传输 `size < log2(DW/8)` 按 G3 裁决显式报错/支持（默认运行期 `SlaveErr` 拒收）。
+  窄传输 `size != log2(DW/8)` 仅对 `axi4_full`/`axi4_lite`/`ahb_lite` 报 `SlaveErr`（`pilot_mem` 豁免）；
+  TL `a_size < size` 子字访问 + TL-UL 非法参数 `Denied`（见 ADR-094 §6.3/§6.4）；L2 落点与三条防死锁不变量（§6.4）。
 - [ ] **AC-3（ADR-094 V3）旧面零变化**：基线 `68de7fe8` 下零 diff 命令（含 `include/interconnect/core/**`、`canonical/**`）为空；
   既有回归命令清单通过；carve-out 仅限本 improvement 列出的允许范围。
 - [ ] **AC-4（ADR-094 V4）AXI4 Full/Lite 行为 + 复位**：Full 单拍 + INCR/FIXED 多拍 / W-before-AW skid / ID 回显 /
-  运行期 WRAP 拒收 / 错误映射 / 变异；Lite 单拍退化与 tie 捕获（`id=0/len=0/burst=INCR/size=log2(DW/8)`）；Ports 断言无 `wid`、
+  运行期 WRAP 拒收 / 错误映射 / 变异；Lite 单拍退化与 tie 捕获（`id=0/len=0/burst=INCR`）+
+  `awsize/arsize` 转接 + 窄传 `SlaveErr` + `awprot/arprot` 丢弃（§6.3/D2 表）；Ports 断言无 `wid`、
   `awlen/arlen`=8 位、`awprot/arprot`=3 位；`WSkid` 存拍未释放时复位 ⇒ 复位后首笔写无旧 W 拍（去 flush 变异必红）；
   新层适配器/示例不引用旧 `include/axi4/**` 引擎（R4 扫描 + 反向自证）。
-- [ ] **AC-5（ADR-094 V5）TL/CHI 边界与映射**：仅协议层通道/包接口；L1/Core 无一致性状态机；G1 的 opcode 表/`dst` 规则落字段表；
-  `a_mask` 分方向 / TL-UH 换算（含非对齐/超 `kMaxBeats` 拒收）/ CHI `last` 生成剥离 / `d_denied`/`d_corrupt` 映射各有捕获测试；
-  credit/retry/CRC/snoop 显式排除；`ExtraHeader` 透传用例；flit 顶层 ≤64 位；TL-C/CHI 示例断言「正向阻塞时反向通道独立推进」。
+- [ ] **AC-5（ADR-094 V5 + §6.1/§6.3）TL/CHI 边界与映射**：仅协议层通道/包接口；L1/Core 无一致性状态机；
+  §6.1 opcode 表/闭集拒收/`dst=TgtID`/`DST_W`/TL-C E opcode tie 0 落字段表（含新增独立小节 + `interconnect_field_contracts.py` R5 校验与投毒）；
+  `a_mask` 按四象限（`master_in` 校验/丢弃、`slave_out` 生成）/ TL 子字访问与换算（禁负移位、非对齐/超 `kMaxBeats`/TL-UL 多拍 ⇒ `Denied`）/
+  CHI `last` 生成剥离 / `d_denied`/`d_corrupt` 映射各有捕获测试；credit/retry/CRC/snoop 显式排除；`ExtraHeader` 透传用例；
+  flit 顶层 ≤64 位；PacketChannel 不合成协议级错误包；TL-C/CHI 示例断言「正向阻塞时反向通道独立推进」。
 - [ ] **AC-6（ADR-094 V6 + 簿记）结构与护栏**：L1 协议无关性扫描（黑名单随字段表派生；`PROTO_ALLOWED` 契约派生 +
   ／「名单内空占位目录 / 有目录无 adapter / 有 adapter 无表行 / 有表行无目录」多形态投毒）；R4 旧 AXI4 引擎/旧方言禁令扫描
-  + 反向自证；字段表 R3 收紧 + 投毒；单时钟域/顶层平铺端口结构检查；新脚本/护栏挂 `ci.yml` + `guard-reachability.md`；
+  + 反向自证；字段表 R3 收紧 + R5（§6.1 PacketChannel opcode 命名空间表）校验 + 投毒；`fields.h` kOp* 仅 MemMapped 注记；
+  单时钟域/顶层平铺端口结构检查；新脚本/护栏挂 `ci.yml` + `guard-reachability.md`；
   根 `AGENTS.md` 四锚点 + main() 计数 + 护栏索引两处计数同步且 `verify_agents_size.sh`（≤72 KiB）通过；预算相关护栏通过。
 - [ ] **AC-7（ADR-094 V7 + 文档/映射）**：实施后状态回填（主题文档 §4 状态/§9 交付、ADR-094/095「关联 change / AC 映射」、
   `docs/CHANGELOG.md`、`include/interconnect/AGENTS.md` 术语「四象限」/「显式通道模型」）；spec delta 更新
