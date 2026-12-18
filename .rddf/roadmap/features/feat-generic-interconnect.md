@@ -34,15 +34,15 @@ pipelined）· P2 既有 AXI4 Full/Lite 接入（非承诺）。
 
 ## 验收标准
 
-- [ ] A1 L1 协议无关性扫描 + mock 协议实例化测试（`core/` 对协议字段零引用）
-- [ ] A2a MemMapped pilot `pilot_mem`（单拍/INCR 多拍、W 先于 AW 手推表、DECERR / 运行期未支持 opcode、公平性、双后端 parity + 变异）
-- [ ] A2b StreamLink pilot（AXI4-Stream 反压/TLAST 末拍、双后端 parity + 变异）
-- [ ] A2c PacketChannel pilot `pilot_noc`（多通道独立、反向通道推进、ExtraHeader 逐位透传、Core 零感知）
-- [ ] A2d 宽 payload（<64/=64/>64 与顶层拆分重组、产物面 Verilator lint）
-- [ ] A3 编译期拒收负例 TU 具名清单 + 正例对照（含隐式跨族连接、窗口重叠、N!=S）
-- [ ] A4 既有回归零变化（基线 SHA + 保护路径 diff 为空 + 回归命令清单）
-- [ ] A5 规范字段/表示与一致性预留（固定宽度 ExtraHeader、无空 Trait/空模板参数、Core 无一致性状态机）
-- [ ] A6 两张登记表与主题文档协议矩阵逐列完整（tie 绑定捕获测试名 + 错 tie 变异必红）
-- [ ] A7 护栏与 Core 稳定性（首个含 Core pilot commit → 第 2 个 L2 commit，`core/**` diff 为空；护栏非空/投毒/还原/双向登记）
-- [ ] A8 边界与零债务（静态译码白名单/禁止项清单、无占位 adapter、ADR-082 不适用裁定记录）
-- [ ] A9 公共面与文档/构建登记（聚合头、public-api-surface、CMake 注册、锚点、技能寄存器、openspec/roadmap/CHANGELOG/ADR 回填）
+- [x] A1 L1 协议无关性扫描 + mock 协议实例化测试（`core/` 对协议字段零引用）
+- [x] A2a MemMapped pilot `pilot_mem`（单拍/INCR 多拍、W 先于 AW 手推表、DECERR / 运行期未支持 opcode、公平性、双后端 parity + 变异）
+- [x] A2b StreamLink pilot（AXI4-Stream 反压/TLAST 末拍、双后端 parity + 变异）
+- [x] A2c PacketChannel pilot `pilot_noc`（多通道独立、反向通道推进、ExtraHeader 逐位透传、Core 零感知）
+- [x] A2d 宽 payload（<64/=64/>64 与顶层拆分重组、产物面 Verilator lint）
+- [x] A3 编译期拒收负例 TU 具名清单 + 正例对照（含隐式跨族连接、窗口重叠、N!=S）
+- [x] A4 既有回归零变化（基线 SHA + 保护路径 diff 为空 + 回归命令清单）
+- [x] A5 规范字段/表示与一致性预留（固定宽度 ExtraHeader、无空 Trait/空模板参数、Core 无一致性状态机）
+- [x] A6 两张登记表与主题文档协议矩阵逐列完整（tie 绑定捕获测试名 + 错 tie 变异必红）
+- [x] A7 护栏与 Core 稳定性（首个含 Core pilot commit → 第 2 个 L2 commit，`core/**` diff 为空；护栏非空/投毒/还原/双向登记）
+- [x] A8 边界与零债务（静态译码白名单/禁止项清单、无占位 adapter、ADR-082 不适用裁定记录）
+- [x] A9 公共面与文档/构建登记（聚合头、public-api-surface、CMake 注册、锚点、技能寄存器、openspec/roadmap/CHANGELOG/ADR 回填）
