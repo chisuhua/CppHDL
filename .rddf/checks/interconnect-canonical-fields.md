@@ -54,3 +54,86 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
 | opcode | 4 | 0=Get, 1=PutFull, 2=PutPartial, 3=Hint, 4=Arithmetic, 5=Logical | 6..15 | 首期仅 Get/PutFull/PutPartial 实现；其余保留 |
 | resp | 3 | 0=Okay, 1=ExOkay, 2=SlaveErr, 3=DecErr, 4=Retry, 5=Denied | 6..7 | `corrupt` 为独立 1 位 |
 | burst | 2 | 0=INCR, 1=FIXED | 2=WRAP（编译期拒收）, 3 | 首期仅 INCR/FIXED |
+
+## PacketChannel opcode 命名空间（按协议/通道）
+
+> ADR-094 §6.1（G1）：canonical `opcode` 仍为 4-bit（`kOpcodeWidth=4`）；本小节只登记
+> **PacketChannel（TL-C / CHI）协议层**的按通道编码映射（**不另立第二个登记表文件、
+> 不改主表 `CANON_COLS`、不产生重复 `(profile, stream, field)` 键**）。
+> 表外 `canonical opcode` = **闭集拒收**（L2 显式拒收，禁止别名到已定义 4-bit 码）。
+> 声明：这只是**协议层包操作码**，不含一致性引擎语义（内容性/一致性语义不在本期）。
+> 来源：TileLink 1.8/1.9 标准 A/B/C/D/E 通道 opcode；CHI Issue E（ARM IHI0050）opcode 表。
+> 主表 `opcode 6..15 保留` 汇总行**仅限 MemMapped**；`fields.h` 的 `kOp*` 常量亦仅用于 MemMapped。
+
+| profile | channel | canonical_opcode | width | protocol_opcode | 协议语义 | 状态 |
+|---|---|---|---|---|---|---|
+| TL-C | A | 0 | 4 | 0x0 | PutFullData | 已定义 |
+| TL-C | A | 1 | 4 | 0x1 | PutPartialData | 已定义 |
+| TL-C | A | 2 | 4 | 0x2 | ArithmeticData | 已定义 |
+| TL-C | A | 3 | 4 | 0x3 | LogicalData | 已定义 |
+| TL-C | A | 4 | 4 | 0x4 | Get | 已定义 |
+| TL-C | A | 5 | 4 | 0x5 | Hint | 已定义 |
+| TL-C | A | 6 | 4 | 0x6 | AcquireBlock | 已定义 |
+| TL-C | A | 7 | 4 | 0x7 | AcquirePerm | 已定义 |
+| TL-C | B | 6 | 4 | 0x6 | Probe(Block) | 已定义 |
+| TL-C | B | 7 | 4 | 0x7 | ProbePerm | 已定义 |
+| TL-C | C | 4 | 4 | 0x4 | ProbeAck | 已定义 |
+| TL-C | C | 5 | 4 | 0x5 | ProbeAckData | 已定义 |
+| TL-C | C | 6 | 4 | 0x6 | Release | 已定义 |
+| TL-C | C | 7 | 4 | 0x7 | ReleaseData | 已定义 |
+| TL-C | D | 0 | 4 | 0x0 | AccessAck | 已定义 |
+| TL-C | D | 1 | 4 | 0x1 | AccessAckData | 已定义 |
+| TL-C | D | 2 | 4 | 0x2 | HintAck | 已定义 |
+| TL-C | D | 4 | 4 | 0x4 | Grant | 已定义 |
+| TL-C | D | 5 | 4 | 0x5 | GrantData | 已定义 |
+| TL-C | D | 6 | 4 | 0x6 | ReleaseAck | 已定义 |
+| TL-C | E | 0 | 4 | - | （协议无 opcode 字段，仅 sink/valid/ready） | tie 0 |
+| CHI | REQ | 0 | 4 | 0x04 | ReadNoSnp | 已定义 |
+| CHI | REQ | 1 | 4 | 0x03 | ReadOnce | 已定义 |
+| CHI | REQ | 2 | 4 | 0x01 | ReadShared | 已定义 |
+| CHI | REQ | 3 | 4 | 0x07 | ReadUnique | 已定义 |
+| CHI | REQ | 4 | 4 | 0x08 | CleanShared | 已定义 |
+| CHI | REQ | 5 | 4 | 0x09 | CleanInvalid | 已定义 |
+| CHI | REQ | 6 | 4 | 0x0A | MakeInvalid | 已定义 |
+| CHI | REQ | 7 | 4 | 0x0B | CleanUnique | 已定义 |
+| CHI | REQ | 8 | 4 | 0x0C | MakeUnique | 已定义 |
+| CHI | REQ | 9 | 4 | 0x0D | Evict | 已定义 |
+| CHI | REQ | 10 | 4 | 0x1D | WriteNoSnpFull | 已定义 |
+| CHI | REQ | 11 | 4 | 0x1C | WriteNoSnpPtl | 已定义 |
+| CHI | REQ | 12 | 4 | 0x19 | WriteUniqueFull | 已定义 |
+| CHI | REQ | 13 | 4 | 0x18 | WriteUniquePtl | 已定义 |
+| CHI | REQ | 14 | 4 | 0x1B | WriteBackFull | 已定义 |
+| CHI | REQ | 15 | 4 | 0x1A | WriteBackPtl | 已定义 |
+| CHI | RSP | 0 | 4 | 0x04 | Comp | 已定义 |
+| CHI | RSP | 1 | 4 | 0x02 | CompAck | 已定义 |
+| CHI | RSP | 2 | 4 | 0x05 | CompDBIDResp | 已定义 |
+| CHI | RSP | 3 | 4 | 0x06 | DBIDResp | 已定义 |
+| CHI | RSP | 4 | 4 | 0x03 | RetryAck | 已定义 |
+| CHI | RSP | 5 | 4 | 0x07 | PCrdGrant | 已定义 |
+| CHI | RSP | 6 | 4 | 0x08 | ReadReceipt | 已定义 |
+| CHI | RSP | 7 | 4 | 0x01 | SnpResp | 已定义 |
+| CHI | RSP | 8 | 4 | 0x0B | RespSepData | 已定义 |
+| CHI | RSP | 9 | 4 | 0x0E | DBIDRespOrd | 已定义 |
+| CHI | SNP | 0 | 4 | 0x01 | SnpShared | 已定义 |
+| CHI | SNP | 1 | 4 | 0x02 | SnpClean | 已定义 |
+| CHI | SNP | 2 | 4 | 0x03 | SnpOnce | 已定义 |
+| CHI | SNP | 3 | 4 | 0x04 | SnpNotSharedDirty | 已定义 |
+| CHI | SNP | 4 | 4 | 0x07 | SnpUnique | 已定义 |
+| CHI | SNP | 5 | 4 | 0x08 | SnpCleanShared | 已定义 |
+| CHI | SNP | 6 | 4 | 0x09 | SnpCleanInvalid | 已定义 |
+| CHI | SNP | 7 | 4 | 0x0A | SnpMakeInvalid | 已定义 |
+| CHI | SNP | 8 | 4 | 0x10 | SnpQuery | 已定义 |
+| CHI | SNP | 9 | 4 | 0x11 | SnpSharedFwd | 已定义 |
+| CHI | SNP | 10 | 4 | 0x12 | SnpCleanFwd | 已定义 |
+| CHI | SNP | 11 | 4 | 0x13 | SnpOnceFwd | 已定义 |
+| CHI | SNP | 12 | 4 | 0x14 | SnpNotSharedDirtyFwd | 已定义 |
+| CHI | SNP | 13 | 4 | 0x17 | SnpUniqueFwd | 已定义 |
+| CHI | DAT | 0 | 4 | 0x04 | CompData | 已定义 |
+| CHI | DAT | 1 | 4 | 0x01 | SnpRespData | 已定义 |
+| CHI | DAT | 2 | 4 | 0x02 | CopyBackWrData | 已定义 |
+| CHI | DAT | 3 | 4 | 0x03 | NonCopyBackWrData | 已定义 |
+| CHI | DAT | 4 | 4 | 0x05 | SnpRespDataPtl | 已定义 |
+| CHI | DAT | 5 | 4 | 0x06 | SnpRespDataFwded | 已定义 |
+| CHI | DAT | 6 | 4 | 0x0B | DataSepResp | 已定义 |
+| CHI | DAT | 7 | 4 | 0x0C | NCBWrDataCompAck | 已定义 |
+| CHI | DAT | 8 | 4 | 0x07 | WriteDataCancel | 已定义 |

@@ -1580,6 +1580,20 @@ jobs:
       shell: bash
       run: scripts/verify_examples_rtl_sim_coverage.sh --self-test
 
+    - name: Verify examples/interconnect emit smoke (ADR-095 V4)
+      # ADR-095 V4: every examples/interconnect tb MUST support --emit-rtl --out
+      # (exit 0 + manifest.json/top.v; missing --out / unknown arg exit 2;
+      # no CWD pollution). Single carrier: verify_examples_interconnect_emit.sh.
+      shell: bash
+      run: scripts/verify_examples_interconnect_emit.sh
+
+    - name: Verify examples/interconnect emit smoke (self-test)
+      # Poisons: false-green (exit 0, no artifacts) / diagnostic exit 1 /
+      # usage-loose (missing --out still exit 0) / empty source set => MUST be red;
+      # restored compliant binary => green.
+      shell: bash
+      run: scripts/verify_examples_interconnect_emit.sh --self-test
+
     - name: Verify assertion quality fixtures (spec)
       # The fixture set IS the spec of the assertion-quality guardrail:
       # each fixture pins one mechanism (comment stripping / macro bodies /

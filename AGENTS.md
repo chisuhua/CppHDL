@@ -391,7 +391,7 @@ A Phase is **NOT** complete until ALL three pass:
 > 只做了增量构建的开发者会看到失败 ⇒ 先跑
 > `cmake --build build --target all-examples`。
 
-## 护栏索引（60 个 · CI 全跑）
+## 护栏索引（61 个 · CI 全跑）
 
 > **唯一真相** = `.rddf/checks/guard-reachability.md`（派生自 `ci.yml` ⇒ `verify_guard_reachability.sh`
 > 双向 1:1 校验：引用存在 / 可执行位 / gate × 环境对齐）。
@@ -430,7 +430,7 @@ cmake --build build --target all-examples -j$(nproc)
 # Run all samples (regression guard for samples/ — Linux: `timeout`, macOS: `gtimeout`)
 bash scripts/run_all_samples.sh
 
-# 护栏（60 个 · 按领域的索引见 §护栏索引 · 每个都支持 --self-test：
+# 护栏（61 个 · 按领域的索引见 §护栏索引 · 每个都支持 --self-test：
 #   **例外**：`verify_rv32i_official_rtl` 无独立 `--self-test` 标志 —— 它的判别力由
 #   **每次运行内建**的负向对照 + 反向自证承担（形态比 `--self-test` 更强）；
 #   投毒 → 必红 → 还原复绿）。最常手动跑的三个：
@@ -498,7 +498,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `LABELS "base"` · `TIMEOUT 600` · IP 级第二形态 `StreamFullCoreTop` 的 A1–A4 判据）。
      ⚠️ 2026-12-17（change `stream-interface-gap-remediation-2026-12` 补测）：lib 295 → **296**：
      新增 compile-fail 负例 `test_stream_arbiter_sequential_no_lock_compile_fail`（ADR-091 D3.4 / V4 非法矩阵）。 -->
-- CTEST_TOTAL: lib=316, riscv-mini=3, riscv-full=13
+- CTEST_TOTAL: lib=341, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -546,7 +546,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `tests/test_stream_gap_dual.cpp` 新增 safe-select mux / demux（v6）· `stream_join`
      门控 + `stream_join_combine`（v9）· transaction counter（v7）· width adapter
      padding=true narrow→wide / wide→narrow（v8）⇒ 7 个 `DUAL_BACKEND_TEST_PAIR`（文件数不变）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=361, riscv-full=0
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=372, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
@@ -596,12 +596,17 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 321 | `cd build && ctest -N -LE perf \| tail -1` |
-  | `tests/test_*.cpp` | 183 | `ls tests/test_*.cpp \| wc -l` |
+  | 其中 non-perf | 346 | `cd build && ctest -N -LE perf \| tail -1` |
+  | `tests/test_*.cpp` | 194 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 45 | `ls samples/*.cpp \| wc -l`（44 已注册 + 1 已禁用 · 2026-12-17 新增 5 个 ADR-091 stream 示例）|
-  | examples 的 main() 程序 | 41 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪 · 2026-12-17 新增 `tb_stream_safe_select_demo`）|
+  | examples 的 main() 程序 | 53 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪 · 2026-12-17 新增 `tb_stream_safe_select_demo`）|
+    - **2026-12-18**（change `interconnect-real-protocol-adapters-and-examples`）：
+      lib CTEST **316 → 341**（+25：11 个 `test_interconnect_<proto>` 协议测试 + 11 个协议编译负例/正例对照 ctest
+      目标 + 3 个批 1 compile-fail/正例对照）· `DUAL_BACKEND_PARITY_PAIRS` 361 → **372**（+11，`test_interconnect_dual.cpp`）·
+      `tests/test_*.cpp` 183 → **194** · non-perf 321 → **346** · `examples 的 main() 程序` 41 → **53**（+12 协议示例）·
+      `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_TOTAL` 不变 · 新护栏 `scripts/verify_examples_interconnect_emit.sh`（护栏索引 60 → 61）。
     - **2026-12-17**（change `generic-interconnect-architecture-2026-12` P0）：
       lib CTEST **297 → 316**（+19：5 个 pilot/core 单测 + 2 个双后端 target + 11 个编译负例 + 1 个正例对照）·
       `VERILATOR_E2E_TOTAL` lib **89 → 91**（+2：`test_interconnect_dual` / `test_interconnect_wide`）·

@@ -109,6 +109,8 @@ struct PilotMemAdapter {
     // W 先于 AW 的 L2 skid 缓冲：深度 W_SKID_DEPTH（默认 1，可配）。
     // 缓冲满 ⇒ 拉低协议 wr_dat_ready；只有 core 接受 wr_addr 后 core wr_beat_ready 才为 1，
     // 缓冲拍经 pop_stream.ready（= core wr_beat_ready）按序释放。
+    // ⚠️ ADR-094 D3 / §6.2（G2）：`rst_n` 必填、无默认值（fail-closed）—— 复位
+    //    同步 flush 清空缓冲，避免复位后首笔写读到旧 W 拍。
     template <unsigned W_SKID_DEPTH = 1>
     struct WSkid {
         using Beat = canonical::MemMappedWrBeat<DW, SW>;
@@ -127,9 +129,9 @@ struct PilotMemAdapter {
             return s;
         }
 
-        explicit WSkid(MP &p)
+        explicit WSkid(MP &p, ch_bool rst_n)
             : in(make_in(p)),
-              fifo(chlib::stream_fifo<Beat, W_SKID_DEPTH>(in)) {}
+              fifo(chlib::stream_fifo<Beat, W_SKID_DEPTH>(in, !rst_n)) {}
 
         // core build 前：把 pop 侧接给 core 输入信号
         void drive_core_in(MSig &s) {

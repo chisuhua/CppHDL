@@ -21,3 +21,12 @@
 - 本层组件**不登记** `.rddf/checks/chlib-naming-honesty-registry.md`（ADR-092 D3 dated 澄清 2026-12-17）。
 - 既有 `stream-bus`（`EngineMS` / `FullAdapter` / `LiteAdapter` / `StreamFull*Top` /
   `include/axi4/**`）保存不动；本层独立并行。
+
+## 术语
+
+- **四象限**：`master_in` / `master_out` / `slave_in` / `slave_out` —— 适配器端口按
+  「主端输入（请求）/主端输出（应答）/从端输入（应答）/从端输出（请求）」四象限组织；
+  `a_mask` 等字段的校验或生成按象限分方向处置（`master_in` 校验/丢弃，`slave_out` 生成）。
+- **显式通道模型**：PacketChannel 协议适配器（TileLink C / CHI）按协议通道独立显式建模
+  （TL-C：A/B/C/D/E；CHI：REQ/RSP/SNP/DAT），每通道独立 FIFO；无隐式共享 FIFO，
+  正向通道阻塞不影响反向通道推进。

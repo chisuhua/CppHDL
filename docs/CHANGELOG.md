@@ -1,3 +1,19 @@
+## 2026-12-18 — **通用互连层真实协议适配器 + examples/interconnect 示例集**（ADR-094 / ADR-095 · change `interconnect-real-protocol-adapters-and-examples`）
+
+**新增公开 API**（新层独立并行；`include/chlib/**`、`include/core/**`、`include/bundle/**`、`include/axi4/**`、`src/**`、`include/interconnect/{core,canonical}/**`、`examples/stream-*` 零改动）：
+
+- 11 个真实协议 L2 适配器（`Ports + Adapter`）：`axi4_full`、`axi4_lite`、`apb`、`wishbone_classic`、
+  `wishbone_pipelined`、`ahb_lite`、`avalon_mm`、`tilelink_ul`、`tilelink_uh`、`tilelink_c`、`chi`
+  （`include/interconnect/proto/<proto>/`）；共享 `tilelink_mm_core.h` 与两侧错误门 `l2_err_gate.h`。
+- `PilotMemAdapter::WSkid` 改为必填 `rst_n`（复位时 flush skid 存拍；`pilot_mem`/`dual` 调用点同步）。
+- 12 协议示例集 `examples/interconnect/`（`<proto>_example_top.h` + `tb_<proto>_example.cpp`，
+  含既有 `axi4_stream`）；新护栏 `scripts/verify_examples_interconnect_emit.sh`（emit-only smoke + `--self-test`）。
+- 字段契约表 `.rddf/checks/interconnect-adapter-field-contracts.md` 扩至 11 协议；
+  `interconnect-canonical-fields.md` 增 PacketChannel opcode 命名空间小节；
+  `interconnect_protocol_isolation.py` / `interconnect_field_contracts.py` 派生白名单与 R4/R5 校验。
+- 新测试 11 个协议测试 + 11 个 dual pair + 14 个编译负例/正例对照 + 11 个协议示例登记
+  （`CH_TRACKED_EXAMPLE_TARGETS` 35→47 · `examples-rtl-sim-exclusions.tsv` 12→24）。
+
 ## 2026-12-18 — **通用可插拔互连层 P0**（ADR-092 / ADR-093 · change `generic-interconnect-architecture-2026-12`）
 
 **新增公开 API**（独立并行新层；既有 `stream-bus` / `include/axi4/**` / `include/chlib/**` / `src/**` 零改动）：

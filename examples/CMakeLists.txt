@@ -19,7 +19,7 @@
 # ⚠️ **未被跟踪**的 main() 程序 / 测试二进制 MUST 登记进
 # `examples/disabled_examples.txt`（带理由 + 归位条件）⇒ 「新增即漏」不再静默。
 #
-# ⚠️ `all-examples` **MUST 只含被跟踪的那 30 个** —— 不可整目录收编：
+# ⚠️ `all-examples` **MUST 只含被跟踪的那 47 个** —— 不可整目录收编：
 # `examples/riscv-mini/` 另有 14 个 Catch2 测试 target（+1 个只构建不注册，见
 # `examples/disabled_examples.txt`），`examples/verilator/` 另有 3 个 demo。
 # ---------------------------------------------------------------------------
@@ -92,6 +92,20 @@ set(CH_TRACKED_EXAMPLE_TARGETS
     tb_stream_riscv_mini
     # stream-bus 产品线 · IP 级第二形态（ADR-090 · change stream-full-core-ip-form-2026-12）
     tb_stream_full_core
+
+    # PHASE: 通用互连层真实协议示例集（ADR-094 / ADR-095）
+    tb_ic_axi4_full_example
+    tb_ic_axi4_lite_example
+    tb_ic_apb_example
+    tb_ic_wishbone_classic_example
+    tb_ic_wishbone_pipelined_example
+    tb_ic_ahb_lite_example
+    tb_ic_avalon_mm_example
+    tb_ic_tilelink_ul_example
+    tb_ic_tilelink_uh_example
+    tb_ic_axi4_stream_example
+    tb_ic_tilelink_c_example
+    tb_ic_chi_example
 )
 
 # ---------------------------------------------------------------------------
@@ -156,6 +170,9 @@ add_subdirectory(stream-full-core)
 # ⚠️ 当前只有**核装配的端到端 smoke**（`test_rv32i_full_core` · 进 CTest）；
 #    产品级可执行（`tb_rv32i_full`）在 C3 批随 SoC 级顶层接线一起落地。
 add_subdirectory(riscv-full)
+
+# 通用互连层真实协议示例集（ADR-095）
+add_subdirectory(interconnect)
 
 # ---------------------------------------------------------------------------
 # 聚合 target：一次构建全部**被跟踪**的 example。

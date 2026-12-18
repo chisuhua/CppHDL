@@ -5,8 +5,11 @@
   R0 fail-closed：两表存在 + front-matter `evidence:` 存在且合法
   R1 规范字段表：schema 列齐备；必填规范字段行存在（opcode/resp/burst/last 等）；width 与编码一致
   R2 适配器字段契约表：schema 列齐备；处置枚举合法；每条 tie/转接等行捕获测试名非空
-  R3 捕获测试存在：每行捕获测试名出现在 `tests/**` 的某个 `.cpp` 文件中
+  R3 捕获测试存在（收紧）：每行捕获测试名 MUST 是 `tests/test_interconnect_*.cpp` 中
+     真实 Catch2 `TEST_CASE("...")` 名字的子串（示例 TB 名不算）
   R4 交叉引用：协议专属字段名不得与规范字段表同名（仅作信息/后续隔离扫描源）
+  R5 PacketChannel opcode 命名空间表（ADR-094 §6.1 G1）：表头 schema、width=4、
+     `(profile, channel)` 内 canonical_opcode / protocol_opcode 不重复、必填通道齐全
 
 用法：
   python3 scripts/lib/interconnect_field_contracts.py --check <root>
@@ -14,6 +17,7 @@
 """
 import argparse
 import pathlib
+import re
 import sys
 import tempfile
 
@@ -23,7 +27,14 @@ ADAPTER = ".rddf/checks/interconnect-adapter-field-contracts.md"
 CANON_COLS = ["profile", "stream", "field", "width", "required", "encoding/reserved", "note"]
 ADAPTER_COLS = ["适配器/组件", "协议", "端口字段", "方向", "处置", "值", "原因",
                 "错处置后果", "捕获测试名", "失效条件"]
-DISPOSITIONS = {"转接", "tie", "生成", "拒收", "扩展头"}
+DISPOSITIONS = {"转接", "tie", "生成", "拒收", "扩展头", "丢弃"}
+
+# R5：PacketChannel opcode 命名空间表（G1）
+PC_COLS = ["profile", "channel", "canonical_opcode", "width", "protocol_opcode", "协议语义", "状态"]
+REQUIRED_PC_CHANNELS = {
+    ("TL-C", "A"), ("TL-C", "B"), ("TL-C", "C"), ("TL-C", "D"), ("TL-C", "E"),
+    ("CHI", "REQ"), ("CHI", "RSP"), ("CHI", "SNP"), ("CHI", "DAT"),
+}
 
 REQUIRED_CANON = {
     ("MemMapped", "rd_req", "opcode"): "4",
@@ -66,7 +77,6 @@ def parse_table(text: str, header_cols: list[str]):
         if cells == header_cols:
             rows = []
             errors = []
-            # next line must be separator
             if idx + 1 >= len(lines):
                 return [], ["表头后缺分隔行"]
             for r in lines[idx + 2:]:
@@ -82,6 +92,59 @@ def parse_table(text: str, header_cols: list[str]):
                 rows.append(dict(zip(header_cols, rcells)))
             return rows, errors
     return [], [f"缺表头列：{header_cols}"]
+
+
+def parse_all_tables(text: str, header_cols: list[str]):
+    """解析文本中**所有**与 header_cols 精确匹配的表（用于 R5 独立小节）。"""
+    lines = text.splitlines()
+    out = []
+    errors = []
+    i = 0
+    while i < len(lines):
+        s = lines[i].strip()
+        if not s.startswith("|"):
+            i += 1
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if cells == header_cols:
+            i += 1
+            if i < len(lines) and re.fullmatch(r"\|?[\s|:-]+\|?", lines[i].strip()):
+                i += 1
+            rows = []
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                rs = lines[i].strip()
+                rcells = [c.strip() for c in rs.strip("|").split("|")]
+                if len(rcells) == len(header_cols):
+                    rows.append(dict(zip(header_cols, rcells)))
+                else:
+                    errors.append(f"R5 列数不符：{rs}")
+                i += 1
+            out.append(rows)
+        else:
+            i += 1
+    return out, errors
+
+
+def parse_test_case_names(root: pathlib.Path) -> list[str]:
+    names = []
+    tests_dir = root / "tests"
+    if not tests_dir.is_dir():
+        return names
+    for p in sorted(tests_dir.glob("test_interconnect_*.cpp")):
+        try:
+            text = p.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        for m in re.finditer(r'TEST_CASE\s*\(\s*"((?:[^"\\]|\\.)*)"', text):
+            names.append(m.group(1))
+    return names
+
+
+def _int_or_none(v: str):
+    try:
+        return int(v, 0)
+    except ValueError:
+        return None
 
 
 def check(root: pathlib.Path) -> tuple[int, list[str], list[str]]:
@@ -123,24 +186,55 @@ def check(root: pathlib.Path) -> tuple[int, list[str], list[str]]:
             if row["width"] != width:
                 errors.append(f"R1 {key} width={row['width']} != {width}")
 
+    # R5：PacketChannel opcode 命名空间表（G1）
+    pc_tables, pc_err = parse_all_tables(canon_text, PC_COLS)
+    errors.extend(pc_err)
+    if not pc_tables:
+        errors.append("R5 缺 PacketChannel opcode 命名空间表（表头不符或缺失）")
+    else:
+        pc_rows = [r for t in pc_tables for r in t]
+        if not pc_rows:
+            errors.append("R5 PacketChannel opcode 命名空间表无数据行")
+        seen_canon = set()
+        seen_proto = set()
+        seen_channel = set()
+        for r in pc_rows:
+            prof, ch = r["profile"].strip(), r["channel"].strip()
+            seen_channel.add((prof, ch))
+            if r["width"] != "4":
+                errors.append(f"R5 {prof}/{ch} width={r['width']} != 4")
+            c = _int_or_none(r["canonical_opcode"])
+            if c is None or not (0 <= c <= 15):
+                errors.append(f"R5 {prof}/{ch} canonical_opcode 非法：{r['canonical_opcode']}")
+            else:
+                if (prof, ch, c) in seen_canon:
+                    errors.append(f"R5 {prof}/{ch} canonical_opcode 重复：{r['canonical_opcode']}")
+                seen_canon.add((prof, ch, c))
+            pv = r["protocol_opcode"].strip()
+            if pv not in ("-", "—", ""):
+                p = _int_or_none(pv)
+                if p is None:
+                    errors.append(f"R5 {prof}/{ch} protocol_opcode 非法：{pv}")
+                else:
+                    if (prof, ch, p) in seen_proto:
+                        errors.append(f"R5 {prof}/{ch} protocol_opcode 重复：{pv}")
+                    seen_proto.add((prof, ch, p))
+        for rc in sorted(REQUIRED_PC_CHANNELS):
+            if rc not in seen_channel:
+                errors.append(f"R5 缺必填通道行：{rc[0]}/{rc[1]}")
+
     adapter_rows, aerr = parse_table(adapter_text, ADAPTER_COLS)
     errors.extend(f"R2 适配器字段契约表：{e}" for e in aerr)
-    test_texts = []
-    tests_dir = root / "tests"
-    if tests_dir.is_dir():
-        for p in tests_dir.rglob("*.cpp"):
-            try:
-                test_texts.append(p.read_text(encoding="utf-8", errors="ignore"))
-            except OSError:
-                pass
+    capture_names = parse_test_case_names(root)
     for i, r in enumerate(adapter_rows, 1):
         if not all(r[c] for c in ADAPTER_COLS if c != "值"):
             errors.append(f"R2 第 {i} 行有空字段")
         if r["处置"] not in DISPOSITIONS:
             errors.append(f"R2 第 {i} 行处置非法：{r['处置']}")
         cap = r["捕获测试名"]
-        if cap and test_texts and not any(cap in t for t in test_texts):
-            errors.append(f"R3 第 {i} 行捕获测试不存在：{cap}")
+        if cap and not any(cap in nm for nm in capture_names):
+            errors.append(
+                f"R3 第 {i} 行捕获测试不在 tests/test_interconnect_*.cpp 的真实 TEST_CASE 中：{cap}")
     if not adapter_rows:
         notices.append("R2 适配器字段契约表暂无行（按实施子批逐协议登记）")
     return (1 if errors else 0), errors, notices
@@ -186,6 +280,20 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
 | PacketChannel | channel | dst | 4 | yes | - | dst |
 | PacketChannel | channel | opcode | 4 | yes | 0=Get | op |
 | PacketChannel | channel | last | 1 | yes | - | last |
+
+## PacketChannel opcode 命名空间（按协议/通道）
+
+| profile | channel | canonical_opcode | width | protocol_opcode | 协议语义 | 状态 |
+|---|---|---|---|---|---|---|
+| TL-C | A | 0 | 4 | 0x0 | PutFullData | 已定义 |
+| TL-C | B | 6 | 4 | 0x6 | Probe(Block) | 已定义 |
+| TL-C | C | 4 | 4 | 0x4 | ProbeAck | 已定义 |
+| TL-C | D | 0 | 4 | 0x0 | AccessAck | 已定义 |
+| TL-C | E | 0 | 4 | - | 无 opcode | tie 0 |
+| CHI | REQ | 0 | 4 | 0x04 | ReadNoSnp | 已定义 |
+| CHI | RSP | 0 | 4 | 0x04 | Comp | 已定义 |
+| CHI | SNP | 0 | 4 | 0x01 | SnpShared | 已定义 |
+| CHI | DAT | 0 | 4 | 0x04 | CompData | 已定义 |
 """
     adapter_ok = """---
 scope: test
@@ -197,14 +305,15 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
 
 | 适配器/组件 | 协议 | 端口字段 | 方向 | 处置 | 值 | 原因 | 错处置后果 | 捕获测试名 | 失效条件 |
 |---|---|---|---|---|---|---|---|---|---|
-| PilotMemAdapter | pilot_mem | id | in | tie | 0 | 协议无 ID | 错接 | test_dummy | - |
+| PilotMemAdapter | pilot_mem | id | in | tie | 0 | 协议无 ID | 错接 | test_dummy_case | - |
 """
     fails = 0
     with tempfile.TemporaryDirectory() as td:
         root = pathlib.Path(td)
         (root / ".rddf/checks").mkdir(parents=True)
         (root / "tests").mkdir(parents=True)
-        (root / "tests/test_dummy.cpp").write_text("TEST_CASE(\"test_dummy\") {}\n", encoding="utf-8")
+        (root / "tests/test_interconnect_dummy.cpp").write_text(
+            'TEST_CASE("test_dummy_case") {}\n', encoding="utf-8")
         (root / CANON).write_text(canon_ok, encoding="utf-8")
         (root / ADAPTER).write_text(adapter_ok, encoding="utf-8")
         rc, errs, _ = check(root)
@@ -235,7 +344,7 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
         (root / CANON).write_text(canon_ok, encoding="utf-8")
 
         # 投毒 3：捕获测试不存在
-        (root / ADAPTER).write_text(adapter_ok.replace("test_dummy", "test_missing_xyz"), encoding="utf-8")
+        (root / ADAPTER).write_text(adapter_ok.replace("test_dummy_case", "test_missing_xyz"), encoding="utf-8")
         rc, _, _ = check(root)
         if rc == 0:
             print("  ❌ self-test: 捕获测试不存在未转红")
@@ -252,6 +361,57 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
             fails += 1
         else:
             print("  ✅ self-test: 非法处置 ⇒ 转红")
+        (root / ADAPTER).write_text(adapter_ok, encoding="utf-8")
+
+        # 投毒 5（R3 收紧）：捕获测试名只存在于非 test_interconnect_*.cpp
+        (root / "tests/test_interconnect_dummy.cpp").write_text(
+            'TEST_CASE("test_dummy_case") {}\n', encoding="utf-8")
+        (root / "tests/other.cpp").write_text(
+            'TEST_CASE("only_in_other") {}\n', encoding="utf-8")
+        (root / ADAPTER).write_text(adapter_ok.replace("test_dummy_case", "only_in_other"), encoding="utf-8")
+        rc, _, _ = check(root)
+        if rc == 0:
+            print("  ❌ self-test: R3 捕获测试限于 test_interconnect_*.cpp 未生效")
+            fails += 1
+        else:
+            print("  ✅ self-test: R3 捕获测试限于 test_interconnect_*.cpp ⇒ 转红")
+        (root / ADAPTER).write_text(adapter_ok, encoding="utf-8")
+
+        # 投毒 6（R5）：width != 4
+        (root / CANON).write_text(canon_ok.replace(
+            "| TL-C | A | 0 | 4 | 0x0 | PutFullData | 已定义 |",
+            "| TL-C | A | 0 | 5 | 0x0 | PutFullData | 已定义 |"), encoding="utf-8")
+        rc, _, _ = check(root)
+        if rc == 0:
+            print("  ❌ self-test: R5 width!=4 未转红")
+            fails += 1
+        else:
+            print("  ✅ self-test: R5 width!=4 ⇒ 转红")
+        (root / CANON).write_text(canon_ok, encoding="utf-8")
+
+        # 投毒 7（R5）：canonical_opcode 重复
+        (root / CANON).write_text(canon_ok.replace(
+            "| TL-C | B | 6 | 4 | 0x6 | Probe(Block) | 已定义 |",
+            "| TL-C | B | 6 | 4 | 0x6 | Probe(Block) | 已定义 |\n| TL-C | B | 6 | 4 | 0x5 | Dup | 已定义 |"),
+            encoding="utf-8")
+        rc, _, _ = check(root)
+        if rc == 0:
+            print("  ❌ self-test: R5 canonical_opcode 重复未转红")
+            fails += 1
+        else:
+            print("  ✅ self-test: R5 canonical_opcode 重复 ⇒ 转红")
+        (root / CANON).write_text(canon_ok, encoding="utf-8")
+
+        # 投毒 8（R5）：缺必填通道
+        (root / CANON).write_text(canon_ok.replace(
+            "| CHI | DAT | 0 | 4 | 0x04 | CompData | 已定义 |\n", ""), encoding="utf-8")
+        rc, _, _ = check(root)
+        if rc == 0:
+            print("  ❌ self-test: R5 缺必填通道未转红")
+            fails += 1
+        else:
+            print("  ✅ self-test: R5 缺必填通道 ⇒ 转红")
+        (root / CANON).write_text(canon_ok, encoding="utf-8")
     return 1 if fails else 0
 
 

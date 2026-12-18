@@ -1651,6 +1651,17 @@ add_catch_test(test_interconnect_core test_interconnect_core.cpp)
 add_catch_test(test_interconnect_mem_mapped test_interconnect_mem_mapped.cpp)
 add_catch_test(test_interconnect_stream_link test_interconnect_stream_link.cpp)
 add_catch_test(test_interconnect_packet_channel test_interconnect_packet_channel.cpp)
+add_catch_test(test_interconnect_axi4_full test_interconnect_axi4_full.cpp)
+add_catch_test(test_interconnect_axi4_lite test_interconnect_axi4_lite.cpp)
+add_catch_test(test_interconnect_apb test_interconnect_apb.cpp)
+add_catch_test(test_interconnect_wishbone_classic test_interconnect_wishbone_classic.cpp)
+add_catch_test(test_interconnect_wishbone_pipelined test_interconnect_wishbone_pipelined.cpp)
+add_catch_test(test_interconnect_ahb_lite test_interconnect_ahb_lite.cpp)
+add_catch_test(test_interconnect_avalon_mm test_interconnect_avalon_mm.cpp)
+add_catch_test(test_interconnect_tilelink_ul test_interconnect_tilelink_ul.cpp)
+add_catch_test(test_interconnect_tilelink_uh test_interconnect_tilelink_uh.cpp)
+add_catch_test(test_interconnect_tilelink_c test_interconnect_tilelink_c.cpp)
+add_catch_test(test_interconnect_chi test_interconnect_chi.cpp)
 add_dual_backend_test(test_interconnect_dual SOURCES test_interconnect_dual.cpp TIMEOUT 300)
 add_dual_backend_test(test_interconnect_wide SOURCES test_interconnect_wide.cpp TIMEOUT 300)
 add_test(NAME test_interconnect_burst_single_beat_compile_fail
@@ -1748,6 +1759,86 @@ add_test(NAME test_interconnect_positive_control_compile_ok
         -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_positive_control.cpp
         -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
 set_tests_properties(test_interconnect_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
+# 新协议（批 1）编译负例 + 正例对照
+add_test(NAME test_interconnect_axi4_full_no_wid_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_axi4_full_no_wid.cpp
+        "-DTOKEN=interconnect-axi4-full-no-wid"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_axi4_full_no_wid_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_axi4_lite_single_beat_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_axi4_lite_single_beat.cpp
+        "-DTOKEN=interconnect-burst-single-beat"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_axi4_lite_single_beat_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_apb_single_beat_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_apb_single_beat.cpp
+        "-DTOKEN=interconnect-burst-single-beat"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_interconnect_apb_single_beat_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+add_test(NAME test_interconnect_protocols_positive_control_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_protocols_positive_control.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_interconnect_protocols_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
+# 新协议（批 2）编译负例 + 正例对照
+foreach(_cf
+        "interconnect_wishbone_classic_single_beat:interconnect-burst-single-beat"
+        "interconnect_wishbone_pipelined_single_beat:interconnect-burst-single-beat"
+        "interconnect_ahb_lite_single_beat:interconnect-burst-single-beat"
+        "interconnect_avalon_mm_single_beat:interconnect-burst-single-beat"
+        "interconnect_tilelink_ul_single_beat:interconnect-burst-single-beat"
+        "interconnect_tilelink_uh_wrap:interconnect-wrap-unsupported")
+    string(REPLACE ":" ";" _parts "${_cf}")
+    list(GET _parts 0 _src)
+    list(GET _parts 1 _tok)
+    add_test(NAME test_${_src}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_src}.cpp
+            "-DTOKEN=${_tok}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_src}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+add_test(NAME test_interconnect_batch2_positive_control_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_batch2_positive_control.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_interconnect_batch2_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
+# 新协议（批 4：TL-C / CHI）编译负例 + 正例对照
+foreach(_cf4 "interconnect_tilelink_c_extra_header" "interconnect_chi_extra_header")
+    add_test(NAME test_${_cf4}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_cf4}.cpp
+            "-DTOKEN=interconnect-extra-header-too-wide"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_cf4}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+add_test(NAME test_interconnect_batch4_positive_control_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_batch4_positive_control.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_interconnect_batch4_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
 
 # ============================================================================
 # Performance Benchmarks

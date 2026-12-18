@@ -55,28 +55,29 @@ L0  ch_stream<T> 链路原语（`include/chlib/stream*.h`，不改语义）
 
 | 协议 | profile | 通道模型 | 多拍/分帧 | ID / outstanding | 响应/错误 | 状态 / 排除项 |
 |---|---|---|---|---|---|---|
-| **AXI4 Full** | MemMapped | AW/W/B/AR/R | len/burst | ID | OKAY/EXOKAY/SLVERR/DECERR | 现有 stream-bus 已实现（冻结）；新层由 ADR-094 规划独立重实现（未实施） |
-| **AXI4-Lite** | MemMapped | AW/W/B/AR/R | 无（单拍） | 无 | 同上 | 同上（旧 stream-bus 已实现/冻结；新层 ADR-094 规划重实现，未实施） |
+| **AXI4 Full** | MemMapped | AW/W/B/AR/R | len/burst | ID | OKAY/EXOKAY/SLVERR/DECERR | 新层独立重实现 **已实施**（`proto/axi4_full` · change `interconnect-real-protocol-adapters-and-examples`）；旧 stream-bus 冻结不动 |
+| **AXI4-Lite** | MemMapped | AW/W/B/AR/R | 无（单拍） | 无 | 同上 | 新层独立重实现 **已实施**（`proto/axi4_lite`）；旧 stream-bus 冻结不动 |
 | **AXI4-Stream** | StreamLink | 单通道流 | `TLAST` 显式 sideband；多拍/分帧 MUST 带 `TLAST`；无 TLAST 连续流为排除项；`TID/TDEST` 可选身份 | 无强制 | 无 | **P0 pilot 已交付**（`proto/axi4_stream` · StreamLink） |
-| **APB** | MemMapped | `PSEL/PENABLE/PREADY` + `PADDR/PWRITE/PWDATA/PRDATA/PSTRB` | 无（单拍；SETUP→ACCESS 两相由 L2 FSM） | 无 ID（tie 0） | `PSLVERR → SlaveErr` | **ADR-094 新入封闭清单**；未实施 |
-| **Wishbone classic** | MemMapped | `cyc/stb/we/addr/data/sel/ack/err/rty` | `cti/bte` 突发重建**排除/延后**（首期单拍） | 无 ID（tie 0） | `ack/err/rty` 分别映射（`rty` → `Retry`） | 架构覆盖；未实施 |
-| **Wishbone pipelined** | MemMapped | `cyc/stb/we/addr/data/sel/ack/err/stall`（无 `rty`） | 多笔按序（首期不做多 outstanding）；`stall` 为流控信号 | 无 ID（tie 0） | `ack/err` | 架构覆盖；未实施 |
-| **TileLink TL-UL** | MemMapped | A/D | 单拍（首期） | source ID | D 响应/`d_denied`/`d_corrupt` | 架构覆盖；未实施 |
-| **TileLink TL-UH** | MemMapped | A/D | 多拍 Get/Put（首期）；Hint/Arithmetic/Logical 仅经 `opcode` 字段预留（实现延后）；TL-XA 原子操作不在清单/排除 | source ID | D 响应/`d_denied`/`d_corrupt`；A 通道请求字段 `a_mask`/`a_corrupt` 详见字段契约表（`a_param` 另列） | 架构覆盖；未实施 |
-| **TileLink TL-C** | PacketChannel（通道视图） | A/B/C/D/E | 多拍 | source/ID | 各通道响应 | **只协议层接口适配**；一致性引擎不在本期（§7） |
-| **CHI** | PacketChannel（通道视图） | REQ/RSP/SNP/DAT（各通道方向显式建模，逐通道独立） | flit/多拍 | TxnID/SrcID/TgtID | 各通道响应 | **只协议层包接口**；link-layer credit/retry/CRC、协议级一致性不在本期；接 credit 链路层另做 shim |
-| **AHB-Lite** | MemMapped | 地址/控制 + 读数据/响应 | 基础单拍；`HTRANS` 突发重建**延后** | 无 | OKAY/ERROR | 架构覆盖；未实施 |
-| **Avalon-MM** | MemMapped | address/read/write/writedata/readdata/waitrequest/response | 无（基础） | 无 | response | 架构覆盖；未实施 |
+| **APB** | MemMapped | `PSEL/PENABLE/PREADY` + `PADDR/PWRITE/PWDATA/PRDATA/PSTRB` | 无（单拍；SETUP→ACCESS 两相由 L2 FSM） | 无 ID（tie 0） | `PSLVERR → SlaveErr` | **ADR-094 新入封闭清单**；**已实施**（`proto/apb`） |
+| **Wishbone classic** | MemMapped | `cyc/stb/we/addr/data/sel/ack/err/rty` | `cti/bte` 突发重建**排除/延后**（首期单拍） | 无 ID（tie 0） | `ack/err/rty` 分别映射（`rty` → `Retry`） | **已实施**（`proto/wishbone_classic`） |
+| **Wishbone pipelined** | MemMapped | `cyc/stb/we/addr/data/sel/ack/err/stall`（无 `rty`） | 多笔按序（首期不做多 outstanding）；`stall` 为流控信号 | 无 ID（tie 0） | `ack/err` | **已实施**（`proto/wishbone_pipelined`） |
+| **TileLink TL-UL** | MemMapped | A/D | 单拍（首期） | source ID | D 响应/`d_denied`/`d_corrupt` | **已实施**（`proto/tilelink_ul`） |
+| **TileLink TL-UH** | MemMapped | A/D | 多拍 Get/Put（首期）；Hint/Arithmetic/Logical 仅经 `opcode` 字段预留（实现延后）；TL-XA 原子操作不在清单/排除 | source ID | D 响应/`d_denied`/`d_corrupt`；A 通道请求字段 `a_mask`/`a_corrupt` 详见字段契约表（`a_param` 另列） | **已实施**（`proto/tilelink_uh`） |
+| **TileLink TL-C** | PacketChannel（通道视图） | A/B/C/D/E | 多拍 | source/ID | 各通道响应 | **已实施**（`proto/tilelink_c`）；**只协议层接口适配**；一致性引擎不在本期（§7） |
+| **CHI** | PacketChannel（通道视图） | REQ/RSP/SNP/DAT（各通道方向显式建模，逐通道独立） | flit/多拍 | TxnID/SrcID/TgtID | 各通道响应 | **已实施**（`proto/chi`）；**只协议层包接口**；link-layer credit/retry/CRC、协议级一致性不在本期；接 credit 链路层另做 shim |
+| **AHB-Lite** | MemMapped | 地址/控制 + 读数据/响应 | 基础单拍；`HTRANS` 突发重建**延后** | 无 | OKAY/ERROR | **已实施**（`proto/ahb_lite`） |
+| **Avalon-MM** | MemMapped | address/read/write/writedata/readdata/waitrequest/response | 无（基础） | 无 | response | **已实施**（`proto/avalon_mm`） |
 | **自定义 NoC 协议** | 必须归入三族之一（推荐 PacketChannel + 扩展头） | 用户定义端口结构体 | 用户定义 | 用户定义 | 用户定义 | **P0 pilot 已交付**（`pilot_noc` 自定义 NoC 合成协议，归 PacketChannel · `ExtraHeader`）；路由算法仍不在本架构（使用方在 L1 之上组合） |
 
 > **P0 pilot 说明**：MemMapped 合成协议 `pilot_mem`（**非 AXI4**，`proto/pilot_mem`）作为首期
 > profile/pilot 实例交付，**不新增矩阵产品协议行**（ADR-093 D3 dated 澄清 2026-12-17）；
-> `pilot_noc` 归「自定义 NoC 协议」行。未实施项（Wishbone/TileLink/CHI/AHB-Lite/Avalon-MM 等）
-> 仍标「未实施」；不会创建占位适配器文件。
+> `pilot_noc` 归「自定义 NoC 协议」行。P1 收口（2026-12-18）后本表**已无未实施项**（首批清单全部实施）；
+> 不保留占位适配器文件。
 
-> **2026-12-18 规划（ADR-094/095 · Accepted）**：独立 change `backlog: interconnect-real-protocol-adapters-and-examples`
-> 规划交付本表**全部协议**的真实适配器（含 APB 新入清单、AXI4 Full/Lite 新层独立重实现；TL-C/CHI 仅协议层接口）
-> + `examples/interconnect` 协议示例集。**落地前**上述未实施项状态不变；首期能力 cap/排除项以 ADR-094 D2/D3 为准。
+> **2026-12-18 已交付（ADR-094/095 · change `interconnect-real-protocol-adapters-and-examples`）**：本表**全部协议**
+> 的真实 L2 适配器已实施（`include/interconnect/proto/<proto>/**`；含 APB 新入清单、AXI4 Full/Lite 新层独立重实现；
+> TL-C/CHI 仅协议层接口）+ `examples/interconnect` 12 协议示例集。首期能力 cap/字段映射/排除项以 ADR-094 D2/D2b/§6 为准；
+> 字段处置逐项登记 `.rddf/checks/interconnect-adapter-field-contracts.md`。
 
 ## 5. 适配器契约摘要（权威 = ADR-093 D1/D2）
 
@@ -118,4 +119,9 @@ L0  ch_stream<T> 链路原语（`include/chlib/stream*.h`，不改语义）
 - 实施分期与任务拆解由 planner/openspec change 决定；本文件不承载实施日志。
 - **P0 已交付范围**（change `generic-interconnect-architecture-2026-12`）：L1 MemMapped/PacketChannel Core +
   三族 pilot（`pilot_mem` 合成 / `axi4_stream` 真实 / `pilot_noc` 自定义 NoC）+ 两张登记表 + 三组护栏 +
-  编译负例 + 宽 payload 产物面 + 双后端 parity；Wishbone/TileLink/CHI/AHB-Lite/Avalon-MM 仍属 P1。
+  编译负例 + 宽 payload 产物面 + 双后端 parity。
+- **P1 已交付范围**（change `interconnect-real-protocol-adapters-and-examples` · 2026-12-18）：11 个真实协议适配器
+  （`axi4_full`/`axi4_lite`/`apb`/`wishbone_classic`/`wishbone_pipelined`/`ahb_lite`/`avalon_mm`/`tilelink_ul`/
+  `tilelink_uh`/`tilelink_c`/`chi`）+ `pilot_mem` WSkid 复位 flush + 字段契约表/测试/双后端 parity/编译负例 +
+  `examples/interconnect` 12 协议示例集 + `scripts/verify_examples_interconnect_emit.sh`；
+  `PilotMemAdapter::WSkid(MP &p, ch_bool rst_n)` 必填（ADR-094 §6.2 G2）。

@@ -1,0 +1,57 @@
+#pragma once
+// ────────────────────────────────────────────────────────────────
+// proto/wishbone_pipelined/wishbone_pipelined_ports.h —— Wishbone pipelined 端口面
+// ADR-094 D2 表：单拍按序（无多 outstanding）；`stall` 流控；无 `rty`；ID tie 0；
+// size tie log2(DW/8)。宿主 `__io` · 叶子全 ch_in/ch_out · rst_n 留根级。
+// ────────────────────────────────────────────────────────────────
+#include "ch.hpp"
+#include "core/bool.h"
+#include "core/uint.h"
+#include <string>
+
+namespace ch::interconnect::proto {
+
+using ch::core::ch_bool;
+using ch::core::ch_in;
+using ch::core::ch_out;
+using ch::core::ch_uint;
+
+template <unsigned AW, unsigned DW, unsigned SW>
+struct WishbonePipelinedMasterPorts {
+    ch_in<ch_bool> cyc;
+    ch_in<ch_bool> stb;
+    ch_in<ch_bool> we;
+    ch_in<ch_uint<AW>> adr;
+    ch_in<ch_uint<DW>> wdata;
+    ch_in<ch_uint<SW>> sel;
+    ch_out<ch_uint<DW>> rdata;
+    ch_out<ch_bool> ack;
+    ch_out<ch_bool> err;
+    ch_out<ch_bool> stall;
+
+    explicit WishbonePipelinedMasterPorts(const std::string &p)
+        : cyc{p + "cyc"}, stb{p + "stb"}, we{p + "we"}, adr{p + "adr"},
+          wdata{p + "wdata"}, sel{p + "sel"}, rdata{p + "rdata"},
+          ack{p + "ack"}, err{p + "err"}, stall{p + "stall"} {}
+};
+
+template <unsigned AW, unsigned DW, unsigned SW>
+struct WishbonePipelinedSlavePorts {
+    ch_out<ch_bool> cyc;
+    ch_out<ch_bool> stb;
+    ch_out<ch_bool> we;
+    ch_out<ch_uint<AW>> adr;
+    ch_out<ch_uint<DW>> wdata;
+    ch_out<ch_uint<SW>> sel;
+    ch_in<ch_uint<DW>> rdata;
+    ch_in<ch_bool> ack;
+    ch_in<ch_bool> err;
+    ch_in<ch_bool> stall;
+
+    explicit WishbonePipelinedSlavePorts(const std::string &p)
+        : cyc{p + "cyc"}, stb{p + "stb"}, we{p + "we"}, adr{p + "adr"},
+          wdata{p + "wdata"}, sel{p + "sel"}, rdata{p + "rdata"},
+          ack{p + "ack"}, err{p + "err"}, stall{p + "stall"} {}
+};
+
+} // namespace ch::interconnect::proto

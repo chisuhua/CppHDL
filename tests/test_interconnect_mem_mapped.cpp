@@ -47,7 +47,7 @@ public:
         MSig ms;
         SSig ss;
         // W skid 需在 core build 前建立（其 pop 驱动 core 输入字段）
-        typename PMAdapter::template WSkid<W_DEPTH> wskid(io().m0);
+        typename PMAdapter::template WSkid<W_DEPTH> wskid(io().m0, ch_bool(io().rst_n.impl()));
         PMAdapter::master_in(io().m0, ms);
         wskid.drive_core_in(ms);
         PMAdapter::slave_in(io().s0, ss);
@@ -514,4 +514,44 @@ TEST_CASE("pilot_mem - DECERR read/write (unmapped + unsupported opcode)",
     sim.tick();
     sim.eval_combinational();
     REQUIRE(pv(sim, io.m0.wr_rsp_valid) == 0);
+}
+
+TEST_CASE("pilot_mem - W skid reset flush drops buffered beat",
+          "[interconnect][pilot_mem][w_skid][reset]") {
+    ch::ch_device<PilotMemDut<1>> dev;
+    ch::Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+    init_dut(sim, dev);
+
+    // W 先于 AW 进入 skid（尚未释放）
+    sim.set_input_value(io.m0.wr_dat_valid, 1);
+    sim.set_input_value(io.m0.wr_dat_data, 0xBAD0);
+    sim.set_input_value(io.m0.wr_dat_strobe, 0xF);
+    sim.set_input_value(io.m0.wr_dat_eob, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.m0.wr_dat_ready) == 1);
+    sim.tick();
+    sim.set_input_value(io.m0.wr_dat_valid, 0);
+
+    // 复位清空 skid（ADR-094 D3 / §6.2 G2：去 flush 变异必红）
+    sim.set_input_value(io.rst_n, 0);
+    sim.tick();
+    sim.set_input_value(io.rst_n, 1);
+    sim.eval_combinational();
+
+    // 复位后首笔写：发 AW，不推新 W ⇒ slave 不应看到旧 W 拍
+    sim.set_input_value(io.m0.wr_cmd_addr, 0x1000);
+    sim.set_input_value(io.m0.wr_cmd_op, 1);
+    sim.set_input_value(io.m0.wr_cmd_size, 2);
+    sim.set_input_value(io.m0.wr_cmd_len, 0);
+    sim.set_input_value(io.m0.wr_cmd_tag, 1);
+    sim.set_input_value(io.m0.wr_cmd_valid, 1);
+    sim.set_input_value(io.s0.wr_cmd_ready, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.wr_cmd_valid) == 1);
+    REQUIRE(pv(sim, io.s0.wr_dat_valid) == 0);
+    sim.tick();
+    sim.set_input_value(io.m0.wr_cmd_valid, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.wr_dat_valid) == 0);
 }

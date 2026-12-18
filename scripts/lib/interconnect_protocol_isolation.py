@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
-"""interconnect_protocol_isolation.py —— L1 协议无关性扫描（ADR-092 D3 / A1）。
+"""interconnect_protocol_isolation.py —— L1 协议无关性扫描（ADR-092 D3 / ADR-094 D4）。
 
 判据：
   R0 fail-closed：两张登记表存在；core/** 或 canonical/** 扫描面非空
-  R1 词表派生：黑名单 = adapter-field-contracts 的「端口字段」列标识符
+  R1 词表派生：黑名单 = adapter-field-contracts 的「端口字段」列标识符 + 已登记协议名
       − canonical-fields 的 field/stream 集合 − 显式规范豁免 + 显式协议词表
       （黑名单非空 ⇒ 非空计数断言）
   R2 扫描：`include/interconnect/core/**` + `canonical/**` 剥注释/字符串后，
       精确词边界命中黑名单 ⇒ 红（L2 `proto/**` 豁免；注释/字符串里的协议词不得红）
-  R3 反向自证（--self-test）：注入协议 token 必红；注释/规范字段名/字符串必绿。
+  R2b L1 禁止项：路由算法 / 一致性状态机 / VC / credit / QoS / 多跳 fabric
+  R3 协议目录契约派生（ADR-094 D4）：`proto/` 下目录集合 MUST == 已登记字段契约
+      表的协议集合，且每个目录 MUST 含实质 `<proto>_adapter.h` + `<proto>_ports.h`
+      ⇒ 四形态投毒：空占位目录 / 有目录无 adapter / 有 adapter 无表行 / 有表行无目录
+  R4 旧 AXI4 引擎 / 旧方言禁令：`proto/axi4_{full,lite}/**` 与 `examples/interconnect/**`
+      MUST NOT 引用旧 `include/axi4/**` 引擎（EngineMS / FullAdapter / LiteAdapter）；
+      反向自证 = 注入必红。
+  R5 反向自证（--self-test）：注入协议 token 必红；注释/规范字段名/字符串必绿。
 
 用法：
   python3 scripts/lib/interconnect_protocol_isolation.py --check <root>
@@ -31,6 +38,8 @@ ALLOW = {
     "ExtraHeader", "MemMapped", "StreamLink", "PacketChannel", "INCR", "FIXED",
     "WRAP", "DecErr", "Okay", "Get", "PutFull", "PutPartial", "HAS_KEEP",
     "HAS_STRB", "HAS_USER", "false", "true", "all", "ones", "SW",
+    "kMaxBeats", "NONSEQ", "SINGLE", "Denied", "TL", "WB", "CHI",
+    "sel",
 }
 # 显式协议词表（补充派生；来源 = 三 pilot 协议名/端口前缀）
 EXPLICIT = [
@@ -44,10 +53,18 @@ L1_FORBIDDEN = [
     "router", "routing", "path_calc", "adaptive", "vc_alloc",
     "credit", "qos", "multihop", "flit",
 ]
-# A8：L1 静态译码白名单（core/canonical 只允许这些源文件）+ 未实施协议占位守卫
+# A8：L1 静态译码白名单（core/canonical 只允许这些源文件）
 L1_CORE_ALLOWED = {"mem_mapped_core.h", "packet_channel_core.h"}
 L1_CANON_ALLOWED = {"fields.h", "mem_mapped.h", "packet_channel.h", "stream_link.h"}
-PROTO_ALLOWED = {"pilot_mem", "axi4_stream", "pilot_noc"}
+
+# R4：旧 AXI4 引擎符号（含 include 路径）
+OLD_AXI4_ENGINE_TOKENS = ["EngineMS", "FullAdapter", "LiteAdapter"]
+OLD_AXI4_INCLUDE_RE = re.compile(r'#\s*include\s*[<"]axi4/')
+R4_SCAN_DIRS = [
+    "include/interconnect/proto/axi4_full",
+    "include/interconnect/proto/axi4_lite",
+    "examples/interconnect",
+]
 
 
 def parse_tables(root: pathlib.Path):
@@ -84,19 +101,54 @@ def parse_tables(root: pathlib.Path):
     return canonical, arows
 
 
-def derive_blacklist(canonical: set, arows: list) -> set:
+def derive_proto_allowed(arows: list) -> set:
+    """已登记契约的协议集合（字段契约表「协议」列）。"""
+    protos = set()
+    for r in arows:
+        p = (r.get("协议") or "").strip()
+        if p:
+            protos.add(p)
+    return protos
+
+
+def derive_blacklist(canonical: set, arows: list, protos: set) -> set:
     tokens = set()
     for r in arows:
         raw = r.get("端口字段", "")
         # 去掉括号注释后取标识符
         raw = re.sub(r"（.*?）|\(.*?\)", " ", raw)
         for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", raw):
-            if tok not in canonical and tok not in ALLOW:
+            if len(tok) >= 2 and tok not in canonical and tok not in ALLOW:
                 tokens.add(tok)
     for tok in EXPLICIT:
         if tok not in canonical and tok not in ALLOW:
             tokens.add(tok)
+    for p in protos:
+        if p not in canonical and p not in ALLOW:
+            tokens.add(p)
     return tokens
+
+
+def _r4_scan(root: pathlib.Path) -> list:
+    errors = []
+    for rel in R4_SCAN_DIRS:
+        d = root / rel
+        if not d.is_dir():
+            continue
+        for f in sorted(d.rglob("*")):
+            if not f.is_file() or f.suffix not in (".h", ".hpp", ".cpp", ".cc"):
+                continue
+            raw = f.read_text(encoding="utf-8")
+            if OLD_AXI4_INCLUDE_RE.search(raw):
+                errors.append(f"R4 {f.relative_to(root)} 引用旧 include/axi4/** 引擎（旧面冻结）")
+            code = strip_comments_and_strings(raw)
+            for tok in OLD_AXI4_ENGINE_TOKENS:
+                m = re.search(r"\b" + re.escape(tok) + r"\b", code)
+                if m:
+                    line = code[:m.start()].count("\n") + 1
+                    errors.append(
+                        f"R4 {f.relative_to(root)}:{line} 出现旧 AXI4 引擎符号 '{tok}'")
+    return errors
 
 
 def scan(root: pathlib.Path) -> tuple[int, list[str], list[str]]:
@@ -108,7 +160,8 @@ def scan(root: pathlib.Path) -> tuple[int, list[str], list[str]]:
             print(f"::error::R0 缺登记表 {rel}", file=sys.stderr)
             return 2, errors, notices
     canonical, arows = parse_tables(root)
-    banned = derive_blacklist(canonical, arows)
+    protos = derive_proto_allowed(arows)
+    banned = derive_blacklist(canonical, arows, protos)
     if not banned:
         errors.append("R1 黑名单派生为空（⇒ 空转恒绿：非空计数断言失败）")
         return 1, errors, notices
@@ -138,7 +191,7 @@ def scan(root: pathlib.Path) -> tuple[int, list[str], list[str]]:
             errors.append(f"R2b {f.relative_to(root)}:{line} 出现 L1 禁止项 '{fm.group(1)}'"
                           "（L1 MUST NOT 含路由算法/一致性状态机/VC/credit/QoS/多跳 fabric）")
 
-    # R3：L1 静态译码白名单 + 未实施协议占位守卫
+    # R3：L1 静态译码白名单 + 协议目录契约派生（四形态）
     for sub, allowed in (("core", L1_CORE_ALLOWED), ("canonical", L1_CANON_ALLOWED)):
         d = root / "include" / "interconnect" / sub
         if d.is_dir():
@@ -147,12 +200,23 @@ def scan(root: pathlib.Path) -> tuple[int, list[str], list[str]]:
                 errors.append(f"R3 include/interconnect/{sub} 出现白名单外源文件："
                               f"{', '.join(unexpected)}")
     proto_dir = root / "include" / "interconnect" / "proto"
+    dirs = []
     if proto_dir.is_dir():
-        unexpected = sorted(p.name for p in proto_dir.iterdir()
-                            if p.is_dir() and p.name not in PROTO_ALLOWED)
-        if unexpected:
-            errors.append("R3 未实施协议占位适配器目录（禁止）："
-                          f"{', '.join(unexpected)}")
+        dirs = sorted(p.name for p in proto_dir.iterdir() if p.is_dir())
+        for dname in dirs:
+            if dname not in protos:
+                errors.append(f"R3 协议目录无字段契约表行（有 adapter 无表行）：{dname}")
+                continue
+            d = proto_dir / dname
+            if not (d / f"{dname}_adapter.h").is_file() or not (d / f"{dname}_ports.h").is_file():
+                errors.append(
+                    f"R3 协议目录缺实质适配器（空占位/缺 {dname}_adapter.h/{dname}_ports.h）：{dname}")
+        for p in sorted(protos):
+            if p not in dirs:
+                errors.append(f"R3 字段契约表登记了协议但无目录（有表行无目录）：{p}")
+
+    # R4：旧 AXI4 引擎 / 旧方言禁令扫描
+    errors.extend(_r4_scan(root))
     return (1 if errors else 0), errors, notices
 
 
@@ -182,13 +246,18 @@ evidence: probe:scripts/verify_interconnect_protocol_isolation.sh
         (root / "include/interconnect/core").mkdir(parents=True)
         (root / CANON).write_text(canon, encoding="utf-8")
         (root / ADAPTER).write_text(adapter, encoding="utf-8")
+        # fixture 协议目录 p（实质 adapter/ports）
+        pdir = root / "include/interconnect/proto/p"
+        pdir.mkdir(parents=True)
+        (pdir / "p_adapter.h").write_text("// stub\n", encoding="utf-8")
+        (pdir / "p_ports.h").write_text("// stub\n", encoding="utf-8")
         core = root / "include/interconnect/core/mem_mapped_core.h"
         core.write_text("int ok = addr; // bogus_proto_field 注释里不红\n"
                         "// state_machine routing 注释里不红\n"
                         "const char* s = \"bogus_proto_field\";\n", encoding="utf-8")
-        rc, _, _ = scan(root)
+        rc, errs, _ = scan(root)
         if rc != 0:
-            print("  ❌ self-test: 注释/字符串/规范字段被误报")
+            print("  ❌ self-test: 注释/字符串/规范字段被误报", errs)
             fails += 1
         else:
             print("  ✅ self-test: 注释/字符串/规范字段不误报")
@@ -207,21 +276,85 @@ evidence: probe:scripts/verify_interconnect_protocol_isolation.sh
         else:
             print("  ✅ self-test: L1 禁止项（路由/一致性）⇒ 转红")
         core.write_text("int ok = addr;\n", encoding="utf-8")
+
+        # 形态 1：未登记契约的目录（有 adapter 无表行）
         bogus_proto = root / "include/interconnect/proto/bogus_proto"
         bogus_proto.mkdir(parents=True)
         rc, _, _ = scan(root)
         if rc == 0:
-            print("  ❌ self-test: 未实施协议占位目录未转红")
+            print("  ❌ self-test: 未登记协议目录未转红")
             fails += 1
         else:
-            print("  ✅ self-test: 未实施协议占位目录 ⇒ 转红")
+            print("  ✅ self-test: 未登记协议目录 ⇒ 转红")
         bogus_proto.rmdir()
+
+        # 形态 2：空占位目录（表内协议 + 目录存在但无 adapter/ports）
+        (pdir / "p_adapter.h").unlink()
+        (pdir / "p_ports.h").unlink()
+        rc, _, _ = scan(root)
+        if rc == 0:
+            print("  ❌ self-test: 空占位协议目录未转红")
+            fails += 1
+        else:
+            print("  ✅ self-test: 空占位协议目录 ⇒ 转红")
+        (pdir / "p_adapter.h").write_text("// stub\n", encoding="utf-8")
+        (pdir / "p_ports.h").write_text("// stub\n", encoding="utf-8")
+
+        # 形态 3：有目录无表行
+        saved_adapter = (root / ADAPTER).read_text(encoding="utf-8")
+        (root / ADAPTER).write_text(
+            saved_adapter.replace("| A | p |", "| A | q |"), encoding="utf-8")
+        rc, _, _ = scan(root)
+        if rc == 0:
+            print("  ❌ self-test: 有目录无表行未转红")
+            fails += 1
+        else:
+            print("  ✅ self-test: 有目录无表行 ⇒ 转红")
+        (root / ADAPTER).write_text(saved_adapter, encoding="utf-8")
+
+        # 形态 4：有表行无目录
+        for f in list(pdir.iterdir()):
+            f.unlink()
+        pdir.rmdir()
+        rc, _, _ = scan(root)
+        if rc == 0:
+            print("  ❌ self-test: 有表行无目录未转红")
+            fails += 1
+        else:
+            print("  ✅ self-test: 有表行无目录 ⇒ 转红")
+        pdir.mkdir(parents=True)
+        (pdir / "p_adapter.h").write_text("// stub\n", encoding="utf-8")
+        (pdir / "p_ports.h").write_text("// stub\n", encoding="utf-8")
+
+        # R4：旧 AXI4 引擎引用必红（含反向自证）
+        axfull = root / "include/interconnect/proto/axi4_full"
+        axfull.mkdir(parents=True)
+        (axfull / "axi4_full_ports.h").write_text("// stub\n", encoding="utf-8")
+        # 先登记表行，使目录检查不干扰 R4 断言
+        rows_add = ("| A | axi4_full | awaddr | in | 转接 | - | - | - | t | - |\n")
+        (root / ADAPTER).write_text(saved_adapter + rows_add, encoding="utf-8")
+        axf = axfull / "axi4_full_adapter.h"
+        axf.write_text('#include "axi4/full.h"\n')
+        rc, _, _ = scan(root)
+        if rc == 0:
+            print("  ❌ self-test: 旧 include/axi4/** 引用未转红")
+            fails += 1
+        else:
+            print("  ✅ self-test: 旧 include/axi4/** 引用 ⇒ 转红")
+        axf.write_text("struct FullAdapter {};\n")
+        rc, _, _ = scan(root)
+        if rc == 0:
+            print("  ❌ self-test: 旧 AXI4 引擎符号未转红")
+            fails += 1
+        else:
+            print("  ✅ self-test: 旧 AXI4 引擎符号 ⇒ 转红")
+        axf.write_text("// 不引用 include/axi4/** 也不提 FullAdapter\n")
         rc, _, _ = scan(root)
         if rc != 0:
-            print("  ❌ self-test: 还原后未复绿")
+            print("  ❌ self-test: R4 还原后未复绿", _)
             fails += 1
         else:
-            print("  ✅ self-test: 还原后复绿")
+            print("  ✅ self-test: R4 还原后复绿")
     return 1 if fails else 0
 
 

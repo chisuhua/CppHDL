@@ -4,8 +4,8 @@
 - **Date**: 2026-12-18
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092 D1/D2/D3 · ADR-093 D1/D2/D3/D4 · ADR-087/088（stream-bus 保存不动）· ADR-042 D5 · ADR-008 D2 · 主题文档 `docs/architecture/generic-interconnect-architecture.md`
-- **关联 change**: `backlog: interconnect-real-protocol-adapters-and-examples`（尚未立项；planner 立项后回填 change 指针与 AC 编号）
-- **AC 映射**: 待 change 立项后回填（backlog 占位）
+- **关联 change**: `openspec/changes/interconnect-real-protocol-adapters-and-examples/`（已立项）
+- **AC 映射**: V1→AC-1 · V2→AC-2 · V3→AC-3 · V4→AC-4 · V5→AC-5 · V6→AC-6 · V7→AC-7
 - **审稿指针**: `.rddf/reviews/ADR-094-real-protocol-adapters-and-axi4-family.md`
 - **与既有 ADR 关系**: 部分取代 ADR-092 D1「既有 AXI4/Lite 接入新层非既定承诺（若做须另立 ADR/change）」一句（仅该句；其余不变）· 为 ADR-093 D3 封闭协议清单新增 **APB** 行并统一各协议首期能力边界（经 ADR-093 D3 dated addendum 回指本 ADR）· 不改 ADR-087/088/091。
 
@@ -169,7 +169,7 @@
 **回滚路径**：删除 `include/interconnect/proto/<新协议>/**` + `examples/interconnect/**` + 撤回字段表新增行/
 编译负例/测试 + 矩阵状态回退；既有 `include/axi4/**`、`include/chlib/**`、`examples/stream-*` 零改动 ⇒ 无行为回滚风险。
 
-## 5. Verification（前瞻可勾选验收判据 · 待 change 立项映射 AC）
+## 5. Verification（前瞻可勾选验收判据 · 映射 AC-1～AC-7）
 
 - [ ] **V1 协议完整性**：D2 表每个协议具备 `Ports + Adapter`（有消费者时才 `Traits`）+ 字段契约表条目
   （捕获测试名指向 `tests/test_interconnect_*.cpp`；每条 tie 绑定捕获测试名 + 错 tie 变异必红）+ 手推期望

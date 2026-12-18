@@ -4,8 +4,8 @@
 - **Date**: 2026-12-18
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092 · ADR-093 · ADR-094（真实协议适配器范围）· ADR-087/088（既有 examples 先例）· ADR-074（RTL 验证单一真相）
-- **关联 change**: `backlog: interconnect-real-protocol-adapters-and-examples`（尚未立项；planner 立项后回填 change 指针与 AC 编号）
-- **AC 映射**: 待 change 立项后回填（backlog 占位）
+- **关联 change**: `openspec/changes/interconnect-real-protocol-adapters-and-examples/`（已立项）
+- **AC 映射**: V1→AC-8 · V2/V3→AC-9 · V4→AC-10 · V5/V6→AC-11
 - **审稿指针**: `.rddf/reviews/ADR-095-examples-interconnect-protocol-demos.md`
 - **与既有 ADR 关系**: 不修改 ADR-087/088；不改变 `examples/axi4/**`、`examples/stream/**` 的产品面登记与护栏。
 
@@ -128,7 +128,7 @@ examples；满足 `run_all_ported_tests.sh` 与 `verify_examples_rtl_sim_coverag
 `CH_TRACKED_EXAMPLE_TARGETS` 条目 + 移除 `.rddf/checks/examples-rtl-sim-exclusions.tsv` 对应行 +
 `examples/.non-product-lines` 行 + 快照计数回退；既有 examples/tests 零改动。
 
-## 5. Verification（前瞻可勾选验收判据 · 待 change 立项映射 AC）
+## 5. Verification（前瞻可勾选验收判据 · 映射 AC-8～AC-11）
 
 - [ ] **V1 目录/文件齐全**：ADR-094 D2 每个协议有 `<proto>_example_top.h`（无 `main`）+
   `tb_<proto>_example.cpp`（有 `main`）；`examples/interconnect/AGENTS.md` 与 `CMakeLists.txt` 存在；
