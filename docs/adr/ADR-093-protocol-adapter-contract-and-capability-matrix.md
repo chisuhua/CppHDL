@@ -49,6 +49,9 @@ ADR-092 定了分层与三族规范模型，但未钉死：适配器统一契约
 **TileLink（UL/UH 只 A/D；C 为 A–E 通道视图）**、**CHI（REQ/RSP/SNP/DAT）**、AHB-Lite、Avalon-MM、**自定义 NoC**。
 
 - **拟支持协议清单为封闭清单**（TL-XA 原子操作不在清单内），新增协议需更新矩阵（必要时新 ADR）；
+  **⚠️ 2026-12-18 dated addendum（architect）**：封闭清单新增 **APB**（归 MemMapped 单拍）；各协议首期能力边界与
+  AXI4 Full/Lite 新层接入由 [ADR-094](ADR-094-real-protocol-adapters-and-axi4-family.md) 承接（矩阵状态/排除项以
+  ADR-094 D2/D3 为准）；
   **⚠️ 2026-12-17 dated 澄清（architect · 无核心决策变更）**：封闭清单约束**产品协议矩阵**，不限制实施期
   **合成 pilot** —— `pilot_mem`（MemMapped 合成协议，**非 AXI4**）与 `pilot_noc`（自定义 NoC 协议，归矩阵
   「自定义 NoC 协议」行）是 profile/pilot 实例，不新增矩阵产品协议行；pilot 的具体命名/目录由 planner/change

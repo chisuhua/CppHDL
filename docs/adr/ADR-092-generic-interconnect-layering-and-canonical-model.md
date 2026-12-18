@@ -41,6 +41,9 @@
   自定义 NoC 路由策略由使用方在 L1 之上的独立组合实现。
 - 现有 `EngineMS`/`FullAdapter`/`LiteAdapter`/`StreamFull*Top` **保存不动**，不包装旧引擎；既有 AXI4/Lite
   接入新层非既定承诺（若做另立 ADR/change）。
+  **⚠️ 2026-12-18 dated 修订（architect · 无其他决策变更）**：上句「既有 AXI4/Lite 接入新层非既定承诺」
+  已由 [ADR-094](ADR-094-real-protocol-adapters-and-axi4-family.md) **部分取代**（新层独立重实现 AXI4 Full/Lite，
+  与旧 `include/axi4/**` 并行不包装；其余句不变）。
 - **ADR-082 触发裁定**：ADR-082 的「新增互连组件触发修订」限定于 AXI4 互连组件（`include/axi4/**`）；
   本层协议无关、不改 AXI4 从口面 ⇒ **不适用**（若将来新增 AXI4 组件仍按原规则触发）。
 - 边界：单时钟域（ADR-008 D2）；顶层端口平铺（ADR-042 D5）；接口级适配不声称协议合规认证。
