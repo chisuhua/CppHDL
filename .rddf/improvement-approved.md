@@ -21,6 +21,7 @@
 
 | 提案 | 优先级 | 完成时间 | 状态 |
 |---|---|---|---|
+| [stream-interface-gap-remediation-2026-12](improvements/stream-interface-gap-remediation-2026-12.md) | P0 | 2026-12-18 | 已实施 |
 | [stream-wrapper-incremental-hooks-2026-12](improvements/stream-wrapper-incremental-hooks-2026-12.md) | P2 | 2026-12-12 | 已实施 |
 | [stream-soc-integration-gate-2026-12](improvements/stream-soc-integration-gate-2026-12.md) | P1 | 2026-12-15 | 已实施 |
 | [stream-full-core-ip-form-2026-12](improvements/stream-full-core-ip-form-2026-12.md) | P1 | 2026-12-15 | 已实施 |
