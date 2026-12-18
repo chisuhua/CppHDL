@@ -2,7 +2,7 @@
 
 - **Status**: **当前态**（2026-12-17 起生效；ADR-092 / ADR-093 已 Accepted；实现按 planner/change 分期回填）
 - **性质**: 架构主题文档 —— **组合叙事 + 目标态架构快照**；**无规范力**，决策正本在 Primary ADRs
-- **Primary ADRs**: [ADR-092](../adr/ADR-092-generic-interconnect-layering-and-canonical-model.md)（Accepted）· [ADR-093](../adr/ADR-093-protocol-adapter-contract-and-capability-matrix.md)（Accepted）· [ADR-094](../adr/ADR-094-real-protocol-adapters-and-axi4-family.md)（Proposed）· [ADR-095](../adr/ADR-095-examples-interconnect-protocol-demos.md)（Proposed）
+- **Primary ADRs**: [ADR-092](../adr/ADR-092-generic-interconnect-layering-and-canonical-model.md)（Accepted）· [ADR-093](../adr/ADR-093-protocol-adapter-contract-and-capability-matrix.md)（Accepted）· [ADR-094](../adr/ADR-094-real-protocol-adapters-and-axi4-family.md)（Accepted）· [ADR-095](../adr/ADR-095-examples-interconnect-protocol-demos.md)（Accepted）
 - **关联**: ADR-042 D5 · ADR-008 D2 · ADR-054/056 · ADR-087/088/091
 - **关联 change**: `openspec/changes/archive/2026-12-18-generic-interconnect-architecture-2026-12/`（P0 已交付；P1/P2 分期见 ADR-092/093）· `backlog: interconnect-real-protocol-adapters-and-examples`（ADR-094/095 规划，待立项）
 
@@ -74,7 +74,7 @@ L0  ch_stream<T> 链路原语（`include/chlib/stream*.h`，不改语义）
 > `pilot_noc` 归「自定义 NoC 协议」行。未实施项（Wishbone/TileLink/CHI/AHB-Lite/Avalon-MM 等）
 > 仍标「未实施」；不会创建占位适配器文件。
 
-> **2026-12-18 规划（ADR-094/095 · Proposed）**：独立 change `backlog: interconnect-real-protocol-adapters-and-examples`
+> **2026-12-18 规划（ADR-094/095 · Accepted）**：独立 change `backlog: interconnect-real-protocol-adapters-and-examples`
 > 规划交付本表**全部协议**的真实适配器（含 APB 新入清单、AXI4 Full/Lite 新层独立重实现；TL-C/CHI 仅协议层接口）
 > + `examples/interconnect` 协议示例集。**落地前**上述未实施项状态不变；首期能力 cap/排除项以 ADR-094 D2/D3 为准。
 

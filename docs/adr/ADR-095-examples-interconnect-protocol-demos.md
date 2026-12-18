@@ -1,6 +1,6 @@
 # ADR-095 —— `examples/interconnect` 协议示例集形态（设计头 + C++ TB + 标准 emit-rtl / emit-only smoke）
 
-- **Status**: **Proposed**（2026-12-18 · oracle：首轮 REJECT（F-01～F-11）→ 修订 → 增量复核 **APPROVE** · critic：第 1 轮 REJECT（1 BLOCKER + 4 SF）→ 已逐条修订 → 闭合复审因模型不可用未执行（`⚠️ 按降级路径以 architect 内置自检清单代替`，见审稿报告）· 待用户签批）
+- **Status**: **Accepted**（2026-12-18 用户签批 · 起草同日至 Proposed；oracle 首轮 REJECT（F-01～F-11）→ 修订 → 增量复核 **APPROVE** · critic 第 1 轮 REJECT（1 BLOCKER + 4 SF）→ 已逐条修订 → 闭合复审因模型不可用降级为内置自检代替，见审稿指针）
 - **Date**: 2026-12-18
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092 · ADR-093 · ADR-094（真实协议适配器范围）· ADR-087/088（既有 examples 先例）· ADR-074（RTL 验证单一真相）
