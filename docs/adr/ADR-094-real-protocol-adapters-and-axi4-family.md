@@ -1,6 +1,6 @@
 # ADR-094 —— 通用互连层真实协议适配器范围与 AXI4 Full/Lite 新层重实现
 
-- **Status**: **Accepted**（2026-12-18 用户签批 · 起草同日至 Proposed；oracle 首轮 REJECT（F-01～F-11）→ 修订 → 增量复核 **APPROVE** · critic 第 1 轮 REJECT（1 BLOCKER + 4 SF）→ 已逐条修订 → 闭合复审因模型不可用降级为内置自检代替，见审稿指针）
+- **Status**: **Accepted**（2026-12-18 用户签批 · 起草同日至 Proposed；oracle 首轮 REJECT（F-01～F-11）→ 修订 → 增量复核 **APPROVE** · critic 第 1 轮 REJECT（1 BLOCKER + 4 SF）→ 已逐条修订 → 闭合复审因模型不可用降级为内置自检代替，见审稿指针）· **2026-12-18 dated addenda（G1–G4，见 §6）**：oracle 首轮 REJECT（AF-01～AF-07）→ 修订 → 增量复核 APPROVE；critic 审稿因模型不可用按降级路径以内置自检代替（见审稿指针）
 - **Date**: 2026-12-18
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092 D1/D2/D3 · ADR-093 D1/D2/D3/D4 · ADR-087/088（stream-bus 保存不动）· ADR-042 D5 · ADR-008 D2 · 主题文档 `docs/architecture/generic-interconnect-architecture.md`
@@ -48,12 +48,12 @@
 | 协议 | profile | 新层适配器（目标路径） | 首期能力 cap / 排除 |
 |---|---|---|---|
 | AXI4 Full | MemMapped | `proto/axi4_full` | AW/W/B/AR/R 五通道；INCR/FIXED 突发；`len`/`size`/`wstrb`/`id` 转接；W 先于 AW 的 L2 skid（默认 1、深度可配）；运行期 `WRAP(2)`/非法 burst ⇒ `SlaveErr`（写收完 W 末拍后保持型 B；读 `len+1` 拍末拍 `last`）；排除多 outstanding/乱序、Exclusive；`cache/qos/region/lock` 不属 Ports；`awprot/arprot` 在 Ports 但 L2 丢弃（同 D1，字段表登记） |
-| AXI4-Lite | MemMapped | `proto/axi4_lite` | 单拍 AW/W/B/AR/R；无 `len`/`burst`/`id` ⇒ tie `len=0`/`burst=INCR`/`id=0`/`last=1`；`size` tie = `log2(DW/8)`（DW=32 ⇒ 2；**不沿用旧 `size=3`**）；`awprot/arprot` 在 Ports 但 L2 丢弃（同 Full，字段表登记）；无 outstanding |
+| AXI4-Lite | MemMapped | `proto/axi4_lite` | 单拍 AW/W/B/AR/R；`awsize/arsize` 转接（标准 AMBA；**不沿用旧硬编码 `size=3`**）；无 `len`/`burst`/`id` ⇒ tie `len=0`/`burst=INCR`/`id=0`/`last=1`；`size != log2(DW/8)` ⇒ `SlaveErr`（§6.3）；`awprot/arprot` 在 Ports 但 L2 丢弃（同 Full，字段表登记）；无 outstanding |
 | AXI4-Stream | StreamLink | `proto/axi4_stream`（P0 已交付，保持） | `TLAST` 强制；`TID/TDEST` 可选身份；无 TLAST 连续流排除 |
 | **APB** | MemMapped | `proto/apb` | 单拍；**共享总线**：L2 将 L1 读/写独立仲裁输出汇合串行化 + `SETUP(PSEL)→ACCESS(PENABLE)` 两相 FSM（`PREADY` 反压）；`PRDATA/PSLVERR` 寄存保持至 canonical 握手；`pstrb↔wstrb`；`size` tie=`log2(DW/8)`；无 burst/ID（tie 0）；`PSLVERR → SlaveErr` |
 | Wishbone classic | MemMapped | `proto/wishbone_classic` | 单拍；`cti/bte` 突发重建延后/排除；ID tie 0；`size` tie=`log2(DW/8)`；`ack/err/rty → Okay/SlaveErr/Retry` |
 | Wishbone pipelined | MemMapped | `proto/wishbone_pipelined` | 单拍按序（无多 outstanding）；`stall` 流控；无 `rty`；ID tie 0；`size` tie=`log2(DW/8)` |
-| AHB-Lite | MemMapped | `proto/ahb_lite` | 基础单拍；**两相时序**：L2 在地址相锁存地址/控制、数据相采样/驱动读数据与响应（`HREADY` 反压）；读写共享总线 ⇒ L2 汇合串行化 + 响应保持；`HTRANS` 突发重建延后/排除；无 ID；`OKAY/ERROR`；`size` tie=`log2(DW/8)` |
+| AHB-Lite | MemMapped | `proto/ahb_lite` | 基础单拍；**两相时序**：L2 在地址相锁存地址/控制、数据相采样/驱动读数据与响应（`HREADY` 反压）；读写共享总线 ⇒ L2 汇合串行化 + 响应保持；Ports 含 `HSIZE/HTRANS/HBURST/HPROT`（首期仅 `HTRANS=NONSEQ`/`HBURST=SINGLE` 单拍、`HSIZE=log2(DW/8)`，其余 `SlaveErr`/拒收）；`HSIZE ↔ size` 转接；无 ID；`OKAY/ERROR` |
 | Avalon-MM | MemMapped | `proto/avalon_mm` | 基础单拍；`waitrequest` 反压；无 ID；`response` 映射；`size` tie=`log2(DW/8)` |
 | TileLink TL-UL | MemMapped | `proto/tilelink_ul` | 单拍 A/D；source ID；`opcode` 显式映射表（见 D2b）；`a_mask` 分方向（见 D2b）；`d_denied→Denied`、`d_corrupt→corrupt`；无一致性 |
 | TileLink TL-UH | MemMapped | `proto/tilelink_uh` | 多拍 Get/Put（首期）；`a_size ↔ size+len` 换算与对齐检查（见 D2b）；Hint/Arithmetic/Logical 仅 `opcode` 预留（实现延后）；TL-XA 排除；source ID；`d_denied/d_corrupt`；`a_mask/a_corrupt` 分方向 |
@@ -67,18 +67,25 @@
 
 ### 2.2b **D2b** —— TileLink / CHI 协议层接口的**明文映射契约**（实现前必须按此登记，禁止直连）
 
-1. **`opcode` 编码映射表**：TileLink A 通道 opcode 编号（`0=PutFull,1=PutPartial,2=Arithmetic,3=Logical,4=Hint,5=Get`）
+1. **`opcode` 编码映射表**：TileLink A 通道 opcode 编号（标准 3-bit：`0=PutFullData,1=PutPartialData,2=ArithmeticData,
+   3=LogicalData,4=Get,5=Hint,6=AcquireBlock,7=AcquirePerm`；⚠️ 2026-12-18 dated 订正：原文本 4/5 顺序有误，以 §6.1 为准）
    与 canonical MemMapped `opcode`（`0=Get,1=PutFull,2=PutPartial,3=Hint,4=Arithmetic,5=Logical`）**不同** ⇒
    L2 MUST 做显式映射（禁止直连/禁止按值透传），映射表逐项登记字段契约表并绑定捕获测试。
-2. **`a_mask` 分方向**：Put 方向 ↔ `wstrb`（按 `addr`+`size` 对齐规则）；Get 方向 canonical `rd_req` 无 mask 字段
-   ⇒ master 侧 L2 **由 `addr`+`size` 生成** `a_mask`；slave 侧 L2 校验或按字段契约表登记丢弃（不得笼统写「必转接」）。
-3. **TL-UH 多拍换算**：多拍由 `a_size`（总字节数 log2）隐式决定、无 `len/burst` ⇒ L2 MUST 定义
-   `canonical size = log2(总线字节宽)`、`len = (1 << (a_size - size)) - 1`；非对齐 / 超出 `kMaxBeats` 显式拒收/错误应答。
+2. **`a_mask` 分象限（按 ADR-093 D1 四象限；⚠️ 2026-12-18 dated 订正：原稿 master/slave 职责写反）**：
+   - **`master_in`**（上游 TL master → canonical）：Put 方向 `a_mask ↔ wstrb`（含对齐校验/处置）；Get 方向因 canonical
+     `rd_req` 无 mask 字段 ⇒ **校验** `a_mask` 与 `addr`+`size` 一致，或按字段契约表登记**丢弃**（`a_mask` 是输入，不能生成）。
+   - **`slave_out`**（canonical → 下游 TL slave，L2 充当 TL master）：Get 方向**由 `rd_req.addr`+`rd_req.size` 生成**
+     `a_mask`；Put 方向由 `wstrb` 转接/校验。
+3. **TL-UH/TL-UL 多拍换算**：多拍由 `a_size`（总字节数 log2）隐式决定、无 `len/burst` ⇒ L2 MUST 定义
+   `canonical size = log2(总线字节宽)`、`len = (1 << (a_size - size)) - 1`；**必须先判 `a_size < size` 分支**（禁负移位，
+   按 §6.3 视作子字请求）；非对齐 / 超出 `kMaxBeats` / TL-UL 收到多拍（`a_size > size`）⇒ 显式拒收/`Denied`
+   （TL 线 `d_denied=1`），映射见 §6.4。
 4. **CHI `last` 规则**：CHI REQ/RSP/SNP 无 `last`、DAT 多拍由 `Size/DataID` 隐式决定 ⇒ L2 MUST 生成/剥离
    canonical 强制 `last` 并在字段契约表登记（`dst`/`opcode` 同理）。
 5. **PacketChannel `opcode` 编码命名空间**：本 ADR 钉死 TL-C / CHI 协议层 `opcode` 编码表并同步
    `interconnect-canonical-fields.md` 的 PacketChannel 段（保留位宽可扩展；表头/列/编码表格式**沿用既有
-   schema，不另立第二张表**）；**声明这只是协议层包操作码，不含一致性引擎语义**（不越 ADR-093 D4）。
+   schema，不另立第二张表**；⚠️ 2026-12-18 dated 细化见 §6.1：不另立第二个**文件**、不改主表 `CANON_COLS`，
+   允许在同文件末尾追加独立小节表头）；**声明这只是协议层包操作码，不含一致性引擎语义**（不越 ADR-093 D4）。
 6. **宽度**：CHI/TL-C 示例 flit/payload 顶层端口 ≤64 位（Verilator 约束；宽 flit 用顶层拆分或窄数据配置，
    归 `tests/` 宽 payload 拆分用例）；`ExtraHeader ≤64` 位（现有 `PacketChannelExtraHeaderGuard`）。
 
@@ -187,3 +194,85 @@
   - [ ] ADR-093 D3 dated addendum（封闭清单新增 APB + 引用本 ADR）；
   - [ ] 主题文档 `docs/architecture/generic-interconnect-architecture.md`：头部 Primary ADRs、§4 全量矩阵状态与 APB 行、§8 非承诺句 dated 修订；
   - [ ] `docs/architecture/README.md:14` 索引行同步。
+
+---
+
+## 6. 2026-12-18 Dated addenda（G1–G4 · planner 立项时 metis 发现的实施前置）
+
+### 6.1 **G1** —— TileLink / CHI 协议层 `opcode` 命名空间、`dst` 填充与字段表承载
+
+- **TileLink 标准 opcode 数值表**（3-bit；TL 1.8/1.9）：A：`0=PutFullData,1=PutPartialData,2=ArithmeticData,
+  3=LogicalData,4=Get,5=Hint(Intent),6=AcquireBlock,7=AcquirePerm`；B：`6=Probe/ProbeBlock,7=ProbePerm`；
+  C：`4=ProbeAck,5=ProbeAckData,6=Release,7=ReleaseData`；D：`0=AccessAck,1=AccessAckData,2=HintAck,4=Grant,
+  5=GrantData,6=ReleaseAck`；E：无 opcode 字段（仅 sink/valid/ready，GrantAck 由握手表达）。
+- **CHI opcode 位宽**（Issue E）：REQ 7-bit / RSP 5-bit / SNP 5-bit / DAT 4-bit。
+- **canonical `opcode` 仍为 4-bit（`kOpcodeWidth=4` 不变）**：L2 MUST 做显式映射表（禁止直连/按值透传；
+  TL A `4=Get` 与 canonical `0=Get` 不同）。
+- **PacketChannel 按协议/通道的 canonical opcode 命名空间（4-bit；表外 = 保留/不支持）**：
+
+  | 协议/通道 | canonical opcode（4-bit） → 协议 opcode（标准语义） |
+  |---|---|
+  | TL-C A | `0..7` = TL A 标准值（PutFull/PutPartial/Arithmetic/Logical/Get/Hint/AcquireBlock/AcquirePerm）；`8..F` 保留 |
+  | TL-C B | `6`=Probe(Block)，`7`=ProbePerm（其余保留） |
+  | TL-C C | `4`=ProbeAck，`5`=ProbeAckData，`6`=Release，`7`=ReleaseData（其余保留） |
+  | TL-C D | `0`=AccessAck，`1`=AccessAckData，`2`=HintAck，`4`=Grant，`5`=GrantData，`6`=ReleaseAck（其余保留） |
+  | TL-C E | 协议无 opcode（仅 `sink/valid/ready`）⇒ canonical `opcode` **tie 0**（字段契约表登记） |
+  | CHI REQ | `0`=ReadNoSnp(0x04)，`1`=ReadOnce(0x03)，`2`=ReadShared(0x01)，`3`=ReadUnique(0x07)，`4`=CleanShared(0x08)，`5`=CleanInvalid(0x09)，`6`=MakeInvalid(0x0A)，`7`=CleanUnique(0x0B)，`8`=MakeUnique(0x0C)，`9`=Evict(0x0D)，`A`=WriteNoSnpFull(0x1D)，`B`=WriteNoSnpPtl(0x1C)，`C`=WriteUniqueFull(0x19)，`D`=WriteUniquePtl(0x18)，`E`=WriteBackFull(0x1B)，`F`=WriteBackPtl(0x1A) |
+  | CHI RSP | `0`=Comp(0x04)，`1`=CompAck(0x02)，`2`=CompDBIDResp(0x05)，`3`=DBIDResp(0x06)，`4`=RetryAck(0x03)，`5`=PCrdGrant(0x07)，`6`=ReadReceipt(0x08)，`7`=SnpResp(0x01)，`8`=RespSepData(0x0B)，`9`=DBIDRespOrd(0x0E)；其余保留 |
+  | CHI SNP | `0`=SnpShared(0x01)，`1`=SnpClean(0x02)，`2`=SnpOnce(0x03)，`3`=SnpNotSharedDirty(0x04)，`4`=SnpUnique(0x07)，`5`=SnpCleanShared(0x08)，`6`=SnpCleanInvalid(0x09)，`7`=SnpMakeInvalid(0x0A)，`8`=SnpQuery(0x10)，`9`=SnpSharedFwd(0x11)，`A`=SnpCleanFwd(0x12)，`B`=SnpOnceFwd(0x13)，`C`=SnpNotSharedDirtyFwd(0x14)，`D`=SnpUniqueFwd(0x17)；其余保留 |
+  | CHI DAT | `0`=CompData(0x4)，`1`=SnpRespData(0x1)，`2`=CopyBackWrData(0x2)，`3`=NonCopyBackWrData(0x3)，`4`=SnpRespDataPtl(0x5)，`5`=SnpRespDataFwded(0x6)，`6`=DataSepResp(0xB)，`7`=NCBWrDataCompAck(0xC)，`8`=WriteDataCancel(0x7)；其余保留（link-layer LCrdReturn 属链路层，不在本期） |
+
+  - **表外 opcode 策略（拍板 = 闭集拒收）**：首期仅支持上表内 opcode；表外/未映射协议 opcode MUST 在 L2 **显式拒收**
+    （仿真期 `CHERROR` + 拉低 ready，或丢弃并置 sticky 错误观测口），**禁止别名到已定义 4-bit 码**（多对一不可逆）。
+    G4 错误应答表**仅适用 MemMapped**；PacketChannel（TL-C/CHI）不合成协议级错误包（不做 Completer/一致性引擎）。
+    TL-C / CHI 属协议层接口（不含一致性引擎/snoop 策略），上表仅作通道/包接口编码载体。
+  - CHI Issue E 数值表来源：ARM IHI0050（Issue E）+ 公开 opcode decoder（实施时以 ARM 规范复核并在字段表注来源）。
+- **`dst` 填充（PacketChannel 强制字段）**：CHI 四通道统一 **`dst = TgtID`**（目的路由键；⚠️ 2026-12-18 dated 订正：
+  旧稿 RSP→`SrcID`、CompData→`SrcID`、SNP 固定常量等写法作废——`SrcID` 是发送者自身，填它会把包路由回自己）。
+  TL-C 通道无原生 dst ⇒ L2 按通道/方向填对端常量（首期点对点）并登记为 `生成`/`tie`。**`DST_W` 钉死**：CHI `DST_W=7`
+  （NodeID 宽，可参数化 ≥7）；TL-C `DST_W=4`（对端常量）。Core 仅透传/不解析 dst 语义。
+- **字段表承载 schema（不破 R1；对 D2b(5) 的细化）**：在 `.rddf/checks/interconnect-canonical-fields.md`
+  **末尾追加独立小节**「PacketChannel opcode 命名空间（按协议/通道）」，表头
+  `profile | channel | canonical_opcode | width | protocol_opcode | 协议语义 | 状态`；
+  **明确：不另立第二个登记表文件、不修改主表 `CANON_COLS` 表头、不产生重复 `(profile, stream, field)` 键**
+  （`interconnect_field_contracts.py` R1 不受影响）；主表 `(PacketChannel, channel, opcode)` 行引用本小节；`:54` 汇总行的
+  `opcode 6..15 保留` **仅限 MemMapped**，`fields.h` 的 `kOpGet/kOpPutFull/...` 常量亦**仅用于 MemMapped**。
+  实施 change **MUST** 在 `interconnect_field_contracts.py` 增 **R5** 校验该新表（表头/位宽/重复 canonical 码/协议码，
+  含 `--self-test` 投毒）。
+
+### 6.2 **G2** —— `WSkid` 必填 `rst_n`（无默认值；澄清并取代 ADR-095 V5 旧措辞）
+
+- `PilotMemAdapter::WSkid(MP &p, ch_bool rst_n)` **必填、无默认值**（fail-closed，防漏传 reset 静默失效）；
+  ADR-095 V5 旧措辞「`WSkid` 新参可带默认值保持源码兼容」**作废**；call sites（`tests/test_interconnect_mem_mapped.cpp`、
+  `tests/test_interconnect_dual.cpp`、新示例）同步更新。
+
+### 6.3 **G3** —— 窄传输首期处置
+
+- **全宽 beat + 任意 `wstrb`（及 TL PutPartial `a_mask`）支持**；**逐拍窄传输 `size < log2(DW/8)` 首期显式不支持**。
+  运行期 `SlaveErr` 规则的适用范围 = **本期新增且保留 `size` 端口的真实协议 L2**：`axi4_full`（`awsize/arsize`）、
+  `axi4_lite`（`awsize/arsize`）、`ahb_lite`（`HSIZE`）；检测 `size != log2(DW/8)` ⇒ 形态同 §6.4（不发总线事务）。
+  无 `size` 端口的协议（APB/Avalon-MM/Wishbone）`size` tie = `log2(DW/8)`。
+- **既有 `pilot_mem` 显式豁免**：其 `rd_cmd_size`/`wr_cmd_size` 保持既有透传语义（`tests/test_interconnect_mem_mapped.cpp`
+  的 `size=1/0` 用例必须继续通过；不施加 `SlaveErr`）。
+- **TileLink 窄请求不是 `SlaveErr`**：TL `a_size < log2(DW/8)` 视为**子字访问** ⇒ canonical `size=log2(DW/8)`、`len=0`，
+  按 `addr`/`a_size` 对齐生成/校验 `a_mask`（四象限职责见 D2b(2)）；算 `len` 前先判 `a_size < size` 分支（禁负移位）。
+  TL-UL 单拍收到 `a_size > size` 或非对齐/超 `kMaxBeats` ⇒ 显式拒收 ⇒ §6.4（`Denied`，TL 线 `d_denied=1`）。
+
+### 6.4 **G4** —— 运行期非法 burst / `len` / `opcode` 应答形态与 L2 落点（取代 D3「显式报错」的模糊表述）
+
+- **落点**：`MemMappedCore` 只兜底「未映射地址」与不支持的 `OPCODE_MASK`（产 `DecErr`）；`SlaveErr` 类错误由 L2 承担：
+  **master 侧 L2** 拦截外部非法 `burst`/`size`，**slave 侧 L2** 拦截 canonical 侧 `len != 0` / 单拍协议超限；不得重复应答。
+- **三条防死锁不变量**：① 拒收后**绝不向下游发总线事务、不向 Core 置正常请求 `valid`**（master 侧拦截由 L2 本地 FSM 直接回
+  `len+1` 拍 `SlaveErr` / 保持型 `wr_resp`）；② 写拒收**必须持续消费/排空至 `wlast`**（master 侧联动 pop `WSkid`；
+  slave 侧对 Core 拉高 `wr_beat_ready`）；③ canonical `rd_beat.id` / `wr_resp.id` **一律回显请求 `id`**（`IDW>0` 禁止写死 0）。
+- **应答形态（仅适用 MemMapped 协议适配器）**：
+
+| 情形 | 读方向 | 写方向 | 备注 |
+|---|---|---|---|
+| `opcode` 运行期不支持（保留/未支持；Core 兜底） | `len+1` 拍逐拍 `DecErr`，末拍 `last=1`，ID 回显 | 收完 W 末拍后保持型 `wr_resp` `DecErr`，ID 回显 | 继承 ADR-092 D2 |
+| 运行期非法 burst（AXI4 Full `awburst/arburst ∉ {INCR,FIXED}`，含 WRAP=2/3） | `len+1` 拍逐拍 `SlaveErr`，末拍 `last=1`，ID 回显 | 收完 W 末拍后保持型 `wr_resp` `SlaveErr`，ID 回显 | master 侧 L2 拦截；不发总线事务 |
+| 单拍协议 slave 侧收到 `len != 0`、或 `size != log2(DW/8)`（§6.3 适用适配器） | 同上：`len+1` 拍 `SlaveErr`、末拍 `last`、ID 回显 | 收完 W 末拍后保持型 `wr_resp` `SlaveErr`、ID 回显（**回显请求 id**） | slave 侧 L2 拦截；排空至 wlast；不发总线事务 |
+| TL-UL/UH 非法 `a_size`/非对齐/超 `kMaxBeats` | `len+1`（可判则 1 拍）`Denied`、末拍 `last`、ID 回显 | 保持型 `wr_resp` `Denied`、ID 回显 | TL 线 `d_denied=1` |
+
+- 所有错误应答保持型语义同 ADR-092 D3 ⑤；每类配捕获测试（读/写）+ 字段契约表登记。
+- **PacketChannel（TL-C/CHI）不在本表**：L2 不做协议级错误包合成；表外 opcode 按 §6.1 闭集拒收处理。

@@ -63,3 +63,16 @@
 - SHOULD_FIX 六类：决策陈述未稀释（正文 ~190 行且决策/后果/备选足够）；无过程日志（Status 仅留审稿结果一行）；有独立后果章；
   Verification 为前瞻判据；元数据头未膨胀；单决策主题（协议范围与能力边界，D2b/D3/D4 为其落点）。
 - 结论：自检通过；ADR Status 转 **Proposed**（待用户签批），并在 Metadata 注明 critic 闭合复审降级情况。
+
+## 2026-12-18 dated addenda（G1–G4）审稿补记
+
+- **背景**：planner 立项 `interconnect-real-protocol-adapters-and-examples` 时 metis 第 1 轮发现 4 项实施前置（G1 TL-C/CHI opcode/dst/schema；G2 `WSkid` 必填；G3 窄传；G4 运行期非法应答形态），由 architect 以 ADR-094 §6 / D2b / D2 表修订 + ADR-095 V5 修正承接。
+- **oracle 第 1 轮**：REJECT（AF-01～AF-07：窄传范围与 TL/pilot_mem 冲突、`a_mask` 四象限职责写反、G4 缺 L2 落点/防死锁/ID 回显、CHI `dst` 填错与 `DST_W`、表外 opcode 三选一、schema 细节/TL-C E tie/R5 可选、AHB-Lite HSIZE 冲突）。
+- **已修订**：D2 表（AXI4-Lite `awsize/arsize` 转接 + AHB-Lite `HSIZE/HTRANS/HBURST/HPROT`）、D2b(1)(2)(3)(5)、§6.1（TL/CHI opcode 表、闭集拒收、dst=`TgtID`、DST_W、schema 细化 + R5 MUST）、§6.3（窄传适配器范围、`pilot_mem` 豁免、TL 子字访问/禁负移位）、§6.4（L2 落点 + 三条防死锁不变量 + 回显请求 id + TL `Denied` 行）。
+- **oracle 增量复核**：AF-01～AF-07 **全 CLOSED**、无新 BLOCKER；`判定: APPROVE`。（非阻断簿记：improvement AC-4 Lite size 措辞/ADR V4 交叉引用/`HPROT` 字段表登记，随 planner/builder 正文同步。）
+- **critic 审稿**：**未执行** —— subagent 返回 `Model unavailable: opencode/iceman-contributor-free`（调用失败不重试，按降级路径处理）。
+- **降级自检（architect 内置清单，代替 critic）**：
+  - 必备四要素：元数据（含 dated addenda 指针）/选项对比表（既有 D1–D4 表 + D2b 映射契约）/独立后果章（既有 §4）/Verification（既有 V1–V7，§6 交叉引用）齐备。
+  - arch 档 BLOCKER 四类：无未走流程的冲突（ADR-092/093 既有句已在 §1/§4 记载取代/修订）；有备选/取舍/回滚；无文档内自相矛盾（D2 表/D2b/§6 已对齐，oracle 复核确认）；无未决写成已决（闭集拒收已拍板）。
+  - SHOULD_FIX 六类：无稀释/过程日志/缺后果章/实测日志替代判据/元数据膨胀/多独立决策混入（§6 为同一修订主题 G1–G4）。
+  - 结论：自检通过；addenda 已在 oracle APPROVE + 降级自检下生效，ADR 保持 **Accepted**。

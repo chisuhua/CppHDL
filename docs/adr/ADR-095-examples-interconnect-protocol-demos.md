@@ -1,6 +1,6 @@
 # ADR-095 —— `examples/interconnect` 协议示例集形态（设计头 + C++ TB + 标准 emit-rtl / emit-only smoke）
 
-- **Status**: **Accepted**（2026-12-18 用户签批 · 起草同日至 Proposed；oracle 首轮 REJECT（F-01～F-11）→ 修订 → 增量复核 **APPROVE** · critic 第 1 轮 REJECT（1 BLOCKER + 4 SF）→ 已逐条修订 → 闭合复审因模型不可用降级为内置自检代替，见审稿指针）
+- **Status**: **Accepted**（2026-12-18 用户签批 · 起草同日至 Proposed；oracle 首轮 REJECT（F-01～F-11）→ 修订 → 增量复核 **APPROVE** · critic 第 1 轮 REJECT（1 BLOCKER + 4 SF）→ 已逐条修订 → 闭合复审因模型不可用降级为内置自检代替，见审稿指针）· **2026-12-18 dated addendum（G2，见 ADR-094 §6.2）**：oracle 复核 APPROVE；critic 审稿因模型不可用按降级路径以内置自检代替
 - **Date**: 2026-12-18
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092 · ADR-093 · ADR-094（真实协议适配器范围）· ADR-087/088（既有 examples 先例）· ADR-074（RTL 验证单一真相）
@@ -144,7 +144,7 @@ examples；满足 `run_all_ported_tests.sh` 与 `verify_examples_rtl_sim_coverag
   `--self-test`「悬空输入/未具名端口投毒必红 → 还原复绿」；挂 `ci.yml` + `guard-reachability.md` 双向登记；
   不要求生成 `.sv` / targets tsv / 两形态等式。
 - [ ] **V5 既有面/簿记**：`examples/axi4/**`、`examples/stream/**`、`tests/**` 既有文件不变
-  （除 ADR-094 D3 的 `WSkid` 复位修正及其调用点；`WSkid` 新参可带默认值保持源码兼容）；
+  （除 ADR-094 D3 / §6.2 的 `WSkid` 必填 `rst_n` 复位修正及其调用点）；
   根 AGENTS.md Test counts 快照与四个测试锚点、`examples/CMakeLists.txt` 头部计数注释、
   落选表头部计数注释同步；`verify_agents_size.sh` 通过（≤72 KiB）。
 - [ ] **V6 边界**：示例只演示 ADR-094 D3 cap 内行为；TL-C/CHI 示例为点对点独立通道链路并显式标注

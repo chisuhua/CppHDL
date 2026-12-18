@@ -47,3 +47,9 @@
 - SHOULD_FIX 六类：正文 ~150 行、决策密度足够；无过程日志；有独立后果章；Verification 前瞻；元数据未膨胀；单决策主题
   （示例集形态与验证/登记口径）。
 - 结论：自检通过；ADR Status 转 **Proposed**（待用户签批），并在 Metadata 注明 critic 闭合复审降级情况。
+
+## 2026-12-18 dated addendum（G2）审稿补记
+
+- 变更：V5 的 `WSkid` 措辞由「新参可带默认值保持源码兼容」改为指向 ADR-094 §6.2「必填 `rst_n`、无默认值」。
+- oracle：随 ADR-094 §6 addenda 同轮审（首轮 AF 全闭 → 增量复核 APPROVE；G2 已核实两个既有 call site 均有 `rst_n`、`stream_fifo(input, flush)` 重载存在，无冲突）。
+- critic：**未执行**（`Model unavailable: opencode/iceman-contributor-free`）→ 按降级路径以 architect 内置自检清单代替（必备四要素齐、无自相矛盾、决策陈述未稀释）。
