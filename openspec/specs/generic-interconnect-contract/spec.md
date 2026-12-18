@@ -76,6 +76,13 @@ MUST 编译期拒收（`static_assert`/concepts），MUST NOT 静默降级或 ti
 且错 tie 变异 MUST 转红（禁止抽样）。隐式跨族连接 MUST 编译期拒绝。`ExtraHeader` MUST 固定宽度且
 含反压/多拍条件下跨 Core 逐位不变。未实施协议 MUST NOT 创建占位适配器文件。
 
+运行期错误拦截 MUST 由 L2 适配器承担（ADR-094 §6.4）：非法 burst / 窄传（`size != log2(DW/8)`，适用保留
+`size` 端口的真实协议 L2）/ 单拍协议 slave 侧 `len != 0` / TL 非法参数 MUST 显式应答
+（`SlaveErr` 或 TL 线 `d_denied`）且 MUST NOT 发出总线事务；读回 `len+1` 拍且末拍 `last`、写收完 W 末拍后
+保持型响应、ID 一律回显；写拒收 MUST 排空至 `wlast`。含状态 L2（W skid / FSM / 响应保持）MUST 以实参接收
+`rst_n` 并同步 flush 清空（`WSkid` 签名必填、无默认值）。TL/CHI 的 `opcode` 命名空间 MUST 逐项显式映射且
+表外 opcode 闭集拒收（禁止别名到已定义码）；PacketChannel（TL-C/CHI）不合成协议级错误包。
+
 #### Scenario: 能力不足的配置编译失败
 
 - **WHEN** 编译单拍协议请求 burst、WRAP、多 outstanding、无 TLAST 多拍、窗口重叠、`N!=S`、
@@ -94,9 +101,16 @@ MUST 编译期拒收（`static_assert`/concepts），MUST NOT 静默降级或 ti
 - **WHEN** 自定义协议 pilot 以 `ExtraHeader` 哨兵载荷经 Core 传输并注入反压与多拍
 - **THEN** 哨兵字段 MUST 逐位保持不变且 Core 源码 MUST NOT 引用扩展字段名
 
+#### Scenario: 运行期非法请求显式应答且不发总线事务
+
+- **WHEN** 真实协议 L2 收到运行期非法请求（非法 burst / 窄传 / 单拍 `len != 0` / TL 非法参数）
+- **THEN** L2 MUST 显式应答（`SlaveErr` 或 TL 线 `d_denied`），读 `len+1` 拍末拍 `last`、写收完 W 末拍后保持型，
+  ID 回显，且 MUST NOT 向下游发出总线事务
+- **AND** 写拒收 MUST 排空至 `wlast`（不遗留未消费 beat）；复位时含状态 L2 MUST 同步清空（去 flush 变异必红）
+
 ### Requirement: 协议接口矩阵、分期边界与一致性预留 MUST 被登记
 
-主题文档协议矩阵 MUST 覆盖封闭产品协议接口清单（AXI4 Full/Lite、AXI4-Stream、Wishbone
+主题文档协议矩阵 MUST 覆盖封闭产品协议接口清单（AXI4 Full/Lite、AXI4-Stream、APB、Wishbone
 classic/pipelined 分列、TileLink UL/UH（A/D）与 TL-C（A–E）、CHI（REQ/RSP/SNP/DAT）、AHB-Lite、
 Avalon-MM、自定义 NoC），每行 MUST 含 profile 家族、通道模型、多拍/分帧、ID/outstanding、
 响应/错误（含 `d_denied`/`d_corrupt`/`a_mask`/A 通道 `a_corrupt`）、状态（当前/未实施/只接口）与排除项；
@@ -107,6 +121,13 @@ MUST NOT 预置无消费者空 Trait / 空模板参数；L1/Core MUST NOT 含一
 三族之一（Ports/Adapter + `ExtraHeader`）接入且 Core 对扩展字段零感知。首期 MUST 显式延后 WRAP、
 AHB-Lite/Wishbone classic 突发重建、多 outstanding/乱序、跨族桥接实现、TL-XA 原子操作、
 TL-UH Hint/Arithmetic/Logical 实现（仅 `opcode` 预留）、AXIS 无 `TLAST` 连续流。
+
+ADR-094/095 交付的真实协议适配器 MUST 与主题文档 §4 矩阵状态一致：已实施协议在矩阵中标注「已实施」
+（对应 L2 适配器目录与本层适配器/字段契约表条目齐备），清单包含 **APB**（新入封闭清单）；`examples/interconnect`
+MUST 对 D2 清单 12 协议（含 AXI4-Stream）各提供 `<proto>_example_top.h`（无 main）与 `tb_<proto>_example.cpp`
+（含 main；`RESULT: checks=N fails=0`；手推期望；≥1 条协议独有区分断言），示例 MUST 登记于
+`CH_TRACKED_EXAMPLE_TARGETS` 与落选表并纳入 `verify_examples_interconnect_emit.sh` emit-only smoke；
+TL-C/CHI 示例 MUST 仅做协议层通道视图 + 点对点独立通道链路。
 
 #### Scenario: 矩阵完整性逐列核对
 
@@ -126,3 +147,9 @@ TL-UH Hint/Arithmetic/Logical 实现（仅 `opcode` 预留）、AXIS 无 `TLAST`
 - **WHEN** 构造自定义 NoC 协议 pilot（≥2 通道，含反向通道与 `ExtraHeader`）
 - **THEN** 正向阻塞时反向通道 MUST 在有限拍内独立推进，单通道长期 stall MUST NOT 拖死其它通道
 - **AND** Core MUST 仅解释规范标准字段且新增该协议 MUST NOT 改动 `include/interconnect/core/**`
+
+#### Scenario: 真实协议适配器与示例交付状态可核对
+
+- **WHEN** 核对主题文档 §4 矩阵、字段契约表与 `examples/interconnect` 示例清单
+- **THEN** 12 协议均有已实施状态、L2 适配器/字段契约条目与对应示例文件，示例逐条登记于被跟踪集合与落选表，
+  emit-only smoke 可执行且 `RESULT: checks=N fails=0`
