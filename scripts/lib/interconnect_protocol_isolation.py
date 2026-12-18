@@ -38,6 +38,16 @@ EXPLICIT = [
     "tlast", "tkeep", "tstrb", "tuser", "rd_cmd", "wr_cmd", "rd_rsp", "wr_rsp",
     "wr_dat", "ch0", "ch1", "rev",
 ]
+# A5/A8：L1 禁止项词表（一致性状态机 / 路由算法 / VC / credit / QoS / 多跳 fabric）
+L1_FORBIDDEN = [
+    "state_machine", "coherence", "coherent", "coherence_engine",
+    "router", "routing", "path_calc", "adaptive", "vc_alloc",
+    "credit", "qos", "multihop", "flit",
+]
+# A8：L1 静态译码白名单（core/canonical 只允许这些源文件）+ 未实施协议占位守卫
+L1_CORE_ALLOWED = {"mem_mapped_core.h", "packet_channel_core.h"}
+L1_CANON_ALLOWED = {"fields.h", "mem_mapped.h", "packet_channel.h", "stream_link.h"}
+PROTO_ALLOWED = {"pilot_mem", "axi4_stream", "pilot_noc"}
 
 
 def parse_tables(root: pathlib.Path):
@@ -114,6 +124,7 @@ def scan(root: pathlib.Path) -> tuple[int, list[str], list[str]]:
         return 1, errors, notices
 
     pat = re.compile(r"\b(" + "|".join(sorted(map(re.escape, banned))) + r")\b")
+    fpat = re.compile(r"\b(" + "|".join(sorted(map(re.escape, L1_FORBIDDEN))) + r")\b")
     for f in targets:
         code = strip_comments_and_strings(f.read_text(encoding="utf-8"))
         m = pat.search(code)
@@ -121,6 +132,27 @@ def scan(root: pathlib.Path) -> tuple[int, list[str], list[str]]:
             line = code[:m.start()].count("\n") + 1
             errors.append(f"R2 {f.relative_to(root)}:{line} 出现协议专属词 '{m.group(1)}'"
                           "（L1/canonical MUST 协议无关）")
+        fm = fpat.search(code)
+        if fm:
+            line = code[:fm.start()].count("\n") + 1
+            errors.append(f"R2b {f.relative_to(root)}:{line} 出现 L1 禁止项 '{fm.group(1)}'"
+                          "（L1 MUST NOT 含路由算法/一致性状态机/VC/credit/QoS/多跳 fabric）")
+
+    # R3：L1 静态译码白名单 + 未实施协议占位守卫
+    for sub, allowed in (("core", L1_CORE_ALLOWED), ("canonical", L1_CANON_ALLOWED)):
+        d = root / "include" / "interconnect" / sub
+        if d.is_dir():
+            unexpected = sorted(p.name for p in d.glob("*.h") if p.name not in allowed)
+            if unexpected:
+                errors.append(f"R3 include/interconnect/{sub} 出现白名单外源文件："
+                              f"{', '.join(unexpected)}")
+    proto_dir = root / "include" / "interconnect" / "proto"
+    if proto_dir.is_dir():
+        unexpected = sorted(p.name for p in proto_dir.iterdir()
+                            if p.is_dir() and p.name not in PROTO_ALLOWED)
+        if unexpected:
+            errors.append("R3 未实施协议占位适配器目录（禁止）："
+                          f"{', '.join(unexpected)}")
     return (1 if errors else 0), errors, notices
 
 
@@ -150,8 +182,10 @@ evidence: probe:scripts/verify_interconnect_protocol_isolation.sh
         (root / "include/interconnect/core").mkdir(parents=True)
         (root / CANON).write_text(canon, encoding="utf-8")
         (root / ADAPTER).write_text(adapter, encoding="utf-8")
-        core = root / "include/interconnect/core/c.h"
-        core.write_text("int ok = addr; // bogus_proto_field 注释里不红\nconst char* s = \"bogus_proto_field\";\n", encoding="utf-8")
+        core = root / "include/interconnect/core/mem_mapped_core.h"
+        core.write_text("int ok = addr; // bogus_proto_field 注释里不红\n"
+                        "// state_machine routing 注释里不红\n"
+                        "const char* s = \"bogus_proto_field\";\n", encoding="utf-8")
         rc, _, _ = scan(root)
         if rc != 0:
             print("  ❌ self-test: 注释/字符串/规范字段被误报")
@@ -165,6 +199,29 @@ evidence: probe:scripts/verify_interconnect_protocol_isolation.sh
             fails += 1
         else:
             print("  ✅ self-test: 协议 token ⇒ 转红")
+        core.write_text("int routing_engine = coherence;\n", encoding="utf-8")
+        rc, _, _ = scan(root)
+        if rc == 0:
+            print("  ❌ self-test: L1 禁止项（路由/一致性）未转红")
+            fails += 1
+        else:
+            print("  ✅ self-test: L1 禁止项（路由/一致性）⇒ 转红")
+        core.write_text("int ok = addr;\n", encoding="utf-8")
+        bogus_proto = root / "include/interconnect/proto/bogus_proto"
+        bogus_proto.mkdir(parents=True)
+        rc, _, _ = scan(root)
+        if rc == 0:
+            print("  ❌ self-test: 未实施协议占位目录未转红")
+            fails += 1
+        else:
+            print("  ✅ self-test: 未实施协议占位目录 ⇒ 转红")
+        bogus_proto.rmdir()
+        rc, _, _ = scan(root)
+        if rc != 0:
+            print("  ❌ self-test: 还原后未复绿")
+            fails += 1
+        else:
+            print("  ✅ self-test: 还原后复绿")
     return 1 if fails else 0
 
 

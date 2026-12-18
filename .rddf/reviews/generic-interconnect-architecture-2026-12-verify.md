@@ -88,3 +88,29 @@
   其中 `test_interconnect_dual`（3 pair）与 `test_interconnect_wide`（1 pair + emit/lint）带 `verilator_e2e`。
 - 锚点复算：`CTEST_TOTAL` lib 297→316 · `VERILATOR_E2E_TOTAL` lib 89→91 ·
   `DUAL_BACKEND_PARITY_TOTAL` 77→79 · `PAIRS` 357→361 · `tests/test_*.cpp` 176→183 · non-perf 302→321。
+
+## 4. 补缺与基线记录（2026-12-18 · builder 复核）
+
+- **A4 基线 SHA 补记**：change 开工时 `main` HEAD = `2fbc73e63e272deb27b404a8eaa3ed5f9a30f971`
+  （立项 commit `791c362f` 的父提交）。复核命令：
+  `git diff --stat 2fbc73e6..HEAD -- include/chlib include/core include/bundle include/axi4 src examples/stream-*`
+  ⇒ 空（既有回归零变化；归档 change 文档保持历史原样，基线记录落本验收记录）。
+- **A2a 补测**（`tests/test_interconnect_mem_mapped.cpp`）：
+  1. `pilot_mem - narrow transfer size + non-default wstrb pass-through`：读 `size=1`、写 `size=0` +
+   非默认 `strobe=0x3` 经 W skid 逐字段透传；
+  2. `pilot_mem - W-before-AW skid depth 2 (configurable) full backpressure + order`：
+   `WSkid<2>` 满前 `wr_dat_ready=1`、满时反压、AW 接受后 W0→W1 按序释放、strobe 保持；
+  3. `MemMappedCore - mid-stream backpressure holds payload and blocks other master`：
+   两 master 争用同 slave 时多拍读中途反压（beat0/末拍各停一拍）——payload/select 保持、
+   握手不提前、m1 全程被 per-slave 串行门挡、完成后指针推进到 m1。
+- **A2d 补测**（`tests/test_interconnect_wide.cpp`）：内部恰 64 位 bundle
+  `MemMappedRdBeat<55, 4>`（55+3+1+4+1=64）静态宽度断言（补齐 `<64 / =64 / >64` 三档）。
+- **A5/A8 机械判据**（`scripts/lib/interconnect_protocol_isolation.py`）：
+  增 `R2b` L1 禁止项词表（`state_machine` / `coherence` / `routing` / `path_calc` / `adaptive` /
+  `vc_alloc` / `credit` / `qos` / `multihop` / `flit` …）与 `R3`（L1 源文件白名单 +
+  未实施协议占位目录拒收）；`--self-test` 增投毒（禁止项必红、占位目录必红）与还原复绿。
+- **台账修正**：`.rddf/improvements/generic-interconnect-architecture.md` 的 `evidence: measured`
+  （非法值）→ `evidence: test:tests/test_interconnect_core.cpp`，`状态: approved` → `implemented`；
+  `verify_ledger_evidence.sh` 相关失败项消除（剩余 1 项为无关的 `stream-interface-gap-remediation-2026-12`）。
+- **实测（2026-12-18）**：`verify_interconnect_protocol_isolation.sh --self-test` PASS（5 项）；
+  `--check` PASS；`ctest -R 'test_interconnect_(core|mem_mapped|wide)'` 3/3 PASS。

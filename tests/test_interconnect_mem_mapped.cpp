@@ -269,6 +269,163 @@ TEST_CASE("pilot_mem - W-before-AW skid depth 1 table",
     REQUIRE(pv(sim, io.m0.wr_rsp_tag) == 0);
 }
 
+TEST_CASE("pilot_mem - narrow transfer size + non-default wstrb pass-through",
+          "[interconnect][pilot_mem][mem_mapped][narrow]") {
+    ch::ch_device<PilotMemDut<1>> dev;
+    ch::Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+    init_dut(sim, dev);
+
+    // 读：size=1（2 字节窄传输）透传到 slave
+    sim.set_input_value(io.m0.rd_cmd_addr, 0x1000);
+    sim.set_input_value(io.m0.rd_cmd_op, 0);
+    sim.set_input_value(io.m0.rd_cmd_size, 1);
+    sim.set_input_value(io.m0.rd_cmd_len, 0);
+    sim.set_input_value(io.m0.rd_cmd_tag, 6);
+    sim.set_input_value(io.m0.rd_cmd_valid, 1);
+    sim.set_input_value(io.s0.rd_cmd_ready, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.rd_cmd_valid) == 1);
+    REQUIRE(pv(sim, io.s0.rd_cmd_size) == 1);
+    REQUIRE(pv(sim, io.m0.rd_cmd_ready) == 1);
+    sim.tick();
+    sim.set_input_value(io.m0.rd_cmd_valid, 0);
+    // 完成该读（单拍）
+    sim.set_input_value(io.m0.rd_rsp_ready, 1);
+    sim.set_input_value(io.s0.rd_rsp_valid, 1);
+    sim.set_input_value(io.s0.rd_rsp_tag, 6);
+    sim.set_input_value(io.s0.rd_rsp_eob, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.m0.rd_rsp_valid) == 1);
+    sim.tick();
+    sim.set_input_value(io.s0.rd_rsp_valid, 0);
+    sim.set_input_value(io.s0.rd_rsp_eob, 0);
+    sim.set_input_value(io.m0.rd_rsp_ready, 0);
+
+    // 写：size=0（1 字节）+ 非默认 strobe=0x3 经 W skid 透传
+    sim.set_input_value(io.m0.wr_dat_valid, 1);
+    sim.set_input_value(io.m0.wr_dat_data, 0xAB);
+    sim.set_input_value(io.m0.wr_dat_strobe, 0x3);
+    sim.set_input_value(io.m0.wr_dat_eob, 1);
+    sim.set_input_value(io.s0.wr_cmd_ready, 1);
+    sim.set_input_value(io.s0.wr_dat_ready, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.m0.wr_dat_ready) == 1);
+    REQUIRE(pv(sim, io.s0.wr_dat_valid) == 0);
+    sim.tick();
+
+    sim.set_input_value(io.m0.wr_cmd_addr, 0x1000);
+    sim.set_input_value(io.m0.wr_cmd_op, 1);
+    sim.set_input_value(io.m0.wr_cmd_size, 0);
+    sim.set_input_value(io.m0.wr_cmd_len, 0);
+    sim.set_input_value(io.m0.wr_cmd_tag, 7);
+    sim.set_input_value(io.m0.wr_cmd_valid, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.wr_cmd_valid) == 1);
+    REQUIRE(pv(sim, io.s0.wr_cmd_size) == 0);
+    REQUIRE(pv(sim, io.m0.wr_cmd_ready) == 1);
+    sim.tick();
+
+    sim.set_input_value(io.m0.wr_cmd_valid, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.wr_dat_valid) == 1);
+    REQUIRE(pv(sim, io.s0.wr_dat_data) == 0xAB);
+    REQUIRE(pv(sim, io.s0.wr_dat_strobe) == 0x3);
+    REQUIRE(pv(sim, io.s0.wr_dat_eob) == 1);
+    sim.tick();
+    sim.set_input_value(io.m0.wr_dat_valid, 0);
+
+    // 写响应完成
+    sim.set_input_value(io.s0.wr_rsp_valid, 1);
+    sim.set_input_value(io.s0.wr_rsp_tag, 7);
+    sim.set_input_value(io.m0.wr_rsp_ready, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.m0.wr_rsp_valid) == 1);
+    REQUIRE(pv(sim, io.m0.wr_rsp_tag) == 7);
+    sim.tick();
+    sim.set_input_value(io.s0.wr_rsp_valid, 0);
+    sim.set_input_value(io.m0.wr_rsp_ready, 0);
+}
+
+TEST_CASE("pilot_mem - W-before-AW skid depth 2 (configurable) full backpressure + order",
+          "[interconnect][pilot_mem][mem_mapped][w_skid]") {
+    ch::ch_device<PilotMemDut<2>> dev;
+    ch::Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+    init_dut(sim, dev);
+
+    const uint64_t W0 = 0xC0C0'0001ull;
+    const uint64_t W1 = 0xD1D1'0002ull;
+
+    // 深度 2：W0 入缓冲后仍可接收 W1
+    sim.set_input_value(io.m0.wr_dat_valid, 1);
+    sim.set_input_value(io.m0.wr_dat_data, W0);
+    sim.set_input_value(io.m0.wr_dat_strobe, 0x1);
+    sim.set_input_value(io.m0.wr_dat_eob, 0);
+    sim.set_input_value(io.s0.wr_cmd_ready, 1);
+    sim.set_input_value(io.s0.wr_dat_ready, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.m0.wr_dat_ready) == 1);
+    REQUIRE(pv(sim, io.s0.wr_dat_valid) == 0);
+    sim.tick();
+
+    // W1 入缓冲（第 2 拍）⇒ 接受时 ready=1；此沿后缓冲满
+    sim.set_input_value(io.m0.wr_dat_data, W1);
+    sim.set_input_value(io.m0.wr_dat_strobe, 0x2);
+    sim.set_input_value(io.m0.wr_dat_eob, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.m0.wr_dat_ready) == 1);
+    REQUIRE(pv(sim, io.s0.wr_dat_valid) == 0);
+    sim.tick();
+
+    // 满 ⇒ 反压（无写命令时 slave 仍看不到 wr_dat_valid）
+    sim.set_input_value(io.m0.wr_dat_data, 0xEEEE);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.m0.wr_dat_ready) == 0);
+    REQUIRE(pv(sim, io.s0.wr_dat_valid) == 0);
+    sim.tick();
+
+    // 写命令到达 ⇒ 接受
+    sim.set_input_value(io.m0.wr_cmd_addr, 0x1000);
+    sim.set_input_value(io.m0.wr_cmd_op, 1);
+    sim.set_input_value(io.m0.wr_cmd_size, 2);
+    sim.set_input_value(io.m0.wr_cmd_len, 1);
+    sim.set_input_value(io.m0.wr_cmd_tag, 4);
+    sim.set_input_value(io.m0.wr_cmd_valid, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.wr_cmd_valid) == 1);
+    REQUIRE(pv(sim, io.m0.wr_cmd_ready) == 1);
+    sim.tick();
+    sim.set_input_value(io.m0.wr_cmd_valid, 0);
+
+    // W0 先释放（FIFO 序），strobe 透传
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.wr_dat_valid) == 1);
+    REQUIRE(pv(sim, io.s0.wr_dat_data) == W0);
+    REQUIRE(pv(sim, io.s0.wr_dat_strobe) == 0x1);
+    REQUIRE(pv(sim, io.s0.wr_dat_eob) == 0);
+    sim.tick();
+
+    // W1 后释放（末拍）
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.wr_dat_valid) == 1);
+    REQUIRE(pv(sim, io.s0.wr_dat_data) == W1);
+    REQUIRE(pv(sim, io.s0.wr_dat_strobe) == 0x2);
+    REQUIRE(pv(sim, io.s0.wr_dat_eob) == 1);
+    sim.tick();
+    sim.set_input_value(io.m0.wr_dat_valid, 0);
+
+    // 写响应完成
+    sim.set_input_value(io.s0.wr_rsp_valid, 1);
+    sim.set_input_value(io.s0.wr_rsp_tag, 4);
+    sim.set_input_value(io.m0.wr_rsp_ready, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.m0.wr_rsp_valid) == 1);
+    sim.tick();
+    sim.set_input_value(io.s0.wr_rsp_valid, 0);
+    sim.set_input_value(io.m0.wr_rsp_ready, 0);
+}
+
 TEST_CASE("pilot_mem - DECERR read/write (unmapped + unsupported opcode)",
           "[interconnect][pilot_mem][mem_mapped][decerr]") {
     ch::ch_device<PilotMemDut<1>> dev;

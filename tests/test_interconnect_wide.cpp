@@ -33,6 +33,8 @@ namespace {
 static_assert(get_bundle_width<MemMappedRdBeat<32, 4>>() == 32 + 3 + 1 + 4 + 1);
 static_assert(get_bundle_width<MemMappedRdBeat<32, 4>>() < 64);
 static_assert(ch_width_v<ch_uint<64>> == 64);
+// 内部恰好 64 位的规范 payload bundle（55 + resp3 + corrupt1 + id4 + last1 = 64）
+static_assert(get_bundle_width<MemMappedRdBeat<55, 4>>() == 64);
 static_assert(get_bundle_width<MemMappedRdBeat<64, 4>>() > 64);
 static_assert(get_bundle_width<MemMappedRdBeat<128, 4>>() > 64);
 

@@ -8,10 +8,10 @@ source: >-
 phase: phase-6
 category: interconnect
 type: feature
-状态: approved
-状态依据: ADR-092/093 Accepted（oracle APPROVE · critic 复审 APPROVE，BLOCKER 闭合）· metis 第 1 轮 gap 分析已逐条处置（见文末）· planner 2026-12-17 批准（登记 `.rddf/improvement-approved.md`，待 builder P0）
+状态: implemented
+状态依据: ADR-092/093 Accepted（oracle APPROVE · critic 复审 APPROVE，BLOCKER 闭合）· metis 第 1 轮 gap 分析已逐条处置（见文末）· planner 2026-12-17 批准（登记 `.rddf/improvement-approved.md`）· 2026-12-18 已由 change `generic-interconnect-architecture-2026-12` 实施并归档（验收记录 `.rddf/reviews/generic-interconnect-architecture-2026-12-verify.md`）
 created_at: 2026-12-17
-evidence: measured
+evidence: test:tests/test_interconnect_core.cpp
 ---
 
 # Improvement: 通用可插拔互连架构（协议可插拔互连 + 自定义 NoC 接口）

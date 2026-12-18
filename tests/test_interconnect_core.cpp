@@ -567,6 +567,83 @@ TEST_CASE("MemMappedCore - two masters: per-slave serial + round-robin + stall l
     REQUIRE(pv(sim, io.m0.rd_req_ready) == 1);
 }
 
+TEST_CASE("MemMappedCore - mid-stream backpressure holds payload and blocks other master",
+          "[interconnect][core][mem_mapped][backpressure]") {
+    ch::ch_device<CoreM2S1> dev;
+    ch::Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+    clear_master(sim, io.m0);
+    clear_master(sim, io.m1);
+    clear_slave(sim, io.s0);
+    sim.set_input_value(io.rst_n, 0);
+    sim.tick();
+    sim.set_input_value(io.rst_n, 1);
+    sim.eval_combinational();
+
+    // 两 master 同时请求同一 slave：ptr=0 选 m0；m1 不得获授权
+    set_rd_req(io.m0, sim, 0x1000, 0, 1, 0x1, 1);  // 2-beat read
+    set_rd_req(io.m1, sim, 0x1000, 0, 0, 0x2, 1);
+    sim.set_input_value(io.s0.rd_req_ready, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.rd_req_valid) == 1);
+    REQUIRE(pv(sim, io.s0.rd_req_id) == 0x1);
+    REQUIRE(pv(sim, io.m0.rd_req_ready) == 1);
+    REQUIRE(pv(sim, io.m1.rd_req_ready) == 0);
+    sim.tick();
+    set_rd_req(io.m0, sim, 0x1000, 0, 1, 0x1, 0);
+
+    // m0 在途 ⇒ m1 仍被 per-slave 串行门挡（非 any_act）
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.rd_req_valid) == 0);
+    REQUIRE(pv(sim, io.m1.rd_req_ready) == 0);
+
+    // 中途反压 ①：slave 送 beat0，master rd_beat_ready=0 ⇒ 不得握手、payload 保持
+    set_rbeat(sim, io.s0, 0x11, 0, 0, 0x1, 0, 1);
+    sim.set_input_value(io.m0.rd_beat_ready, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.rd_beat_ready) == 0);
+    REQUIRE(pv(sim, io.m0.rd_beat_valid) == 1);
+    REQUIRE(pv(sim, io.m0.rd_beat_data) == 0x11);
+    REQUIRE(pv(sim, io.m0.rd_beat_last) == 0);
+    REQUIRE(pv(sim, io.m1.rd_req_ready) == 0);
+    sim.tick();
+    // stall 期间 slave 侧 payload / 选择不变，且 m1 不得获授权
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.m0.rd_beat_valid) == 1);
+    REQUIRE(pv(sim, io.m0.rd_beat_data) == 0x11);
+    REQUIRE(pv(sim, io.s0.rd_beat_ready) == 0);
+    REQUIRE(pv(sim, io.s0.rd_req_valid) == 0);
+    REQUIRE(pv(sim, io.m1.rd_req_ready) == 0);
+
+    // 释放 beat0（握手）
+    sim.set_input_value(io.m0.rd_beat_ready, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.rd_beat_ready) == 1);
+    sim.tick();
+
+    // 中途反压 ②：末拍 beat1 再停一拍（data/last 保持）
+    set_rbeat(sim, io.s0, 0x22, 0, 0, 0x1, 1, 1);
+    sim.set_input_value(io.m0.rd_beat_ready, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.m0.rd_beat_valid) == 1);
+    REQUIRE(pv(sim, io.m0.rd_beat_data) == 0x22);
+    REQUIRE(pv(sim, io.m0.rd_beat_last) == 1);
+    REQUIRE(pv(sim, io.m1.rd_req_ready) == 0);
+    sim.tick();
+    sim.set_input_value(io.m0.rd_beat_ready, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.rd_beat_ready) == 1);
+    sim.tick();
+
+    // m0 完成（rd_beat.last 握手）⇒ 指针推进到 m1 ⇒ m1 获授权
+    set_rbeat(sim, io.s0, 0, 0, 0, 0, 0, 0);
+    sim.set_input_value(io.m0.rd_beat_ready, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.s0.rd_req_valid) == 1);
+    REQUIRE(pv(sim, io.s0.rd_req_id) == 0x2);
+    REQUIRE(pv(sim, io.m1.rd_req_ready) == 1);
+}
+
 TEST_CASE("MemMappedCore - window table routes to two slaves",
           "[interconnect][core][mem_mapped]") {
     ch::ch_device<CoreM1S2> dev;
