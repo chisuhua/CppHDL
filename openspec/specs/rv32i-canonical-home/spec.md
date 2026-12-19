@@ -2,16 +2,20 @@
 
 ## Purpose
 
-规定 RV32I 微架构的**唯一权威归属地**：ALU / 寄存器堆 / PC / decoder /
-流水线寄存器 / stage 组件 / hazard / forwarding / branch 预测 / 数据前推 mux /
-TCM / cache 包装等组件的头文件 MUST 位于 `include/cpu/` 之下，
-`examples/riscv-mini/src/` 只保留 SoC 顶层与 example 专属件。
+规定 RV32I 微架构的权威归属地，包含**两条并行权威**：旧产品线
+（`examples/riscv-mini` / `examples/riscv-full`）继续以 `include/cpu/` 为唯一权威；
+stream-native 产品线（ADR-096）以 `include/ch-cpu/` 为独立第二条权威
+（零 `include/cpu/**` 依赖、全链路 `ch_stream`、旧线冻结不动）。
+旧产品线的 ALU / 寄存器堆 / PC / decoder / 流水线寄存器 / stage 组件 / hazard /
+forwarding / branch 预测 / 数据前推 mux / TCM / cache 包装等组件的头文件 MUST
+位于 `include/cpu/` 之下，`examples/riscv-mini/src/` 只保留 SoC 顶层与 example 专属件。
 
 该契约的存在理由是「**消歧不能靠 `-I` 顺序**」：收敛前 10 组同名头文件靠
 `-I` 顺序决定实现（调序即静默换实现），且库测试通过反向 `-I` / `#include`
 依赖 example 源码。契约把归属地、SoC 顶层端口冻结、死头删除、零消费者豁免登记
 与**自动化护栏**（6 条检查 + 自身回归测试）写成可执行条款，使「提升回
-`include/cpu/`」不再是保留死头的理由。
+`include/cpu/`」不再是保留死头的理由；ch-cpu 的零 `include/cpu` 依赖由常驻护栏
+`scripts/verify_ch_cpu_no_cpu_dep.sh` 保证。
 
 护栏的判据边界如实声明：**只漏报、绝不把活头判死**（两个独立证据源都判
 无 includer 且源② 可信才判死）；已知误报向量（`#if 0` 非激活区内的字面
