@@ -23,6 +23,7 @@ include/
 ├── axi4/               # AXI4 interconnect + peripherals (AGENTS.md)
 ├── interconnect/       # 通用可插拔互连层（canonical/core/proto · AGENTS.md）
 ├── cpu/                # RV32I core, cache (AGENTS.md)
+├── ch-cpu/             # stream-native RV32I 微架构（独立第二条权威 · ADR-096 · AGENTS.md）
 ├── lnode/              # Logic node impl types
 ├── bv/                 # Bit-vector math (gmp/mpfr)
 └── utils/              # Cross-cutting helpers (logger, format, source_info, destruction_manager)

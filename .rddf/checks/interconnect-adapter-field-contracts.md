@@ -11,6 +11,10 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
 > 每条 tie MUST 绑定捕获测试名；改错 tie 的变异 MUST 使对应捕获测试转红（禁止抽样）。
 > 本表按实施子批（P0b/P0c/P0d/P1）逐协议登记；未实施的协议不建占位行/占位适配器文件。
 
+> **core 级 master 类别（ADR-096 D2）**：本表「协议」列写成 `core:<name>` ⇒ 该协议是 **core 级
+> master 端口面**（如 `core:ch_cpu`）⇒ **不建** `include/interconnect/proto/<name>/` 目录
+> （`verify_interconnect_protocol_isolation.sh` R3 显式类别 + 自检投毒）。
+
 | 适配器/组件 | 协议 | 端口字段 | 方向 | 处置 | 值 | 原因 | 错处置后果 | 捕获测试名 | 失效条件 |
 |---|---|---|---|---|---|---|---|---|---|
 | PilotMemAdapter.master | pilot_mem | rd_req.burst（rd_cmd 无 burst 字段） | in | tie | 0（INCR） | 协议无 burst 概念；canonical 要求固定枚举 | 错 tie 为 WRAP/2 ⇒ slave rd_cmd_kind != 0 被观测 | pilot_mem - read path mapped | 协议新增 burst 字段时改转接 |
@@ -126,3 +130,17 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
 | ChiAdapter.slave | chi | REQ/SNP/RSP/DAT opcode 反向命名空间映射 | in/out | 转接 | 同 master 反向显式映射 | §6.1 逐值显式映射 + 闭集 | 错映 ⇒ 线侧 opcode 错 | chi - opcode map + dst=TgtID + last gen + req/rsp/dat/snp channels | §6.1 表变更时同步 |
 | ChiAdapter.slave | chi | dst（canonical ↔ TgtID） | in/out | 转接 | dst = TgtID | ADR-094 §6.1 | 错接 ⇒ 目标错 | chi - opcode map + dst=TgtID + last gen + req/rsp/dat/snp channels | 协议字段变更时同步 |
 | ChiAdapter.master | chi | 通道独立性（REQ/SNP 正向 vs RSP/DAT 反向各自缓冲） | in/out | 生成 | 每通道独立 PacketChannelCore | ADR-094 D4：点对点独立通道链路 | 共享缓冲 ⇒ 正向阻塞拖死反向 | chi - closed-set opcode reject + channel independence | 拓扑变更时同步 |
+| ChCpuAdapter.master | core:ch_cpu | rd_req.opcode（表外 3..15） | in | 拒收 | a.valid=0 / dw.valid=0 + 返回 reject 信号（使用组件本地消费） | D2 闭集拒收（不合成错误应答包）；R5 不等 R | 错放行 ⇒ 表外 opcode 发起总线事务 | ch-cpu V2 adapter 字段契约 | 支持更多 opcode 时改转接 |
+| ChCpuAdapter.master | core:ch_cpu | rd_req.opcode（合法集 0/1/2） | in | 转接 | kChCpuOpGet=0 / kChCpuOpPutFull=1 / kChCpuOpPutPartial=2 | CPU profile 自有编码（不引用 fields.h kOp*） | 错接 kOp* 常量 ⇒ 编码漂移 | ch-cpu V2 adapter: opcode 判定 | profile opcode 变更时同步 |
+| ChCpuAdapter.master | core:ch_cpu | wr_addr.opcode / wr_beat.opcode（payload opcode） | in | 生成 | = A.opcode（DW 与 A 同源） | 写数据通道无独立 opcode | 错生成 ⇒ DW 与 A 判定不一致 | ch-cpu V2 adapter 字段契约 | 写入 opcode 独立编码时改转接 |
+| ChCpuAdapter.master | core:ch_cpu | rd_req.last / wr_beat.last | in | 生成 | 1 | 单拍首期 | 错 tie 0 ⇒ 末拍标志错 | ch-cpu V2 adapter 字段契约 | 支持多拍时改转接 |
+| ChCpuAdapter.master | core:ch_cpu | rd_req.len / wr_addr.len | in | tie | 0 | 单拍（首期无突发） | 错 tie 非 0 ⇒ 被当多拍 | ch-cpu V2 adapter 字段契约 | 支持突发时改转接 |
+| ChCpuAdapter.master | core:ch_cpu | rd_req.size / wr_addr.size | in | 生成 | log2(SW)（SW=4 ⇒ 2） | CPU profile size 常量 | 错生成 ⇒ 从端按错宽度解码 | ch-cpu V2 adapter 字段契约 | 支持变宽事务时改转接 |
+| ChCpuAdapter.master | core:ch_cpu | dst | in | 生成 | 0 | core 级 master 无路由键 | 错填非 0 ⇒ dst 观测不符 | ch-cpu V2 adapter 字段契约 | 引入路由键时改转接 |
+| ChCpuAdapter.master | core:ch_cpu | rd_beat.bad / wr_resp.bad | out | 生成 | bad = (status != Okay) | D2 真值表（由 status 派生，不信任标量 r_bad） | 错转发 r_bad ⇒ status!=0 时 bad=0 | ch-cpu V2 adapter 字段契约 | 响应编码变更时同步 |
+| ChCpuAdapter.master | core:ch_cpu | rd_beat.status / wr_resp.status | out | 转接 | - | R.status → 标量 r_status（DecErr/SlaveErr/Denied 原码） | 错接 ⇒ 错误响应被当 Okay | ch-cpu V2 adapter 字段契约 | 响应编码变更时同步 |
+| ChCpuAdapter.master | core:ch_cpu | rd_beat.mask / wr_resp.mask | out | 转接 | - | R.mask → 标量 r_mask | 错接 ⇒ 读字节道不符 | ch-cpu V2 adapter 字段契约 | 字段改名时同步 |
+| ChCpuAdapter.slave | core:ch_cpu | rd_req.opcode / wr_addr.opcode（表外） | in | 拒收 | 返回 reject 信号（使用组件门控 a_ready/dw_ready/r_valid 丢弃 + 观测口） | D2 从端闭集拒收（不合成错误应答包） | 错放行 ⇒ 表外 opcode 被 respond | ch-cpu V2 adapter 字段契约 | 支持更多 opcode 时改转接 |
+| ChCpuAdapter.slave | core:ch_cpu | rd_beat.bad | in | 生成 | bad = (status != Okay) | D2 真值表（由 status 派生） | 错转发 r_bad ⇒ status!=0 时 bad=0 | ch-cpu V2 adapter 字段契约 | 响应编码变更时同步 |
+| ChCpuAdapter.slave | core:ch_cpu | rd_beat.opcode / dst | out | 转接 | = A.opcode / A.dst | R 回显请求 opcode/dst（单 outstanding 同拍） | 错回显 ⇒ 观测不符 | ch-cpu V2 adapter 字段契约 | 字段改名时同步 |
+| ChCpuAdapter.slave | core:ch_cpu | rd_beat.last | out | 生成 | 1 | 单拍响应 | 错 tie 0 ⇒ 末拍标志错 | ch-cpu V2 adapter 字段契约 | 支持多拍时改转接 |

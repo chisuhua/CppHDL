@@ -46,6 +46,28 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
 | PacketChannel | channel | opcode | 4 | yes | 0..15 见 PacketChannel opcode 命名空间 | 一致性 opcode 预留载体（不透明） |
 | PacketChannel | channel | last | 1 | yes | - | 强制规范字段 |
 | PacketChannel | channel | extra_header | EH_W | optional | - | 固定宽度 Bundle（反压/多拍逐位透传） |
+| ChCpu | a | addr | AW | yes | - | 字节地址（ch-cpu profile：A 通道请求） |
+| ChCpu | a | size | 3 | yes | 常量 log2(SW)（SW=4 ⇒ 2） | 单拍每拍字节数 log2；adapter 生成 |
+| ChCpu | a | len | 8 | yes | 常量 0 | 单拍（首期无突发）；adapter tie 0 |
+| ChCpu | a | mask | SW | yes | 读全 1；写=实际字节道 | 与 DW.mask 同源同值 |
+| ChCpu | a | tag | IDW | yes | 每腿 tag=((n-1) mod 2^IDW)+1（初值 1，rst_n 不清零） | 事务标识；R.tag 必须回显 |
+| ChCpu | a | opcode | 4 | yes | 0=Get,1=PutFull,2=PutPartial,3..15=表外闭集拒收 | CPU profile 自有 kChCpuOp*；不引用 fields.h kOp* |
+| ChCpu | a | dst | 4 | yes | 生成 0 | core 级 master 无路由键 |
+| ChCpu | a | last | 1 | yes | 常量 1 | 单拍 |
+| ChCpu | dw | data | DW | yes | - | 写数据 |
+| ChCpu | dw | mask | SW | yes | = A.mask | 写字节道 |
+| ChCpu | dw | tag | IDW | yes | = A.tag | 与配对 A 同 tag |
+| ChCpu | dw | opcode | 4 | yes | 同 A.opcode（1=PutFull / 2=PutPartial） | 与 A 同源 |
+| ChCpu | dw | dst | 4 | yes | 生成 0 | - |
+| ChCpu | dw | last | 1 | yes | 常量 1 | 单拍 |
+| ChCpu | r | data | DW | yes | - | 读数据（写事务为 0） |
+| ChCpu | r | mask | SW | yes | 读全 1 / 写为 0 | 读字节道 |
+| ChCpu | r | status | 3 | yes | 0=Okay,2=SlaveErr,3=DecErr,5=Denied | 错误映射 |
+| ChCpu | r | tag | IDW | yes | 回显请求 tag | - |
+| ChCpu | r | bad | 1 | yes | bad = (status != Okay) | 由 status 派生（adapter 强制） |
+| ChCpu | r | opcode | 4 | yes | 0=Get | master 读响应；slave 侧回显 A.opcode |
+| ChCpu | r | dst | 4 | yes | 生成 0（slave 侧回显 A.dst） | - |
+| ChCpu | r | last | 1 | yes | 常量 1 | 单拍 |
 
 ## 枚举编码 / 保留位汇总
 

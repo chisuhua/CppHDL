@@ -14,3 +14,4 @@ examples/stream	chlib stream 组合子 demo（无 RV32I 核）
 examples/spinalhdl-ported	SpinalHDL 移植语料（逐组件对照，无 RV32I 产品形态）
 examples/verilator	Verilator 后端 demo（后端验证载体，非产品线）
 examples/interconnect	通用互连协议接口示例（无 RV32I 核 · ADR-095）
+examples/ch-riscv-mini	stream-native CPU 族示例（ADR-096 D3；首期非产品线分发形态）

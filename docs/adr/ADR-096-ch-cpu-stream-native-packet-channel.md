@@ -4,8 +4,8 @@
 - **Date**: 2026-12-19
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092 D2c（PacketChannel 母版）· ADR-093 D1/D2（适配器四象限 / 字段契约表）· ADR-094 §6.1（表外 opcode 闭集拒收）与 D3（`rst_n` 纪律 / 编译负例范式）· ADR-091 D3.1（Bundle 物理表示）· ADR-095 D1（示例轻量形态）· ADR-078（双产品线）· ADR-087/088（旧 stream-bus 并行轨）· ADR-042 D5（顶层端口平铺）
-- **关联 change**: `backlog: ch-cpu-stream-native-2026-12`（尚未立项；继续走 planner 立项）
-- **AC 映射**: 暂缺（change 未立项，立项后回填）
+- **关联 change**: `openspec/changes/ch-cpu-stream-native-2026-12/`
+- **AC 映射**: change `ch-cpu-stream-native-2026-12` 的 A1–A8 ↔ 本 ADR §5 V1–V8 一一对应（见 proposal.md `## Acceptance`）
 - **审稿指针**: `.rddf/reviews/ADR-096-ch-cpu-stream-native-packet-channel.md`
 - **与既有 ADR / spec 关系**: 不修订 ADR-087/088/091/092/093/094；CPU profile 经 ADR-092 D2 的规范字段表机制**新增登记**（不扩展 ADR-094 §6.1 的协议 opcode 命名空间表）；与旧 stream-bus 产品线、既有 riscv-mini / riscv-full 产品线**并行**（冻结不动）。⚠ 与 `openspec/specs/rv32i-canonical-home/spec.md`（RV32I 微架构唯一权威在 `include/cpu/`）**冲突** —— 其 `## Purpose` 段与 Requirements 段**两处**都写了「唯一权威」⇒ 关联 change MUST 提 spec delta（收窄为旧产品线权威 + 新增 ch-cpu 独立 stream-native 权威条款；`## Purpose` 不随 delta 合并，须在归档后按 `docs/developer_guide/openspec-specs-guide.md` 手工同步），`verify_openspec_delta.sh` 绿。
 - **用户裁决记录（2026-12-19）**: ① 第一次：CPU 对外总线面原生说 canonical PacketChannel（ADR-092 D2c）+ 新写核 + 与旧 stream-bus 并行。② 第二次（**本 ADR 当前方向，反转原 D1/D3/D4**）：`include/ch-cpu/**` **不得调用 `include/cpu/**` 任何设计**（零 include + 零类型/常量复用），重新基于 **Stream 接口**开发核逻辑；**范围 = 核逻辑优先**；**深度 = 全链路 stream**（级间 `ch_stream` 握手 + 对外 canonical PacketChannel + 模块间无隐式共享信号）；直接修订本 ADR。

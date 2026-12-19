@@ -5,8 +5,9 @@
   R0 fail-closed：两表存在 + front-matter `evidence:` 存在且合法
   R1 规范字段表：schema 列齐备；必填规范字段行存在（opcode/resp/burst/last 等）；width 与编码一致
   R2 适配器字段契约表：schema 列齐备；处置枚举合法；每条 tie/转接等行捕获测试名非空
-  R3 捕获测试存在（收紧）：每行捕获测试名 MUST 是 `tests/test_interconnect_*.cpp` 中
-     真实 Catch2 `TEST_CASE("...")` 名字的子串（示例 TB 名不算）
+  R3 捕获测试存在（收紧）：每行捕获测试名 MUST 是 `tests/test_interconnect_*.cpp`
+     或 `tests/test_ch_cpu*.cpp`（ADR-096 D2）中真实 Catch2 `TEST_CASE("...")`
+     名字的子串（示例 TB 名不算）
   R4 交叉引用：协议专属字段名不得与规范字段表同名（仅作信息/后续隔离扫描源）
   R5 PacketChannel opcode 命名空间表（ADR-094 §6.1 G1）：表头 schema、width=4、
      `(profile, channel)` 内 canonical_opcode / protocol_opcode 不重复、必填通道齐全
@@ -130,7 +131,9 @@ def parse_test_case_names(root: pathlib.Path) -> list[str]:
     tests_dir = root / "tests"
     if not tests_dir.is_dir():
         return names
-    for p in sorted(tests_dir.glob("test_interconnect_*.cpp")):
+    files = sorted(tests_dir.glob("test_interconnect_*.cpp")) + sorted(
+        tests_dir.glob("test_ch_cpu*.cpp"))
+    for p in files:
         try:
             text = p.read_text(encoding="utf-8", errors="ignore")
         except OSError:
@@ -234,7 +237,8 @@ def check(root: pathlib.Path) -> tuple[int, list[str], list[str]]:
         cap = r["捕获测试名"]
         if cap and not any(cap in nm for nm in capture_names):
             errors.append(
-                f"R3 第 {i} 行捕获测试不在 tests/test_interconnect_*.cpp 的真实 TEST_CASE 中：{cap}")
+                f"R3 第 {i} 行捕获测试不在 tests/test_interconnect_*.cpp 或 "
+                f"tests/test_ch_cpu*.cpp 的真实 TEST_CASE 中：{cap}")
     if not adapter_rows:
         notices.append("R2 适配器字段契约表暂无行（按实施子批逐协议登记）")
     return (1 if errors else 0), errors, notices
@@ -375,6 +379,19 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
             fails += 1
         else:
             print("  ✅ self-test: R3 捕获测试限于 test_interconnect_*.cpp ⇒ 转红")
+        (root / ADAPTER).write_text(adapter_ok, encoding="utf-8")
+
+        # 正例（R3 扩展面 · ADR-096 D2）：tests/test_ch_cpu*.cpp 的 TEST_CASE 可作捕获测试
+        (root / "tests/test_ch_cpu_dummy.cpp").write_text(
+            'TEST_CASE("test_chcpu_case") {}\n', encoding="utf-8")
+        (root / ADAPTER).write_text(
+            adapter_ok.replace("test_dummy_case", "test_chcpu_case"), encoding="utf-8")
+        rc, errs, _ = check(root)
+        if rc != 0:
+            print("  ❌ self-test: R3 未覆盖 tests/test_ch_cpu*.cpp:", errs)
+            fails += 1
+        else:
+            print("  ✅ self-test: R3 覆盖 tests/test_ch_cpu*.cpp")
         (root / ADAPTER).write_text(adapter_ok, encoding="utf-8")
 
         # 投毒 6（R5）：width != 4

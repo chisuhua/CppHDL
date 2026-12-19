@@ -391,7 +391,7 @@ A Phase is **NOT** complete until ALL three pass:
 > 只做了增量构建的开发者会看到失败 ⇒ 先跑
 > `cmake --build build --target all-examples`。
 
-## 护栏索引（61 个 · CI 全跑）
+## 护栏索引（63 个 · CI 全跑）
 
 > **唯一真相** = `.rddf/checks/guard-reachability.md`（派生自 `ci.yml` ⇒ `verify_guard_reachability.sh`
 > 双向 1:1 校验：引用存在 / 可执行位 / gate × 环境对齐）。
@@ -412,6 +412,7 @@ A Phase is **NOT** complete until ALL three pass:
 | examples 测试 | `verify_example_test_wiring` · `verify_example_assertion_quality` · `verify_assertion_quality_fixtures` · `verify_dual_backend_parity` · `verify_test_counts` · `verify_perf_baseline_anchors` · `verify_runtime_budget_registry` |
 | JIT / verilator | `verify_jit_golden_coverage` · `verify_verilator_pch` |
 | 弃用治理 | `verify_deprecation_callsites` · `verify_deprecation_calendar_gate` |
+| ch-cpu（stream-native RV32I） | `verify_ch_cpu_no_cpu_dep` · `verify_examples_ch_cpu_emit` |
 | 簿记 / 治理 | `verify_agents_size` · `verify_arch_ledger_residuals` · `verify_ledger_evidence` · `verify_roadmap_fragments` · `verify_docs_links` · `verify_guard_reachability` · `verify_openspec_delta` · `verify_openspec_purpose` |
 
 ## COMMANDS
@@ -430,7 +431,7 @@ cmake --build build --target all-examples -j$(nproc)
 # Run all samples (regression guard for samples/ — Linux: `timeout`, macOS: `gtimeout`)
 bash scripts/run_all_samples.sh
 
-# 护栏（61 个 · 按领域的索引见 §护栏索引 · 每个都支持 --self-test：
+# 护栏（63 个 · 按领域的索引见 §护栏索引 · 每个都支持 --self-test：
 #   **例外**：`verify_rv32i_official_rtl` 无独立 `--self-test` 标志 —— 它的判别力由
 #   **每次运行内建**的负向对照 + 反向自证承担（形态比 `--self-test` 更强）；
 #   投毒 → 必红 → 还原复绿）。最常手动跑的三个：
@@ -498,7 +499,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `LABELS "base"` · `TIMEOUT 600` · IP 级第二形态 `StreamFullCoreTop` 的 A1–A4 判据）。
      ⚠️ 2026-12-17（change `stream-interface-gap-remediation-2026-12` 补测）：lib 295 → **296**：
      新增 compile-fail 负例 `test_stream_arbiter_sequential_no_lock_compile_fail`（ADR-091 D3.4 / V4 非法矩阵）。 -->
-- CTEST_TOTAL: lib=341, riscv-mini=3, riscv-full=13
+- CTEST_TOTAL: lib=355, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -596,12 +597,18 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 346 | `cd build && ctest -N -LE perf \| tail -1` |
-  | `tests/test_*.cpp` | 194 | `ls tests/test_*.cpp \| wc -l` |
+  | 其中 non-perf | 360 | `cd build && ctest -N -LE perf \| tail -1` |
+  | `tests/test_*.cpp` | 196 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 45 | `ls samples/*.cpp \| wc -l`（44 已注册 + 1 已禁用 · 2026-12-17 新增 5 个 ADR-091 stream 示例）|
-  | examples 的 main() 程序 | 53 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪 · 2026-12-17 新增 `tb_stream_safe_select_demo`）|
+  | examples 的 main() 程序 | 54 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪 · 2026-12-20 新增 `tb_ch_riscv_mini`）|
+    - **2026-12-20**（change `ch-cpu-stream-native-2026-12` · ADR-096）：
+      lib CTEST **341 → 355**（+14：`test_ch_cpu` 1 + 官方 riscv-tests 分片 `test_ch_cpu_official_g1..g8` 8 +
+      模板参数编译负例 ×4 + 正例对照 1）· `tests/test_*.cpp` 194 → **196** · non-perf 346 → **360** ·
+      `examples 的 main() 程序` 53 → **54**（+`tb_ch_riscv_mini`）· `EXAMPLES_TEST_SOURCES` 不变（TB 是 main 程序不是测试源）·
+      `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*` 不变（单后端 interpreter · ADR-096 D5 L5）·
+      新护栏 `verify_ch_cpu_no_cpu_dep` / `verify_examples_ch_cpu_emit`（护栏索引 61 → 63）。
     - **2026-12-18**（change `interconnect-real-protocol-adapters-and-examples`）：
       lib CTEST **316 → 341**（+25：11 个 `test_interconnect_<proto>` 协议测试 + 11 个协议编译负例/正例对照 ctest
       目标 + 3 个批 1 compile-fail/正例对照）· `DUAL_BACKEND_PARITY_PAIRS` 361 → **372**（+11，`test_interconnect_dual.cpp`）·

@@ -74,3 +74,4 @@ tb_ic_tilelink_uh_example	总线（协议适配器示例）	ADR-095 协议接口
 tb_ic_axi4_stream_example	总线（协议适配器示例）	ADR-095 协议接口轻量示例（非 RTL 产品单元：无 .verif/.sv 产品面四件套）	升级产品面时按 ADR-074 补齐 .verif/.sv 四件套并转入覆盖表
 tb_ic_tilelink_c_example	总线（协议适配器示例）	ADR-095 协议接口轻量示例（非 RTL 产品单元：无 .verif/.sv 产品面四件套）	升级产品面时按 ADR-074 补齐 .verif/.sv 四件套并转入覆盖表
 tb_ic_chi_example	总线（协议适配器示例）	ADR-095 协议接口轻量示例（非 RTL 产品单元：无 .verif/.sv 产品面四件套）	升级产品面时按 ADR-074 补齐 .verif/.sv 四件套并转入覆盖表
+tb_ch_riscv_mini	stream-native CPU 族示例（ADR-096）	ADR-096 D6：emit smoke（--emit-rtl --out）为独立护栏 verify_examples_ch_cpu_emit.sh；不跑 Verilator lint（D5 L5 显式非承诺）	若将来把 ch-cpu 示例升级 RTL 产品面（双后端 + lint）⇒ 转入覆盖表

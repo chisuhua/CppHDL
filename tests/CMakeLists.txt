@@ -1841,6 +1841,52 @@ add_test(NAME test_interconnect_batch4_positive_control_compile_ok
 set_tests_properties(test_interconnect_batch4_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
 
 # ============================================================================
+# ch-cpu（stream-native RV32I · ADR-096）单后端判据
+# ============================================================================
+# ⚠️ **单后端**（interpreter；ADR-096 D5 L5 显式偏离双后端默认门槛）
+#    ⇒ MUST 用 `add_catch_test`（**不是** `add_dual_backend_test`）⇒
+#      `verilator_e2e` / `DUAL_BACKEND_PARITY*` 锚点**不变**。
+add_catch_test(test_ch_cpu test_ch_cpu.cpp)
+
+# 官方 riscv-tests 40 个（rv32ui-p-*）—— 按实测拍数拆 8 片独立二进制
+# ⚠️ 为什么 8 片：本核无 forwarding + 每指令走 PacketChannel 往返 ⇒ 40 个合计
+#    ~67k 拍（解释器 ~46 拍/s ⇒ 全量单进程 ~24 min）⇒ 拆 8 片 × ~185 s。
+# ⚠️ 每片一个**独立二进制**（`CH_CPU_OFFICIAL_GROUP=1..8`）⇒ ctest 条目名 = 二进制名。
+foreach(_grp 1 2 3 4 5 6 7 8)
+    add_catch_test(test_ch_cpu_official_g${_grp} test_ch_cpu_official.cpp)
+    target_compile_definitions(test_ch_cpu_official_g${_grp} PRIVATE
+        CPPHDL_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+        CH_CPU_OFFICIAL_GROUP=${_grp})
+    set_tests_properties(test_ch_cpu_official_g${_grp} PROPERTIES TIMEOUT 600)
+endforeach()
+
+# ch-cpu 模板参数编译负例 TU ×4（固定诊断 token）+ 正例对照（ADR-096 D2 / V2）
+foreach(_cf
+        "ch_cpu_adapter_sw_non_pow2:ch_cpu_sw_pow2_violation"
+        "ch_cpu_adapter_dw_mismatch:ch_cpu_dw_width_violation"
+        "ch_cpu_adapter_idw_zero:ch_cpu_idw_violation"
+        "ch_cpu_frontend_sw_not4:ch_cpu_core_sw4_violation")
+    string(REPLACE ":" ";" _parts "${_cf}")
+    list(GET _parts 0 _src)
+    list(GET _parts 1 _tok)
+    add_test(NAME test_${_src}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_src}.cpp
+            "-DTOKEN=${_tok}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_src}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+add_test(NAME test_ch_cpu_positive_control_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/ch_cpu_positive_control.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_ch_cpu_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
+# ============================================================================
 # Performance Benchmarks
 # ============================================================================
 add_subdirectory(benchmark)

@@ -55,6 +55,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_arch_ledger_residuals.sh` | `build-and-test:Verify arch ledger residual registry`, `build-and-test:Verify arch ledger residual registry (self-test)` | `none` | — |
 | `scripts/verify_assertion_quality_fixtures.sh` | `build-and-test:Verify assertion quality fixtures (spec)`, `pr-verilator-fast:Verify assertion quality fixtures (spec)` | `none` | — |
 | `scripts/verify_axi_window_overlap_guard.sh` | `build-and-test:Verify AXI window tables are pairwise non-overlapping`, `build-and-test:Verify AXI window overlap guard (self-test)` | `none` | — |
+| `scripts/verify_ch_cpu_no_cpu_dep.sh` | `build-and-test:Verify ch-cpu zero include/cpu dependency (ADR-096 D1)`, `build-and-test:Verify ch-cpu zero include/cpu dependency (self-test)` | `none` | — |
 | `scripts/verify_chlib_dtor_composability.sh` | `build-and-test:Verify chlib dtor composability (ADR-067)`, `build-and-test:Verify chlib dtor composability (self-test)` | `none` | — |
 | `scripts/verify_chlib_naming_honesty.sh` | `build-and-test:Verify chlib naming honesty registry`, `build-and-test:Verify chlib naming honesty registry (self-test)` | `none` | — |
 | `scripts/verify_component_naming.sh` | `build-and-test:Verify component naming model (path uniqueness + two dimensions)`, `build-and-test:Verify component naming model (self-test)` | `none` | — |
@@ -68,6 +69,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_example_assertion_quality.sh` | `build-and-test:Verify example assertion quality`, `pr-verilator-fast:Verify example assertion quality` | `none` | — |
 | `scripts/verify_example_only_headers.sh` | `build-and-test:Verify example-only headers stay out of include/`, `build-and-test:Verify example-only headers guard self-test` | `none` | — |
 | `scripts/verify_example_test_wiring.sh` | `build-and-test:Verify example test wiring`, `build-and-test:Verify example test wiring (self-test)`, `pr-verilator-fast:Verify example test wiring`, `pr-verilator-fast:Verify example test wiring (self-test)` | `none` | — |
+| `scripts/verify_examples_ch_cpu_emit.sh` | `build-and-test:Verify examples/ch-riscv-mini emit smoke (ADR-096 D6)`, `build-and-test:Verify examples/ch-riscv-mini emit smoke (self-test)` | `none` | — |
 | `scripts/verify_examples_interconnect_emit.sh` | `build-and-test:Verify examples/interconnect emit smoke (ADR-095 V4)`, `build-and-test:Verify examples/interconnect emit smoke (self-test)` | `none` | — |
 | `scripts/verify_examples_rtl_sim.sh` | `pr-verilator-fast:Verify examples RTL simulation (independent Verilog TB)`, `pr-verilator-fast:Verify examples RTL simulation (independent Verilog TB) self-test` | `gate-event-only` | — |
 | `scripts/verify_examples_rtl_sim_coverage.sh` | `build-and-test:Verify examples RTL sim coverage registration`, `build-and-test:Verify examples RTL sim coverage registration (self-test)` | `none` | — |

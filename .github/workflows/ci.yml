@@ -1594,6 +1594,29 @@ jobs:
       shell: bash
       run: scripts/verify_examples_interconnect_emit.sh --self-test
 
+    - name: Verify ch-cpu zero include/cpu dependency (ADR-096 D1)
+      # include/ch-cpu/** + examples/ch-riscv-mini/** + tests/test_ch_cpu*.cpp
+      # MUST have zero include/link dependency on include/cpu/** (incl. .d closure).
+      shell: bash
+      run: bash scripts/verify_ch_cpu_no_cpu_dep.sh
+
+    - name: Verify ch-cpu zero include/cpu dependency (self-test)
+      # Poisons: real include "cpu/..." in ch-cpu/test => MUST be red;
+      # legal include "ch-cpu/..." positive control => green.
+      shell: bash
+      run: bash scripts/verify_ch_cpu_no_cpu_dep.sh --self-test
+
+    - name: Verify examples/ch-riscv-mini emit smoke (ADR-096 D6)
+      # --emit-rtl --out <dir> exits 0 with artifacts; missing --out exits 2.
+      shell: bash
+      run: bash scripts/verify_examples_ch_cpu_emit.sh
+
+    - name: Verify examples/ch-riscv-mini emit smoke (self-test)
+      # Poisons (false-green / usage-loose / emit exit 1) => MUST be red;
+      # compliant fake tb => green.
+      shell: bash
+      run: bash scripts/verify_examples_ch_cpu_emit.sh --self-test
+
     - name: Verify assertion quality fixtures (spec)
       # The fixture set IS the spec of the assertion-quality guardrail:
       # each fixture pins one mechanism (comment stripping / macro bodies /

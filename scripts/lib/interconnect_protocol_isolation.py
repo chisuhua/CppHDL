@@ -12,6 +12,9 @@
   R3 协议目录契约派生（ADR-094 D4）：`proto/` 下目录集合 MUST == 已登记字段契约
       表的协议集合，且每个目录 MUST 含实质 `<proto>_adapter.h` + `<proto>_ports.h`
       ⇒ 四形态投毒：空占位目录 / 有目录无 adapter / 有 adapter 无表行 / 有表行无目录
+      ⚠️ **core 级 master 端口面类别（ADR-096 D2）**：字段契约表「协议」列写成
+      `core:<name>` ⇒ 该协议是 **core 级 master**（CPU 等）⇒ **不要求**且**禁止**
+      `proto/<name>/` 目录（不得建空目录迎合护栏）；投毒：core 级协议建目录 ⇒ 红。
   R4 旧 AXI4 引擎 / 旧方言禁令：`proto/axi4_{full,lite}/**` 与 `examples/interconnect/**`
       MUST NOT 引用旧 `include/axi4/**` 引擎（EngineMS / FullAdapter / LiteAdapter）；
       反向自证 = 注入必红。
@@ -124,8 +127,9 @@ def derive_blacklist(canonical: set, arows: list, protos: set) -> set:
         if tok not in canonical and tok not in ALLOW:
             tokens.add(tok)
     for p in protos:
-        if p not in canonical and p not in ALLOW:
-            tokens.add(p)
+        name = p.split(":", 1)[1] if p.startswith("core:") else p
+        if name not in canonical and name not in ALLOW:
+            tokens.add(name)
     return tokens
 
 
@@ -200,18 +204,25 @@ def scan(root: pathlib.Path) -> tuple[int, list[str], list[str]]:
                 errors.append(f"R3 include/interconnect/{sub} 出现白名单外源文件："
                               f"{', '.join(unexpected)}")
     proto_dir = root / "include" / "interconnect" / "proto"
+    # ADR-096 D2：core 级 master 类别（`core:<name>`）—— 无 proto/ 目录且禁止建目录
+    core_masters = {p.split(":", 1)[1] for p in protos if p.startswith("core:")}
+    proto_dirs_expected = {p for p in protos if not p.startswith("core:")}
     dirs = []
     if proto_dir.is_dir():
         dirs = sorted(p.name for p in proto_dir.iterdir() if p.is_dir())
         for dname in dirs:
-            if dname not in protos:
+            if dname in core_masters:
+                errors.append(
+                    f"R3 core 级 master 不得建 proto/ 目录（ADR-096 D1）：{dname}")
+                continue
+            if dname not in proto_dirs_expected:
                 errors.append(f"R3 协议目录无字段契约表行（有 adapter 无表行）：{dname}")
                 continue
             d = proto_dir / dname
             if not (d / f"{dname}_adapter.h").is_file() or not (d / f"{dname}_ports.h").is_file():
                 errors.append(
                     f"R3 协议目录缺实质适配器（空占位/缺 {dname}_adapter.h/{dname}_ports.h）：{dname}")
-        for p in sorted(protos):
+        for p in sorted(proto_dirs_expected):
             if p not in dirs:
                 errors.append(f"R3 字段契约表登记了协议但无目录（有表行无目录）：{p}")
 
@@ -355,6 +366,33 @@ evidence: probe:scripts/verify_interconnect_protocol_isolation.sh
             fails += 1
         else:
             print("  ✅ self-test: R4 还原后复绿")
+
+        # ADR-096 D2：core 级 master 类别（`core:<name>`）
+        #   ① 登记 core 级协议表行、且无 proto/<name>/ 目录 ⇒ 必须复绿
+        core_row = ("| CpuCore | core:ch_cpu | addr | in | 转接 | - | - | - | t | - |\n")
+        base_adapter = (root / ADAPTER).read_text(encoding="utf-8")
+        (root / ADAPTER).write_text(base_adapter + core_row, encoding="utf-8")
+        rc, errs, _ = scan(root)
+        if rc != 0:
+            print("  ❌ self-test: core 级 master（无 proto 目录）未通过:", errs)
+            fails += 1
+        else:
+            print("  ✅ self-test: core 级 master（无 proto 目录）通过")
+        #   ② 反向：core 级协议建 proto/<name>/ 目录 ⇒ 必须转红（禁建空目录迎合护栏）
+        core_dir = root / "include/interconnect/proto/ch_cpu"
+        core_dir.mkdir(parents=True)
+        (core_dir / "ch_cpu_adapter.h").write_text("// stub\n", encoding="utf-8")
+        (core_dir / "ch_cpu_ports.h").write_text("// stub\n", encoding="utf-8")
+        rc, _, _ = scan(root)
+        if rc == 0:
+            print("  ❌ self-test: core 级 master 建 proto 目录未转红")
+            fails += 1
+        else:
+            print("  ✅ self-test: core 级 master 建 proto 目录 ⇒ 转红")
+        for f in list(core_dir.iterdir()):
+            f.unlink()
+        core_dir.rmdir()
+        (root / ADAPTER).write_text(base_adapter, encoding="utf-8")
     return 1 if fails else 0
 
 

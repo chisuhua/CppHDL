@@ -19,7 +19,7 @@
 # ⚠️ **未被跟踪**的 main() 程序 / 测试二进制 MUST 登记进
 # `examples/disabled_examples.txt`（带理由 + 归位条件）⇒ 「新增即漏」不再静默。
 #
-# ⚠️ `all-examples` **MUST 只含被跟踪的那 47 个** —— 不可整目录收编：
+# ⚠️ `all-examples` **MUST 只含被跟踪的那 48 个** —— 不可整目录收编：
 # `examples/riscv-mini/` 另有 14 个 Catch2 测试 target（+1 个只构建不注册，见
 # `examples/disabled_examples.txt`），`examples/verilator/` 另有 3 个 demo。
 # ---------------------------------------------------------------------------
@@ -92,6 +92,9 @@ set(CH_TRACKED_EXAMPLE_TARGETS
     tb_stream_riscv_mini
     # stream-bus 产品线 · IP 级第二形态（ADR-090 · change stream-full-core-ip-form-2026-12）
     tb_stream_full_core
+
+    # PHASE: stream-native CPU 族（ADR-096 · change `ch-cpu-stream-native-2026-12`）
+    tb_ch_riscv_mini
 
     # PHASE: 通用互连层真实协议示例集（ADR-094 / ADR-095）
     tb_ic_axi4_full_example
@@ -173,6 +176,9 @@ add_subdirectory(riscv-full)
 
 # 通用互连层真实协议示例集（ADR-095）
 add_subdirectory(interconnect)
+
+# stream-native CPU 族示例（ADR-096 · D3）
+add_subdirectory(ch-riscv-mini)
 
 # ---------------------------------------------------------------------------
 # 聚合 target：一次构建全部**被跟踪**的 example。
