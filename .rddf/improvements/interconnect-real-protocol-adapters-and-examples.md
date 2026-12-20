@@ -7,7 +7,7 @@ source: >-
 phase: phase-6
 category: interconnect
 type: feature
-状态: approved
+状态: "✅ **已完成并归档**（2026-12-19 归档） · 原记录：approved"
 状态依据: >-
   planner 2026-12-18 起草（5 段 + 验收标准）；设计权威 = ADR-094/095（Accepted · 用户签批）；
   metis 第 1 轮 gap 分析已逐条处置（见 `## metis 结论`）；planner 2026-12-18 批准（登记 `.rddf/improvement-approved.md`）· architect dated addenda G1–G4 已关闭（commit `d8c35e4e`）

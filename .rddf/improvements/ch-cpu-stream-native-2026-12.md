@@ -6,7 +6,7 @@ source: 用户 2026-12-19 二次裁决（方向反转）+ 已签批 ADR-096（Ac
 phase: phase-6
 category: core-impl
 type: feature
-状态: approved
+状态: "✅ **已完成并归档**（2026-12-20 归档） · 原记录：approved"
 状态依据: planner 起草并批准 2026-12-19（ADR-096 Accepted 后立项 · metis 第 1 轮 gap 分析已逐条处置）；
   旧方向首期实现已按 ADR-096 作废，待 builder P0/实施清理并重写。
 created_at: 2026-12-19
