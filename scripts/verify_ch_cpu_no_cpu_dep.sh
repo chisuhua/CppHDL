@@ -22,6 +22,9 @@
 #     `.d` 缺失 ⇒ **不判**（构建未发生；CI 里该 step 在 build 之后）。
 #   **C3** `include/ch-cpu/**` 头文件内禁 `using namespace`（ADR-096 D7 R2；
 #     剥注释后按词边界匹配）。
+#   **C4** `include/ch-cpu/core/**` 不得 include `ch-cpu/riscv/**`，且剥注释/字符串后
+#     不得含 RV32I 专有标识或全局常量定义（ADR-097 D1；允许 `Isa::kPcReset`/
+#     `Isa::kCauseW`/`trap_cause`/`ChCpuChannelProfile::kOp*`）。
 #
 # ## 纪律
 #   · **只判违规**，不自动改文件；
@@ -105,6 +108,49 @@ def scan_no_using_namespace(base: pathlib.Path) -> list[str]:
                     )
     return violations
 
+def strip_comments_and_strings(text: str) -> str:
+    """Comments + string/char literals removed (for C4 identifier scan)."""
+    text = re.sub(r'/\*.*?\*/', ' ', text, flags=re.S)
+    text = re.sub(r'//[^\n]*', ' ', text)
+    text = re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
+    text = re.sub(r"'(?:\\.|[^'\\])*'", "''", text)
+    return text
+
+CORE_FORBIDDEN = [
+    (r"\b(?:Rv32i|rv32i)[A-Za-z0-9_]*\b", "RV32I 标识"),
+    (r"\bChCpu(?:Decoder|Alu|Csr)\b", "RV32I 组件名"),
+    (r"\bkAlu[A-Za-z0-9_]*\b", "RV32I ALU 常量"),
+    (r"\bkCsr[A-Za-z0-9_]*\b", "RV32I CSR 常量"),
+    (r"\bkCause(?:Illegal|Breakpoint|EcallM)\b", "RV32I 原因码常量"),
+    (r"\bkMtvecReset[A-Za-z0-9_]*\b", "RV32I mtvec 常量"),
+    (r"\bkToHostAddr\b", "RV32I tohost 常量"),
+    (r"\bkMstatusReset\b", "RV32I mstatus 常量"),
+    (r"(?<!Isa::)\bkPcReset\b", "全局 kPcReset 定义（应经 Isa::kPcReset trait）"),
+    (r"\bkChCpuOp[A-Za-z0-9_]*\b", "全局 kChCpuOp* 定义（应经 ChCpuChannelProfile::kOp*）"),
+]
+
+def scan_core_isa_independence(base: pathlib.Path) -> list[str]:
+    """C4（ADR-097 D1）：core/** 不得依赖 riscv/**，不得含 RV32I 专有标识/全局常量定义。
+    允许：Isa::kPcReset / Isa::kCauseW / trap_cause / ChCpuChannelProfile::kOp*。"""
+    violations: list[str] = []
+    d = base / "include" / "ch-cpu" / "core"
+    if not d.is_dir():
+        return violations
+    for f in sorted(d.rglob("*.h")):
+        raw = f.read_text(encoding="utf-8", errors="ignore")
+        # include lines checked before stripping (need raw include path text)
+        for i, line in enumerate(raw.splitlines(), 1):
+            if "#include" in line and re.search(r'[<"](?:ch-cpu/)?riscv/', line):
+                violations.append(
+                    f"C4 {f.relative_to(base)}:{i} core 头不得 include ch-cpu/riscv/**：{line.strip()}")
+        code = strip_comments_and_strings(raw)
+        for i, line in enumerate(code.splitlines(), 1):
+            for pat, desc in CORE_FORBIDDEN:
+                if re.search(pat, line):
+                    violations.append(
+                        f"C4 {f.relative_to(base)}:{i} core 含{desc}：{line.strip()}")
+    return violations
+
 def scan_depfiles(base: pathlib.Path) -> list[str]:
     """C2：`.d` 依赖闭包不含 include/cpu/**（`.d` 不存在 ⇒ 跳过）。"""
     violations: list[str] = []
@@ -170,10 +216,51 @@ if self_test:
             print("SELF-TEST FAIL: 负例（include/ch-cpu 头 using namespace）未被抓到",
                   file=sys.stderr)
             ok = False
+    # C4 正例：契约标识符（Isa::kPcReset / kCauseW / trap_cause / CH channel profile）不误报
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        (tmp / "include" / "ch-cpu" / "core").mkdir(parents=True)
+        (tmp / "include" / "ch-cpu" / "core" / "good.h").write_text(
+            '// rv32i mention in comment is stripped\n'
+            'namespace ch::ch_cpu {\n'
+            'struct X { unsigned w = Isa::kCauseW; constexpr auto r = Isa::kPcReset; };\n'
+            'inline void f() { auto x = trap_cause; auto y = ChCpuChannelProfile::kOpGet; }\n'
+            '}\n')
+        v = scan_core_isa_independence(tmp)
+        if v:
+            print("SELF-TEST FAIL: C4 正例（契约标识符）被误报:", v, file=sys.stderr)
+            ok = False
+    # C4 负例：core 内混入 RV32I 专有标识/组件名/全局常量定义
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        (tmp / "include" / "ch-cpu" / "core").mkdir(parents=True)
+        (tmp / "include" / "ch-cpu" / "core" / "bad.h").write_text(
+            'namespace ch::ch_cpu {\n'
+            'struct Rv32iIsa {}; int kCsrMepc; class ChCpuDecoder {};\n'
+            'inline constexpr unsigned kPcReset = 0x80000000u;\n'
+            'inline constexpr unsigned kChCpuOpGet = 0;\n'
+            '}\n')
+        v = scan_core_isa_independence(tmp)
+        if len(v) < 4:
+            print("SELF-TEST FAIL: C4 负例（kCsrMepc/Rv32iIsa/ChCpuDecoder/全局常量）未被全部抓到:",
+                  v, file=sys.stderr)
+            ok = False
+    # C4 负例：core 头 include ch-cpu/riscv/**
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        (tmp / "include" / "ch-cpu" / "core").mkdir(parents=True)
+        (tmp / "include" / "ch-cpu" / "core" / "bad_inc.h").write_text(
+            '#include "ch-cpu/riscv/rv32i_isa.h"\n')
+        v = scan_core_isa_independence(tmp)
+        if not v:
+            print("SELF-TEST FAIL: C4 负例（core include ch-cpu/riscv/**）未被抓到",
+                  file=sys.stderr)
+            ok = False
     print("verify_ch_cpu_no_cpu_dep.sh --self-test:", "PASS" if ok else "FAIL")
     sys.exit(0 if ok else 1)
 
-violations = scan_source_files(root) + scan_depfiles(root) + scan_no_using_namespace(root)
+violations = (scan_source_files(root) + scan_depfiles(root) +
+              scan_no_using_namespace(root) + scan_core_isa_independence(root))
 if violations:
     for v in violations:
         print(f"VIOLATION {v}", file=sys.stderr)

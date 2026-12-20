@@ -21,7 +21,7 @@
 #    **不产期望值** ⇒ ⇒ 本表仍 MUST 手写）；行数 MUST == 该文件内的 occurrence 数。
 kind	文件	站点锚	期望值	对应库层表表达式
 definition	include/cpu/riscv/rv32i_mem_map.h			
-definition	include/ch-cpu/ch_cpu_mem_map.h			
+definition	include/ch-cpu/riscv/rv32i_mem_map.h			
 guard	scripts/fixtures/address_map_single_truth/table_values.cpp			
 derived	examples/riscv-mini/src/rv32i_core_top.h	kMmioBase	0x80100000	riscv::kMmioBase
 derived	examples/riscv-mini/src/rv32i_core_top.h	kMmioBase	0x80100000	riscv::kMmioBase

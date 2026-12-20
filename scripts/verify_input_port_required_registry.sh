@@ -121,7 +121,7 @@ if [ "${1:-}" = "--self-test" ]; then
     # 期望为真的断言钉住（该自检在修复前会红 ⇒ 判别力已实测）。
     echo "── 自检：豁免机制的输入口径（纯函数级）"
     if python3 "$ANALYZER" selftest-exemption >/tmp/opencode/ipr_exemption.out 2>&1; then
-        ok "自检：豁免机制 7 条口径全部正确（注释里的标记命中 / 注释里的驱动不算）"
+        ok "自检：豁免机制/别名识别口径全部正确（注释里的标记命中 / 注释里的驱动不算 / using 别名解析）"
     else
         fail "自检：豁免机制输入口径有误（标记写在注释里 ⇒ MUST 用未剥注释的原文匹配）"
         sed 's/^/      /' /tmp/opencode/ipr_exemption.out | tail -6
@@ -131,7 +131,7 @@ if [ "${1:-}" = "--self-test" ]; then
         fail "自检未全部通过（${FAILS} 项）"
         exit 1
     fi
-    ok "自检全部通过（${#cases[@]} 种投毒 + 豁免口径 7 条）"
+    ok "自检全部通过（${#cases[@]} 种投毒 + 豁免/别名口径全绿）"
 fi
 
 if [ "$FAILS" -ne 0 ]; then

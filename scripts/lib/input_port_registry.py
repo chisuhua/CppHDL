@@ -107,6 +107,58 @@ def parse_registry() -> list[dict]:
     return rows
 
 
+# ── using-alias index (ADR-097 D3/D4) ────────────────────────────────────
+# Legacy names (e.g. `ChCpuPc = ChPcRegT<Rv32iIsa>`, `ChFetchUnit = ChFetchUnitT<...>`)
+# are aliases for the generic ISA-independent classes. R1/R2/R3 must resolve
+# both directions (alias → target for header/owner lookup; target → aliases for
+# instantiation matching).
+_ALIAS_CACHE: dict[str, str] | None = None
+
+
+def _build_alias_map() -> dict[str, str]:
+    global _ALIAS_CACHE
+    if _ALIAS_CACHE is not None:
+        return _ALIAS_CACHE
+    amap: dict[str, str] = {}
+    alias_re = re.compile(
+        r"\busing\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*[^;]*?"
+        r"\b([A-Za-z_][A-Za-z0-9_]*)\s*<")
+    for base in (ROOT / "include", ROOT / "examples"):
+        if not base.is_dir():
+            continue
+        for p in sorted(base.rglob("*.h")):
+            text = strip_comments(p.read_text(errors="replace"))
+            for m in alias_re.finditer(text):
+                alias, target = m.group(1), m.group(2)
+                if alias != target:
+                    amap.setdefault(alias, target)
+    _ALIAS_CACHE = amap
+    return amap
+
+
+def resolve_component_name(component: str) -> str:
+    """Follow `using Old = New<...>` chains to the underlying class name."""
+    amap = _build_alias_map()
+    seen = set()
+    cur = component
+    while cur in amap and cur not in seen:
+        seen.add(cur)
+        cur = amap[cur]
+    return cur
+
+
+def aliases_of(component: str) -> set[str]:
+    """All alias names that resolve to `component` (or its resolved target)."""
+    amap = _build_alias_map()
+    names = {component}
+    target = resolve_component_name(component)
+    names.add(target)
+    for a in list(amap):
+        if resolve_component_name(a) == target:
+            names.add(a)
+    return names
+
+
 def port_owners(header: pathlib.Path, port_re: re.Pattern) -> list[tuple[int, str]]:
     """返回 [(行号, 拥有该声明的类名)]（用花括号配平取**最内层**类）。"""
     owners: list[tuple[int, str]] = []
@@ -138,12 +190,13 @@ def header_of(component: str) -> pathlib.Path | None:
     `include/axi4/` 搬到 `examples/axi4/` ⇒ ⇒ 只搜 `include/` 会把**登记过的组件**
     误判成「登记过时」。
     """
+    target = resolve_component_name(component)
     for base in (ROOT / "include", ROOT / "examples"):
         if not base.is_dir():
             continue
         for p in sorted(base.rglob("*.h")):
             text = p.read_text(errors="replace")
-            if re.search(r"\b(?:class|struct)\s+" + re.escape(component) + r"\b", text):
+            if re.search(r"\b(?:class|struct)\s+" + re.escape(target) + r"\b", text):
                 return p
     return None
 
@@ -193,11 +246,17 @@ def instantiation_names(text: str, component: str) -> set[str]:
         ch::ch_device<Lite32> dut;
     ⇒ ⇒ 只看 `ch_device<AxiLiteSlave` 会**全部漏判**（实测 12/13 条 R3 假红）。
     """
-    names = {component}
+    names = aliases_of(component)
     alias_re = re.compile(r"\busing\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*[^;]*?"
-                          r"\b" + re.escape(component) + r"\b\s*<")
+                          r"\b(?:([A-Za-z_][A-Za-z0-9_]*))?\s*<")
+    # also catch aliases declared locally in `text` pointing at any name we track
     for m in alias_re.finditer(text):
-        names.add(m.group(1))
+        alias = m.group(1)
+        rhs = m.group(0)
+        for nm in list(names):
+            if re.search(r"\b" + re.escape(nm) + r"\s*<", rhs):
+                names.add(alias)
+                break
     return names
 
 
@@ -228,9 +287,10 @@ def r1(rows: list[dict]) -> None:
             continue
         owners = [c for _, c in port_owners(hdr, re.compile(r"\bch_in\s*<[^;]*>\s*"
                                                           + re.escape(r["port"]) + r"\b"))]
+        target = resolve_component_name(r["component"])
         if not owners:
             fail(f"R1 端口「{r['component']}.{r['port']}」在 {hdr.relative_to(ROOT)} 里没有 ch_in 声明")
-        elif r["component"] not in owners:
+        elif target not in owners and r["component"] not in owners:
             fail(f"R1 端口「{r['port']}」在 {hdr.relative_to(ROOT)} 里由 "
                  f"{owners} 声明，**不是**「{r['component']}」⇒ 登记错位")
     ok(f"R1 检查完毕（{len(rows)} 条登记 ⊆ 实际端口）")
@@ -381,7 +441,7 @@ def selftest_exemption() -> int:
     写错的形态是「判据**永远绿**」（豁免机制失效 ⇒ 看起来正常工作）⇒ ⇒ 必须
     用**期望为真**的断言钉住，且它 MUST 在修复前**失败**（否则无判别力）。
 
-    覆盖 7 条：
+    覆盖 10 条（①–⑦ 豁免/驱动口径 + ⑧–⑩ `using Old = New<...>` 别名解析正反例）：
       ① `//` 注释里的豁免标记  ⇒ 命中（**修复前恒不命中** = 本自检的判别点）
       ② `/* */` 注释里的豁免标记 ⇒ 命中
       ③ 文件名不含 `guard` ⇒ **不**豁免（窄）
@@ -389,6 +449,9 @@ def selftest_exemption() -> int:
       ⑤ `io().strbe <<= ...`（内部驱动）算驱动
       ⑥ `mentions_component` 认得直接构造形态 `AxiDma<32,32,4,16>`
       ⑦ `tb_drives_port` **不**把 wrapper 的 `io().rst_n <<=` 当测试台驱动
+      ⑧ `ChCpuPc` 别名解析到 `ChPcRegT`
+      ⑨ 目标组件 `ChPcRegT` 的实例化名集合含旧别名 `ChCpuPc`
+      ⑩ 别名解析不对无关名字误命中
     """
     global FAILS
     FAILS = 0
@@ -418,6 +481,14 @@ def selftest_exemption() -> int:
     wrapper_fwd = "slave.io().rst_n <<= io().rst_n;\n"
     cases.append(("⑦ wrapper 转发不算测试台驱动",
                   tb_drives_port(strip_comments(wrapper_fwd), "rst_n"), False))
+
+    # alias resolution (ADR-097 D3/D4): positive + negative
+    cases.append(("⑧ alias resolves to target class",
+                  resolve_component_name("ChCpuPc") == "ChPcRegT", True))
+    cases.append(("⑨ target expands to legacy alias",
+                  "ChCpuPc" in instantiation_names("ch_device<ChCpuPc>;", "ChPcRegT"), True))
+    cases.append(("⑩ alias target does not resolve unrelated name",
+                  resolve_component_name("ChCpuPc") == "ChCpuPc", False))
 
     for name, got, want in cases:
         if got == want:

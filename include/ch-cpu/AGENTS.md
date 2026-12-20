@@ -1,32 +1,71 @@
-# include/ch-cpu — stream-native RV32I 微架构（ADR-096）
+# include/ch-cpu — stream-native RV32I 微架构（ADR-096 + ADR-097）
 
 独立第二条 RV32I 微架构权威（与旧 `include/cpu/**` 并行，ADR-096 D1）：
 **零 `#include` / 零链接符号依赖 `include/cpu/**`**（含传递闭包），全链路 `ch_stream`，
 首期只做核逻辑（无 forwarding / 分支预测 / cache / 中断）。
+ADR-097 起分层为 `core/`（ISA 无关通用微架构）+ `riscv/`（RV32I 适配器 + 兼容门面）；
+旧 `include/ch-cpu/*.h` 根头保留为转发/兼容层。
 
-- 设计权威：`docs/adr/ADR-096-ch-cpu-stream-native-packet-channel.md`
-- 关联 change：`openspec/changes/ch-cpu-stream-native-2026-12/`
-- 常驻护栏：`scripts/verify_ch_cpu_no_cpu_dep.sh`（零 `include/cpu`）· `scripts/verify_examples_ch_cpu_emit.sh`（示例 emit smoke）
+- 设计权威：`docs/adr/ADR-096-ch-cpu-stream-native-packet-channel.md` · `docs/adr/ADR-097-ch-cpu-isa-independent-microarchitecture-core.md`
+- 关联 change：`openspec/changes/ch-cpu-stream-native-2026-12/`（已归档）· `openspec/changes/ch-cpu-isa-independent-core-2026-12/`
+- 常驻护栏：`scripts/verify_ch_cpu_no_cpu_dep.sh`（零 `include/cpu` + C4 `core/` 无 RV32I 标识）· `scripts/verify_examples_ch_cpu_emit.sh`（示例 emit smoke）
+- 审稿报告：`.rddf/reviews/ADR-097-ch-cpu-isa-independent-microarchitecture-core.md`
 
-## STRUCTURE
+## STRUCTURE（`core/` + `riscv/` + 根转发头）
+
+### `core/` — ISA 无关通用微架构（模板；不得 include `riscv/**`）
 
 | 文件 | 职责 |
 |---|---|
-| `ch_cpu_mem_map.h` | 自有常量：复位 PC `0x8000_0000` · `mtvec` 复位 `0x8000_0100` · CSR 地址 · `tohost` `0x8001_0000` · `kChCpuOp*` |
-| `ch_cpu_ports.h` | `ChCpuAddrFields` / `ChCpuDataFields` / `ChCpuRspFields` + payload 别名 + `ChCpuMasterPorts` / `ChCpuSlavePorts` + 模板参数编译期守卫（`ch_cpu_*_violation`） |
-| `ch_cpu_adapter.h` | 无状态字段映射 + opcode 合法性判定（`master_forward_in/ready` · `master_reverse_out` · `master_stream_out/in` · `slave_*`） |
-| `ch_cpu_decoder.h` | RV32I 解码（`illegal_reason` 4 态 + `sys_trap_kind` + 控制信号） |
-| `ch_cpu_alu.h` | 组合 ALU（12 种运算 + 比较） |
-| `ch_cpu_regfile.h` | 32×32 regfile（x0 硬零 + WB→ID 写透） |
-| `ch_cpu_csr.h` | 9 CSR + WARL + 2 拍 trap 写序列（`mepc`→`mcause`） |
-| `ch_cpu_pc.h` | PC / next-PC mux / 分支与 JAL·JALR 目标解析（EX） |
-| `ch_cpu_payloads.h` / `ch_cpu_pack.h` | 级间 `StagePayload` bundles + 宽 payload 打包/解包 |
-| `ch_cpu_stages.h` | IF / ID / EX / MEM / WB 5 个 stream stage + `ChCpuHazard`（纯 stall） |
-| `ch_fetch_unit.h` | stream 版取指单元（I 腿 A/R；`fetch_err` 单拍脉冲） |
-| `ch_data_unit.h` | stream 版访存单元（D 腿 A/DW/R；`data_err` 单拍脉冲；字节道/符号扩展/store 对齐） |
-| `ch_cpu_core.h` | Core 顶层（5 stage + 前端 + hazard + 控制面 + 共享状态口 + 观测口） |
+| `core/stream_ports.h` | `StreamInPorts` / `StreamOutPorts` + `wire_stream` |
+| `core/payload_codec.h` | `ch_cpu_zero` / `ch_cpu_pack` / `ch_cpu_unpack`（宽 payload） |
+| `core/channel_profile.h` | `ChCpuAddrFields` / `ChCpuDataFields` / `ChCpuRspFields` + payload 别名 + `ChCpuMasterPorts` / `ChCpuSlavePorts` + `ChCpuChannelProfile::kOp*` + 宽度守卫（`ch_cpu_*_violation`） |
+| `core/channel_adapter.h` | `ChCpuAdapter` 无状态字段映射 + opcode 合法性判定 |
+| `core/isa_contract.h` | `Isa` 契约：`IfIdPayloadT<Isa>`、契约结构体、编译期下界检查 |
+| `core/pc_reg.h` | `ChPcRegT<Isa>`：PC / next-PC mux（优先级 trap > branch > seq > hold） |
+| `core/regfile.h` | `ChRegfileT<Isa>`：通用寄存器堆（x0 硬零 + WB→ID 写透，按 traits 配置） |
+| `core/fetch_unit.h` | `ChFetchUnitT<Isa,AW,IDW,DW,SW>`：取指 FSM（I 腿 A/R；`fetch_err` 单拍脉冲） |
+| `core/data_unit.h` | `ChDataUnitT<Isa,AW,IDW,DW,SW>`：访存 FSM（D 腿 A/DW/R；`data_err` 单拍脉冲） |
+| `core/hazard_unit.h` | `ChHazardT<Isa>`：寄存器 RAW + 依赖键 RAW（MEM 侧 `mem_pending`/`mem_key_valid` 双 valid） |
+| `core/stages.h` | `ChIfStageT`/`ChIdStageT`/`ChExStageT`/`ChMemStageT`/`ChWbStageT`（通用 stage 骨架 + ISA hook 接线） |
+| `core/pipeline_core.h` | `ChCpuCoreT<Isa,AW,IDW,DW,SW>`：5 stage + 前端 + hazard + `Isa::SystemState` + `Isa::ExceptionUnit` 装配 |
+
+### `riscv/` — RV32I 适配器与兼容门面
+
+| 文件 | 职责 |
+|---|---|
+| `riscv/rv32i_isa.h` | `Rv32iIsa`：traits + 全部 hook 实现（decode/execute/mem/wb/hazard 元数据/make_if_id）；`IfIdPayload` 别名 |
+| `riscv/rv32i_payloads.h` | RV32I 级间 `IdExPayload` / `ExMemPayload` / `MemWbPayload`（字段序/总宽不变） |
+| `riscv/rv32i_mem_map.h` | RV32I 常量：复位 PC `0x8000_0000` · `mtvec` 复位 `0x8000_0100` · CSR 地址 · `tohost` `0x8001_0000` · 异常原因码 |
+| `riscv/rv32i_decoder.h` | `rv32i_decode` 共享 helper + `ChCpuDecoder` 兼容组件（`illegal_reason` 4 态 + `sys_trap_kind`） |
+| `riscv/rv32i_alu.h` | `kAlu*` + 组合 ALU helper（12 种运算 + 比较）+ `ChCpuAlu` 兼容组件 |
+| `riscv/rv32i_csr.h` | `ChCpuCsr`（9 CSR + WARL + 2 拍 trap 写序列）+ `Rv32iSystemState` 通用口适配 |
+| `riscv/rv32i_exception.h` | `Rv32iExceptionUnit`：trap entry 2 拍写序列状态机（`busy` 纯寄存器、`trap_redirect` 0 拍组合） |
+| `riscv/rv32i_compat.h` | 旧 `ChCpu*` 别名（`ChCpuPc`/`ChCpuRegfile`/`ChIfStage`/`ChFetchUnit`/`ChDataUnit`/`ChCpuCore`）与旧端口门面（`ChIdStage`/`ChExStage`/`ChMemStage`/`ChWbStage`/`ChCpuHazard`） |
+
+### 根转发头（旧 include 路径兼容，仅转发/再导出）
+
+`ch_cpu_ports.h` · `ch_cpu_adapter.h` · `ch_cpu_pack.h` · `ch_cpu_payloads.h` · `ch_cpu_mem_map.h`
+（`kChCpuOp*` 全局名唯一定义点，re-export 自 `ChCpuChannelProfile::kOp*`）· `ch_cpu_decoder.h` ·
+`ch_cpu_alu.h` · `ch_cpu_regfile.h` · `ch_cpu_csr.h` · `ch_cpu_pc.h` · `ch_cpu_stages.h` ·
+`ch_cpu_core.h` · `ch_fetch_unit.h` · `ch_data_unit.h`。
 
 namespace 统一 `ch::ch_cpu`；头文件内禁 `using namespace`（ADR-096 D7 R2）。
+
+## 兼容契约（ADR-097 D3）
+
+- 旧 14 个根头路径、旧类名、默认实例名、旧端口面/行为、旧常量（`kChCpuOp*`/`kAlu*`/`kCsr*`/`kPcReset`/
+  `kMtvecReset*`/`kToHostAddr`/`kMstatusReset`/`kCause*`/`ChCpu{Addr,Data,Rsp}Fields`/`kChCpuDstWidth`/
+  `ch_cpu_size_log2`/`ChCpu*Guard`/`ChCpuDecoderInst`/`ChCpuAluInst`/`chcpu_opcode_supported`/payload 类型）
+  保持可用。
+- 诊断 token 不变：`ch_cpu_sw_pow2_violation` · `ch_cpu_dw_width_violation` · `ch_cpu_idw_violation` ·
+  `ch_cpu_core_sw4_violation`。
+- 单源：`ChCpuDecoder`/`ChCpuAlu`/`ChCpuCsr` 与 `Rv32iIsa` hook 共用同一 helper；`ChWbStage` 门面把
+  通用 trap 写口按 `tr_waddr` 分解回旧 `tr_mepc_*`/`tr_mcause_*`。
+- `core/**` 判据（`verify_ch_cpu_no_cpu_dep.sh` C4）：禁止 RV32I 专有标识/全局常量定义（`Rv32i*`/
+  `rv32i_*`、`ChCpuDecoder/Alu/Csr`、`kAlu*`、`kCsr*`、`kCauseIllegal/Breakpoint/EcallM`、`kMtvecReset*`、
+  `kToHostAddr`、`kMstatusReset`、全局 `kPcReset`/`kChCpuOp*`）；允许 `Isa::kPcReset`/`Isa::kCauseW`/
+  `trap_cause`/`ChCpuChannelProfile::kOp*`。
 
 ## 地址布局
 
@@ -35,8 +74,9 @@ namespace 统一 `ch::ch_cpu`；头文件内禁 `using namespace`（ADR-096 D7 R
 | I（取指） | `0x8000_0000` | 复位 PC = `kPcReset`；`mtvec` 复位 = `0x8000_0100` |
 | D + `tohost` | `0x8001_0000` | 官方 riscv-tests `tohost` 在 D 区首字 |
 
-常量独立定义于 `ch_cpu_mem_map.h`（不 include `include/cpu/riscv/rv32i_mem_map.h`），
-登记 `.rddf/checks/address-map-sites.tsv`（`kind=definition`）。
+常量独立定义于 `riscv/rv32i_mem_map.h`（不 include `include/cpu/riscv/rv32i_mem_map.h`），
+旧 `ch_cpu_mem_map.h` 转发并 re-export（含全局 `kChCpuOp*` 唯一定义点），
+登记 `.rddf/checks/address-map-sites.tsv`（`kind=definition`，路径指向 `include/ch-cpu/riscv/rv32i_mem_map.h`）。
 
 ## 9 CSR 复位值 / WARL（手推期望 · 与 `tests/test_ch_cpu.cpp` 逐条对应）
 
@@ -53,7 +93,7 @@ namespace 统一 `ch::ch_cpu`；头文件内禁 `using namespace`（ADR-096 D7 R
 | `minstret` | `0xB02` | `0` | 低 32 位 commit/退休拍递增；写忽略（不 trap） | 是 |
 
 - 未实现 CSR 地址（不在上表 9 项内）：读回 0、写忽略、**不 trap**。
-- 只读 CSR 写同被忽略（不 trap），读回硬件值。非法 `funct3` / `OP_SYSTEM` 细分见 `ch_cpu_decoder.h` 与 ADR-096 D7 R8。
+- 只读 CSR 写同被忽略（不 trap），读回硬件值。非法 `funct3` / `OP_SYSTEM` 细分见 `riscv/rv32i_decoder.h` 与 ADR-096 D7 R8。
 - `MRET` 冻结（`illegal_reason=1`，不 trap）；`ECALL` `mcause=11` · `EBREAK` `mcause=3` · 其余非法 `mcause=2`。
 
 ## 未对齐访存（ADR-096 D7 R4 · 沿用旧线 ISA 语义）
@@ -139,8 +179,9 @@ namespace 统一 `ch::ch_cpu`；头文件内禁 `using namespace`（ADR-096 D7 R
   但缺 IR 拓扑/静态判据用例。
 - **R7 共享 RAM 单拍 R 仲裁**：`tests/ch_cpu_tb.h` 两腿 R 通道可同拍各返回一笔（未实现
   「R 每拍至多一笔、跨腿按接受顺序」）；逐拍仲裁测试已覆盖 I 优先 + 同腿 R 顺序。
-- **`ChCpuException` 组件**（D3 交付清单列出）：trap entry（`mepc`/`mcause`/`mtvec` 2 拍写序列）
-  当前并入 `ChWbStage` 实现，未独立成组件。
+- ~~**`ChCpuException` 组件**~~ **已闭合（ADR-097）**：trap entry（`mepc`/`mcause`/`mtvec` 2 拍写序列）
+  已由 `Rv32iExceptionUnit`（`riscv/rv32i_exception.h`）独立组件承载（对应 ADR-096 D3 的 `ChCpuException`），
+  `ChWbStageT<Isa>` 经 `Isa::ExceptionUnit` 契约接入（不改 ADR-096 正文）。
 - **`ChCpuRegfile` 无 `rst_n`**（D4「含状态单元必填 rst_n」）：架构寄存器不随复位清零（ISA 可接受），
   但未登记 `input-port-required-registry.md`。
 - **`ChCpuCore::opcode_err` 首期恒 0**：核内部只生成合法 CPU profile opcode；master 表外
@@ -149,6 +190,8 @@ namespace 统一 `ch::ch_cpu`；头文件内禁 `using namespace`（ADR-096 D7 R
 ## 相关文档
 
 - `docs/adr/ADR-096-ch-cpu-stream-native-packet-channel.md`（D1–D7 / V1–V8）
+- `docs/adr/ADR-097-ch-cpu-isa-independent-microarchitecture-core.md`（D1–D5 / V1–V6 · ISA 无关内核与 RV32I 适配器）
+- `.rddf/reviews/ADR-097-ch-cpu-isa-independent-microarchitecture-core.md`（审稿报告）
 - `docs/usage_guide/`（通用 stream / PacketChannel 用法）
 - `include/interconnect/canonical/packet_channel.h`（canonical PacketChannel 母版）
 - `examples/ch-riscv-mini/AGENTS.md`（最小示例）
