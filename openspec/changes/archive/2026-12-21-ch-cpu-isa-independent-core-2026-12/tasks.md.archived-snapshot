@@ -34,13 +34,13 @@
   - [x] 确认无非预期层次/行为依赖：EX ALU 子组件（若改用共享 helper）、`ChWbStage` 门面 `tr_mepc_val`/`tr_mcause_val` 非写拍值（CSR 仅 `we=1` 消费）；必要时补门面映射而非改行为
   - [x] 验证：`scripts/verify_ch_cpu_no_cpu_dep.sh`（主路径 + `--self-test`）、`verify_header_self_contained.sh`、`verify_rst_n_wiring.sh`、`verify_input_port_required_registry.sh`、`verify_port_naming.sh`；`./build/tests/test_ch_cpu`；编译负例 ×4 + 正例；`./build/examples/ch-riscv-mini/tb_ch_riscv_mini`；官方 riscv-tests 8 片（按预算，逐镜像 `cycles`/`retired` 与基线相等）
 
-- [ ] ### Task 3 (批 3): 文档 / 登记 / 护栏 / 收口
+- [x] ### Task 3 (批 3): 文档 / 登记 / 护栏 / 收口
   - [x] 更新 `include/ch-cpu/AGENTS.md`：`core/`/`riscv/` 结构表、职责、兼容契约（旧路径转发/门面/常量/诊断 token）；**订正 `ChCpuPc` 职责表述**（分支/JAL/JALR 目标解析在 `ChExStage`，`ChCpuPc` 仅 mux+步进）；关闭/改写「`ChCpuException` 未独立成组件」已知缺口（对应 `Rv32iExceptionUnit` ↔ ADR-096 D3 `ChCpuException`）
   - [x] 落 `scripts/verify_ch_cpu_no_cpu_dep.sh` 的 **C4**（`core/` 无 RV32I 专有标识/全局常量定义）及 `--self-test` 正反例投毒（`Isa::kPcReset`/`kCauseW`/`trap_cause` 不误报；`kCsrMepc`/`Rv32iIsa`/`ChCpuDecoder` 必红）
   - [x] 更新 `include/AGENTS.md` 目录树说明（若需）；**人工**把 `.rddf/checks/address-map-sites.tsv` 的 definition 行改指 `include/ch-cpu/riscv/rv32i_mem_map.h`（旧转发头仍在会使该护栏假绿）
   - [x] 更新 `.rddf/checks/input-port-required-registry.md`：保留 10 个旧名 + 新增 `ChPcRegT`/`ChFetchUnitT`/`ChDataUnitT`/5 个 `Ch*StageT`/`ChCpuCoreT`/`Rv32iSystemState`/`Rv32iExceptionUnit`；扩展 `scripts/lib/input_port_registry.py` 的别名识别覆盖 **R1/R2/R3 三处**（`header_of`/`port_owners` + `instantiation_names`/`instantiates` 按仓内 `using Old = NewT<...>;` 索引解析）并补 `check`/`selftest-exemption`/`verify_input_port_required_registry.sh --self-test` 正反例投毒
   - [x] 更新 ADR-097 审稿指针（审稿完成后落 `.rddf/reviews/ADR-097-ch-cpu-isa-independent-microarchitecture-core.md`）；**不修改 ADR-096 正文**
-  - [ ] 归档后**手工**写入/同步 `ch-cpu-isa-contract` 的 `## Purpose`；跑非 strict `openspec validate --specs` + `verify_openspec_purpose.sh`
+  - [x] 归档后**手工**写入/同步 `ch-cpu-isa-contract` 的 `## Purpose`（归档合并自 spec delta，非占位符）；跑非 strict `openspec validate --specs`（62 passed / 0 failed）+ `verify_openspec_purpose.sh`（占位符 0 ⟷ 登记表一致）全绿
   - [x] 跑全套护栏：`scripts/verify_ch_cpu_no_cpu_dep.sh`（主路径 + `--self-test`）、`verify_examples_ch_cpu_emit.sh`、`verify_header_self_contained.sh`、`verify_no_duplicate_rv32i_headers.sh`、`verify_rst_n_wiring.sh`、`verify_input_port_required_registry.sh`（主路径 + `--self-test`）、`verify_port_naming.sh`、`verify_test_counts.sh`、`verify_docs_links.sh`、`verify_openspec_delta.sh`、`verify_interconnect_field_contracts.sh`、`verify_interconnect_protocol_isolation.sh` 全绿；`verify_address_map_single_truth.sh` 为**既有** examples 侧遗留（`kDma`/`kUart`/`kMmio*` 陈旧/未登记，本 change 未触及那些文件）⇒ 记录于验收报告「既有遗留」，不修
   - [x] 保护面零 diff 复核：`include/cpu/**`、`include/axi4/**`、`include/interconnect/**`、`src/**`、`include/{chlib,core,bundle,utils}/**`、`examples/riscv-mini/tests/riscv-tests/**`；ADR-096 零 diff（`git diff --name-only HEAD -- ...` 为空）
   - [x] 无测试计数锚点漂移（`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*` / `EXAMPLES_TEST_SOURCES`；`verify_test_counts.sh` 已绿）；最终全量回归与验收报告（A1–A6 / V1–V6）落 `.rddf/reviews/`（全量 `ctest -LE perf` 360/360 passed），进入归档（待 verifier 角色验收）

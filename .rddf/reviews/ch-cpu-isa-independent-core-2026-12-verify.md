@@ -76,7 +76,7 @@
 | 登记表 10 旧名 + 11 新名 | `.rddf/checks/input-port-required-registry.md`（45 条登记） |
 | 别名识别 R1/R2/R3 + 自检 | `python3 scripts/lib/input_port_registry.py check` 45 条全绿；`selftest-exemption` 10/10 PASS；`verify_input_port_required_registry.sh --self-test` PASS（5 投毒 + 豁免/别名口径） |
 | 护栏清单 | `verify_ch_cpu_no_cpu_dep`（主 + self-test）、`verify_examples_ch_cpu_emit`、`verify_header_self_contained`、`verify_no_duplicate_rv32i_headers`、`verify_rst_n_wiring`、`verify_input_port_required_registry`（主 + self-test）、`verify_port_naming`、`verify_test_counts`、`verify_docs_links`、`verify_openspec_delta`、`verify_interconnect_field_contracts`、`verify_interconnect_protocol_isolation` 全绿；`verify_address_map_single_truth` 见「既有遗留」 |
-| 归档后 `## Purpose` | 待归档后执行（Task 3 最后一项） |
+| 归档后 `## Purpose` | 已归档 `2026-12-21-ch-cpu-isa-independent-core-2026-12`；`openspec/specs/ch-cpu-isa-contract/spec.md` 的 `## Purpose` 由 delta 合并（非占位符）；`openspec validate --specs` 62 passed / 0 failed；`verify_openspec_purpose.sh` PASS（占位符 0 ⟷ 登记表一致） |
 
 ## 全量回归
 
