@@ -43,7 +43,7 @@
   - [ ] 归档后**手工**写入/同步 `ch-cpu-isa-contract` 的 `## Purpose`；跑非 strict `openspec validate --specs` + `verify_openspec_purpose.sh`
   - [x] 跑全套护栏：`scripts/verify_ch_cpu_no_cpu_dep.sh`（主路径 + `--self-test`）、`verify_examples_ch_cpu_emit.sh`、`verify_header_self_contained.sh`、`verify_no_duplicate_rv32i_headers.sh`、`verify_rst_n_wiring.sh`、`verify_input_port_required_registry.sh`（主路径 + `--self-test`）、`verify_port_naming.sh`、`verify_test_counts.sh`、`verify_docs_links.sh`、`verify_openspec_delta.sh`、`verify_interconnect_field_contracts.sh`、`verify_interconnect_protocol_isolation.sh` 全绿；`verify_address_map_single_truth.sh` 为**既有** examples 侧遗留（`kDma`/`kUart`/`kMmio*` 陈旧/未登记，本 change 未触及那些文件）⇒ 记录于验收报告「既有遗留」，不修
   - [x] 保护面零 diff 复核：`include/cpu/**`、`include/axi4/**`、`include/interconnect/**`、`src/**`、`include/{chlib,core,bundle,utils}/**`、`examples/riscv-mini/tests/riscv-tests/**`；ADR-096 零 diff（`git diff --name-only HEAD -- ...` 为空）
-  - [ ] 无测试计数锚点漂移（`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*` / `EXAMPLES_TEST_SOURCES`；`verify_test_counts.sh` 已绿）；最终全量回归与验收报告（A1–A6 / V1–V6）落 `.rddf/reviews/`，进入归档（待 verifier 角色验收）
+  - [x] 无测试计数锚点漂移（`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*` / `EXAMPLES_TEST_SOURCES`；`verify_test_counts.sh` 已绿）；最终全量回归与验收报告（A1–A6 / V1–V6）落 `.rddf/reviews/`（全量 `ctest -LE perf` 360/360 passed），进入归档（待 verifier 角色验收）
 
 ## 验证命令（批 1/2/3 共用；按仓规并发预算）
 
