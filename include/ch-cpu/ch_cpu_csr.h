@@ -64,13 +64,7 @@ public:
         auto rsel = [&](uint32_t a) { return ch_uint<12>(io().raddr.impl()) == ch_uint<12>(a); };
         const ch_uint<32> wdat = ch_uint<32>(io().wdata.impl());
 
-        // 写：CSR 指令（先算），trap 写具有更高优先级；复位最高。
-        auto next_simple = [&](const ch_reg<ch_uint<32>> &r, uint32_t addr,
-                               const ch_uint<32> &newval) {
-            return select(!rst_n, r,  // reset handled below per-register
-                          select(io().we & sel(addr), newval, r));
-        };
-        (void)next_simple;
+        // 写：CSR 指令；trap 写具有更高优先级；复位最高。
 
         mstatus->next = select(!rst_n, ch_uint<32>(kMstatusReset),
                                select(io().we & sel(kCsrMstatus), wdat, mstatus));

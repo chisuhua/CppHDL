@@ -115,7 +115,7 @@ public:
                                   (f3 == ch_uint<3>(1)) | (f3 == ch_uint<3>(5));
             // funct7 check for shift-immediate (only for shift funct3)
             const ch_bool is_shift_imm = (f3 == ch_uint<3>(1)) | (f3 == ch_uint<3>(5));
-            const ch_bool sh_ok = !is_shift_imm |
+            const ch_bool sh_ok = (!is_shift_imm) |
                                   ((f7 == ch_uint<7>(0)) | ((f3 == ch_uint<3>(5)) & (f7 == ch_uint<7>(0x20))));
             const ch_bool ok = is_opimm & f3_ok & sh_ok;
             illegal = select(is_opimm & !ok, ch_uint<2>(3), illegal);
@@ -244,9 +244,9 @@ public:
             illegal = select(is_sys & (f3 == ch_uint<3>(4)), ch_uint<2>(3), illegal);
             is_csr = is_sys_csr;
             csr_imm = (f3 == ch_uint<3>(5)) | (f3 == ch_uint<3>(6)) | (f3 == ch_uint<3>(7));
-            csr_op = select(f3 == ch_uint<3>(1) | f3 == ch_uint<3>(5), ch_uint<2>(1), csr_op);
-            csr_op = select(f3 == ch_uint<3>(2) | f3 == ch_uint<3>(6), ch_uint<2>(2), csr_op);
-            csr_op = select(f3 == ch_uint<3>(3) | f3 == ch_uint<3>(7), ch_uint<2>(3), csr_op);
+            csr_op = select((f3 == ch_uint<3>(1)) | (f3 == ch_uint<3>(5)), ch_uint<2>(1), csr_op);
+            csr_op = select((f3 == ch_uint<3>(2)) | (f3 == ch_uint<3>(6)), ch_uint<2>(2), csr_op);
+            csr_op = select((f3 == ch_uint<3>(3)) | (f3 == ch_uint<3>(7)), ch_uint<2>(3), csr_op);
             rd_we = rd_we | is_sys_csr;
         }
 

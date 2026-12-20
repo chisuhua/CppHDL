@@ -5,10 +5,12 @@
 // ## 覆盖
 //   · **V2 组件级**：decoder（非法 4 态 + `sys_trap_kind`）· ALU · regfile
 //     （x0 硬零 + WB→ID 写透）· CSR（9 寄存器 + 复位/WARL + 未实现地址）·
-//     PC（复位值 + 分支目标）· adapter（opcode 判定 + 字段映射 + `bad` 真值表）
+//     PC（复位值 + 分支目标）· hazard（RAW / load-use / CSR RAW / x0）·
+//     adapter（opcode 判定 + 字段映射 + `bad` 真值表）
 //   · **V3 stream 契约**：每腿 `tag` 序列（R3）· `rst_n=0` 期间 `a_valid=0` ·
 //     错误观测口单拍脉冲且 `& rst_n`（R5）· load 错误清写回但照常退休（R5）·
-//     store 错误视为完成（R5）· 共享 RAM 仲裁逐拍（R7：I 腿固定优先）
+//     store 错误视为完成（R5）· 共享 RAM 仲裁逐拍（R7：I 腿固定优先 + R 顺序）·
+//     结构判据（Core 无裸露标量 `a_*` 端口）
 //   · **V4 ISA 语义**：手推 micro-program（依赖链 / load-use / store→load /
 //     分支 taken+not-taken / JAL·JALR link / x0 恒零 / 字节道与符号扩展 /
 //     store 字节道 + lane / CSR 6 指令 / trap entry / 非法 4 态 /
@@ -38,6 +40,7 @@
 #include "ch-cpu/ch_fetch_unit.h"
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 using namespace ch;
@@ -49,6 +52,7 @@ using namespace ch_cpu_tb;
 using ch::ch_cpu::ChCpuAlu;
 using ch::ch_cpu::ChCpuCsr;
 using ch::ch_cpu::ChCpuDecoder;
+using ch::ch_cpu::ChCpuHazard;
 using ch::ch_cpu::ChCpuPc;
 using ch::ch_cpu::ChCpuCore;
 using ch::ch_cpu::ChCpuRegfile;
@@ -350,6 +354,107 @@ TEST_CASE("ch-cpu V2 PC: 复位值 + 优先级（trap > branch > seq）", "[ch-c
     sim.set_input_value(io.branch_redirect, 0u);
     sim.eval_combinational();
     REQUIRE(std::uint64_t(sim.get_port_value(io.pc)) == 0x80000100u);
+}
+
+TEST_CASE("ch-cpu V2 hazard: 纯 stall 条件（RAW / load-use / CSR RAW / x0）",
+          "[ch-cpu][v2][hazard]") {
+    ch::core::context ctx("hazard");
+    ch::core::ctx_swap swap(&ctx);
+    ch::ch_device<ChCpuHazard> dev;
+    ch::Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+    auto init = [&]() {
+        sim.set_input_value(io.in_valid, 0u);
+        sim.set_input_value(io.rs1, 0u);
+        sim.set_input_value(io.rs2, 0u);
+        sim.set_input_value(io.id_valid, 0u);
+        sim.set_input_value(io.id_we, 0u);
+        sim.set_input_value(io.id_rd, 0u);
+        sim.set_input_value(io.ex_valid, 0u);
+        sim.set_input_value(io.ex_we, 0u);
+        sim.set_input_value(io.ex_rd, 0u);
+        sim.set_input_value(io.mem_pending, 0u);
+        sim.set_input_value(io.mem_we, 0u);
+        sim.set_input_value(io.mem_rd, 0u);
+        sim.set_input_value(io.in_is_csr, 0u);
+        sim.set_input_value(io.in_csr_addr, 0u);
+        sim.set_input_value(io.id_csr, 0u);
+        sim.set_input_value(io.id_csr_addr, 0u);
+        sim.set_input_value(io.ex_csr, 0u);
+        sim.set_input_value(io.ex_csr_addr, 0u);
+        sim.set_input_value(io.mem_csr, 0u);
+        sim.set_input_value(io.mem_csr_addr, 0u);
+    };
+    auto stall = [&]() {
+        sim.eval_combinational();
+        return std::uint64_t(sim.get_port_value(io.stall));
+    };
+
+    init();
+    REQUIRE(stall() == 0u);  // 无依赖不 stall
+
+    // in_valid=0 ⇒ 不 stall（即使 hazard 条件成立）
+    init();
+    sim.set_input_value(io.id_valid, 1u);
+    sim.set_input_value(io.id_we, 1u);
+    sim.set_input_value(io.id_rd, 1u);
+    sim.set_input_value(io.rs1, 1u);
+    REQUIRE(stall() == 0u);
+    sim.set_input_value(io.in_valid, 1u);
+    REQUIRE(stall() == 1u);  // ID 写 x1 对 rs1 的 RAW
+
+    // EX writer hits rs2
+    init();
+    sim.set_input_value(io.in_valid, 1u);
+    sim.set_input_value(io.rs2, 3u);
+    sim.set_input_value(io.ex_valid, 1u);
+    sim.set_input_value(io.ex_we, 1u);
+    sim.set_input_value(io.ex_rd, 3u);
+    REQUIRE(stall() == 1u);
+    sim.set_input_value(io.ex_rd, 4u);
+    REQUIRE(stall() == 0u);  // 不同 rd 不 stall
+
+    // load-use：MEM pending 写 x2 ⇒ rs1/rs2 命中则 stall
+    init();
+    sim.set_input_value(io.in_valid, 1u);
+    sim.set_input_value(io.rs1, 2u);
+    sim.set_input_value(io.mem_pending, 1u);
+    sim.set_input_value(io.mem_we, 1u);
+    sim.set_input_value(io.mem_rd, 2u);
+    REQUIRE(stall() == 1u);
+    sim.set_input_value(io.mem_pending, 0u);  // 已到 WB（写透覆盖）⇒ 不再 stall
+    REQUIRE(stall() == 0u);
+
+    // x0 硬零：rd==0 不产生 RAW
+    init();
+    sim.set_input_value(io.in_valid, 1u);
+    sim.set_input_value(io.rs1, 0u);
+    sim.set_input_value(io.id_valid, 1u);
+    sim.set_input_value(io.id_we, 1u);
+    sim.set_input_value(io.id_rd, 0u);
+    REQUIRE(stall() == 0u);
+
+    // CSR RAW（读在 ID / 写在 WB，无写透）：ID/EX/MEM 均可能命中
+    init();
+    sim.set_input_value(io.in_valid, 1u);
+    sim.set_input_value(io.in_is_csr, 1u);
+    sim.set_input_value(io.in_csr_addr, 0x340u);
+    sim.set_input_value(io.id_valid, 1u);
+    sim.set_input_value(io.id_csr, 1u);
+    sim.set_input_value(io.id_csr_addr, 0x340u);
+    REQUIRE(stall() == 1u);
+    sim.set_input_value(io.id_csr_addr, 0x305u);
+    REQUIRE(stall() == 0u);  // 不同 CSR 地址不 stall
+    sim.set_input_value(io.ex_valid, 1u);
+    sim.set_input_value(io.ex_csr, 1u);
+    sim.set_input_value(io.ex_csr_addr, 0x340u);
+    REQUIRE(stall() == 1u);
+    sim.set_input_value(io.ex_valid, 0u);
+    sim.set_input_value(io.mem_csr, 1u);
+    sim.set_input_value(io.mem_csr_addr, 0x340u);
+    REQUIRE(stall() == 1u);
+    sim.set_input_value(io.in_is_csr, 0u);
+    REQUIRE(stall() == 0u);  // 非 CSR 指令不查 CSR RAW
 }
 
 TEST_CASE("ch-cpu V2 adapter: opcode 判定 + 表外拒收（无状态映射）",
@@ -927,6 +1032,44 @@ TEST_CASE("ch-cpu V3 数据腿: load 错误 ⇒ 清写回但照常退休（minst
     REQUIRE(instret >= 4u);
 }
 
+TEST_CASE("ch-cpu V3 数据腿: store 错误 ⇒ 不 trap、视为完成（照常退休）",
+          "[ch-cpu][v3][data][error]") {
+    ChCpuTb tb;
+    tb.reset();
+    // x1 = 0xAA · sw x1, 0(x0)（写响应注入 SlaveErr）· x2 = 0x55 · sw x2, 4(x0)
+    const std::vector<std::uint32_t> prog = {
+        addi(1, 0, 0xAA), sw(1, 0, 0), addi(2, 0, 0x55), sw(2, 4, 0), jal(0, 0),
+    };
+    tb.load_program(prog);
+    tb.slave.err_leg = 1;
+    tb.slave.err_word = 0u;  // D 区字 0
+    tb.slave.err_status = 2; // SlaveErr
+
+    std::size_t pulses = 0;
+    bool prev = false;
+    for (int c = 0; c < 400; ++c) {
+        tb.step();
+        const bool e =
+            static_cast<std::uint64_t>(tb.sim->get_port_value(tb.io().data_err)) != 0u;
+        if (e) {
+            ++pulses;
+            REQUIRE(!prev);  // 单拍脉冲，不粘住
+        }
+        prev = e;
+    }
+    REQUIRE(pulses >= 1u);
+    // 错误写不落盘；后续 store 正常落盘（不重试、不阻塞）
+    REQUIRE(tb.read_data(0) == 0u);
+    REQUIRE(tb.read_data(4) == 0x55u);
+    // 照常退休（4 条非自环指令），且未 trap 到 mtvec(0x8000_0100)
+    const std::uint64_t instret =
+        static_cast<std::uint64_t>(tb.sim->get_port_value(tb.io().obs_instret));
+    REQUIRE(instret >= 4u);
+    const std::uint64_t pc =
+        static_cast<std::uint64_t>(tb.sim->get_port_value(tb.io().obs_pc));
+    REQUIRE(pc < 0x80000100u);
+}
+
 // ══════════════════════════════════════════════════════════════════════
 // V4 ISA 语义判据（手推 micro-program）
 // ══════════════════════════════════════════════════════════════════════
@@ -1137,8 +1280,7 @@ TEST_CASE("ch-cpu V4 trap entry: mepc = 指令自身 PC + mcause 配对 + 不退
 TEST_CASE("ch-cpu V4 ECALL / EBREAK / 非法指令：mcause 分别为 11 / 3 / 2",
           "[ch-cpu][v4][isa][trap]") {
     // handler 在 0x1C：读 mepc + mcause 并写内存
-    const std::uint32_t base = 0x80000000u;
-    auto make_prog = [&](std::uint32_t bad_instr, std::uint32_t handler_pc) {
+    auto make_prog = [&](std::uint32_t bad_instr) {
         std::vector<std::uint32_t> prog(16, jal(0, 0));
         prog[0] = lui(1, 0x80000);
         prog[1] = addi(1, 1, 0x1c);
@@ -1153,21 +1295,21 @@ TEST_CASE("ch-cpu V4 ECALL / EBREAK / 非法指令：mcause 分别为 11 / 3 / 2
     {
         ChCpuTb tb;
         tb.reset();
-        tb.load_program(make_prog(kEcall, base + 0x1c));
+        tb.load_program(make_prog(kEcall));
         tb.run(600);
         REQUIRE(tb.read_data(0) == 11u);
     }
     {
         ChCpuTb tb;
         tb.reset();
-        tb.load_program(make_prog(kEbreak, base + 0x1c));
+        tb.load_program(make_prog(kEbreak));
         tb.run(600);
         REQUIRE(tb.read_data(0) == 3u);
     }
     {
         ChCpuTb tb;
         tb.reset();
-        tb.load_program(make_prog(0xffffffffu, base + 0x1c));
+        tb.load_program(make_prog(0xffffffffu));
         tb.run(600);
         REQUIRE(tb.read_data(0) == 2u);  // 未知 opcode ⇒ mcause = 2
     }
@@ -1221,34 +1363,75 @@ TEST_CASE("ch-cpu V4 FENCE / WFI = NOP（不 trap、不改状态）", "[ch-cpu][
 // V3 逐拍仲裁判据（R7）
 // ══════════════════════════════════════════════════════════════════════
 
-TEST_CASE("ch-cpu V3 共享 RAM 仲裁：I 腿固定优先 + D 腿反压 + R 按接受顺序",
+TEST_CASE("ch-cpu V3 共享 RAM 仲裁：I 腿固定优先 + 逐拍不冲突 + R 按接受顺序",
           "[ch-cpu][v3][ram][arbitration]") {
     ChCpuTb tb;
     tb.reset();
-    // 两个腿同时有请求：I 腿优先（取指每拍都在发 A）
-    tb.run(40);
-    // I 腿的 A 全部被接受
+    // 交错 load/store 产生持续的 I + D 并发请求
+    std::vector<std::uint32_t> prog;
+    prog.push_back(addi(1, 0, 7));
+    for (int i = 0; i < 6; ++i) {
+        prog.push_back(sw(1, i * 4, 0));
+        prog.push_back(lw(2, i * 4, 0));
+    }
+    prog.push_back(addi(3, 2, 1));
+    prog.push_back(sw(3, 28, 0));
+    prog.push_back(jal(0, 0));
+    tb.load_program(prog);
+    tb.run(400);
+
     REQUIRE(!tb.slave.accepts.empty());
+    // 同一拍内 I 腿被接受时，D 腿 MUST 未被接受（I 固定优先）
+    std::vector<std::uint64_t> i_cycles;
     for (const auto &ev : tb.slave.accepts) {
-        if (ev.leg == 1) {
-            // D 腿请求被接受的那一拍，I 腿**没有**请求（否则 D 应被反压）
-            continue;
+        if (ev.leg == 0) i_cycles.push_back(ev.cycle);
+    }
+    int d_accepts = 0;
+    for (const auto &ev : tb.slave.accepts) {
+        if (ev.leg != 1) continue;
+        ++d_accepts;
+        for (std::uint64_t c : i_cycles) {
+            REQUIRE(c != ev.cycle);
         }
     }
-    // 观测：I 腿接受序列的 tag 严格递增（每腿独立计数，R3）
-    std::uint32_t last_tag = 0;
-    bool first = true;
-    for (const auto &ev : tb.slave.accepts) {
-        if (ev.leg != 0) continue;
-        if (first) {
+    REQUIRE(d_accepts >= 1);
+
+    // 每腿独立 tag 序列（R3：tag = ((n-1) mod 2^IDW) + 1，IDW=4 截断）
+    for (int leg = 0; leg < 2; ++leg) {
+        std::vector<std::uint32_t> atags;
+        std::uint32_t last_tag = 0;
+        bool first = true;
+        for (const auto &ev : tb.slave.accepts) {
+            if (ev.leg != leg) continue;
+            atags.push_back(ev.tag);
+            if (!first) {
+                REQUIRE(ev.tag == (last_tag + 1u) % 16u);
+            }
             last_tag = ev.tag;
             first = false;
-            continue;
         }
-        REQUIRE(ev.tag == (last_tag % 16u) + 1u);
-        last_tag = ev.tag;
+        REQUIRE(!atags.empty());
+        // R 按接受顺序返回（同腿 served 是 accepted 的前缀）
+        const auto &served = tb.slave.served_tags[leg];
+        REQUIRE(served.size() <= atags.size());
+        for (std::size_t k = 0; k < served.size(); ++k) {
+            REQUIRE(served[k] == atags[k]);
+        }
     }
-    REQUIRE(!first);
+}
+
+template <typename T> concept ChCpuScalarMasterIo = requires(T &x) { x.a_valid; };
+template <typename T> concept ChCpuScalarMpIo = requires(T &x) { x.i_m; x.d_m; };
+template <typename T> concept ChCpuCoreStreamIo =
+    requires(T &x) { x.i_a; x.i_r; x.d_a; x.d_dw; x.d_r; };
+
+TEST_CASE("ch-cpu V3 结构判据: Core 顶层无裸露标量 a_* 端口（adapter 仅在封装层）",
+          "[ch-cpu][v3][structure]") {
+    using CoreIo = decltype(std::declval<ChCpuCore &>().io());
+    static_assert(!ChCpuScalarMasterIo<CoreIo>);
+    static_assert(!ChCpuScalarMpIo<CoreIo>);
+    static_assert(ChCpuCoreStreamIo<CoreIo>);
+    REQUIRE(true);
 }
 
 }  // namespace

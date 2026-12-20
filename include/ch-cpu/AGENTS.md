@@ -124,6 +124,28 @@ namespace 统一 `ch::ch_cpu`；头文件内禁 `using namespace`（ADR-096 D7 R
   `ready`、反压保持、`rst_n=0` 期间 `a_valid=0`、R 丢弃陈旧 tag）+ 本 change 人工
   review 承担。⚠ 本结论不表示 R8b 对 ch-cpu 做了机判。
 
+## 已知缺口（后继批次 · 显式登记）
+
+> 以下为 ADR-096 V3/V4/V6/V7 中**尚未闭合**的子项（已在本 change 验收报告
+> `.rddf/reviews/ch-cpu-stream-native-2026-12-verify.md` 记为 partial）；后继批次逐项处理：
+
+- **slave 模型 1 深 early-DW 暂存槽 + 孤儿 DW 观测脉冲**（D7 R6）：`tests/ch_cpu_tb.h` 与
+  `examples/ch-riscv-mini/tb_ch_riscv_mini.cpp` 的共享 RAM slave 尚未实现「DW 先于 A 锁存
+  / 异 tag A 或复位丢弃 + 单拍脉冲」。
+- **`len!=0` / `last!=1` 运行期闭集拒收**（D5 L1）：当前 A/DW 生成侧恒 `len=0,last=1`，
+  slave 侧端口面（`ChCpuSlavePorts`）未暴露 `last` 也不做该拒收；无负例测试。
+- **半笔写 + 复位 / 多次未排空中途复位 tag 回绕上界用例**（D4/R3）缺测试。
+- **`valid` 不组合依赖 `ready`**：已由 stage 结构保证（`out.valid` 只由 `v` / 状态决定），
+  但缺 IR 拓扑/静态判据用例。
+- **R7 共享 RAM 单拍 R 仲裁**：`tests/ch_cpu_tb.h` 两腿 R 通道可同拍各返回一笔（未实现
+  「R 每拍至多一笔、跨腿按接受顺序」）；逐拍仲裁测试已覆盖 I 优先 + 同腿 R 顺序。
+- **`ChCpuException` 组件**（D3 交付清单列出）：trap entry（`mepc`/`mcause`/`mtvec` 2 拍写序列）
+  当前并入 `ChWbStage` 实现，未独立成组件。
+- **`ChCpuRegfile` 无 `rst_n`**（D4「含状态单元必填 rst_n」）：架构寄存器不随复位清零（ISA 可接受），
+  但未登记 `input-port-required-registry.md`。
+- **`ChCpuCore::opcode_err` 首期恒 0**：核内部只生成合法 CPU profile opcode；master 表外
+  opcode 本地消费/脉冲路径仅在 adapter 测试 DUT 中验证；封装层 `i_m/d_m.opcode_err` tie 0。
+
 ## 相关文档
 
 - `docs/adr/ADR-096-ch-cpu-stream-native-packet-channel.md`（D1–D7 / V1–V8）

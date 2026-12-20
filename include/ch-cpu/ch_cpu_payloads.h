@@ -74,12 +74,10 @@ struct IdExPayload : public bundle_base<IdExPayload> {
     ch_uint<32> csr_old;
     ch_uint<2> illegal_reason;
     ch_uint<2> sys_trap_kind;
-    ch_uint<5> rs1_idx;
-    ch_uint<5> rs2_idx;
     CH_BUNDLE_FIELDS_T(pc, rs1_val, rs2_val, rd, imm, alu_op, a_sel, b_sel, funct3, rd_we,
                        is_load, is_store, is_branch, branch_f3, is_jal, is_jalr,
                        is_csr, csr_op, csr_addr, csr_imm, csr_zimm, csr_old,
-                       illegal_reason, sys_trap_kind, rs1_idx, rs2_idx)
+                       illegal_reason, sys_trap_kind)
 };
 
 // ── EX/MEM ───────────────────────────────────────────────────────

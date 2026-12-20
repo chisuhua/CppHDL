@@ -29,7 +29,6 @@ public:
         ch_in<ch_uint<32>> branch_target{"branch_target"};
         ch_in<ch_bool> seq_advance{"seq_advance"};
         ch_out<ch_uint<32>> pc{"pc"};
-        ch_out<ch_uint<32>> pc_plus4{"pc_plus4"};
     )
 
     ChCpuPc(ch::Component *parent = nullptr, const std::string &name = "ch_cpu_pc")
@@ -44,7 +43,6 @@ public:
                    select(io().seq_advance, pc_r + ch_uint<32>(4_d), pc_r)));
         pc_r->next = select(!io().rst_n, ch_uint<32>(kPcReset), pc_next);
         io().pc <<= pc_r;
-        io().pc_plus4 <<= pc_r + ch_uint<32>(4_d);
     }
 };
 

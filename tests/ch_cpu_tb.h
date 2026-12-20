@@ -380,8 +380,12 @@ public:
         std::uint32_t tag = 0;
         std::uint32_t opcode = 0;
         std::uint32_t mask = 0;
+        std::uint64_t cycle = 0;
     };
     std::vector<AcceptEvent> accepts;
+
+    /// 观测：每腿 R 响应的 tag 出队顺序（按接受顺序）
+    std::vector<std::uint32_t> served_tags[2];
 
     /// 错误注入：命中 (leg, addr>>2) 的读返回 bad 响应
     int err_leg = -1;
@@ -547,11 +551,14 @@ private:
             w.has_dw = true;
             w.data = req[leg].dw_data;
             w.mask = req[leg].dw_mask;
-            slave.ram.apply_write(w.addr, w.mask, w.data);
+            const bool werr =
+                (slave.err_leg == leg && (w.addr >> 2) == slave.err_word);
+            if (!werr) slave.ram.apply_write(w.addr, w.mask, w.data);
             Response r;
             r.data = 0;  // 写事务：R.data = 0（D2 真值表）
             r.mask = 0;  // 写事务：R.mask = 0
-            r.status = 0;
+            r.status = werr ? slave.err_status : 0u;
+            r.bad = werr;
             r.tag = w.tag;
             slave.rsp[leg].push_back(r);
             w = PendingWrite{};
@@ -564,6 +571,7 @@ private:
             ev.tag = req[leg].tag;
             ev.opcode = req[leg].opcode;
             ev.mask = req[leg].mask;
+            ev.cycle = cycles;
             slave.accepts.push_back(ev);
             if (req[leg].opcode == 0) {
                 Response r;
@@ -651,7 +659,10 @@ private:
         for (int leg = 0; leg < 2; ++leg) {
             const bool had =
                 !slave.rsp[leg].empty() && slave.rsp[leg].front().delay <= 0;
-            if (had) slave.rsp[leg].pop_front();
+            if (had) {
+                slave.served_tags[leg].push_back(slave.rsp[leg].front().tag);
+                slave.rsp[leg].pop_front();
+            }
             for (auto &r : slave.rsp[leg]) {
                 if (r.delay > 0) --r.delay;
             }

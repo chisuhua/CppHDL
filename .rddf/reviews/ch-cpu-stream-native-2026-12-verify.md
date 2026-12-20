@@ -49,3 +49,19 @@ bash scripts/verify_interconnect_field_contracts.sh
 bash scripts/verify_interconnect_protocol_isolation.sh
 BUILD_DIR=/tmp/opencode/wt-build bash scripts/verify_test_counts.sh
 ```
+
+## 后续清扫（2026-12-20 · archive 后复查）
+
+已清理：
+- 死字段 `IdExPayload.rs1_idx` / `rs2_idx`（10 bit 无效载荷）· 死 lambda `next_simple`（CSR）·
+  死端口 `ChCpuPc.pc_plus4` · 重复注释。
+- `-Wparentheses` 警告清零（decoder / stages 混合 `!`/`|`/比较）；`handler_pc` 未用参数移除。
+- 新增判据：`ChCpuHazard` 纯 stall 单测（RAW / load-use / CSR RAW / x0）· store 错误不 trap
+  且照常退休（TB 写错误注入）· 仲裁逐拍不冲突（I 优先）+ 同腿 R 顺序 · Core 无裸露标量 `a_*`
+  端口静态判据。
+- `verify_ch_cpu_no_cpu_dep.sh` 增 C3：`include/ch-cpu/**` 禁止 `using namespace` + self-test 投毒。
+- 清掉主仓 `build/` 里 pre-rewrite 旧对象依赖（重建 `tb_ch_riscv_mini` 后 `.d` 闭包干净）。
+
+未闭合（已登记 `include/ch-cpu/AGENTS.md` § 已知缺口）：early-DW 暂存槽/孤儿 DW、`len!=0`/
+`last!=1` 闭集拒收、半笔写+复位用例、`valid∉ready` 静态判据、R7 单拍 R 仲裁、独立
+`ChCpuException` 组件、`ChCpuRegfile` 无 `rst_n`、`Core.opcode_err` 首期恒 0。

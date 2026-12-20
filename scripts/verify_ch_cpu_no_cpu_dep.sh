@@ -10,7 +10,7 @@
 # 一旦有人为了省事 `#include "cpu/riscv/rv32i_mem_map.h"`，整条线就退化成
 # 「旧核套壳」（用户 2026-12-19 的否决理由）。⇒ 必须**常驻**机判。
 #
-# ## 判据（两条）
+# ## 判据（三条）
 #   **C1** 源码侧：剥注释后的 `#include` 行里，路径锚定到**路径边界**的 `cpu/`
 #     （`(^|[<"/])cpu/`）⇒ 违规。**必须豁免 `ch-cpu/`** —— 它是合法自有目录
 #     （名字里含 `cpu/` 子串 ⇒ 朴素 `grep "cpu/"` 会误报）。
@@ -20,6 +20,8 @@
 #     `tb_ch_riscv_mini`）的编译器 `.d` 依赖闭包 MUST NOT 含 `include/cpu/`
 #     （`-I` 间接包含 / 宏展开出来的路径 C1 看不全 ⇒ 用 `.d` 兜底）。
 #     `.d` 缺失 ⇒ **不判**（构建未发生；CI 里该 step 在 build 之后）。
+#   **C3** `include/ch-cpu/**` 头文件内禁 `using namespace`（ADR-096 D7 R2；
+#     剥注释后按词边界匹配）。
 #
 # ## 纪律
 #   · **只判违规**，不自动改文件；
@@ -89,6 +91,20 @@ def scan_source_files(base: pathlib.Path) -> list[str]:
                 )
     return violations
 
+def scan_no_using_namespace(base: pathlib.Path) -> list[str]:
+    """C3（ADR-096 D7 R2）：include/ch-cpu/** 头文件内禁 `using namespace`。"""
+    violations: list[str] = []
+    d = base / "include" / "ch-cpu"
+    if d.is_dir():
+        for f in sorted(d.rglob("*.h")):
+            code = strip_comments(f.read_text(encoding="utf-8", errors="ignore"))
+            for i, line in enumerate(code.splitlines(), 1):
+                if re.search(r"\busing\s+namespace\b", line):
+                    violations.append(
+                        f"C3 {f.relative_to(base)}:{i} 头文件内禁止 using namespace：{line.strip()}"
+                    )
+    return violations
+
 def scan_depfiles(base: pathlib.Path) -> list[str]:
     """C2：`.d` 依赖闭包不含 include/cpu/**（`.d` 不存在 ⇒ 跳过）。"""
     violations: list[str] = []
@@ -143,10 +159,21 @@ if self_test:
             print("SELF-TEST FAIL: 负例（tests/test_ch_cpu.cpp include <cpu/...>）未被抓到",
                   file=sys.stderr)
             ok = False
+    # 负例 3：include/ch-cpu 头文件里 using namespace
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        (tmp / "include" / "ch-cpu").mkdir(parents=True)
+        (tmp / "include" / "ch-cpu" / "u.h").write_text(
+            'namespace ch::ch_cpu {\nusing namespace ch::core;\n}\n')
+        v = scan_no_using_namespace(tmp)
+        if not v:
+            print("SELF-TEST FAIL: 负例（include/ch-cpu 头 using namespace）未被抓到",
+                  file=sys.stderr)
+            ok = False
     print("verify_ch_cpu_no_cpu_dep.sh --self-test:", "PASS" if ok else "FAIL")
     sys.exit(0 if ok else 1)
 
-violations = scan_source_files(root) + scan_depfiles(root)
+violations = scan_source_files(root) + scan_depfiles(root) + scan_no_using_namespace(root)
 if violations:
     for v in violations:
         print(f"VIOLATION {v}", file=sys.stderr)

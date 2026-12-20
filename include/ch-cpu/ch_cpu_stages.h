@@ -53,10 +53,10 @@ public:
         io().out.payload <<= bits_r;
         io().out.valid <<= out_valid_eff;
         const ch_bool transfer = out_valid_eff & ch_bool(io().out.ready.impl());
-        const ch_bool slot_free = !v | transfer;
-        io().in.ready <<= slot_free & !flush;
-        const ch_bool capture = slot_free & !flush & ch_bool(io().in.valid.impl());
-        v->next = select(!io().rst_n | flush, ch_bool(false),
+        const ch_bool slot_free = (!v) | transfer;
+        io().in.ready <<= slot_free & (!flush);
+        const ch_bool capture = slot_free & (!flush) & ch_bool(io().in.valid.impl());
+        v->next = select((!io().rst_n) | flush, ch_bool(false),
                          select(capture, ch_bool(true), select(transfer, ch_bool(false), v)));
         bits_r->next = select(!io().rst_n, ch_cpu_zero<W>(),
                             select(capture, ch_uint<W>(io().in.payload.impl()), bits_r));
@@ -133,8 +133,6 @@ public:
         p.csr_old = ch_uint<32>(io().csr_rdata.impl());
         p.illegal_reason = ch_uint<2>(dec.io().illegal_reason.impl());
         p.sys_trap_kind = ch_uint<2>(dec.io().sys_trap_kind.impl());
-        p.rs1_idx = ch_uint<5>(dec.io().rs1.impl());
-        p.rs2_idx = ch_uint<5>(dec.io().rs2.impl());
 
         ch_reg<ch_bool> v(false, "v");
         ch_reg<ch_uint<W>> bits_r(ch_cpu_zero<W>(), "bits_r");
@@ -144,10 +142,10 @@ public:
         io().out.payload <<= bits_r;
         io().out.valid <<= out_valid_eff;
         const ch_bool transfer = out_valid_eff & ch_bool(io().out.ready.impl());
-        const ch_bool slot_free = !v | transfer;
+        const ch_bool slot_free = (!v) | transfer;
         io().in.ready <<= slot_free & !flush & !stall;
         const ch_bool capture = slot_free & !flush & !stall & ch_bool(io().in.valid.impl());
-        v->next = select(!io().rst_n | flush, ch_bool(false),
+        v->next = select((!io().rst_n) | flush, ch_bool(false),
                          select(capture, ch_bool(true), select(transfer, ch_bool(false), v)));
         bits_r->next = select(!io().rst_n, ch_cpu_zero<W>(),
                             select(capture, ch_cpu_pack(p), bits_r));
@@ -261,14 +259,14 @@ public:
         io().out.payload <<= bits_r;
         io().out.valid <<= out_valid_eff;
         const ch_bool transfer = out_valid_eff & ch_bool(io().out.ready.impl());
-        const ch_bool slot_free = !v | transfer;
-        io().in.ready <<= slot_free & !flush;
-        const ch_bool capture = slot_free & !flush & ch_bool(io().in.valid.impl());
-        v->next = select(!io().rst_n | flush, ch_bool(false),
+        const ch_bool slot_free = (!v) | transfer;
+        io().in.ready <<= slot_free & (!flush);
+        const ch_bool capture = slot_free & (!flush) & ch_bool(io().in.valid.impl());
+        v->next = select((!io().rst_n) | flush, ch_bool(false),
                          select(capture, ch_bool(true), select(transfer, ch_bool(false), v)));
         bits_r->next = select(!io().rst_n, ch_cpu_zero<W>(),
                             select(capture, ch_cpu_pack(em), bits_r));
-        taken_r->next = select(!io().rst_n | flush, ch_bool(false),
+        taken_r->next = select((!io().rst_n) | flush, ch_bool(false),
                                select(capture, is_taken, select(transfer, ch_bool(false), taken_r)));
         target_r->next = select(!io().rst_n, ch_uint<32>(0_d),
                                 select(capture, tgt, target_r));
@@ -372,7 +370,7 @@ public:
                                     select(a_lo == ch_uint<2>(1_d), bits<15, 8>(raw),
                                     select(a_lo == ch_uint<2>(2_d), bits<23, 16>(raw),
                                            bits<31, 24>(raw))));
-        const ch_uint<16> half_sel = select(a_lo == ch_uint<2>(2_d) | a_lo == ch_uint<2>(3_d),
+        const ch_uint<16> half_sel = select((a_lo == ch_uint<2>(2_d)) | (a_lo == ch_uint<2>(3_d)),
                                             bits<31, 16>(raw), bits<15, 0>(raw));
         ch_uint<32> load_val = raw;
         load_val = select(m_funct3 == ch_uint<3>(0_d), sext<32>(byte_sel), load_val);
@@ -396,9 +394,9 @@ public:
         const ch_bool transfer = out_valid_eff & ch_bool(io().out.ready.impl());
         // 被 flush 杀后 v=0 但 D 事务仍可能在途（phase==2）：须等响应排空，
         // 期间 slot_free 必须为 0（否则新 token 与旧响应串线）。
-        const ch_bool slot_free = (!v & (phase == ch_uint<2>(0_d))) | transfer;
-        io().in.ready <<= slot_free & !flush;
-        const ch_bool capture = slot_free & !flush & ch_bool(io().in.valid.impl());
+        const ch_bool slot_free = ((!v) & (phase == ch_uint<2>(0_d))) | transfer;
+        io().in.ready <<= slot_free & (!flush);
+        const ch_bool capture = slot_free & (!flush) & ch_bool(io().in.valid.impl());
 
         io().haz_token_valid <<= v;
         io().haz_token_pending <<= v & (phase != ch_uint<2>(0_d));
@@ -423,7 +421,7 @@ public:
         phase_next = select(flush & (phase != ch_uint<2>(2_d)), ch_uint<2>(0_d), phase_next);
         phase->next = select(!io().rst_n, ch_uint<2>(0_d), phase_next);
 
-        v->next = select(!io().rst_n | flush, ch_bool(false),
+        v->next = select((!io().rst_n) | flush, ch_bool(false),
                          select(capture, ch_bool(true), select(transfer, ch_bool(false), v)));
         ch_uint<W> bits_next = bits_r;
         bits_next = select(rsp_now, ch_cpu_pack(upd), bits_next);
@@ -497,7 +495,7 @@ public:
                                      select(b.csr_op == ch_uint<2>(2_d), b.csr_old | b.csr_src,
                                             b.csr_old & ~b.csr_src));
         const ch_bool csr_write_ok = (b.csr_op == ch_uint<2>(1_d)) |
-                                     ((b.csr_op == ch_uint<2>(2_d) | b.csr_op == ch_uint<2>(3_d)) & src_nz);
+                                     (((b.csr_op == ch_uint<2>(2_d)) | (b.csr_op == ch_uint<2>(3_d))) & src_nz);
         io().rf_we <<= normal & b.rd_we;
         io().rf_rd <<= b.rd;
         io().rf_wdata <<= b.result;
