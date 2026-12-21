@@ -50,11 +50,11 @@
 - Create: `tests/compile_fail/ch_cache_width_violation.cpp`, `ch_cache_cap_pow2_violation.cpp`, `ch_cache_assoc_violation.cpp`, `ch_cache_line_violation.cpp`, `ch_cache_strb_width_violation.cpp`, `ch_cache_window_violation.cpp`, `ch_cache_positive_control.cpp`
 - Modify: `tests/CMakeLists.txt`
 
-- [ ] **Step 1: Write the failing test** — 7 个编译负例 TU（每个只实例化一个非法模板参数组合，期望固定 token 出现在编译错误里）+ 1 个正例对照（合法几何可实例化）。
-- [ ] **Step 2: Run test to verify it fails** — `ctest --test-dir build -R "ch_cache_.*compile" --output-on-failure` ⇒ 期望全红（`ch_cache_config.h` 不存在 ⇒ 编译失败信息里无目标 token）。
-- [ ] **Step 3: Write minimal implementation** — `ch_cache_config.h`：`ChCacheConfig<AW,IDW,DW,SW,CAPACITY,ASSOC,LINE_SIZE>`（几何常量 + 位段常量 + 6 个 `static_assert` token）+ `ChCacheWindow` 断言助手（`window_is_valid` / `window_fits` / `size >= LINE_SIZE`）+ cache⊂fabric 窗口 constexpr 助手。
-- [ ] **Step 4: Run test to verify it passes** — 同 Step 2 的命令 ⇒ 6 个负例红在**指定 token**上 + 正例绿（`ctest` 条目显式注册 ⇒ `CTEST_TOTAL` 增量）。
-- [ ] **Step 5: Defer commit** — 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
+- [x] **Step 1: Write the failing test** — 7 个编译负例 TU（每个只实例化一个非法模板参数组合，期望固定 token 出现在编译错误里）+ 1 个正例对照（合法几何可实例化）。
+- [x] **Step 2: Run test to verify it fails** — `ctest --test-dir build -R "ch_cache_.*compile" --output-on-failure` ⇒ 期望全红（`ch_cache_config.h` 不存在 ⇒ 编译失败信息里无目标 token）。
+- [x] **Step 3: Write minimal implementation** — `ch_cache_config.h`：`ChCacheConfig<AW,IDW,DW,SW,CAPACITY,ASSOC,LINE_SIZE>`（几何常量 + 位段常量 + 6 个 `static_assert` token）+ `ChCacheWindow` 断言助手（`window_is_valid` / `window_fits` / `size >= LINE_SIZE`）+ cache⊂fabric 窗口 constexpr 助手。
+- [x] **Step 4: Run test to verify it passes** — 同 Step 2 的命令 ⇒ 6 个负例红在**指定 token**上 + 正例绿（`ctest` 条目显式注册 ⇒ `CTEST_TOTAL` 增量）。
+- [x] **Step 5: Defer commit** — 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
 ### Task 2: D-cache 读命中 / 读 miss fill（事务计数判据）
 
