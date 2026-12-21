@@ -21,6 +21,7 @@ ADR-097 起分层为 `core/`（ISA 无关通用微架构）+ `riscv/`（RV32I �
 | `core/payload_codec.h` | `ch_cpu_zero` / `ch_cpu_pack` / `ch_cpu_unpack`（宽 payload） |
 | `core/channel_profile.h` | `ChCpuAddrFields` / `ChCpuDataFields` / `ChCpuRspFields` + payload 别名 + `ChCpuMasterPorts` / `ChCpuSlavePorts` + `ChCpuChannelProfile::kOp*` + 宽度守卫（`ch_cpu_*_violation`） |
 | `core/channel_adapter.h` | `ChCpuAdapter` 无状态字段映射 + opcode 合法性判定 |
+| `core/mem_bridge.h` | `ChCpuMemBridge<AW,IDW,DW,SW,kWriteCapable>`：CPU-profile ↔ canonical MemMapped 单拍桥（映射真值表 · `norm`/`bad` · tag 回填 · 从端契约 · 响应合流 · 共享复位前提）|
 | `core/isa_contract.h` | `Isa` 契约：`IfIdPayloadT<Isa>`、契约结构体、编译期下界检查 |
 | `core/pc_reg.h` | `ChPcRegT<Isa>`：PC / next-PC mux（优先级 trap > branch > seq > hold） |
 | `core/regfile.h` | `ChRegfileT<Isa>`：通用寄存器堆（x0 硬零 + WB→ID 写透，按 traits 配置） |
@@ -51,6 +52,43 @@ ADR-097 起分层为 `core/`（ISA 无关通用微架构）+ `riscv/`（RV32I �
 `ch_cpu_core.h` · `ch_fetch_unit.h` · `ch_data_unit.h`。
 
 namespace 统一 `ch::ch_cpu`；头文件内禁 `using namespace`（ADR-096 D7 R2）。
+
+## 内存桥 `ChCpuMemBridge`（ADR-098 D2 · 唯一跨族放开点）
+
+> 设计权威 = `docs/adr/ADR-098-ch-cache-and-ch-riscv-soc.md` D2 + V2；
+> 实施形态 = `openspec/changes/ch-cpu-mem-bridge-2026-12/design.md`（端口面 / 状态机 / 手推表）。
+
+- **落点**：`include/ch-cpu/core/mem_bridge.h` · namespace `ch::ch_cpu` ·
+  `ChCpuMemBridge<AW, IDW, DW, SW, kWriteCapable>`（`kWriteCapable=false` = I 腿只读特化）。
+- **端口面**：CPU 侧 = flat stream 端口（`a_in` / `dw.dw_in` / `r_out`，与 `ChCpuCoreT` 的
+  `d_a` / `d_dw` / `d_r` 同形）；fabric 侧 = `canonical::MemMappedSlavePorts`（宿主 `__io` 内）。
+  ⚠️ **I 腿不暴露 DW 输入**（`ChCpuBridgeDwPort<false, PDW>` 为空 ⇒ 端口面无 DW）。
+- **映射真值表**（显式映射 · 禁按值透传 · 逐条登记于
+  `.rddf/checks/interconnect-adapter-field-contracts.md` 的 `core:ch_cpu` 行）：
+  `Get → rd_req` · `PutFull/PutPartial → wr_addr`（**先地址后数据**）· `DW → wr_beat` ·
+  `rd_beat / wr_resp → R`。`rd_req.len = 0` · `burst = INCR` · `wr_beat.last = 1` 恒定。
+- **`norm(resp, corrupt)`**：`resp == Okay && corrupt ⇒ SlaveErr`；其余原样；
+  恒有 `bad == (status != Okay)`。
+- **tag 回填**：`R.tag` = **桥锁存的 CPU 请求 tag** ⇒ **不得**透传下游 id
+  （无 ID 协议恒回 0 ⇒ 透传即失配死锁）。
+- **CPU-profile 从端契约**：A/DW 可同拍或先后（**early-DW 1 深槽**）；孤儿 DW
+  （异 tag / 槽占又来 / 读在途 / 复位后）⇒ **丢弃 + `opcode_err` 单拍脉冲**；
+  A 与 DW 同 tag 齐备**才**发下游写；`A.mask` 读须全 1、写须与 `DW.mask` 一致；
+  `PutFull` 须 `DW.mask` 全 1（`PutPartial` 任意 mask）。
+- **违例本地消费**（ADR-096 D7 R5）：表外 opcode / `len!=0` / `last!=1` / mask 违例 ⇒
+  **不发起事务 · 不等 R · 不合成错误应答包** + `opcode_err` 寄存单拍脉冲（`& rst_n`）⇒
+  空闲拍不误报。
+- **响应合流**：读 / 写响应合流为单一 R；**固定优先级 `rd_beat` 优先**，`wr_resp` 进 1 深保持
+  （读响应交付后的下一拍交付写响应）；空闲期 stray 响应被 `ready` 排空但**不误上送**。
+- **失败形态**：`rd_beat.last != 1` ⇒ **显式失败应答**（`SlaveErr` · `bad=1` · `data=0` ·
+  锁存 tag）+ `opcode_err`；**不静默拼接**。
+- **复位**（ADR-098 D7）：与 SoC 共享**系统级同步 `rst_n`** ⇒ `rst_n=0` 期间 R `valid=0` +
+  内部暂存清除；**不承诺**跨复位在途事务的区分。
+- **非承诺**：多拍 / burst（`len != 0` 一律拒收）· 多 outstanding · 除本桥以外的跨族桥接 ·
+  `ch-cache/**` · 不改 `ChCpuCore` / `ChCpuAdapter` 端口面。
+- **判据**：`tests/test_ch_cpu_mem_bridge.cpp`（含双后端 parity）·
+  字段契约 = `.rddf/checks/interconnect-adapter-field-contracts.md` ·
+  `rst_n` 登记 = `.rddf/checks/input-port-required-registry.md`。
 
 ## 兼容契约（ADR-097 D3）
 

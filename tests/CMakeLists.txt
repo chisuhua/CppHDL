@@ -1887,6 +1887,40 @@ add_test(NAME test_ch_cpu_positive_control_compile_ok
 set_tests_properties(test_ch_cpu_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
 
 # ============================================================================
+# ch-cpu mem bridge（ADR-098 D2 · CPU-profile ↔ canonical MemMapped 单拍桥）
+# ============================================================================
+# ⚠️ **双后端**（interpreter + verilator）：ADR-096 D5 L5 的「ch-cpu 单后端」边界
+#    在本组件上**归位**（L5 的归位条件 = add_dual_backend_test + verilator_e2e 标签）。
+add_dual_backend_test(test_ch_cpu_mem_bridge
+    SOURCES test_ch_cpu_mem_bridge.cpp
+    TIMEOUT 600)
+
+# 模板宽度编译负例 TU ×3（固定诊断 token）+ 正例对照
+foreach(_cf
+        "ch_cpu_mem_bridge_sw_non_pow2:ch_cpu_sw_pow2_violation"
+        "ch_cpu_mem_bridge_dw_mismatch:ch_cpu_dw_width_violation"
+        "ch_cpu_mem_bridge_idw_zero:ch_cpu_idw_violation")
+    string(REPLACE ":" ";" _parts "${_cf}")
+    list(GET _parts 0 _src)
+    list(GET _parts 1 _tok)
+    add_test(NAME test_${_src}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_src}.cpp
+            "-DTOKEN=${_tok}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_src}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+add_test(NAME test_ch_cpu_mem_bridge_positive_control_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/ch_cpu_mem_bridge_positive_control.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_ch_cpu_mem_bridge_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
+# ============================================================================
 # Performance Benchmarks
 # ============================================================================
 add_subdirectory(benchmark)

@@ -123,6 +123,7 @@ CPU profile（ADR-096 D2）⇒ canonical MemMapped（ADR-092 D2a）：
 | S12 | 写：`PutFull` 且 `DW.mask ≠ 全 1` | 本地消费 + 单拍脉冲 | `opcode_err` 1 拍 |
 | S13 | 表外 opcode（≥ 3） | 本地消费 + 单拍脉冲 | `opcode_err` 1 拍 |
 | S14 | `A.len ≠ 0` 或 `A.last ≠ 1` | 本地消费 + 单拍脉冲 | `opcode_err` 1 拍 |
+| S14b | `DW.last ≠ 1`（非法帧） | 本地消费（丢弃该 DW · 不发事务）+ 单拍脉冲（沿用 `ChCpuAdapter::slave_forward_out` 的「A/DW 双侧 last」口径）| `opcode_err` 1 拍 |
 | S15 | I 腿收到写 opcode | 本地消费 + 单拍脉冲（I 腿只读） | `opcode_err` 1 拍 |
 
 **违例的共同形态（ADR-096 D7 R5）**：**不合成错误应答包**（不发 R）· **不发起事务** · **不等 R** ⇒

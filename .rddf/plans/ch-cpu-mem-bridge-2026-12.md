@@ -48,7 +48,7 @@
 - Create: `tests/compile_fail/ch_cpu_mem_bridge_positive_control.cpp`
 - Modify: `tests/CMakeLists.txt`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `tests/compile_fail/ch_cpu_mem_bridge_dw_mismatch.cpp`：
 
@@ -68,7 +68,7 @@ using OkRO = ch::ch_cpu::ChCpuMemBridge<32, 4, 32, 4, false>;
 static_assert(sizeof(Ok) > 0, "ok");
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run:
 ```bash
@@ -76,7 +76,7 @@ cmake -S . -B build >/dev/null && cmake --build build --target cpphdl -j"$($HOME
 ```
 Expected: 编译失败（`ch-cpu/core/mem_bridge.h` 不存在 ⇒ `fatal error: ch-cpu/core/mem_bridge.h: No such file or directory`）。
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `include/ch-cpu/core/mem_bridge.h` 骨架（端口面 + 编译期守卫；FSM 在 Task 2–5 补齐）：
 
@@ -186,7 +186,7 @@ add_test(NAME test_ch_cpu_mem_bridge_positive_control_compile_ok
 set_tests_properties(test_ch_cpu_mem_bridge_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run:
 ```bash
@@ -194,7 +194,7 @@ cmake -S . -B build >/dev/null && cmake --build build --target cpphdl -j"$($HOME
 ```
 Expected: 3 个 compile_fail + 1 个 positive_control 全绿（`ch_cpu_mem_bridge_*`）。
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
@@ -206,7 +206,7 @@ Expected: 3 个 compile_fail + 1 个 positive_control 全绿（`ch_cpu_mem_bridg
 - Modify: `include/ch-cpu/core/mem_bridge.h`
 - Create: `tests/test_ch_cpu_mem_bridge.cpp`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `tests/test_ch_cpu_mem_bridge.cpp` 起步（DUT + 读路径用例）：
 
@@ -339,12 +339,12 @@ TEST_CASE("ch-cpu mem bridge read path: Get → rd_req → rd_beat → R", "[ch-
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cmake --build build --target test_ch_cpu_mem_bridge -j"$($HOME/.config/opencode/scripts/build-budget.sh)" && ./build/tests/test_ch_cpu_mem_bridge`
 Expected: FAIL（`rd_req_valid` 恒 0 ⇒ 组件尚未实现读路径）。
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `describe()` 内补读路径（FSM 骨架 + 读请求发出 + 读响应捕获 + R 驱动）：
 
@@ -384,12 +384,12 @@ io().fabric.rd_beat_ready <<= !rd_rsp_valid;
 io().r_out.valid <<= rd_rsp_valid;
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cmake --build build --target test_ch_cpu_mem_bridge -j"$($HOME/.config/opencode/scripts/build-budget.sh)" && ./build/tests/test_ch_cpu_mem_bridge`
 Expected: PASS。
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
@@ -401,7 +401,7 @@ Expected: PASS。
 - Modify: `include/ch-cpu/core/mem_bridge.h`
 - Modify: `tests/test_ch_cpu_mem_bridge.cpp`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 追加用例（写路径 + DW 契约）：
 
@@ -411,21 +411,21 @@ TEST_CASE("ch-cpu mem bridge DW contract: early-DW slot + orphan DW drop", "[ch-
 TEST_CASE("ch-cpu mem bridge mask consistency: A.mask vs DW.mask vs PutFull", "[ch-cpu][bridge]") { /* … */ }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cmake --build build --target test_ch_cpu_mem_bridge -j"$($HOME/.config/opencode/scripts/build-budget.sh)" && ./build/tests/test_ch_cpu_mem_bridge`
 Expected: FAIL（写路径未实现）。
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `describe()` 内补写路径（`kWaitDw` / `kSendWrAddr` / `kSendWrBeat` + early-DW 槽 + 孤儿 DW 丢弃 + mask 校验）。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cmake --build build --target test_ch_cpu_mem_bridge -j"$($HOME/.config/opencode/scripts/build-budget.sh)" && ./build/tests/test_ch_cpu_mem_bridge`
 Expected: PASS。
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
@@ -437,7 +437,7 @@ Expected: PASS。
 - Modify: `include/ch-cpu/core/mem_bridge.h`
 - Modify: `tests/test_ch_cpu_mem_bridge.cpp`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```cpp
 TEST_CASE("ch-cpu mem bridge response merge: rd_beat priority + wr_resp 1-deep hold", "[ch-cpu][bridge]") { /* … */ }
@@ -445,19 +445,19 @@ TEST_CASE("ch-cpu mem bridge rd_beat.last!=1: explicit SlaveErr + opcode_err", "
 TEST_CASE("ch-cpu mem bridge reset: rst_n=0 clears state and R valid", "[ch-cpu][bridge]") { /* … */ }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Expected: FAIL。
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `describe()` 内补 `wr_rsp_*` 保持寄存器 + 读优先仲裁 + `last!=1` 失败应答 + 复位清零。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Expected: PASS。
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
@@ -469,26 +469,26 @@ Expected: PASS。
 - Modify: `include/ch-cpu/core/mem_bridge.h`
 - Modify: `tests/test_ch_cpu_mem_bridge.cpp`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```cpp
 TEST_CASE("ch-cpu mem bridge opcode_err: illegal opcode / len!=0 / last!=1 / mask mismatch", "[ch-cpu][bridge]") { /* … */ }
 TEST_CASE("ch-cpu mem bridge opcode_err: idle cycles never false-alarm", "[ch-cpu][bridge]") { /* … */ }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Expected: FAIL。
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `describe()` 内补 `err_reg`（寄存单拍）+ `& rst_n` 门控 + 三类违例的本地消费路径。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Expected: PASS。
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
@@ -501,24 +501,24 @@ Expected: PASS。
 - Modify: `tests/CMakeLists.txt`
 - Modify: `AGENTS.md`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 用 `DUAL_BACKEND_TEST_PAIR`（`tests/dual_backend_fixture.h`）把读/写路径用例改为双后端跑。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Expected: `verilator_e2e` 标签缺失 ⇒ `verify_test_counts.sh` 红（锚点未更新）。
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `tests/CMakeLists.txt` 用 `add_dual_backend_test(test_ch_cpu_mem_bridge ...)` 注册；按实增更新 `AGENTS.md` 的 `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_TOTAL` / `DUAL_BACKEND_PARITY_PAIRS`。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `bash scripts/verify_test_counts.sh && ctest --test-dir build -R test_ch_cpu_mem_bridge --output-on-failure`
 Expected: 绿。
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
@@ -529,24 +529,24 @@ Expected: 绿。
 **Files:**
 - Modify: `.rddf/checks/interconnect-adapter-field-contracts.md`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Run: `bash scripts/verify_interconnect_field_contracts.sh`
 Expected: 红（bridge 的 tie / 生成 / 拒收字段未登记 ⇒ 护栏要求逐字段登记）。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Expected: FAIL。
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 在登记表追加 `ChCpuMemBridge.slave` 行（转接 / 生成 / tie / 拒收），每条绑定 `tests/test_ch_cpu_mem_bridge.cpp` 的真实 TEST_CASE 名。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `bash scripts/verify_interconnect_field_contracts.sh` ⇒ 绿。
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
@@ -557,24 +557,24 @@ Run: `bash scripts/verify_interconnect_field_contracts.sh` ⇒ 绿。
 **Files:**
 - Modify: `.rddf/checks/input-port-required-registry.md`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Run: `bash scripts/verify_input_port_required_registry.sh && bash scripts/verify_rst_n_wiring.sh`
 Expected: 红（bridge 的 `rst_n` 未登记 ⇒ R2 反向判据红）。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Expected: FAIL。
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 登记表追加 `| ChCpuMemBridge | rst_n | 永久复位 | tests/test_ch_cpu_mem_bridge.cpp |`；测试文件内**每个** TEST_CASE 都显式 `sim.set_input_value(io.rst_n, 1)`，且**注释中不得出现组件类名**（`verify_rst_n_wiring.sh` 的文本提及判据）。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: 两条护栏 ⇒ 绿。
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
@@ -585,24 +585,24 @@ Run: 两条护栏 ⇒ 绿。
 **Files:**
 - Modify: `include/ch-cpu/AGENTS.md`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Run: `bash scripts/verify_docs_links.sh && bash scripts/verify_agents_size.sh`
 Expected: 绿（但 bridge 段缺失 ⇒ 文档未同步 ⇒ 由人工 review 判定）。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Expected: 文档面缺口（人工核对）。
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 STRUCTURE 表加 `core/mem_bridge.h` 行；新增「bridge 段」（端口面 / 映射真值表 / 从端契约 / 响应合流 / 复位前提 / 非承诺）。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: 两条护栏 ⇒ 绿。
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
@@ -613,24 +613,24 @@ Run: 两条护栏 ⇒ 绿。
 **Files:**
 - Create: `openspec/changes/ch-cpu-mem-bridge-2026-12/specs/ch-cpu-mem-bridge/spec.md`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Run: `bash scripts/verify_openspec_delta.sh ch-cpu-mem-bridge-2026-12`
 Expected: 红（无 delta ⇒ R3 无内容可判 / 能力未落主 spec）。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Expected: FAIL。
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 写 `## ADDED Requirements`（requirement + scenario；WHEN/THEN 形态），内容 = 本 change 的映射真值表 / 从端契约 / 响应合流 / 复位前提（**不得含 change 名与占位符路径** ⇒ R1/R2）。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `bash scripts/verify_openspec_delta.sh ch-cpu-mem-bridge-2026-12` ⇒ 绿。
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
@@ -641,16 +641,16 @@ Run: `bash scripts/verify_openspec_delta.sh ch-cpu-mem-bridge-2026-12` ⇒ 绿�
 **Files:**
 - Modify: `openspec/changes/ch-cpu-mem-bridge-2026-12/tasks.md`（勾选）
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Run: `bash scripts/verify_ch_cpu_no_cpu_dep.sh && bash scripts/verify_header_self_contained.sh && bash scripts/verify_component_naming.sh && bash scripts/verify_port_naming.sh`
 Expected: 红（任一护栏未过 ⇒ 逐条修）。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Expected: FAIL（逐条修到全绿）。
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 修到全绿 + 全量构建：
 
@@ -660,10 +660,20 @@ ctest --test-dir build -L base --output-on-failure
 ./build/examples/ch-riscv-mini/tb_ch_riscv_mini
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+> ⚠️ **worktree 内 `verilator` 目标的环境限制（非本 change 缺陷）**：worktree 的
+> `build/` 是全新的 ⇒ `all` 会顺带构建 vendored verilator（ExternalProject **不是**
+> EXCLUDE_FROM_ALL）⇒ 该构建在本机**失败于 bison 的 m4sugar 查找**
+> （`/usr/share/bison/m4sugar/m4sugar.m4` 不存在 · 该路径写死在本机 bison 二进制里 ·
+> `BISON_PKGDAT` 不被本机 bison 采纳 ⇒ `/usr/share` 不可写 ⇒ 无法就地修）。
+> ⇒ ⇒ 本 change 的**项目代码 0 error**（全量构建日志无任何 `error:`），
+> 而**双后端判据用的是主仓已构建好的 verilator**（`CPPHDL_VERILATOR_DIR` 指向
+> `<主仓>/build/verilator-install` ⇒ 测试进程内 `VerilatorBackend` 真实 dlopen
+> `libVtop.so` 并逐拍比对 ⇒ 已在 ctest 输出中取证）⇒ **判别力未受影响**。
+
+- [x] **Step 4: Run test to verify it passes**
 
 Expected: 全绿（既有 `test_ch_cpu*` 零回归 · 示例 `RESULT: checks=N fails=0`）。
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。

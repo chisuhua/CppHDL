@@ -146,3 +146,31 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
 | ChCpuAdapter.slave | core:ch_cpu | rd_beat.last | out | 生成 | 1 | 单拍响应 | 错 tie 0 ⇒ 末拍标志错 | ch-cpu V2 adapter 字段契约 | 支持多拍时改转接 |
 | ChCpuAdapter.slave | core:ch_cpu | rd_req.len != 0 / rd_req.last != 1（A 非法帧） | in | 拒收 | `slave_forward_out` 返回 reject + `s.a_valid`/`s.dw_valid` 门控为 0（不发起/不接受事务；不合成错误应答包） | D5 L1 闭集拒收（不静默截断） | 错放行 ⇒ 非法帧被当单拍事务发起 | ch-cpu V3 adapter 闭集拒收 | 支持突发时改转接 |
 | ChCpuAdapter.slave | core:ch_cpu | wr_beat.last != 1（DW 非法帧） | in | 拒收 | 同上（`slave_forward_out` reject） | D5 L1 单拍 DW last 恒 1 | 错放行 ⇒ 非法 DW 被接受 | ch-cpu V3 adapter 闭集拒收 | 支持突发时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | rd_req.opcode | in | 生成 | 0（canonical kOpGet） | 读方向在 canonical 侧固定为 Get（CPU profile 无读 opcode 字段） | 错生成 ⇒ 读被当写 | ch-cpu mem bridge: mapping table field-wise | canonical 新增读 opcode 时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | rd_req.addr | in | 转接 | - | A.addr 字节地址直通 | 错接 ⇒ 地址错 | ch-cpu mem bridge: mapping table field-wise | 端口改名时同步 |
+| ChCpuMemBridge.slave | core:ch_cpu | rd_req.size | in | 转接 | - | A.size 直通（生产侧恒 log2(SW)） | 错接 ⇒ 从端按错宽度解码 | ch-cpu mem bridge: mapping table field-wise | 支持变宽事务时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | rd_req.len | in | tie | 0 | 单拍（首期无突发） | 错 tie 非 0 ⇒ 被当多拍 | ch-cpu mem bridge: mapping table field-wise | 支持突发时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | rd_req.burst | in | tie | 0（kBurstIncr） | 单拍固定 INCR | 错 tie ⇒ burst 观测不符 | ch-cpu mem bridge: mapping table field-wise | 支持 FIXED 时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | rd_req.id | in | 转接 | - | 桥锁存的 CPU 请求 tag（非当拍 A.tag） | 错接 ⇒ 无 ID 协议失配死锁 | ch-cpu mem bridge: mapping table field-wise | 支持多 outstanding 时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | rd_beat.data | in | 转接 | - | canonical rd_beat → R.data | 错接 ⇒ 读数据错 | ch-cpu mem bridge: mapping table field-wise | 字段改名时同步 |
+| ChCpuMemBridge.slave | core:ch_cpu | rd_beat.resp / rd_beat.corrupt | in | 生成 | norm(resp, corrupt)：Okay 且 corrupt ⇒ SlaveErr，其余原样 | D2 真值表（corrupt 不得被吞） | 错生成 ⇒ corrupt 读数据被判 Okay | ch-cpu mem bridge: norm() truth table | resp 编码变更时同步 |
+| ChCpuMemBridge.slave | core:ch_cpu | rd_beat.last != 1 | in | 拒收 | 显式失败应答：R.status=SlaveErr · R.bad=1 · R.data=0 · 锁存 tag + opcode_err 单拍脉冲 | 单拍协议 ⇒ 末拍恒 1（不静默拼接） | 错放行 ⇒ 多拍被当单拍静默拼接 | ch-cpu mem bridge: rd_beat.last!=1 | 支持多拍时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | rd_beat.id | in | 丢弃 | - | 下游 id **不得**透传给 CPU（无 ID 协议恒 0 ⇒ 失配死锁） | 错转发 ⇒ R.tag 失配 | ch-cpu mem bridge: IDW=1 tag wrap variant keeps tag backfill | 支持 ID 回显时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | wr_addr.opcode | in | 生成 | 1（kOpPutFull）/ 2（kOpPutPartial）（显式映射，禁按值透传） | CPU profile 写 opcode → canonical 写 opcode | 错生成 ⇒ 写方向错 | ch-cpu mem bridge: mapping table field-wise | canonical 写 opcode 变更时同步 |
+| ChCpuMemBridge.slave | core:ch_cpu | wr_addr.addr / wr_addr.size | in | 转接 | - | A.addr / A.size 直通 | 错接 ⇒ 写地址或宽度错 | ch-cpu mem bridge: mapping table field-wise | 字段改名时同步 |
+| ChCpuMemBridge.slave | core:ch_cpu | wr_addr.len | in | tie | 0 | 单拍 | 错 tie 非 0 ⇒ 被当多拍 | ch-cpu mem bridge: mapping table field-wise | 支持突发时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | wr_addr.burst | in | tie | 0（kBurstIncr） | 单拍固定 INCR | 错 tie ⇒ burst 观测不符 | ch-cpu mem bridge: mapping table field-wise | 支持 FIXED 时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | wr_addr.id | in | 转接 | - | 桥锁存的 CPU 请求 tag | 错接 ⇒ 无 ID 协议失配死锁 | ch-cpu mem bridge: mapping table field-wise | 支持多 outstanding 时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | wr_beat.data / wr_beat.wstrb | in | 转接 | - | DW.data / DW.mask（字节道掩码） | 错接 ⇒ 写数据或字节道错 | ch-cpu mem bridge: mapping table field-wise | 字段改名时同步 |
+| ChCpuMemBridge.slave | core:ch_cpu | wr_beat.last | in | tie | 1 | 单拍 ⇒ 末拍恒 1 | 错 tie 0 ⇒ 末拍标志错 | ch-cpu mem bridge: mapping table field-wise | 支持多拍时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | wr_resp.resp / wr_resp.corrupt | in | 生成 | norm(resp, corrupt) 同读侧 | D2 真值表 | 错生成 ⇒ corrupt 写响应被判 Okay | ch-cpu mem bridge: norm() truth table | resp 编码变更时同步 |
+| ChCpuMemBridge.slave | core:ch_cpu | wr_resp.id | in | 丢弃 | - | 同 rd_beat.id（不透传） | 错转发 ⇒ R.tag 失配 | ch-cpu mem bridge: IDW=1 tag wrap variant keeps tag backfill | 支持 ID 回显时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | R.mask（读 / 写） | out | 生成 | 读 = 全 1 / 写 = 0 | D2 真值表（读全字节道 · 写无读字节道） | 错 ⇒ 字节道掩码不符 | ch-cpu mem bridge: mapping table field-wise | 字段改名时同步 |
+| ChCpuMemBridge.slave | core:ch_cpu | R.dst / R.opcode / R.last | out | 生成 | 0 / 0 / 1 | CPU profile 响应无路由键 · 无子 opcode · 单拍末拍恒 1 | 错 ⇒ dst/opcode/last 观测不符 | ch-cpu mem bridge: mapping table field-wise | 字段改名时同步 |
+| ChCpuMemBridge.slave | core:ch_cpu | R.tag | out | 生成 | 桥锁存的 CPU 请求 tag（回填，不取下游 id） | 无 ID 协议恒回 0 ⇒ 必须回填否则失配死锁 | 错 ⇒ R.tag 与请求不符 | ch-cpu mem bridge: IDW=1 tag wrap variant keeps tag backfill | 支持 ID 回显时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | R.bad | out | 生成 | bad = (status != Okay) | D2 真值表（由 status 派生） | 错 ⇒ status 非 Okay 时 bad=0 | ch-cpu mem bridge: norm() truth table | 响应编码变更时同步 |
+| ChCpuMemBridge.slave | core:ch_cpu | A.opcode（表外 3..15）/ A.len != 0 / A.last != 1 | in | 拒收 | 本地消费（不发起事务 · 不等 R · 不合成错误应答包）+ opcode_err 寄存单拍脉冲 | ADR-096 D7 R5 闭集拒收 | 错放行 ⇒ 表外 opcode 或非法帧被发起 | ch-cpu mem bridge: illegal opcode / len!=0 / last!=1 | 支持更多 opcode / 突发时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | A.mask（读非全 1）/ A.mask ≠ DW.mask / PutFull 且 DW.mask 非全 1 | in | 拒收 | 同上（本地消费 + opcode_err 脉冲；配对 DW 丢弃） | mask-opcode 自洽性（ADR-098 D2 映射表） | 错放行 ⇒ 窄写被当全宽 | ch-cpu mem bridge: mask consistency | 支持部分读时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | DW（孤儿：异 tag / 槽占又来 / 读在途） | in | 丢弃 | 丢弃 + opcode_err 寄存单拍脉冲（DW 恒被消费 ⇒ 不制造假握手死锁） | CPU profile 的 DW 必与同 tag 的 A 配对 | 错保留 ⇒ 配对错乱（写数据错） | ch-cpu mem bridge: orphan DW cases | CPU profile 允许乱序 DW 时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | I 腿（kWriteCapable=false）写通道 | out | tie | wr_addr_valid = 0 · wr_beat_valid = 0 · payload 常量 0 | I 腿只读（不暴露 DW 输入） | 错 ⇒ I 腿发出写事务 | ch-cpu mem bridge: read-only leg (kWriteCapable=false) rejects writes | I 腿支持写时改转接 |
+| ChCpuMemBridge.slave | core:ch_cpu | DW.last != 1（非法帧） | in | 拒收 | 丢弃该写数据 + opcode_err 寄存单拍脉冲（不发起事务） | 单拍 ⇒ 写数据末拍恒 1（不静默截断） | 错放行 ⇒ 多拍写数据被当单拍截断 | ch-cpu mem bridge: DW last!=1 is rejected | 支持多拍时改转接 |
