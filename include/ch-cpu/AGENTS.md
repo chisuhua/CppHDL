@@ -166,26 +166,41 @@ namespace 统一 `ch::ch_cpu`；头文件内禁 `using namespace`（ADR-096 D7 R
 
 ## 已知缺口（后继批次 · 显式登记）
 
-> 以下为 ADR-096 V3/V4/V6/V7 中**尚未闭合**的子项（已在本 change 验收报告
-> `.rddf/reviews/ch-cpu-stream-native-2026-12-verify.md` 记为 partial）；后继批次逐项处理：
+> **2026-12-21 已收口**（change `ch-cpu-stream-native-gap-closure-2026-12`）：
+> 下列 ADR-096 V3/V4/V6/V7 未闭合子项逐条闭合（指向可运行判据）。
 
-- **slave 模型 1 深 early-DW 暂存槽 + 孤儿 DW 观测脉冲**（D7 R6）：`tests/ch_cpu_tb.h` 与
-  `examples/ch-riscv-mini/tb_ch_riscv_mini.cpp` 的共享 RAM slave 尚未实现「DW 先于 A 锁存
-  / 异 tag A 或复位丢弃 + 单拍脉冲」。
-- **`len!=0` / `last!=1` 运行期闭集拒收**（D5 L1）：当前 A/DW 生成侧恒 `len=0,last=1`，
-  slave 侧端口面（`ChCpuSlavePorts`）未暴露 `last` 也不做该拒收；无负例测试。
-- **半笔写 + 复位 / 多次未排空中途复位 tag 回绕上界用例**（D4/R3）缺测试。
-- **`valid` 不组合依赖 `ready`**：已由 stage 结构保证（`out.valid` 只由 `v` / 状态决定），
-  但缺 IR 拓扑/静态判据用例。
-- **R7 共享 RAM 单拍 R 仲裁**：`tests/ch_cpu_tb.h` 两腿 R 通道可同拍各返回一笔（未实现
-  「R 每拍至多一笔、跨腿按接受顺序」）；逐拍仲裁测试已覆盖 I 优先 + 同腿 R 顺序。
+- ✅ **slave 模型 early-DW 暂存槽 + 孤儿 DW 观测脉冲**（D7 R6）⇒ `tests/ch_cpu_tb.h`
+  `SlaveState::on_dw_accept` / `on_a_accept` + `tests/test_ch_cpu.cpp`「V3 slave 模型」用例；
+  示例 TB 同改（`examples/ch-riscv-mini/tb_ch_riscv_mini.cpp`）。
+- ✅ **`len!=0` / `last!=1` 运行期闭集拒收**（D5 L1）⇒ `ChCpuAdapter::slave_forward_out`
+  返回 `ch_bool` 拒收 + `s.a_valid`/`s.dw_valid` 门控（`tests/test_ch_cpu.cpp`「adapter 闭集拒收」；
+  不扩端口面字段集）。
+- ✅ **半笔写复位 / 多次未排空中途复位 tag 上界**（D4/R3）⇒ `ChCpuTb::reset()` 清 slave 状态
+  （`pending`/`rsp`/`early`）+ 用例（`tests/test_ch_cpu.cpp`「半笔写复位」「复位后陈旧 R」）。
+- ✅ **`valid` 不组合依赖 `ready`**（D3）⇒ `tests/test_ch_cpu.cpp`「valid 不组合依赖 ready」的
+  lnode 组合 fanin 判据（正例节点清单 + 负例投毒 DUT）。
+- ✅ **R7 共享 RAM 单拍 R 仲裁**（D7 R7）⇒ `tests/ch_cpu_tb.h` 跨腿全局 accept 序 + 每拍 ≤1 腿
+  驱动 `r_valid`（`tests/test_ch_cpu.cpp` 仲裁直驱用例 + 示例 TB `RESULT` 判据）。
 - ~~**`ChCpuException` 组件**~~ **已闭合（ADR-097）**：trap entry（`mepc`/`mcause`/`mtvec` 2 拍写序列）
   已由 `Rv32iExceptionUnit`（`riscv/rv32i_exception.h`）独立组件承载（对应 ADR-096 D3 的 `ChCpuException`），
   `ChWbStageT<Isa>` 经 `Isa::ExceptionUnit` 契约接入（不改 ADR-096 正文）。
-- **`ChCpuRegfile` 无 `rst_n`**（D4「含状态单元必填 rst_n」）：架构寄存器不随复位清零（ISA 可接受），
-  但未登记 `input-port-required-registry.md`。
+- ✅ **`ChCpuRegfile` 无 `rst_n`** ⇒ 设计豁免（架构寄存器不随复位清零，ISA 可接受）登记于
+  `.rddf/checks/input-port-required-registry.md` §「设计豁免（无 `rst_n` 端口）」。
+- ✅ **`ChCpuCore::opcode_err` 首期恒 0** ⇒ 归下方 §「首期补充边界（非 D5）」登记。
+
+## 首期补充边界（非 D5）
+
+> 以下为**已登记的设计边界 / 豁免**（非 ADR-096 D5 L1–L7 原文；**不改** D5 表）。
+
+- **`ChCpuRegfile`（`ChRegfileT<Isa>`）无 `rst_n`**：架构寄存器不随复位清零（ISA 可接受）⇒
+  设计豁免，登记于 `.rddf/checks/input-port-required-registry.md` §「设计豁免（无 `rst_n` 端口）」；
+  现状测试指针 = `tests/test_ch_cpu.cpp` 的 `ch-cpu V2 regfile` 用例。
 - **`ChCpuCore::opcode_err` 首期恒 0**：核内部只生成合法 CPU profile opcode；master 表外
   opcode 本地消费/脉冲路径仅在 adapter 测试 DUT 中验证；封装层 `i_m/d_m.opcode_err` tie 0。
+- **tag 实际值域**：`next_tag` / `inflight_tag` 为 `ch_uint<IDW>`（`IDW=4`，初值 1，4-bit 递增）
+  ⇒ 实际序列 `1..15, 0, 1..`（= ADR-096 R3 公式值 mod 16）；值 0 为合法 tag 值（「无在途」
+  由 `active` / `valid` 区分，不靠 tag 值）。详见 change `ch-cpu-stream-native-gap-closure-2026-12`
+  的 `design.md` §4。
 
 ## 相关文档
 

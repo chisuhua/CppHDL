@@ -311,6 +311,15 @@ struct PendingWrite {
     bool active = false;
     bool has_dw = false;
     std::uint32_t data = 0;
+    std::uint64_t accept_seq = 0;  // 该写 A 被接受时的全局序（R 返回序位）
+};
+
+/// early-DW 暂存槽（D7 R6：无待配对 A 的 DW 先锁存；1 深/腿）
+struct EarlyDw {
+    bool valid = false;
+    std::uint32_t data = 0;
+    std::uint32_t mask = 0;
+    std::uint32_t tag = 0;
 };
 
 /// 响应队列项
@@ -321,6 +330,7 @@ struct Response {
     std::uint32_t tag = 0;
     bool bad = false;
     int delay = 2;  // 入队后到可被驱动的等待拍数
+    std::uint64_t seq = 0;  // 跨腿全局返回序（= 对应 A 接受时刻的 accept seq）
 };
 
 /// 共享平坦 RAM（字节地址 → 字节）
@@ -357,8 +367,24 @@ public:
 class SlaveState {
 public:
     Ram ram;
-    PendingWrite pending[2];       // 0 = I 腿 · 1 = D 腿
+    PendingWrite pending[2];       // 0 = I 腿 · 1 = D 腿（已接受写 A 等 DW）
     std::deque<Response> rsp[2];   // 每腿响应队列（按接受顺序）
+    EarlyDw early[2];              // 每腿 1 深 early-DW 暂存槽（D7 R6）
+    std::uint64_t next_accept_seq = 0;  // 跨腿全局 accept 序（D7 R7 返回顺序）
+
+    /// 观测：本拍是否发生孤儿 DW 丢弃（寄存单拍；`begin_cycle` 清零）
+    bool orphan_dw_pulse = false;
+    std::vector<bool> orphan_dw_log;       // 每拍一条（step 末尾追加）
+    std::vector<std::uint32_t> orphan_dw_tags;
+    std::uint32_t orphan_dw_count = 0;
+
+    /// 观测：跨腿全局返回顺序（leg / tag / seq）
+    struct ServedEvent {
+        int leg = 0;
+        std::uint32_t tag = 0;
+        std::uint64_t seq = 0;
+    };
+    std::vector<ServedEvent> served_events;
 
     /// 观测：tohost 写（官方协议判据）
     bool saw_tohost = false;
@@ -381,6 +407,7 @@ public:
         std::uint32_t opcode = 0;
         std::uint32_t mask = 0;
         std::uint64_t cycle = 0;
+        std::uint64_t seq = 0;  // 跨腿全局 accept 序
     };
     std::vector<AcceptEvent> accepts;
 
@@ -395,6 +422,116 @@ public:
     /// 反压注入：指定腿的 a_ready 在下一拍为 0（测反压保持）
     bool stall_a[2] = {false, false};
 
+    /// 复位清空 slave 状态（随核同复位）：pending / early 槽 / 响应队列
+    void reset_state() {
+        pending[0] = PendingWrite{};
+        pending[1] = PendingWrite{};
+        early[0] = EarlyDw{};
+        early[1] = EarlyDw{};
+        rsp[0].clear();
+        rsp[1].clear();
+        orphan_dw_pulse = false;
+    }
+
+    /// 每拍开始：清本拍孤儿 DW 脉冲（寄存单拍）
+    void begin_cycle() { orphan_dw_pulse = false; }
+
+    void mark_orphan_dw(std::uint32_t tag) {
+        orphan_dw_pulse = true;
+        ++orphan_dw_count;
+        orphan_dw_tags.push_back(tag);
+    }
+
+    /// 写事务提交（RMW 落盘 + 入队 R；R.seq = 对应 A 接受序）
+    void commit_write(int leg, std::uint32_t addr, std::uint32_t mask,
+                      std::uint32_t data, std::uint32_t tag, std::uint64_t seq) {
+        const bool werr = (err_leg == leg && (addr >> 2) == err_word);
+        if (!werr) ram.apply_write(addr, mask, data);
+        Response r;
+        r.data = 0;  // 写事务：R.data = 0（D2 真值表）
+        r.mask = 0;  // 写事务：R.mask = 0
+        r.status = werr ? err_status : 0u;
+        r.bad = werr;
+        r.tag = tag;
+        r.seq = seq;
+        rsp[leg].push_back(r);
+    }
+
+    /// DW 握手（D7 R6）：同 tag 在途写 A 配对提交；否则进 1 深 early 槽 / 槽满丢新 + 脉冲
+    void on_dw_accept(int leg, std::uint32_t data, std::uint32_t mask, std::uint32_t tag) {
+        PendingWrite &w = pending[leg];
+        EarlyDw &e = early[leg];
+        if (w.active && w.tag == tag) {
+            commit_write(leg, w.addr, mask, data, tag, w.accept_seq);
+            w = PendingWrite{};
+        } else if (!e.valid) {
+            e.valid = true;
+            e.data = data;
+            e.mask = mask;
+            e.tag = tag;
+        } else {
+            // 槽已占 ⇒ 丢新 DW + 1 拍脉冲（保留原槽；不阻塞新请求）
+            mark_orphan_dw(tag);
+        }
+    }
+
+    /// A 握手：读入队 R / 写设 pending A 或与 early DW 配对提交；
+    /// 非写 A / 异 tag A ⇒ 丢暂存 DW + 1 拍脉冲（不阻塞后续请求）
+    void on_a_accept(int leg, std::uint32_t addr, std::uint32_t opcode,
+                     std::uint32_t tag, std::uint32_t mask, std::uint64_t cycle) {
+        const std::uint64_t seq = next_accept_seq++;
+        AcceptEvent ev;
+        ev.leg = leg;
+        ev.addr = addr;
+        ev.tag = tag;
+        ev.opcode = opcode;
+        ev.mask = mask;
+        ev.cycle = cycle;
+        ev.seq = seq;
+        accepts.push_back(ev);
+        EarlyDw &e = early[leg];
+        if (opcode == 0) {
+            // 读（Get）：非写 A ⇒ 有暂存 DW 则丢弃 + 脉冲
+            if (e.valid) {
+                mark_orphan_dw(e.tag);
+                e = EarlyDw{};
+            }
+            Response r;
+            r.data = ram.read_word(addr);
+            r.mask = 0xFu;  // 读：字节道全 1
+            r.status = 0;
+            r.tag = tag;
+            r.seq = seq;
+            if (err_leg == leg && (addr >> 2) == err_word) {
+                r.bad = true;
+                r.status = err_status;
+                r.data = 0;
+            }
+            rsp[leg].push_back(r);
+            return;
+        }
+        // 写（PutFull / PutPartial）
+        if (e.valid) {
+            if (e.tag == tag) {
+                // 同 tag early DW 配对提交（按 early 的 data/mask 落盘）
+                commit_write(leg, addr, e.mask, e.data, tag, seq);
+                e = EarlyDw{};
+                return;
+            }
+            // 异 tag A ⇒ 丢弃暂存 DW + 脉冲（然后按普通写 A 处理）
+            mark_orphan_dw(e.tag);
+            e = EarlyDw{};
+        }
+        PendingWrite &w = pending[leg];
+        w.addr = addr;
+        w.mask = mask;
+        w.tag = tag;
+        w.active = true;
+        w.has_dw = false;
+        w.data = 0;
+        w.accept_seq = seq;
+    }
+
     /// 读响应入队
     void enqueue_read(int leg, std::uint32_t addr, std::uint32_t tag) {
         Response r;
@@ -402,6 +539,7 @@ public:
         r.mask = 0xFu;  // 读：字节道全 1
         r.status = 0;
         r.tag = tag;
+        r.seq = next_accept_seq++;
         if (err_leg == leg && (addr >> 2) == err_word) {
             r.bad = true;
             r.status = err_status;
@@ -450,12 +588,12 @@ public:
     /// 上一拍采样到的请求（本拍边沿结算用）
     SampledReq req[2];
 
-    /// 每腿「已接受 A、等待 DW」的写事务
-    PendingWrite inflight[2];
-
     /// 本拍驱动的 ready（结算时用）
     bool ready_a[2] = {false, false};
     bool ready_dw[2] = {false, false};
+
+    /// 本拍驱动了哪一腿的 r_valid（-1 = 无；跨腿每拍至多一笔 · D7 R7）
+    int driven_r_leg = -1;
 
     /// 复位状态
     bool in_reset = true;
@@ -472,10 +610,16 @@ public:
 
     auto &io() { return dev->instance().io(); }
 
-    /// 复位（rst_n 拉低 2 拍再释放）
+    /// 复位（rst_n 拉低 2 拍再释放；slave 状态随核同复位清空）
     void reset() {
         in_reset = true;
         sim->set_input_value(io().rst_n, 0u);
+        slave.reset_state();
+        req[0] = SampledReq{};
+        req[1] = SampledReq{};
+        ready_a[0] = ready_a[1] = false;
+        ready_dw[0] = ready_dw[1] = false;
+        driven_r_leg = -1;
         for (int i = 0; i < 2; ++i) {
             drive();
             sim->tick();
@@ -505,6 +649,7 @@ public:
 
     /// 跑一拍：算 ready → 驱动 → tick → 结算 → 采样
     void step() {
+        slave.begin_cycle();
         compute_ready();
         drive();
         sim->tick();
@@ -512,6 +657,7 @@ public:
         settle(0);
         settle(1);
         sample();
+        slave.orphan_dw_log.push_back(slave.orphan_dw_pulse);
     }
 
     /// 跑 N 拍
@@ -519,10 +665,10 @@ public:
         for (int i = 0; i < n; ++i) step();
     }
 
-private:
     /// 共享 RAM 仲裁（ADR-096 D7 R7）：
     ///   · **I 腿固定优先**：I 腿有请求 ⇒ 本拍 `d_a_ready=0`；
     ///   · 有写事务在途等 DW ⇒ 该腿本拍不接新 A（DW 优先，防死锁）。
+    /// （public：供定向断言直驱 —— N / N+1 拍 ready 判据，不依赖 CPU 轨迹）
     void compute_ready() {
         for (int leg = 0; leg < 2; ++leg) {
             ready_a[leg] = false;
@@ -530,7 +676,7 @@ private:
             if (in_reset) continue;
             // 写事务在途 ⇒ 本腿优先等 DW（DW ready=1），且不接新 A
             // ⚠️ 用 `active` 判定（地址 0 是合法地址 ⇒ 不用 addr 判定）
-            if (inflight[leg].active) {
+            if (slave.pending[leg].active) {
                 ready_dw[leg] = true;
                 continue;
             }
@@ -543,57 +689,14 @@ private:
         }
     }
 
-    /// 结算某腿的握手（读接受 / 写 A 接受 / DW 接受）
+    /// 结算某腿的握手（委托 slave 状态机：读 / 写 A / DW / early 槽）
     void settle(int leg) {
-        // ── DW 接受（写事务的 A+DW 配对）──
         if (req[leg].dw_valid && ready_dw[leg]) {
-            PendingWrite &w = inflight[leg];
-            w.has_dw = true;
-            w.data = req[leg].dw_data;
-            w.mask = req[leg].dw_mask;
-            const bool werr =
-                (slave.err_leg == leg && (w.addr >> 2) == slave.err_word);
-            if (!werr) slave.ram.apply_write(w.addr, w.mask, w.data);
-            Response r;
-            r.data = 0;  // 写事务：R.data = 0（D2 真值表）
-            r.mask = 0;  // 写事务：R.mask = 0
-            r.status = werr ? slave.err_status : 0u;
-            r.bad = werr;
-            r.tag = w.tag;
-            slave.rsp[leg].push_back(r);
-            w = PendingWrite{};
+            slave.on_dw_accept(leg, req[leg].dw_data, req[leg].dw_mask, req[leg].dw_tag);
         }
-        // ── A 接受 ──
         if (req[leg].valid && ready_a[leg]) {
-            SlaveState::AcceptEvent ev;
-            ev.leg = leg;
-            ev.addr = req[leg].addr;
-            ev.tag = req[leg].tag;
-            ev.opcode = req[leg].opcode;
-            ev.mask = req[leg].mask;
-            ev.cycle = cycles;
-            slave.accepts.push_back(ev);
-            if (req[leg].opcode == 0) {
-                Response r;
-                r.data = slave.ram.read_word(req[leg].addr);
-                r.mask = 0xFu;  // 读：字节道全 1
-                r.status = 0;
-                r.tag = req[leg].tag;
-                if (slave.err_leg == leg && (req[leg].addr >> 2) == slave.err_word) {
-                    r.bad = true;
-                    r.status = slave.err_status;
-                    r.data = 0;
-                }
-                slave.rsp[leg].push_back(r);
-            } else {
-                PendingWrite &w = inflight[leg];
-                w.addr = req[leg].addr;
-                w.mask = req[leg].mask;
-                w.tag = req[leg].tag;
-                w.active = true;
-                w.has_dw = false;
-                w.data = 0;
-            }
+            slave.on_a_accept(leg, req[leg].addr, req[leg].opcode, req[leg].tag,
+                              req[leg].mask, cycles);
         }
     }
 
@@ -604,18 +707,32 @@ private:
         sim->set_input_value(io().i_m.dw_ready, ready_dw[0] ? 1u : 0u);
         sim->set_input_value(io().d_m.dw_ready, ready_dw[1] ? 1u : 0u);
 
-        // R 通道：每腿至多一笔（按接受顺序）
-        drive_r(0, io().i_m.r_valid, io().i_m.r_data, io().i_m.r_mask,
-                io().i_m.r_status, io().i_m.r_tag, io().i_m.r_bad);
-        drive_r(1, io().d_m.r_valid, io().d_m.r_data, io().d_m.r_mask,
-                io().d_m.r_status, io().d_m.r_tag, io().d_m.r_bad);
+        // R 通道：跨腿全局序（最小 accept seq 优先），每拍至多驱动一笔
+        int pick = -1;
+        std::uint64_t best = UINT64_MAX;
+        if (!in_reset) {
+            for (int leg = 0; leg < 2; ++leg) {
+                if (slave.rsp[leg].empty()) continue;
+                const auto &r = slave.rsp[leg].front();
+                if (r.seq < best) {
+                    best = r.seq;
+                    pick = leg;
+                }
+            }
+        }
+        driven_r_leg = -1;
+        if (pick >= 0 && slave.rsp[pick].front().delay <= 0) driven_r_leg = pick;
+
+        drive_r(0, driven_r_leg == 0, io().i_m.r_valid, io().i_m.r_data,
+                io().i_m.r_mask, io().i_m.r_status, io().i_m.r_tag, io().i_m.r_bad);
+        drive_r(1, driven_r_leg == 1, io().d_m.r_valid, io().d_m.r_data,
+                io().d_m.r_mask, io().d_m.r_status, io().d_m.r_tag, io().d_m.r_bad);
     }
 
     template <typename V, typename D, typename M, typename S, typename T, typename B>
-    void drive_r(int leg, V &valid, D &data, M &mask, S &status, T &tag, B &bad) {
-        const bool has =
-            !slave.rsp[leg].empty() && slave.rsp[leg].front().delay <= 0;
-        if (has) {
+    void drive_r(int leg, bool drive_it, V &valid, D &data, M &mask, S &status,
+                 T &tag, B &bad) {
+        if (drive_it && !slave.rsp[leg].empty()) {
             const Response &r = slave.rsp[leg].front();
             sim->set_input_value(valid, 1u);
             sim->set_input_value(data, r.data);
@@ -655,14 +772,20 @@ private:
         req[1].dw_mask = static_cast<std::uint32_t>(u64(io().d_m.dw_mask));
         req[1].dw_tag = static_cast<std::uint32_t>(u64(io().d_m.dw_tag));
 
-        // 响应队列推进（本拍驱动过的响应在边沿被 DUT 采样 ⇒ 出队）
-        for (int leg = 0; leg < 2; ++leg) {
-            const bool had =
-                !slave.rsp[leg].empty() && slave.rsp[leg].front().delay <= 0;
-            if (had) {
-                slave.served_tags[leg].push_back(slave.rsp[leg].front().tag);
-                slave.rsp[leg].pop_front();
+        // 响应队列推进（只对本拍**实际驱动**的腿出队 ⇒ 与 drive() 的全局序一致）
+        if (driven_r_leg >= 0) {
+            auto &q = slave.rsp[driven_r_leg];
+            if (!q.empty()) {
+                slave.served_tags[driven_r_leg].push_back(q.front().tag);
+                SlaveState::ServedEvent se;
+                se.leg = driven_r_leg;
+                se.tag = q.front().tag;
+                se.seq = q.front().seq;
+                slave.served_events.push_back(se);
+                q.pop_front();
             }
+        }
+        for (int leg = 0; leg < 2; ++leg) {
             for (auto &r : slave.rsp[leg]) {
                 if (r.delay > 0) --r.delay;
             }

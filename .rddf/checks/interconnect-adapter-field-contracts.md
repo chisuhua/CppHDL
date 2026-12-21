@@ -144,3 +144,5 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
 | ChCpuAdapter.slave | core:ch_cpu | rd_beat.bad | in | 生成 | bad = (status != Okay) | D2 真值表（由 status 派生） | 错转发 r_bad ⇒ status!=0 时 bad=0 | ch-cpu V2 adapter 字段契约 | 响应编码变更时同步 |
 | ChCpuAdapter.slave | core:ch_cpu | rd_beat.opcode / dst | out | 转接 | = A.opcode / A.dst | R 回显请求 opcode/dst（单 outstanding 同拍） | 错回显 ⇒ 观测不符 | ch-cpu V2 adapter 字段契约 | 字段改名时同步 |
 | ChCpuAdapter.slave | core:ch_cpu | rd_beat.last | out | 生成 | 1 | 单拍响应 | 错 tie 0 ⇒ 末拍标志错 | ch-cpu V2 adapter 字段契约 | 支持多拍时改转接 |
+| ChCpuAdapter.slave | core:ch_cpu | rd_req.len != 0 / rd_req.last != 1（A 非法帧） | in | 拒收 | `slave_forward_out` 返回 reject + `s.a_valid`/`s.dw_valid` 门控为 0（不发起/不接受事务；不合成错误应答包） | D5 L1 闭集拒收（不静默截断） | 错放行 ⇒ 非法帧被当单拍事务发起 | ch-cpu V3 adapter 闭集拒收 | 支持突发时改转接 |
+| ChCpuAdapter.slave | core:ch_cpu | wr_beat.last != 1（DW 非法帧） | in | 拒收 | 同上（`slave_forward_out` reject） | D5 L1 单拍 DW last 恒 1 | 错放行 ⇒ 非法 DW 被接受 | ch-cpu V3 adapter 闭集拒收 | 支持突发时改转接 |

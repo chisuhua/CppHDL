@@ -154,6 +154,7 @@ struct Response {
     std::uint32_t tag = 0;
     bool bad = false;
     int delay = 2;
+    std::uint64_t seq = 0;  // 跨腿全局返回序（= 对应 A 接受时刻的 accept seq）
 };
 
 /// 共享 RAM slave（两腿：A / DW / R）
@@ -165,9 +166,27 @@ public:
         std::uint32_t mask = 0;
         std::uint32_t tag = 0;
         bool active = false;   // ⚠️ 地址 0 合法 ⇒ 不用 addr 判定在途
+        std::uint64_t accept_seq = 0;
+    };
+    /// early-DW 暂存槽（D7 R6：无待配对 A 的 DW 先锁存；1 深/腿）
+    struct EarlyDw {
+        bool valid = false;
+        std::uint32_t data = 0;
+        std::uint32_t mask = 0;
+        std::uint32_t tag = 0;
     };
     PendingWrite inflight[2];
+    EarlyDw early[2];
     std::deque<Response> rsp[2];
+    std::uint64_t next_accept_seq = 0;
+
+    /// 观测：孤儿 DW 丢弃（单拍脉冲 + 每拍日志）
+    bool orphan_dw_pulse = false;
+    std::vector<bool> orphan_dw_log;
+    std::uint32_t orphan_dw_count = 0;
+
+    /// 观测：跨腿全局返回序（seq）
+    std::vector<std::uint64_t> served_seqs;
 
     /// store 提交事件（地址 + 数据）—— 事件序列判据用
     struct StoreEvent {
@@ -175,6 +194,95 @@ public:
         std::uint32_t data = 0;
     };
     std::vector<StoreEvent> stores;
+
+    /// 复位清空 slave 状态（随核同复位）：inflight / early 槽 / 响应队列
+    void reset_state() {
+        inflight[0] = PendingWrite{};
+        inflight[1] = PendingWrite{};
+        early[0] = EarlyDw{};
+        early[1] = EarlyDw{};
+        rsp[0].clear();
+        rsp[1].clear();
+        orphan_dw_pulse = false;
+    }
+
+    void begin_cycle() { orphan_dw_pulse = false; }
+
+    void mark_orphan_dw() {
+        orphan_dw_pulse = true;
+        ++orphan_dw_count;
+    }
+
+    /// 写事务提交（RMW 落盘 + store 事件 + 入队 R；R.seq = 对应 A 接受序）
+    void commit_write(int leg, std::uint32_t addr, std::uint32_t mask,
+                      std::uint32_t data, std::uint32_t tag, std::uint64_t seq) {
+        ram.apply_write(addr, mask, data);
+        StoreEvent ev;
+        ev.addr = addr;
+        ev.data = data;
+        stores.push_back(ev);
+        Response r;
+        r.data = 0;  // 写事务：R.data = 0
+        r.mask = 0;  // 写事务：R.mask = 0
+        r.status = 0;
+        r.tag = tag;
+        r.seq = seq;
+        rsp[leg].push_back(r);
+    }
+
+    /// DW 握手（D7 R6）：同 tag 在途写 A 配对提交；否则进 1 深 early 槽 / 槽满丢新 + 脉冲
+    void on_dw_accept(int leg, std::uint32_t data, std::uint32_t mask, std::uint32_t tag) {
+        PendingWrite &w = inflight[leg];
+        EarlyDw &e = early[leg];
+        if (w.active && w.tag == tag) {
+            commit_write(leg, w.addr, mask, data, tag, w.accept_seq);
+            w = PendingWrite{};
+        } else if (!e.valid) {
+            e.valid = true;
+            e.data = data;
+            e.mask = mask;
+            e.tag = tag;
+        } else {
+            mark_orphan_dw();  // 槽已占 ⇒ 丢新 DW + 1 拍脉冲（保留原槽）
+        }
+    }
+
+    /// A 握手：读入队 R / 写设 inflight A 或与 early DW 配对提交；
+    /// 非写 A / 异 tag A ⇒ 丢暂存 DW + 1 拍脉冲（不阻塞后续请求）
+    void on_a_accept(int leg, std::uint32_t addr, std::uint32_t opcode,
+                     std::uint32_t tag, std::uint32_t mask) {
+        const std::uint64_t seq = next_accept_seq++;
+        EarlyDw &e = early[leg];
+        if (opcode == 0) {
+            if (e.valid) {
+                mark_orphan_dw();
+                e = EarlyDw{};
+            }
+            Response r;
+            r.data = ram.read_word(addr);
+            r.mask = 0xFu;
+            r.status = 0;
+            r.tag = tag;
+            r.seq = seq;
+            rsp[leg].push_back(r);
+            return;
+        }
+        if (e.valid) {
+            if (e.tag == tag) {
+                commit_write(leg, addr, e.mask, e.data, tag, seq);
+                e = EarlyDw{};
+                return;
+            }
+            mark_orphan_dw();
+            e = EarlyDw{};
+        }
+        PendingWrite &w = inflight[leg];
+        w.addr = addr;
+        w.mask = mask;
+        w.tag = tag;
+        w.active = true;
+        w.accept_seq = seq;
+    }
 };
 
 class Checker {
@@ -206,6 +314,7 @@ struct SampledReq {
     bool dw_valid = false;
     std::uint32_t dw_data = 0;
     std::uint32_t dw_mask = 0;
+    std::uint32_t dw_tag = 0;
 };
 
 int run_verification() {
@@ -224,11 +333,12 @@ int run_verification() {
     bool ready_a[2] = {false, false};
     bool ready_dw[2] = {false, false};
     bool in_reset = true;
+    int driven_r_leg = -1;
+    bool r_single_per_cycle = true;  // 观测：跨腿每拍驱动 r_valid ≤1
 
-    auto drive_r = [&](int leg, auto &valid, auto &data, auto &mask, auto &status,
-                       auto &tag, auto &bad) {
-        const bool has = !slave.rsp[leg].empty() && slave.rsp[leg].front().delay <= 0;
-        if (has) {
+    auto drive_r = [&](int leg, bool drive_it, auto &valid, auto &data, auto &mask,
+                       auto &status, auto &tag, auto &bad) {
+        if (drive_it && !slave.rsp[leg].empty()) {
             const Response &r = slave.rsp[leg].front();
             sim.set_input_value(valid, 1u);
             sim.set_input_value(data, r.data);
@@ -246,17 +356,20 @@ int run_verification() {
         }
     };
 
-    // 复位
+    // 复位（slave 状态随核同复位清空）
     in_reset = true;
     sim.set_input_value(io.rst_n, 0u);
+    slave.reset_state();
+    req[0] = SampledReq{};
+    req[1] = SampledReq{};
     for (int i = 0; i < 2; ++i) {
         sim.set_input_value(io.i_m.a_ready, 0u);
         sim.set_input_value(io.d_m.a_ready, 0u);
         sim.set_input_value(io.i_m.dw_ready, 0u);
         sim.set_input_value(io.d_m.dw_ready, 0u);
-        drive_r(0, io.i_m.r_valid, io.i_m.r_data, io.i_m.r_mask, io.i_m.r_status,
+        drive_r(0, false, io.i_m.r_valid, io.i_m.r_data, io.i_m.r_mask, io.i_m.r_status,
                 io.i_m.r_tag, io.i_m.r_bad);
-        drive_r(1, io.d_m.r_valid, io.d_m.r_data, io.d_m.r_mask, io.d_m.r_status,
+        drive_r(1, false, io.d_m.r_valid, io.d_m.r_data, io.d_m.r_mask, io.d_m.r_status,
                 io.d_m.r_tag, io.d_m.r_bad);
         sim.tick();
     }
@@ -265,6 +378,7 @@ int run_verification() {
 
     constexpr int kMaxCycles = 600;
     for (int cycle = 0; cycle < kMaxCycles; ++cycle) {
+        slave.begin_cycle();
         // ── ① 算 ready（共享 RAM 仲裁：I 腿固定优先；写 DW 优先）──
         for (int leg = 0; leg < 2; ++leg) {
             ready_a[leg] = false;
@@ -286,46 +400,43 @@ int run_verification() {
         sim.set_input_value(io.d_m.a_ready, ready_a[1] ? 1u : 0u);
         sim.set_input_value(io.i_m.dw_ready, ready_dw[0] ? 1u : 0u);
         sim.set_input_value(io.d_m.dw_ready, ready_dw[1] ? 1u : 0u);
-        drive_r(0, io.i_m.r_valid, io.i_m.r_data, io.i_m.r_mask, io.i_m.r_status,
-                io.i_m.r_tag, io.i_m.r_bad);
-        drive_r(1, io.d_m.r_valid, io.d_m.r_data, io.d_m.r_mask, io.d_m.r_status,
-                io.d_m.r_tag, io.d_m.r_bad);
+        // R 通道：跨腿全局序（最小 accept seq 优先），每拍至多驱动一笔
+        int pick = -1;
+        std::uint64_t best = UINT64_MAX;
+        if (!in_reset) {
+            for (int leg = 0; leg < 2; ++leg) {
+                if (slave.rsp[leg].empty()) continue;
+                const auto &r = slave.rsp[leg].front();
+                if (r.seq < best) {
+                    best = r.seq;
+                    pick = leg;
+                }
+            }
+        }
+        driven_r_leg = -1;
+        if (pick >= 0 && slave.rsp[pick].front().delay <= 0) driven_r_leg = pick;
+        drive_r(0, driven_r_leg == 0, io.i_m.r_valid, io.i_m.r_data, io.i_m.r_mask,
+                io.i_m.r_status, io.i_m.r_tag, io.i_m.r_bad);
+        drive_r(1, driven_r_leg == 1, io.d_m.r_valid, io.d_m.r_data, io.d_m.r_mask,
+                io.d_m.r_status, io.d_m.r_tag, io.d_m.r_bad);
+        {
+            const unsigned rv =
+                (u64(sim.get_port_value(io.i_m.r_valid)) != 0 ? 1u : 0u) +
+                (u64(sim.get_port_value(io.d_m.r_valid)) != 0 ? 1u : 0u);
+            if (rv > 1u) r_single_per_cycle = false;
+        }
 
         // ── ③ 时钟 ──
         sim.tick();
 
-        // ── ④ 结算握手 ──
+        // ── ④ 结算握手（委托 Slave 状态机：early-DW 槽 / 配对 / 脉冲）──
         for (int leg = 0; leg < 2; ++leg) {
             if (req[leg].dw_valid && ready_dw[leg]) {
-                Slave::PendingWrite &w = slave.inflight[leg];
-                slave.ram.apply_write(w.addr, req[leg].dw_mask, req[leg].dw_data);
-                Slave::StoreEvent ev;
-                ev.addr = w.addr;
-                ev.data = req[leg].dw_data;
-                slave.stores.push_back(ev);
-                Response r;
-                r.data = 0;  // 写事务：R.data = 0
-                r.mask = 0;  // 写事务：R.mask = 0
-                r.status = 0;
-                r.tag = w.tag;
-                slave.rsp[leg].push_back(r);
-                w = Slave::PendingWrite{};
+                slave.on_dw_accept(leg, req[leg].dw_data, req[leg].dw_mask, req[leg].dw_tag);
             }
             if (req[leg].valid && ready_a[leg]) {
-                if (req[leg].opcode == 0) {
-                    Response r;
-                    r.data = slave.ram.read_word(req[leg].addr);
-                    r.mask = 0xFu;  // 读：字节道全 1
-                    r.status = 0;
-                    r.tag = req[leg].tag;
-                    slave.rsp[leg].push_back(r);
-                } else {
-                    Slave::PendingWrite &w = slave.inflight[leg];
-                    w.addr = req[leg].addr;
-                    w.mask = req[leg].mask;
-                    w.tag = req[leg].tag;
-                    w.active = true;
-                }
+                slave.on_a_accept(leg, req[leg].addr, req[leg].opcode, req[leg].tag,
+                                  req[leg].mask);
             }
         }
 
@@ -345,15 +456,22 @@ int run_verification() {
         req[1].dw_valid = u64(sim.get_port_value(io.d_m.dw_valid)) != 0;
         req[1].dw_data = static_cast<std::uint32_t>(u64(sim.get_port_value(io.d_m.dw_data)));
         req[1].dw_mask = static_cast<std::uint32_t>(u64(sim.get_port_value(io.d_m.dw_mask)));
+        req[1].dw_tag = static_cast<std::uint32_t>(u64(sim.get_port_value(io.d_m.dw_tag)));
 
-        // 响应队列推进
+        // 响应队列推进（只对本拍实际驱动的腿出队 ⇒ 与全局序一致）
+        if (driven_r_leg >= 0) {
+            auto &q = slave.rsp[driven_r_leg];
+            if (!q.empty()) {
+                slave.served_seqs.push_back(q.front().seq);
+                q.pop_front();
+            }
+        }
         for (int leg = 0; leg < 2; ++leg) {
-            const bool had = !slave.rsp[leg].empty() && slave.rsp[leg].front().delay <= 0;
-            if (had) slave.rsp[leg].pop_front();
             for (auto &r : slave.rsp[leg]) {
                 if (r.delay > 0) --r.delay;
             }
         }
+        slave.orphan_dw_log.push_back(slave.orphan_dw_pulse);
     }
 
     // ── 断言（全部手推期望）──
@@ -381,6 +499,52 @@ int run_verification() {
             "终态 PC 在自环 jal 邻域（前 10 条全部执行完）");
     c.check(u64(sim.get_port_value(io.obs_instret)) >= 10u,
             "退休指令数 >= 10（前 10 条退休 + 自环 jal）");
+
+    // ── 新增判据（D7 R6/R7 · A1/A5）──
+    c.check(r_single_per_cycle, "R 每拍至多驱动一笔（跨腿 ≤1）");
+    {
+        bool mono = true;
+        std::uint64_t prev = 0;
+        bool first = true;
+        for (auto seq : slave.served_seqs) {
+            if (!first && seq <= prev) mono = false;
+            prev = seq;
+            first = false;
+        }
+        c.check(!slave.served_seqs.empty() && mono,
+                "R 返回序 = 全局 accept 序（served seq 严格递增）");
+    }
+    c.check(slave.orphan_dw_count == 0u, "运行期无孤儿 DW（CPU 操作序合法）");
+    // early-DW 暂存槽直驱判据（CPU 不发 DW 先于 A ⇒ 直接驱动模型）
+    {
+        Slave ms;
+        ms.begin_cycle();
+        ms.on_dw_accept(1, 0xdeadbeefu, 0xFu, 3u);
+        c.check(ms.early[1].valid && !ms.orphan_dw_pulse,
+                "early-DW：DW 先于 A 锁存（不丢弃）");
+        ms.begin_cycle();
+        ms.on_a_accept(1, kDBase + 0x20u, 1u, 3u, 0xFu);
+        c.check(ms.ram.read_word(kDBase + 0x20u) == 0xdeadbeefu,
+                "early-DW：同 tag 写 A 配对提交落盘");
+        c.check(ms.rsp[1].size() == 1u && !ms.early[1].valid,
+                "early-DW：配对后清槽并入队 R");
+        // 孤儿 DW（异 tag A）⇒ 丢弃 + 单拍脉冲 + 不写错地址
+        ms.begin_cycle();
+        ms.on_dw_accept(1, 0x11111111u, 0xFu, 5u);
+        ms.begin_cycle();
+        ms.on_a_accept(1, kDBase + 0x24u, 1u, 6u, 0xFu);
+        c.check(ms.orphan_dw_pulse && !ms.early[1].valid,
+                "孤儿 DW：异 tag A ⇒ 丢弃 + 单拍脉冲");
+        c.check(ms.ram.read_word(kDBase + 0x24u) == 0u, "孤儿 DW：不写错地址");
+        ms.begin_cycle();
+        c.check(!ms.orphan_dw_pulse, "孤儿 DW 脉冲单拍（下一拍清零）");
+        // 复位清空暂存槽（不补发脉冲）
+        ms.on_dw_accept(1, 0x22222222u, 0xFu, 7u);
+        c.check(ms.early[1].valid, "early-DW：槽可再次锁存");
+        ms.reset_state();
+        c.check(!ms.early[1].valid && !ms.orphan_dw_pulse,
+                "复位清空 early-DW 槽（不补发脉冲）");
+    }
 
     std::cout << "RESULT: checks=" << c.checks() << " fails=" << c.fails() << "\n";
     return c.fails() == 0 ? 0 : 1;

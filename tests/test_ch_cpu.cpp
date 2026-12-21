@@ -40,6 +40,7 @@
 #include "ch-cpu/ch_fetch_unit.h"
 
 #include <cstdint>
+#include <iostream>
 #include <utility>
 #include <vector>
 
@@ -783,6 +784,135 @@ TEST_CASE("ch-cpu V2 adapter 字段契约: 拒收两方向 + last/len/size/dst �
     }
 }
 
+// ── V3 adapter：`slave_forward_out` 的 `len!=0` / `last!=1` 闭集拒收（D5 L1）──
+// 判据（design §3）：`slave_forward_out` 返回 `ch_bool` 拒收；`a.len != 0 || !a.last ||
+// !dw.last` ⇒ `s.a_valid`/`s.dw_valid` 门控为 0（不发起/不接受事务）；`R.last` 不纳入。
+TEST_CASE("ch-cpu V3 adapter 闭集拒收: len!=0 / last!=1 不发起事务（D5 L1）",
+          "[ch-cpu][v3][adapter-frame]") {
+    using PA = ch::ch_cpu::ChCpuAddrPayload<32, 4, 4>;
+    using PDW = ch::ch_cpu::ChCpuDataPayload<32, 4, 4>;
+    using SP = ch::ch_cpu::ChCpuSlavePorts<32, 4, 32, 4>;
+    using Adapter = ch::ch_cpu::ChCpuAdapter<32, 4, 32, 4>;
+
+    class SlaveFwdDut : public ch::Component {
+    public:
+        __io(
+            ch_in<ch_uint<8>> i_a_len{"i_a_len"};
+            ch_in<ch_bool> i_a_last{"i_a_last"};
+            ch_in<ch_bool> i_dw_last{"i_dw_last"};
+            ch_in<ch_uint<4>> i_a_opcode{"i_a_opcode"};
+            ch_in<ch_bool> i_a_valid{"i_a_valid"};
+            ch_in<ch_bool> i_dw_valid{"i_dw_valid"};
+            ch_out<ch_bool> o_a_valid{"o_a_valid"};
+            ch_out<ch_bool> o_dw_valid{"o_dw_valid"};
+            ch_out<ch_uint<8>> o_a_len{"o_a_len"};
+            ch_out<ch_bool> o_frame_reject{"o_frame_reject"};
+            ch_out<ch_bool> o_opcode_reject{"o_opcode_reject"};
+        )
+        SlaveFwdDut(ch::Component *parent = nullptr, const std::string &name = "sfd")
+            : ch::Component(parent, name) {}
+        void create_ports() override { new (io_storage_) io_type; }
+        void describe() override {
+            SP s{"s_"};
+            PA pa;
+            pa.fields.addr = ch_uint<32>(0_d);
+            pa.fields.size = ch_uint<3>(2_d);
+            pa.fields.len = ch_uint<8>(io().i_a_len.impl());
+            pa.fields.mask = ch_uint<4>(15_d);
+            pa.fields.tag = ch_uint<4>(7_d);
+            pa.dst = ch_uint<4>(0_d);
+            pa.opcode = ch_uint<4>(io().i_a_opcode.impl());
+            pa.last = ch_bool(io().i_a_last.impl());
+            PDW pdw;
+            pdw.fields.data = ch_uint<32>(0x11223344u);
+            pdw.fields.mask = ch_uint<4>(15_d);
+            pdw.fields.tag = ch_uint<4>(7_d);
+            pdw.dst = ch_uint<4>(0_d);
+            pdw.opcode = ch_uint<4>(io().i_a_opcode.impl());
+            pdw.last = ch_bool(io().i_dw_last.impl());
+            ch_stream<PA> a;
+            a.payload = pa;
+            a.valid = ch_bool(io().i_a_valid.impl());
+            a.ready = ch_bool(false);
+            ch_stream<PDW> dw;
+            dw.payload = pdw;
+            dw.valid = ch_bool(io().i_dw_valid.impl());
+            dw.ready = ch_bool(false);
+            const ch_bool frame_rej = Adapter::slave_forward_out(s, a, dw);
+            const ch_bool op_rej = !ch::ch_cpu::chcpu_opcode_supported(pa.opcode);
+            io().o_a_valid <<= ch_bool(s.a_valid.impl());
+            io().o_dw_valid <<= ch_bool(s.dw_valid.impl());
+            io().o_a_len <<= ch_uint<8>(s.a_len.impl());
+            io().o_frame_reject <<= frame_rej;
+            io().o_opcode_reject <<= op_rej;
+        }
+    };
+
+    ch::core::context ctx("adapter_frame");
+    ch::core::ctx_swap swap(&ctx);
+    ch::ch_device<SlaveFwdDut> dev;
+    ch::Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+
+    auto drive = [&](std::uint32_t len, std::uint32_t a_last, std::uint32_t dw_last,
+                     std::uint32_t opcode) {
+        sim.set_input_value(io.i_a_len, len);
+        sim.set_input_value(io.i_a_last, a_last);
+        sim.set_input_value(io.i_dw_last, dw_last);
+        sim.set_input_value(io.i_a_opcode, opcode);
+        sim.set_input_value(io.i_a_valid, 1u);
+        sim.set_input_value(io.i_dw_valid, 1u);
+        sim.eval_combinational();
+    };
+    auto u64 = [&](auto &&p) {
+        return static_cast<std::uint64_t>(sim.get_port_value(p));
+    };
+
+    // 正例对照：len=0, last=1（A / DW）⇒ 合法帧，valid 原样透传
+    drive(0u, 1u, 1u, 1u);  // PutFull
+    REQUIRE(u64(io.o_frame_reject) == 0u);
+    REQUIRE(u64(io.o_opcode_reject) == 0u);
+    REQUIRE(u64(io.o_a_valid) == 1u);
+    REQUIRE(u64(io.o_dw_valid) == 1u);
+    REQUIRE(u64(io.o_a_len) == 0u);
+
+    // 负例 1：A.len=1 ⇒ 拒收 + 两路 valid 门控为 0
+    drive(1u, 1u, 1u, 1u);
+    REQUIRE(u64(io.o_frame_reject) == 1u);
+    REQUIRE(u64(io.o_a_valid) == 0u);
+    REQUIRE(u64(io.o_dw_valid) == 0u);
+
+    // 负例 2：A.len=0xFF（任意非 0 都拒）⇒ 同上
+    drive(0xffu, 1u, 1u, 1u);
+    REQUIRE(u64(io.o_frame_reject) == 1u);
+    REQUIRE(u64(io.o_a_valid) == 0u);
+    REQUIRE(u64(io.o_dw_valid) == 0u);
+
+    // 负例 3：A.last=0 ⇒ 拒收 + 门控
+    drive(0u, 0u, 1u, 1u);
+    REQUIRE(u64(io.o_frame_reject) == 1u);
+    REQUIRE(u64(io.o_a_valid) == 0u);
+    REQUIRE(u64(io.o_dw_valid) == 0u);
+
+    // 负例 4：DW.last=0 ⇒ 拒收 + 门控
+    drive(0u, 1u, 0u, 1u);
+    REQUIRE(u64(io.o_frame_reject) == 1u);
+    REQUIRE(u64(io.o_a_valid) == 0u);
+    REQUIRE(u64(io.o_dw_valid) == 0u);
+
+    // 正例回归：拒收后合法帧恢复通过（无锁存副作用）
+    drive(0u, 1u, 1u, 0u);  // Get
+    REQUIRE(u64(io.o_frame_reject) == 0u);
+    REQUIRE(u64(io.o_a_valid) == 1u);
+
+    // 表外 opcode 与非法 len/last 同拍：两个观测位都置位
+    drive(2u, 0u, 0u, 4u);
+    REQUIRE(u64(io.o_opcode_reject) == 1u);
+    REQUIRE(u64(io.o_frame_reject) == 1u);
+    REQUIRE(u64(io.o_a_valid) == 0u);
+    REQUIRE(u64(io.o_dw_valid) == 0u);
+}
+
 // ── V3 `rst_n` 判别性用例（每组件独立实例化 · 登记表 input-port-required-registry）──
 // ⚠️ **为什么单独成例**：`rst_n` 未驱动读回 0（组件恒在复位）⇒ 测试空洞；
 //    本用例对每个带 `rst_n` 的组件**真的实例化并驱动 rst_n**（R3 判别性）。
@@ -1432,6 +1562,493 @@ TEST_CASE("ch-cpu V3 结构判据: Core 顶层无裸露标量 a_* 端口（adapt
     static_assert(!ChCpuScalarMpIo<CoreIo>);
     static_assert(ChCpuCoreStreamIo<CoreIo>);
     REQUIRE(true);
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// V3 slave 模型：early-DW 暂存槽 + 孤儿 DW 单拍脉冲（D7 R6 · AC A1）
+// 定向驱动 `SlaveState` 状态机（不依赖 CPU 轨迹：CPU 不发 DW 先于 A）
+// ══════════════════════════════════════════════════════════════════════
+TEST_CASE("ch-cpu V3 slave 模型: early-DW 暂存槽 + 孤儿 DW 单拍脉冲（D7 R6）",
+          "[ch-cpu][v3][slave][early-dw]") {
+    // ① 同 tag 配对：DW 先于 A 锁存 ⇒ 同 tag 写 A 到 ⇒ 配对提交落盘
+    {
+        SlaveState s;
+        s.begin_cycle();
+        s.on_dw_accept(1, 0xAABBCCDDu, 0xFu, 3u);
+        REQUIRE(s.early[1].valid);
+        REQUIRE(s.early[1].tag == 3u);
+        REQUIRE(!s.orphan_dw_pulse);
+        REQUIRE(s.rsp[1].empty());  // DW 先到不提交
+
+        s.begin_cycle();
+        s.on_a_accept(1, kDBase + 0x20u, 1u, 3u, 0xFu, 0u);  // PutFull tag 3
+        REQUIRE(!s.early[1].valid);
+        REQUIRE(s.ram.read_word(kDBase + 0x20u) == 0xAABBCCDDu);
+        REQUIRE(!s.orphan_dw_pulse);
+        REQUIRE(s.rsp[1].size() == 1u);
+        REQUIRE(s.rsp[1].front().tag == 3u);
+        REQUIRE(!s.pending[1].active);  // 配对后不设 pending
+    }
+    // ② 异 tag A ⇒ 丢弃暂存 DW + 1 拍脉冲；新写 A 正常等 DW（不阻塞）
+    {
+        SlaveState s;
+        s.begin_cycle();
+        s.on_dw_accept(1, 0xCAFEBABEu, 0xFu, 5u);
+        REQUIRE(s.early[1].valid);
+        s.begin_cycle();
+        s.on_a_accept(1, kDBase + 0x30u, 1u, 6u, 0xFu, 0u);  // 写 A tag 6 ≠ 5
+        REQUIRE(s.orphan_dw_pulse);
+        REQUIRE(s.orphan_dw_count == 1u);
+        REQUIRE(s.orphan_dw_tags.size() == 1u);
+        REQUIRE(s.orphan_dw_tags[0] == 5u);
+        REQUIRE(!s.early[1].valid);
+        REQUIRE(s.ram.read_word(kDBase + 0x30u) == 0u);  // 旧 DW 不写新 A 地址
+        REQUIRE(s.pending[1].active);
+        REQUIRE(s.pending[1].tag == 6u);
+        // 单拍：下一拍 begin_cycle 清脉冲
+        s.begin_cycle();
+        REQUIRE(!s.orphan_dw_pulse);
+        // 不阻塞：新 DW tag6 到达 ⇒ 正常配对提交
+        s.on_dw_accept(1, 0x12345678u, 0xFu, 6u);
+        REQUIRE(s.ram.read_word(kDBase + 0x30u) == 0x12345678u);
+        REQUIRE(s.rsp[1].size() == 1u);
+        REQUIRE(!s.orphan_dw_pulse);
+    }
+    // ③ 非写 A（Get，即使同 tag）⇒ 丢弃暂存 DW + 脉冲；读正常入队、不写盘
+    {
+        SlaveState s;
+        s.begin_cycle();
+        s.on_dw_accept(1, 0x55555555u, 0xFu, 2u);
+        REQUIRE(s.early[1].valid);
+        s.begin_cycle();
+        s.on_a_accept(1, kDBase, 0u, 2u, 0xFu, 0u);  // Get tag 2（非写）
+        REQUIRE(s.orphan_dw_pulse);
+        REQUIRE(!s.early[1].valid);
+        REQUIRE(s.ram.read_word(kDBase) == 0u);
+        REQUIRE(s.rsp[1].size() == 1u);  // 读响应入队
+        REQUIRE(s.rsp[1].front().tag == 2u);
+    }
+    // ④ 槽已占时再来 early-DW ⇒ 丢新 DW + 脉冲（保留原槽）
+    {
+        SlaveState s;
+        s.begin_cycle();
+        s.on_dw_accept(1, 0x11111111u, 0xFu, 4u);
+        s.begin_cycle();
+        s.on_dw_accept(1, 0x22222222u, 0xFu, 5u);
+        REQUIRE(s.orphan_dw_pulse);
+        REQUIRE(s.orphan_dw_tags.size() == 1u);
+        REQUIRE(s.orphan_dw_tags[0] == 5u);
+        REQUIRE(s.early[1].valid);
+        REQUIRE(s.early[1].tag == 4u);
+        REQUIRE(s.early[1].data == 0x11111111u);
+        s.begin_cycle();
+        s.on_a_accept(1, kDBase + 0x40u, 1u, 4u, 0xFu, 0u);
+        REQUIRE(s.ram.read_word(kDBase + 0x40u) == 0x11111111u);
+        REQUIRE(!s.orphan_dw_pulse);
+    }
+    // ⑤ 复位清空暂存槽：脉冲不补发；复位后新写用新 tag 正常 pending
+    {
+        SlaveState s;
+        s.begin_cycle();
+        s.on_dw_accept(1, 0xAAAA5555u, 0xFu, 9u);
+        REQUIRE(s.early[1].valid);
+        s.reset_state();
+        REQUIRE(!s.early[1].valid);
+        REQUIRE(!s.orphan_dw_pulse);
+        s.on_a_accept(1, kDBase + 0x50u, 1u, 1u, 0xFu, 0u);
+        REQUIRE(s.pending[1].active);
+        REQUIRE(s.pending[1].tag == 1u);
+        REQUIRE(s.ram.read_word(kDBase + 0x50u) == 0u);  // 无 DW 不落盘
+    }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// V3 半笔写复位 / 复位后陈旧响应丢弃（D4/R3 · AC A3）
+// ══════════════════════════════════════════════════════════════════════
+TEST_CASE("ch-cpu V3 半笔写复位：A 已握手无 DW → 复位 → 新写（D4/R3）",
+          "[ch-cpu][v3][reset][halfwrite]") {
+    ChCpuTb tb;
+    tb.reset();
+    tb.load_data({0xDEADBEEFu}, kDBase);
+    // lui x6,0x80010; addi x1,x0,0x2a; sw x1,0(x6); jal x0,0
+    tb.load_program({lui(6, 0x80010), addi(1, 0, 0x2a), sw(1, 0, 6), jal(0, 0)});
+
+    bool half = false;
+    for (int i = 0; i < 150; ++i) {
+        tb.step();
+        if (tb.slave.pending[1].active) {
+            half = true;
+            break;
+        }
+    }
+    REQUIRE(half);
+    REQUIRE(tb.read_data(kDBase) == 0xDEADBEEFu);  // A 已握手但 DW 未到 ⇒ 未提交
+    const std::uint32_t half_tag = tb.slave.pending[1].tag;
+
+    // 复位：slave 状态随核同复位清空（pending / 响应队列 / early 槽）
+    tb.reset();
+    REQUIRE(!tb.slave.pending[1].active);
+    REQUIRE(tb.slave.rsp[1].empty());
+    REQUIRE(tb.slave.rsp[0].empty());
+    REQUIRE(!tb.slave.early[1].valid);
+
+    // 复位后新写（新程序）：旧地址不得被写、新地址落盘、tag 续号、不死锁
+    tb.load_program({lui(6, 0x80010), addi(1, 0, 0x77), sw(1, 0x24, 6), jal(0, 0)});
+    tb.run(200);
+    REQUIRE(tb.read_data(kDBase) == 0xDEADBEEFu);
+    REQUIRE(tb.read_data(kDBase + 0x24) == 0x77u);
+    std::uint32_t new_tag = 0;
+    bool found = false;
+    for (const auto &ev : tb.slave.accepts) {
+        if (ev.leg == 1 && ev.opcode != 0 && ev.addr == kDBase + 0x24) {
+            new_tag = ev.tag;
+            found = true;
+            break;
+        }
+    }
+    REQUIRE(found);
+    // next_tag 不随 rst_n 清零（D4/R3）：续号 = 旧 tag + 1（mod 16）
+    REQUIRE(new_tag == (half_tag + 1u) % 16u);
+}
+
+TEST_CASE("ch-cpu V3 复位后陈旧 R（旧 tag）被丢弃 + r_ready 恒 1（D4/R3）",
+          "[ch-cpu][v3][reset][stale-r]") {
+    ChCpuTb tb;
+    tb.reset();
+    // 先跑一笔 D 写，拿到旧 tag（D 腿首笔 tag=1）
+    tb.load_program({lui(6, 0x80010), addi(1, 0, 0x11), sw(1, 0, 6), jal(0, 0)});
+    tb.run(200);
+    REQUIRE(tb.read_data(kDBase) == 0x11u);
+    std::uint32_t old_tag = 0;
+    bool got = false;
+    for (const auto &ev : tb.slave.accepts) {
+        if (ev.leg == 1) {
+            old_tag = ev.tag;
+            got = true;
+            break;
+        }
+    }
+    REQUIRE(got);
+
+    // 复位 + 注入旧 tag 的陈旧响应（带坏数据；delay=0 ⇒ 本拍即可呈现）
+    tb.reset();
+    {
+        Response r;
+        r.tag = old_tag;
+        r.data = 0xBADBAD00u;
+        r.mask = 0xFu;
+        r.status = 0;
+        r.bad = false;
+        r.delay = 0;
+        r.seq = 0;
+        tb.slave.rsp[1].push_back(r);
+    }
+    tb.load_program({lui(6, 0x80010), addi(1, 0, 0x5a), sw(1, 0x40, 6), jal(0, 0)});
+    // 一拍照：r_ready 恒 1 ⇒ 陈旧响应单拍被排空（不完成任何事务、不触发 data_err）
+    const std::uint64_t rdy_before = static_cast<std::uint64_t>(
+        tb.sim->get_port_value(tb.io().d_m.r_ready));
+    tb.step();
+    REQUIRE(rdy_before == 1u);
+    REQUIRE(tb.slave.rsp[1].empty());
+    REQUIRE(static_cast<std::uint64_t>(
+                tb.sim->get_port_value(tb.io().data_err)) == 0u);
+
+    tb.run(200);
+    REQUIRE(tb.read_data(kDBase + 0x40) == 0x5Au);
+    std::uint32_t new_tag = 0;
+    bool found = false;
+    for (const auto &ev : tb.slave.accepts) {
+        if (ev.leg == 1 && ev.opcode != 0 && ev.addr == kDBase + 0x40) {
+            new_tag = ev.tag;
+            found = true;
+            break;
+        }
+    }
+    REQUIRE(found);
+    REQUIRE(new_tag == (old_tag + 1u) % 16u);
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// V3 共享 RAM 仲裁直驱（D7 R7 · AC A3/A5）
+// ══════════════════════════════════════════════════════════════════════
+TEST_CASE("ch-cpu V3 共享 RAM 仲裁直驱: N/N+1 拍 ready + 每拍 ≤1 R + 返回序 = accept 全序",
+          "[ch-cpu][v3][ram][arbitration][direct]") {
+    // ── 定向驱动 compute_ready（不依赖 CPU 轨迹）──
+    {
+        ChCpuTb tb;
+        tb.reset();
+        // N 拍：I + D 同拍有请求 ⇒ I 接受、D 反压
+        tb.req[0].valid = true;
+        tb.req[1].valid = true;
+        tb.compute_ready();
+        REQUIRE(tb.ready_a[0] == true);
+        REQUIRE(tb.ready_a[1] == false);
+        // N+1 拍：I 不再有请求 ⇒ D 被接受
+        tb.req[0].valid = false;
+        tb.compute_ready();
+        REQUIRE(tb.ready_a[1] == true);
+        // 写事务在途等 DW ⇒ 该腿只给 dw_ready（DW 优先），不接新 A
+        tb.req[0].valid = false;
+        tb.req[1].valid = true;
+        tb.slave.pending[1].active = true;
+        tb.slave.pending[1].tag = 3u;
+        tb.compute_ready();
+        REQUIRE(tb.ready_dw[1] == true);
+        REQUIRE(tb.ready_a[1] == false);
+    }
+    // ── 运行时逐拍观测：每拍驱动 r_valid 跨腿 ≤1；返回序 = 全局 accept 序 ──
+    {
+        ChCpuTb tb;
+        tb.reset();
+        std::vector<std::uint32_t> prog;
+        prog.push_back(addi(1, 0, 7));
+        for (int i = 0; i < 6; ++i) {
+            prog.push_back(sw(1, i * 4, 0));
+            prog.push_back(lw(2, i * 4, 0));
+        }
+        prog.push_back(jal(0, 0));
+        tb.load_program(prog);
+        for (int c = 0; c < 200; ++c) {
+            tb.step();
+            const std::uint64_t iv = static_cast<std::uint64_t>(
+                tb.sim->get_port_value(tb.io().i_m.r_valid));
+            const std::uint64_t dv = static_cast<std::uint64_t>(
+                tb.sim->get_port_value(tb.io().d_m.r_valid));
+            REQUIRE(iv + dv <= 1u);  // 跨腿每拍至多一笔 R
+        }
+        REQUIRE(!tb.slave.served_events.empty());
+        std::uint64_t prev = 0;
+        bool first = true;
+        for (const auto &se : tb.slave.served_events) {
+            if (!first) REQUIRE(se.seq > prev);
+            prev = se.seq;
+            first = false;
+            bool matched = false;
+            for (const auto &ev : tb.slave.accepts) {
+                if (ev.seq == se.seq) {
+                    REQUIRE(ev.leg == se.leg);
+                    REQUIRE(ev.tag == se.tag);
+                    matched = true;
+                    break;
+                }
+            }
+            REQUIRE(matched);
+        }
+    }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// V3 `valid` 不组合依赖 `ready` 的 lnode 组合 fanin 判据（D3 · AC A4）
+// ══════════════════════════════════════════════════════════════════════
+namespace {
+// 从 valid 节点走组合 fanin（`src()`）：
+//   · 遇 type_reg / type_mem / type_clock / type_reset / type_lit ⇒ 停（时序边界/常量）
+//   · type_input ⇒ 穿透 driver（无 driver = 顶层输入 ⇒ terminal input）
+//   · 其它组合节点 ⇒ 继续遍历其 src
+void collect_comb_inputs(ch::core::lnodeimpl *root,
+                         std::vector<ch::core::lnodeimpl *> &inputs) {
+    std::vector<ch::core::lnodeimpl *> visited;
+    std::vector<ch::core::lnodeimpl *> stack;
+    if (root) stack.push_back(root);
+    while (!stack.empty()) {
+        ch::core::lnodeimpl *n = stack.back();
+        stack.pop_back();
+        if (!n) continue;
+        bool seen = false;
+        for (auto *v : visited) {
+            if (v == n) {
+                seen = true;
+                break;
+            }
+        }
+        if (seen) continue;
+        visited.push_back(n);
+        const auto t = n->type();
+        if (t == ch::core::lnodetype::type_reg ||
+            t == ch::core::lnodetype::type_mem ||
+            t == ch::core::lnodetype::type_clock ||
+            t == ch::core::lnodetype::type_reset ||
+            t == ch::core::lnodetype::type_lit) {
+            continue;
+        }
+        if (t == ch::core::lnodetype::type_input) {
+            auto *inp = dynamic_cast<ch::core::inputimpl *>(n);
+            ch::core::lnodeimpl *drv = inp ? inp->driver() : nullptr;
+            if (drv) {
+                stack.push_back(drv);
+            } else {
+                inputs.push_back(n);  // 顶层输入（terminal）
+            }
+            continue;
+        }
+        if (t == ch::core::lnodetype::type_mem_read_port ||
+            t == ch::core::lnodetype::type_mem_write_port) {
+            continue;
+        }
+        for (std::uint32_t i = 0; i < n->num_srcs(); ++i) {
+            if (auto *s = n->src(i)) stack.push_back(s);
+        }
+    }
+}
+
+bool valid_fanin_hits_any(
+    ch::core::lnodeimpl *valid,
+    const std::vector<ch::core::lnodeimpl *> &ready_nodes) {
+    std::vector<ch::core::lnodeimpl *> inputs;
+    collect_comb_inputs(valid, inputs);
+    for (auto *t : ready_nodes) {
+        for (auto *n : inputs) {
+            if (n == t) return true;
+        }
+    }
+    return false;
+}
+
+// adapter 包装 DUT：暴露 master_forward_in 的 `a.valid`/`dw.valid`
+class AdapterValidDut : public ch::Component {
+public:
+    using PA = ch::ch_cpu::ChCpuAddrPayload<32, 4, 4>;
+    using PDW = ch::ch_cpu::ChCpuDataPayload<32, 4, 4>;
+    using MP = ch::ch_cpu::ChCpuMasterPorts<32, 4, 32, 4>;
+    __io(
+        ch_in<ch_uint<4>> a_opcode{"a_opcode"};
+        ch_in<ch_bool> a_valid{"a_valid"};
+        ch_in<ch_bool> dw_valid{"dw_valid"};
+        ch_in<ch_bool> sink_ready{"sink_ready"};
+        ch_out<ch_bool> o_a_valid{"o_a_valid"};
+        ch_out<ch_bool> o_dw_valid{"o_dw_valid"};
+    )
+    AdapterValidDut(ch::Component *parent = nullptr, const std::string &name = "avd")
+        : ch::Component(parent, name) {}
+    void create_ports() override { new (io_storage_) io_type; }
+    void describe() override {
+        MP m{"m_"};
+        m.a_addr <<= ch_uint<32>(0_d);
+        m.a_size <<= ch_uint<3>(2_d);
+        m.a_len <<= ch_uint<8>(0_d);
+        m.a_mask <<= ch_uint<4>(15_d);
+        m.a_tag <<= ch_uint<4>(1_d);
+        m.a_opcode <<= ch_uint<4>(io().a_opcode.impl());
+        m.a_dst <<= ch_uint<4>(0_d);
+        m.a_valid <<= ch_bool(io().a_valid.impl());
+        m.dw_data <<= ch_uint<32>(0_d);
+        m.dw_mask <<= ch_uint<4>(15_d);
+        m.dw_tag <<= ch_uint<4>(1_d);
+        m.dw_valid <<= ch_bool(io().dw_valid.impl());
+        ch_stream<PA> a;
+        ch_stream<PDW> dw;
+        ch::ch_cpu::ChCpuAdapter<32, 4, 32, 4>::master_forward_in(m, a, dw);
+        ch_stream<PA> ap;
+        ch_stream<PDW> dp;
+        ap.ready <<= ch_bool(io().sink_ready.impl());
+        dp.ready <<= ch_bool(io().sink_ready.impl());
+        ch::ch_cpu::ChCpuAdapter<32, 4, 32, 4>::master_forward_ready(m, ap, dp);
+        io().o_a_valid <<= ch_bool(a.valid.impl());
+        io().o_dw_valid <<= ch_bool(dw.valid.impl());
+    }
+};
+
+// 负例投毒 DUT：`valid = a & b_ready`（应被遍历器判红）
+class BadValidDut : public ch::Component {
+public:
+    __io(
+        ch_in<ch_bool> a{"a"};
+        ch_in<ch_bool> b_ready{"b_ready"};
+        ch_out<ch_bool> o_valid{"o_valid"};
+    )
+    BadValidDut(ch::Component *parent = nullptr, const std::string &name = "bvd")
+        : ch::Component(parent, name) {}
+    void create_ports() override { new (io_storage_) io_type; }
+    void describe() override {
+        io().o_valid <<= ch_bool(io().a.impl()) & ch_bool(io().b_ready.impl());
+    }
+};
+}  // namespace
+
+TEST_CASE("ch-cpu V3 valid 不组合依赖 ready：lnode 组合 fanin 判据（D3）",
+          "[ch-cpu][v3][stream][valid-ready]") {
+    // 正例：真实 ch-cpu 组件 —— valid 的 fanin 不含任何 ready 端口节点
+    {
+        ch::core::context ctx("vr_if");
+        ch::core::ctx_swap swap(&ctx);
+        ch::ch_device<ChIfStage> dev;
+        auto &io = dev.instance().io();
+        // 非空证明：遍历器确实走到输入叶（判据不是空转）
+        std::vector<ch::core::lnodeimpl *> ins;
+        collect_comb_inputs(io.out.valid.impl(), ins);
+        REQUIRE(!ins.empty());
+        REQUIRE_FALSE(valid_fanin_hits_any(io.out.valid.impl(), {io.out.ready.impl()}));
+    }
+    {
+        ch::core::context ctx("vr_id");
+        ch::core::ctx_swap swap(&ctx);
+        ch::ch_device<ChIdStage> dev;
+        auto &io = dev.instance().io();
+        REQUIRE_FALSE(valid_fanin_hits_any(io.out.valid.impl(), {io.out.ready.impl()}));
+    }
+    {
+        ch::core::context ctx("vr_ex");
+        ch::core::ctx_swap swap(&ctx);
+        ch::ch_device<ChExStage> dev;
+        auto &io = dev.instance().io();
+        REQUIRE_FALSE(valid_fanin_hits_any(io.out.valid.impl(), {io.out.ready.impl()}));
+    }
+    {
+        ch::core::context ctx("vr_mem");
+        ch::core::ctx_swap swap(&ctx);
+        ch::ch_device<ChMemStage> dev;
+        auto &io = dev.instance().io();
+        REQUIRE_FALSE(valid_fanin_hits_any(io.out.valid.impl(), {io.out.ready.impl()}));
+    }
+    {
+        ch::core::context ctx("vr_fetch");
+        ch::core::ctx_swap swap(&ctx);
+        ch::ch_device<ChFetchUnit<32, 4, 32, 4>> dev;
+        auto &io = dev.instance().io();
+        REQUIRE_FALSE(valid_fanin_hits_any(io.a_out.valid.impl(), {io.a_out.ready.impl()}));
+        REQUIRE_FALSE(valid_fanin_hits_any(io.out.valid.impl(), {io.out.ready.impl()}));
+    }
+    {
+        ch::core::context ctx("vr_data");
+        ch::core::ctx_swap swap(&ctx);
+        ch::ch_device<ChDataUnit<32, 4, 32, 4>> dev;
+        auto &io = dev.instance().io();
+        REQUIRE_FALSE(valid_fanin_hits_any(io.a_out.valid.impl(), {io.a_out.ready.impl()}));
+        REQUIRE_FALSE(valid_fanin_hits_any(io.dw_out.valid.impl(), {io.dw_out.ready.impl()}));
+    }
+    {
+        ch::core::context ctx("vr_core");
+        ch::core::ctx_swap swap(&ctx);
+        ch::ch_device<ChCpuCore> dev;
+        auto &io = dev.instance().io();
+        const std::vector<ch::core::lnodeimpl *> rdy = {
+            io.i_a.ready.impl(), io.d_a.ready.impl(), io.d_dw.ready.impl()};
+        REQUIRE_FALSE(valid_fanin_hits_any(io.i_a.valid.impl(), rdy));
+        REQUIRE_FALSE(valid_fanin_hits_any(io.d_a.valid.impl(), rdy));
+        REQUIRE_FALSE(valid_fanin_hits_any(io.d_dw.valid.impl(), rdy));
+    }
+    {
+        ch::core::context ctx("vr_adapter");
+        ch::core::ctx_swap swap(&ctx);
+        ch::ch_device<AdapterValidDut> dev;
+        auto &io = dev.instance().io();
+        const std::vector<ch::core::lnodeimpl *> rdy = {io.sink_ready.impl()};
+        REQUIRE_FALSE(valid_fanin_hits_any(io.o_a_valid.impl(), rdy));
+        REQUIRE_FALSE(valid_fanin_hits_any(io.o_dw_valid.impl(), rdy));
+    }
+    std::cout << "valid_not_depend_ready: positive_controls PASS\n";
+
+    // 负例投毒：`valid = a & b_ready` ⇒ 同一遍历器必红
+    {
+        ch::core::context ctx("vr_bad");
+        ch::core::ctx_swap swap(&ctx);
+        ch::ch_device<BadValidDut> dev;
+        auto &io = dev.instance().io();
+        const bool hit = valid_fanin_hits_any(io.o_valid.impl(), {io.b_ready.impl()});
+        std::cout << "valid_not_depend_ready: negative_control "
+                  << (hit ? "PASS" : "FAIL") << "\n";
+        REQUIRE(hit);
+    }
 }
 
 }  // namespace

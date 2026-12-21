@@ -92,6 +92,15 @@ evidence: probe:scripts/verify_input_port_required_registry.sh
 ⇒ 反向仍**保守**：wrapper 的 `io().<port> <<=` **不**算关闭缺口（转发 ≠ 行为覆盖）⇒ 宁可漏报。
 
 
+## 设计豁免（无 `rst_n` 端口 · 非解析段）
+
+> ⚠️ 本小节**不是**登记表行（4 列表行会被解析器当作需验证组件 ⇒ 组件没有 `ch_in<rst_n>`
+> 会触发 R1 红）。此处的条目是**设计豁免**：组件按设计不持有 `rst_n` 端口，由现状测试指针背书。
+
+- `ChCpuRegfile`（`ChRegfileT<Rv32iIsa>` · `include/ch-cpu/core/regfile.h`）：**无 `rst_n` 端口**
+  —— 架构寄存器不随复位清零（ISA 可接受，ADR-096 D4）；现状测试指针 =
+  `tests/test_ch_cpu.cpp` 的 `ch-cpu V2 regfile` 用例（x0 硬零 + WB→ID 写透）。
+
 ## 通用豁免机制（**窄 + 可见**）
 
 形如：

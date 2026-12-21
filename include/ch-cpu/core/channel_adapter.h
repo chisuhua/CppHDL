@@ -146,7 +146,15 @@ struct ChCpuAdapter {
     }
 
     // ── slave 正向（build 后）：A / DW 流 → 标量 ──────────────────
-    static void slave_forward_out(SP &s, ch_stream<PA> &a, ch_stream<PDW> &dw) {
+    // 返回值 = 「非法帧」判定信号（D5 L1 闭集拒收）：`len!=0` 或 `last!=1`（A / DW）
+    // ⇒ 不发起/不接受事务（`s.a_valid` / `s.dw_valid` 门控为 0；不落盘、不合成错误应答包）
+    static ch_bool slave_forward_out(SP &s, ch_stream<PA> &a, ch_stream<PDW> &dw) {
+        const ch_bool len_ok =
+            ch_uint<ch::interconnect::canonical::kLenWidth>(a.payload.fields.len.impl()) ==
+            ch_uint<ch::interconnect::canonical::kLenWidth>(0_d);
+        const ch_bool frame_ok =
+            len_ok & ch_bool(a.payload.last.impl()) & ch_bool(dw.payload.last.impl());
+
         s.a_addr <<= ch_uint<AW>(a.payload.fields.addr.impl());
         s.a_size <<= ch_uint<ch::interconnect::canonical::kSizeWidth>(a.payload.fields.size.impl());
         s.a_len <<= ch_uint<ch::interconnect::canonical::kLenWidth>(a.payload.fields.len.impl());
@@ -154,12 +162,13 @@ struct ChCpuAdapter {
         s.a_tag <<= ch_uint<IDW>(a.payload.fields.tag.impl());
         s.a_opcode <<= ch_uint<ch::interconnect::canonical::kOpcodeWidth>(a.payload.opcode.impl());
         s.a_dst <<= ch_uint<kChCpuDstWidth>(a.payload.dst.impl());
-        s.a_valid <<= ch_bool(a.valid.impl());
+        s.a_valid <<= ch_bool(a.valid.impl()) & frame_ok;
 
         s.dw_data <<= ch_uint<DW>(dw.payload.fields.data.impl());
         s.dw_mask <<= ch_uint<SW>(dw.payload.fields.mask.impl());
         s.dw_tag <<= ch_uint<IDW>(dw.payload.fields.tag.impl());
-        s.dw_valid <<= ch_bool(dw.valid.impl());
+        s.dw_valid <<= ch_bool(dw.valid.impl()) & frame_ok;
+        return !frame_ok;
     }
 
     // ── slave 反向（build 前）：标量 → R 流 ───────────────────────
