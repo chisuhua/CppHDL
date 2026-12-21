@@ -1921,6 +1921,36 @@ add_test(NAME test_ch_cpu_mem_bridge_positive_control_compile_ok
 set_tests_properties(test_ch_cpu_mem_bridge_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
 
 # ============================================================================
+# ch-cache（stream-native cache · ADR-098 D1/D5）模板参数编译负例 + 正例对照
+# ============================================================================
+foreach(_cf
+        "ch_cache_width_violation:ch_cache_width_violation"
+        "ch_cache_strb_width_violation:ch_cache_strb_width_violation"
+        "ch_cache_cap_pow2_violation:ch_cache_cap_pow2_violation"
+        "ch_cache_assoc_violation:ch_cache_assoc_violation"
+        "ch_cache_line_violation:ch_cache_line_violation"
+        "ch_cache_window_violation:ch_cache_window_violation")
+    string(REPLACE ":" ";" _parts "${_cf}")
+    list(GET _parts 0 _src)
+    list(GET _parts 1 _tok)
+    add_test(NAME test_${_src}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_src}.cpp
+            "-DTOKEN=${_tok}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_src}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+add_test(NAME test_ch_cache_positive_control_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/ch_cache_positive_control.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_ch_cache_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
+# ============================================================================
 # Performance Benchmarks
 # ============================================================================
 add_subdirectory(benchmark)

@@ -501,7 +501,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `LABELS "base"` · `TIMEOUT 600` · IP 级第二形态 `StreamFullCoreTop` 的 A1–A4 判据）。
      ⚠️ 2026-12-17（change `stream-interface-gap-remediation-2026-12` 补测）：lib 295 → **296**：
      新增 compile-fail 负例 `test_stream_arbiter_sequential_no_lock_compile_fail`（ADR-091 D3.4 / V4 非法矩阵）。 -->
-- CTEST_TOTAL: lib=360, riscv-mini=3, riscv-full=13
+- CTEST_TOTAL: lib=367, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -599,7 +599,7 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 365 | `cd build && ctest -N -LE perf \| tail -1` |
+  | 其中 non-perf | 372 | `cd build && ctest -N -LE perf \| tail -1` |
   | `tests/test_*.cpp` | 197 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
