@@ -9,7 +9,6 @@
 
 | 提案 | 优先级 | 批准时间 | 批准者 |
 |---|---|---|---|
-| [ch-cpu-mem-bridge-2026-12](improvements/ch-cpu-mem-bridge-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
 | [ch-cache-stream-native-2026-12](improvements/ch-cache-stream-native-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
 | [ch-riscv-mini-soc-2026-12](improvements/ch-riscv-mini-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
 | [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
@@ -30,6 +29,7 @@
 
 | 提案 | 优先级 | 完成时间 | 状态 |
 |---|---|---|---|
+| [ch-cpu-mem-bridge-2026-12](improvements/ch-cpu-mem-bridge-2026-12.md) | P1 | 2026-12-21 | 已实施 |
 | [ch-cpu-stream-native-gap-closure-2026-12](improvements/ch-cpu-stream-native-gap-closure-2026-12.md) | P1 | 2026-12-21 | 已实施 |
 | [ch-cpu-stream-native-2026-12](improvements/ch-cpu-stream-native-2026-12.md) | P1 | 2026-12-19 | 已实施 |
 | [interconnect-real-protocol-adapters-and-examples](improvements/interconnect-real-protocol-adapters-and-examples.md) | P1 | 2026-12-18 | 已实施 |
