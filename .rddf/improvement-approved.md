@@ -9,6 +9,11 @@
 
 | 提案 | 优先级 | 批准时间 | 批准者 |
 |---|---|---|---|
+| [ch-cpu-mem-bridge-2026-12](improvements/ch-cpu-mem-bridge-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
+| [ch-cache-stream-native-2026-12](improvements/ch-cache-stream-native-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
+| [ch-riscv-mini-soc-2026-12](improvements/ch-riscv-mini-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
+| [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
+| [ch-riscv-soc-multiprotocol-2026-12](improvements/ch-riscv-soc-multiprotocol-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
 
 > ℹ️ **2026-11-27 销账**：此前 2 条已批准提案**均已实施并归档** ⇒ 已迁入下方「## 已实施」段
 > （消除 `rddf dashboard` 的 divergence warning —— 「approved 计数在撒谎」，doctor 曾评 CRITICAL）。
@@ -19,6 +24,7 @@
 > 2026-12-18：新增 1 条待实施（`interconnect-real-protocol-adapters-and-examples` · P1 · planner 批准 · 设计权威 ADR-094/095 · 待 builder P0）。
 > 2026-12-19：`ch-cpu-stream-native-2026-12` 批准并实施（已实施段）。
 > 2026-12-21：新增 1 条待实施（`ch-cpu-stream-native-gap-closure-2026-12` · P1 · planner 批准 · 上游 change 验收未闭合项收口 · metis 1 轮已处置 · 待 builder P0）。
+> 2026-12-21：新增 5 条待实施（ADR-098 拆分立项：`ch-cpu-mem-bridge-2026-12` / `ch-cache-stream-native-2026-12` / `ch-riscv-mini-soc-2026-12` / `ch-riscv-full-soc-2026-12` / `ch-riscv-soc-multiprotocol-2026-12` · P1 · planner 批准 · metis 1 轮批量已处置 · 待 builder P0）。
 
 ## 已实施
 

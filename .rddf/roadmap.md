@@ -31,6 +31,7 @@
 
 ### Features
 - `feat-cache-rewrite` — cache 子系统从 C-style 数组重写为 ch_mem（ADR-039）+ Sync/Async 双变体（ADR-041）+ stub 物理退役（ADR-037） (refs: phase-4, phase-5)
+- `feat-ch-cache-stream-soc` — stream-native cache 与 ch-riscv SoC 组合（ADR-098） (refs: phase-6)
 - `feat-ch-cpu-stream-native` — stream-native RV32I 微架构（ADR-096/ADR-097） (refs: phase-6)
 - `feat-dual-backend-coverage` — 单元测试统一跑 interpreter + verilator 双后端（5 阶段推进） (refs: phase-4, phase-5)
 - `feat-generic-interconnect` — 通用可插拔互连（协议可插拔互连 + 自定义 NoC 接口协议） (refs: phase-6)

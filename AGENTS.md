@@ -3,6 +3,7 @@
 | id | status | phase_refs | theme |
 |---|---|---|---|
 | `feat-cache-rewrite` | completed | phase-4, phase-5 | cache 子系统从 C-style 数组重写为 ch_mem（ADR-039）+ Sync/Async 双变体（ADR-041）+ stub 物理退役（ADR-037） |
+| `feat-ch-cache-stream-soc` | active | phase-6 | stream-native cache 与 ch-riscv SoC 组合（ADR-098） |
 | `feat-ch-cpu-stream-native` | completed | phase-6 | stream-native RV32I 微架构（ADR-096/ADR-097） |
 | `feat-dual-backend-coverage` | completed | phase-4, phase-5 | 单元测试统一跑 interpreter + verilator 双后端（5 阶段推进） |
 | `feat-generic-interconnect` | active | phase-6 | 通用可插拔互连（协议可插拔互连 + 自定义 NoC 接口协议） |
