@@ -75,16 +75,16 @@
 
 ## 5. 产品验收判据（G7 用 · 可勾选）
 
-- [ ] **A1 核契约**：核端口 117 逐字（V1/V2/V3 三方闭环）；核零 TCM；`d_*` 22 根无 B。
-- [ ] **A2 SoC 契约**：根端口 9 逐字；`prog_*` 仍在；`line_id` 常量正确。
-- [ ] **A3 地址空间**：I/D-TCM / MMIO / DRAM 段均由库层表派生；两两不重叠（编译期）。
-- [ ] **A4 存储层次**：DRAM 装载 ⇒ CPU 读回同值；L2 写穿（组件级）+ 无 dirty；未装载 ⇒ 0。
-- [ ] **A5 互连**：s0/s1/s3 路由正确；未映射 ⇒ DECERR 且程序继续（活性）；s2 预留语义不变。
-- [ ] **A6 外设 / boot**：`test_dma_boot` 手推断言全绿；MMIO 经 Lite 2×7；非 DMA 段 DECERR。
-- [ ] **A7 产物面**：扁平 + 层次化均可发射、lint 干净、独立 `.sv` TB 判据全绿；module 集与端口表登记一致。
-- [ ] **A8 双后端**：受影响判据的 `DUAL_BACKEND_PARITY_*` / `VERILATOR_E2E_TOTAL` 覆盖不缩面且锚点重算。
-- [ ] **A9 零回归**：mini 线逐字不变（八条 mini 护栏 + `tb_rv32i_soc` / `tb_riscv_soc`）。
-- [ ] **A10 治理面**：三 change 归档完成；验收报告落 `.rddf/reviews/`；遗留清扫逐条闭合；母 improvement / roadmap 回填。
+- [x] **A1 核契约**：核端口 117 逐字（V1/V2/V3 三方闭环）；核零 TCM；`d_*` 22 根无 B。（2026-12-21：`verify_riscv_soc_core_ports.sh --line riscv-full` PASS · 117 端口 + 两条兄弟边）
+- [x] **A2 SoC 契约**：根端口 9 逐字；`prog_*` 仍在；`line_id` 常量正确。（`verify_examples_rtl_sim` PASS(29) · `tb_riscv_full_soc` checks=8 fails=0）
+- [x] **A3 地址空间**：I/D-TCM / MMIO / DRAM 段均由库层表派生；两两不重叠（编译期）。（`verify_address_map_single_truth.sh` PASS；`test_full_soc_l2` / `test_full_mmio` 通过）
+- [x] **A4 存储层次**：DRAM 装载 ⇒ CPU 读回同值；L2 写穿（组件级）+ 无 dirty；未装载 ⇒ 0。（`test_full_soc_l2` + `test_full_soc_dual_parity` PASS）
+- [x] **A5 互连**：s0/s1/s3 路由正确；未映射 ⇒ DECERR 且程序继续（活性）；s2 预留语义不变。（`test_full_interconnect` / `test_full_soc_dual_parity` PASS）
+- [x] **A6 外设 / boot**：`test_dma_boot` 手推断言全绿；MMIO 经 Lite 2×7；非 DMA 段 DECERR。（`test_dma_boot` PASS）
+- [x] **A7 产物面**：扁平 + 层次化均可发射、lint 干净、独立 `.sv` TB 判据全绿；module 集与端口表登记一致。（`verify_examples_rtl_sim.sh` PASS(29)）
+- [x] **A8 双后端**：受影响判据的 `DUAL_BACKEND_PARITY_*` / `VERILATOR_E2E_TOTAL` 覆盖不缩面且锚点重算。（`verify_dual_backend_parity.sh` / `verify_test_counts.sh` PASS）
+- [x] **A9 零回归**：mini 线逐字不变（八条 mini 护栏 + `tb_rv32i_soc` / `tb_riscv_soc`）。（`verify_riscv_soc_core_ports.sh`（mini）PASS；`tb_rv32i_soc` 24/0、`tb_riscv_soc` 16/0）
+- [x] **A10 治理面**：三 change 归档完成；验收报告落 `.rddf/reviews/`；遗留清扫逐条闭合；母 improvement / roadmap 回填。（C-B8/C-B7/C-B6 均已归档；报告在 `.rddf/reviews/`；残留 C-D3 已登记 §7 ③）
 
 ## 6. 状态表（**builder 维护**）
 
@@ -97,7 +97,7 @@
 | G4 | done（**b2/b3 批实现 + 判据**（提交 `de8a77e3`）· **b4 批：F1 修复 + store 方向判据 + 补审收口 done** ⇒ **已归档（见 G6）**）| C-B6 **b2/b3 批**落地：`examples/riscv-full-soc/src/full_soc_l2.h`（`FullSocL2` · write-through · 无 dirty · 16 B 行 · 1024 行 · 直接映射 · 单 outstanding · 复位代失效 · 写穿作废行）· SoC 级私有 DRAM（4096 字 · L2 私有下游 + 装载通道）· 装载通道直写 DRAM（绝对字节地址）· s3 = L2 · w2 预留不变 · 组件级 J1–J6（`test_full_soc_l2` · 41 断言）· SoC 级「经 CPU 经 L2 读回装载值 + 未装载读 0」双后端（`test_full_soc_dual_parity` 新增 TEST_CASE · 每后端 310 断言 · 逐拍全等）· **6** 条变异各自转红（写失效 / 提前应答 / 填充错位 / 复位代冻结 / 装载不写 DRAM / r_off 行号）· 层次化 module 17→18 · `verify_examples_rtl_sim` PASS(20) · mini TB 零回归（tb_rv32i_soc 24 / tb_riscv_soc 16）| 2026-12-06 |
 | ~~G5~~ | 并入 G4 | — | — |
 | G6 | done | C-B6 **b4 批**落地：ADR-086 补审收口（oracle REJECT·2 BLOCKER 已修 → critic APPROVE_WITH_CONDITIONS·无 BLOCKER）⇒ N1 接受互斥（`ar_ready <<= !busy & !aw_fire` · J9）+ 偏移读（`r_lane` · J10）+ 等容 `static_assert`（⑧）+ spec/AC3 扩（副本新鲜度/接受互斥/burst/`prog_*`）· 组件级 **J1–J10（72 断言/7 用例）** · 双后端 **930/3** · 全量 `ctest -LE perf` **288/288** · 变异 M9/M10 转红 · **验收轮次 3 PASS**（builder 自查）· **已归档** `openspec/changes/archive/2026-12-07-rv32i-full-l2-dram-2026-12/`（spec +5）| 2026-12-07 |
-| G7 | todo | — | — |
+| G7 | done | 产品验收 PASS（2026-12-21 · builder）：`verify_riscv_soc_core_ports.sh --line riscv-full` PASS（117 端口 + 兄弟边）· 目标 ctest **13/13** PASS（`test_rv32i_full_soc` / `test_dma_boot` / `test_full_interconnect` / `test_full_soc_dual_parity` / `test_full_soc_l2` / `test_rv32i_full_core` / `test_full_line_fetch_divergence` / `test_full_mmio` / `test_rv32i_soc_dual_parity` / `test_full_adapter_fields` / `test_full_fetch_{smoke,backpressure,golden}`）· TB：`tb_riscv_full_soc` 8/0 · `tb_rv32i_soc` 24/0 · `tb_riscv_soc` 16/0 · `tb_rv32i_full_core` 7/0 · `verify_examples_rtl_sim` PASS(29) · `verify_examples_rtl_sim_coverage` / `verify_dual_backend_parity` / `verify_test_counts` / `verify_riscv_soc_core_ports`（mini）PASS · §5 A1–A10 全勾 | 2026-12-21 |
 | G8 | todo（可选）| — | — |
 
 ## 7. 风险与残留
