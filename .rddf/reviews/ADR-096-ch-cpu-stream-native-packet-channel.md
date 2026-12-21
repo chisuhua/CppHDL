@@ -124,3 +124,11 @@
 - Status：Draft → Proposed → **Accepted**（用户 2026-12-19 签批：确认方向、批准 ADR-096；下一步切 planner 立项）。
 - 关联 change：尚未立项 → 元数据登记 `backlog: ch-cpu-stream-native-2026-12`（立项后回填 AC 映射与指针）。
 - 工作树旧方向实现（`include/ch-cpu/ch_data_unit.h`/`ch_fetch_unit.h`、`examples/ch-riscv-*`、`tests/test_ch_cpu.cpp` 及相关登记行）按新 ADR 作废，待 planner 立项后由 builder 清理并重写。
+
+## 2026-12-21 描述性措辞订正（R3 / V3 tag 公式）
+
+- **背景**：实现 `next_tag` / `inflight_tag` 为 `ch_uint<IDW>`（`IDW=4`，初值 1，逐位宽递增）⇒ 实际序列 `1..15, 0, 1..`；ADR 原式 `((n-1) mod 2^IDW) + 1` 数学值域 1..16，第 16 笔会得到 4-bit 不可表示的 16。已归档 change `ch-cpu-stream-native-gap-closure-2026-12` 的 `design.md §4` 与 `include/ch-cpu/AGENTS.md` 已记录实际值域，但 ADR 正文未同步。
+- **本次范围**：只订正 D7 R3 bullet 与 V3 句中的公式措辞为 `tag = n mod 2^IDW`（等价 `(((n-1) mod 2^IDW) + 1) mod 2^IDW`；`IDW=4` 序列 `1..15, 0`；0 为合法 tag，由 `active`/`valid` 区分「无在途」）。不改 Status / 决策条目 / 选项对比表 / 后果章 / 其他 Verification 条款；不改代码 / spec。
+- **审查域**：`其他审查`（ADR 文档，项目内 `docs/adr`，非治理面）。
+- **oracle**：**APPROVE** —— 公式与 4-bit 递增实现一致；与 D4（`rst_n` 不清零 / 复位陈旧响应）、V3 回绕上界（16 值域）、L3（每腿单 outstanding）无新矛盾；属描述性修订，不构成决策变更。低优先观察：`.rddf/checks/interconnect-canonical-fields.md:53` 仍保留旧公式（范围外，另做纯描述同步）。
+- **无 BLOCKER ⇒ 不触发 critic 复审**（ADR 行豁免：描述性措辞修订只走 oracle）；ADR 维持 **Accepted**。
