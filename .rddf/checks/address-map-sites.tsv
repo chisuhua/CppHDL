@@ -182,7 +182,7 @@ size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kTimer.size		尺寸
 derived	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kDma.base	0x80106000	riscv::kDma.base
 size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kDma.size		尺寸用途（段长）
 size_exempt	examples/riscv-full-soc/src/rv32i_full_soc_top.h	kDma.size		尺寸用途（段长）
-derived	examples/riscv-full-soc/tests/test_dma_boot.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/riscv-full-soc/tests/dma_boot_program.h	kDma.base	0x80106000	riscv::kDma.base
 derived	examples/riscv-full-soc/tests/test_full_interconnect.cpp	kMmioBase	0x80100000	riscv::kMmioBase
 derived	examples/riscv-full/src/rv32i_full_core_top.h	kMmioBase	0x80100000	riscv::kMmioBase
 derived	examples/riscv-full/src/rv32i_full_core_top.h	kMmioBase	0x80100000	riscv::kMmioBase
@@ -248,3 +248,25 @@ derived	include/cpu/riscv/address_decoder.h	kTimer.base	0x80107000	riscv::kTimer
 size_exempt	include/cpu/riscv/address_decoder.h	kTimer.size		尺寸用途（段长）
 derived	include/cpu/riscv/address_decoder.h	kUart.base	0x80101000	riscv::kUart.base
 size_exempt	include/cpu/riscv/address_decoder.h	kUart.size		尺寸用途（段长）
+derived	examples/stream-full-core/tests/test_stream_full_core.cpp	kUart.base	0x80101000	riscv::kUart.base
+derived	examples/stream-full-soc/compile_fail/stream_ic_n_gt_s.cpp	kDma.base	0x80106000	riscv::kDma.base
+size_exempt	examples/stream-full-soc/compile_fail/stream_ic_n_gt_s.cpp	kDma.size		尺寸用途（段长）
+derived	examples/stream-full-soc/src/stream_full_soc_map.h	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/stream-full-soc/src/stream_full_soc_map.h	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/stream-full-soc/src/stream_full_soc_map.h	kDma.base	0x80106000	riscv::kDma.base
+size_exempt	examples/stream-full-soc/src/stream_full_soc_map.h	kDma.size		尺寸用途（段长）
+size_exempt	examples/stream-full-soc/src/stream_full_soc_map.h	kDma.size		尺寸用途（段长）
+derived	examples/stream-full-soc/tests/test_stream_full_decerr.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/stream-full-soc/tests/test_stream_full_decerr.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/stream-full-soc/tests/test_stream_full_decerr.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/stream-full-soc/tests/test_stream_full_decerr.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/stream-full-soc/tests/test_stream_full_decerr.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/stream-full-soc/tests/test_stream_full_decerr.cpp	kUart.base	0x80101000	riscv::kUart.base
+derived	examples/stream-full-soc/tests/test_stream_full_decerr.cpp	kUart.base	0x80101000	riscv::kUart.base
+derived	examples/stream-full-soc/tests/test_stream_full_diff.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/stream-full-soc/tests/test_stream_full_diff.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/stream-full-soc/tests/test_stream_ic_reset.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/stream-full-soc/tests/test_stream_ic_reset.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/stream-riscv-mini/src/stream_riscv_mini_top.h	kMmioBase	0x80100000	riscv::kMmioBase
+derived	examples/stream-riscv-mini/src/stream_riscv_mini_top.h	kMmioBase	0x80100000	riscv::kMmioBase
+size_exempt	examples/stream-riscv-mini/src/stream_riscv_mini_top.h	kMmioBytes		尺寸用途（MMIO 窗口总长）

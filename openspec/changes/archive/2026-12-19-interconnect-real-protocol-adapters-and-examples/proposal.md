@@ -1,5 +1,7 @@
 # interconnect-real-protocol-adapters-and-examples
 
+<!-- touched-components: -->
+
 **ac_sharing**: full
 **source_improvement**: interconnect-real-protocol-adapters-and-examples
 **siblings**: []

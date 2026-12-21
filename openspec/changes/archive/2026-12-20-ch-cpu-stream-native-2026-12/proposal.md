@@ -1,5 +1,7 @@
 # ch-cpu-stream-native-2026-12
 
+<!-- touched-components: -->
+
 **ac_sharing**: full
 **source_improvement**: ch-cpu-stream-native-2026-12
 **siblings**: []

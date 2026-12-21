@@ -15,7 +15,8 @@
       ⇒ ⇒ **红**（判别力消失）。
    R3 **per-change 义务**：**最近的**归档 change（其 proposal 提到
       `include/chlib/`）MUST 用机器可读标记声明它触及的组件
-      （`<!-- touched-components: a, b -->`）⇒ ⇒ 那些组件 MUST 在登记表里
+      （`<!-- touched-components: a, b -->`；未触及任何 chlib 组件时写空标记
+      `<!-- touched-components: -->`）⇒ ⇒ 那些组件 MUST 在登记表里
       ⇒ ⇒ 「新增组件忘了登记」⇒ ⇒ **红**。
       ⚠️ **为什么不给「组件全集」做差集**：那正是 B8 裁决时被**明确否决**的
       「全仓普查」义务（⇒ ⇒ 全仓 27 个公开组合子里大量只有结构断言 ⇒ ⇒
@@ -203,7 +204,8 @@ def latest_chlib_change() -> pathlib.Path | None:
 
 
 def r3() -> None:
-    """per-change 义务：最近的 chlib change MUST 声明它触及的组件。"""
+    """per-change 义务：最近的 chlib change MUST 声明它触及的组件；
+    所有带 `touched-components` 标记的归档 change 声明的组件 MUST 已登记。"""
     rows = parse_registry()
     registered = {name for name, _, _ in rows}
     proposal = latest_chlib_change()
@@ -211,22 +213,32 @@ def r3() -> None:
         notice("R3 找不到提到 include/chlib/ 的归档 change ⇒ 跳过（无归档 ⇒ 无义务）")
         return
     text = proposal.read_text(encoding="utf-8")
-    m = MARKER_RE.search(text)
-    if not m:
+    if not MARKER_RE.search(text):
         fail(f"R3 最近的 chlib change（{proposal.parent.name}）的 proposal "
              "MUST 用 `<!-- touched-components: ... -->` 声明它触及的组件"
              "（⇒ ⇒ 否则「新增组件忘了登记」这一格完全不可抓）")
         return
-    touched = [t.strip() for t in m.group(1).split(",") if t.strip()]
-    unknown = [t for t in touched if t not in registered]
-    if unknown:
-        fail(f"R3 change {proposal.parent.name} 触及的组件**未在登记表登记**："
-             + " / ".join(unknown)
-             + "（⇒ ⇒ 每个被改动的组件 MUST 有判别性行为用例 ⇒ ⇒ 忘记登记"
-               "= 命名诚实性失去守护）")
-        return
-    ok(f"R3 最近的 chlib change（{proposal.parent.name}）声明的 "
-       f"{len(touched)} 个组件全部已登记")
+    # 所有带标记的归档 change 都要核验（空标记 = 未触及 chlib 组件）
+    checked = 0
+    bad = 0
+    for p in sorted(ARCHIVE_DIR.iterdir(), reverse=True):
+        cand = p / "proposal.md"
+        if not cand.exists():
+            continue
+        m = MARKER_RE.search(cand.read_text(encoding="utf-8"))
+        if m is None:
+            continue
+        touched = [t.strip() for t in m.group(1).split(",") if t.strip()]
+        checked += 1
+        unknown = [t for t in touched if t not in registered]
+        if unknown:
+            fail(f"R3 change {p.name} 触及的组件**未在登记表登记**："
+                 + " / ".join(unknown)
+                 + "（⇒ ⇒ 每个被改动的组件 MUST 有判别性行为用例 ⇒ ⇒ 忘记登记"
+                   "= 命名诚实性失去守护）")
+            bad += 1
+    if bad == 0:
+        ok(f"R3 带 touched-components 标记的 {checked} 个归档 change 声明的组件全部已登记")
 
 
 # ── 投毒（自检用）──────────────────────────────────────────────────────────
@@ -242,15 +254,27 @@ def _poison_drop_row(lines: list[str]) -> list[str]:
     ⚠️ **fail-closed**：找不到最近的 change / 找不到标记 / 找不到对应行
     ⇒ ⇒ 抛异常 ⇒ ⇒ 自检报「投毒失败（fail-closed）」而不是「判别力为零」。
     """
-    proposal = latest_chlib_change()
+    # 空标记（`<!-- touched-components: -->`）表示该 change 未触及 chlib 组件
+    # ⇒ ⇒ 不能作为投毒目标（它没有可删的登记行）⇒ ⇒ 找最近一个带非空标记的 change。
+    proposal = None
+    touched: set[str] = set()
+    for p in sorted(ARCHIVE_DIR.iterdir(), reverse=True):
+        cand = p / "proposal.md"
+        if not cand.exists():
+            continue
+        if "include/chlib/" not in cand.read_text(encoding="utf-8"):
+            continue
+        m = MARKER_RE.search(cand.read_text(encoding="utf-8"))
+        if m is None:
+            continue
+        names = {t.strip().strip("`") for t in m.group(1).split(",") if t.strip()}
+        if names:
+            proposal = cand
+            touched = names
+            break
     if proposal is None:
-        raise RuntimeError("找不到最近归档的 chlib change ⇒ ⇒ 无法定位投毒目标")
-    m = MARKER_RE.search(proposal.read_text(encoding="utf-8"))
-    if not m:
-        raise RuntimeError(
-            f"{proposal.parent.name} 的 proposal 没有 touched-components 标记"
-            " ⇒ ⇒ 无法定位投毒目标")
-    touched = {t.strip().strip("`") for t in m.group(1).split(",") if t.strip()}
+        raise RuntimeError("找不到带非空 touched-components 标记的归档 chlib change "
+                           "⇒ ⇒ 无法定位投毒目标")
     for i, l in enumerate(lines):
         mm = ROW_RE.match(l.strip())
         if mm and mm.group(1) in touched:
