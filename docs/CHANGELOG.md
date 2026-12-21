@@ -1,3 +1,23 @@
+## 2026-12-22 — **ch-cpu ↔ canonical MemMapped 单拍桥**（ADR-098 D2 · change `ch-cpu-mem-bridge-2026-12`）
+
+**新增公开 API**（`include/cpu/**`、`include/interconnect/**`、`include/chlib/**`、
+`include/core/**`、`src/**`、既有 examples 零改动；`include/ch-cpu/**` 的既有头 / 类名 /
+端口面 / 常量零变化）：
+
+- `include/ch-cpu/core/mem_bridge.h`：`ChCpuMemBridge<AW, IDW, DW, SW, kWriteCapable>`
+  （namespace `ch::ch_cpu`）—— CPU-profile PacketChannel（A / DW / R）↔ canonical MemMapped
+  （`rd_req` / `rd_beat` / `wr_addr` / `wr_beat` / `wr_resp`）的单拍桥：映射真值表**逐条显式登记**
+  （禁按值透传 opcode）、`norm(resp, corrupt)` 与 `bad == (status != Okay)` 恒等、
+  `R.tag` 由桥**锁存的请求 tag 回填**（不透传下游 id ⇒ 无 ID 协议恒 0 也安全）、读写响应合流为
+  单一 R（**读优先** + 写 1 深保持）、`rd_beat.last != 1` ⇒ **显式失败应答**（SlaveErr · data=0 ·
+  bad=1）+ `opcode_err` 单拍脉冲；违例帧 / 孤儿写数据**本地消费**（不发起事务 · 不等 R ·
+  不合成错误应答包）；I 腿只读特化（`kWriteCapable=false`）**不暴露 DW 输入**且写通道全 tie 0。
+- 新增 capability `ch-cpu-mem-bridge`（`openspec/specs/ch-cpu-mem-bridge/spec.md`）。
+- 判据：`tests/test_ch_cpu_mem_bridge.cpp`（21 用例 · 5 个双后端 pair · 含两腿装配断言）+
+  3 个模板宽度编译负例 TU + 1 个正例对照 ⇒ 新增 5 个 ctest 条目；计数锚点
+  `CTEST_TOTAL` lib 355 → **360**、`VERILATOR_E2E_TOTAL` lib 91 → **92**、
+  `DUAL_BACKEND_PARITY_TOTAL` 78 → **79**、`DUAL_BACKEND_PARITY_PAIRS` 372 → **377**。
+
 ## 2026-12-21 — **ch-cpu ISA 无关内核分层（`core/` + `riscv/`）+ 首期缺口收口**（ADR-097 · change `ch-cpu-isa-independent-core-2026-12` · change `ch-cpu-stream-native-gap-closure-2026-12`）
 
 **新增公开 API**（无破坏性变更；`include/cpu/**`、`include/axi4/**`、`include/interconnect/**`、`src/**`、

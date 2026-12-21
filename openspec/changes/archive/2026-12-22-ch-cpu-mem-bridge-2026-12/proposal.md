@@ -103,6 +103,25 @@
 - **依赖**：ADR-098（Accepted）D2/V2 为设计权威；ADR-096 D2/D4/D7 为 CPU profile 与从端契约权威；
   下游：mini/full SoC 变更依赖本 change 的 bridge。
 
+## 用户可见变更
+
+- **新增公开头 + 公开组件模板（唯一库头变更）**：新增 `include/ch-cpu/core/mem_bridge.h`
+  （`ch::ch_cpu::ChCpuMemBridge<AW, IDW, DW, SW, kWriteCapable>`：CPU-profile ↔ canonical
+  MemMapped 单拍桥；含 `ChCpuBridgeDwPort` 条件端口组 ⇒ I 腿只读变体**不暴露 DW 输入**）。
+  `include/ch-cpu/**` 的**既有**公开头 / 类名 / 端口面 / 常量 **零变化**
+  （`ChCpuCore` / `ChCpuAdapter` / `ChCpuMasterPorts` / `ChCpuSlavePorts` 均未动）。
+- **新增 capability（主 spec）**：新增 `openspec/specs/ch-cpu-mem-bridge/spec.md`
+  （`## ADDED Requirements`）⇒ `openspec list --specs` 的 capability 集合 **+1**；
+  既有 spec（`ch-cpu-isa-contract` / `generic-interconnect-contract` 等）**逐字未改**。
+- **无既有行为变化**：`include/cpu/**`、`include/interconnect/**`、`include/chlib/**`、
+  `src/**`、既有 examples **零 diff**；本 change 只新增能力，不改任何既有组件的行为。
+- **测试 / 登记 / 文档面**：新增 `tests/test_ch_cpu_mem_bridge.cpp`（21 用例 · 含 5 个双后端
+  pair）+ 3 个模板宽度编译负例 TU + 1 个正例对照 ⇒ `tests/CMakeLists.txt` **新增 5 个 ctest
+  条目**；`.rddf/checks/interconnect-adapter-field-contracts.md` 新增 29 行 `core:ch_cpu` 字段契约；
+  `.rddf/checks/input-port-required-registry.md` 新增 `ChCpuMemBridge` / `rst_n` 行；
+  `include/ch-cpu/AGENTS.md` 新增「内存桥」段；计数锚点（`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` /
+  `DUAL_BACKEND_PARITY_TOTAL` / `DUAL_BACKEND_PARITY_PAIRS`）随之上调。
+
 ## Acceptance
 
 > 单一权威 = ADR-098 D2 + V2 + 本节；每条须有工具证据（命令 + 输出摘要），禁止凭 AC 文本推断。
