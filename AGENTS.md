@@ -549,7 +549,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `tests/test_stream_gap_dual.cpp` 新增 safe-select mux / demux（v6）· `stream_join`
      门控 + `stream_join_combine`（v9）· transaction counter（v7）· width adapter
      padding=true narrow→wide / wide→narrow（v8）⇒ 7 个 `DUAL_BACKEND_TEST_PAIR`（文件数不变）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=376, riscv-full=0
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=377, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
@@ -609,8 +609,8 @@ bash scripts/rv32i_rtl_sim_env.sh
       lib CTEST **355 → 360**（+5：`test_ch_cpu_mem_bridge` 1 + 模板宽度编译负例 ×3 + 正例对照 1）·
       `tests/test_*.cpp` 196 → **197** · non-perf 360 → **365** ·
       `VERILATOR_E2E_TOTAL` lib 91 → **92**（新 target 带 `verilator_e2e` 标签）·
-      `DUAL_BACKEND_PARITY_TOTAL` riscv-mini 78 → **79**（+1 文件）· `DUAL_BACKEND_PARITY_PAIRS` 372 → **376**（+4 对，
-      `tests/test_ch_cpu_mem_bridge.cpp`）· `EXAMPLES_TEST_SOURCES` 不变（未动 examples）。
+      `DUAL_BACKEND_PARITY_TOTAL` riscv-mini 78 → **79**（+1 文件）· `DUAL_BACKEND_PARITY_PAIRS` 372 → **377**（+5 对，
+      `tests/test_ch_cpu_mem_bridge.cpp`：读路径 / 写路径 / norm·tag 回填 / 响应合流 / 两腿装配）· `EXAMPLES_TEST_SOURCES` 不变（未动 examples）。
     - **2026-12-20**（change `ch-cpu-stream-native-2026-12` · ADR-096）：
       lib CTEST **341 → 355**（+14：`test_ch_cpu` 1 + 官方 riscv-tests 分片 `test_ch_cpu_official_g1..g8` 8 +
       模板参数编译负例 ×4 + 正例对照 1）· `tests/test_*.cpp` 194 → **196** · non-perf 346 → **360** ·

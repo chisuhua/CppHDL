@@ -117,8 +117,12 @@ public:
         ch_reg<ch_bool> err_reg(false, "err_reg");
 
         const ch_bool rst_n = ch_bool(io().rst_n.impl());
-        const ch_uint<SW> all_ones =
-            ch_uint<SW>(static_cast<uint64_t>((uint64_t{1} << SW) - 1));
+        // 全 1 掩码（逐位构造 ⇒ SW=64 时无移位 UB）
+        uint64_t ones_bits = 0;
+        for (unsigned i = 0; i < SW; ++i) {
+            ones_bits |= (uint64_t{1} << i);
+        }
+        const ch_uint<SW> all_ones = ch_uint<SW>(ones_bits);
 
         // ══ A 通道解码 ═══════════════════════════════════════════════════
         const auto pa = ch_cpu_unpack<PA>(
@@ -256,23 +260,39 @@ public:
 
         // ══ fabric 侧：写请求（wr_addr → wr_beat 顺序 · canonical 硬约束）══
         // ⚠️ `MemMappedCore` 的 `wr_beat_ready` 在写地址被接受前恒 0 ⇒ 必须先发地址
-        const ch_uint<4> wr_op_canonical =
-            select((req_op == ch_uint<4>(ChCpuChannelProfile::kOpPutFull)),
-                   ch_uint<4>(ch::interconnect::canonical::kOpPutFull),
-                   ch_uint<4>(ch::interconnect::canonical::kOpPutPartial));
-        io().fabric.wr_addr_addr <<= req_addr;
-        io().fabric.wr_addr_opcode <<= wr_op_canonical;
-        io().fabric.wr_addr_size <<= req_size;
-        io().fabric.wr_addr_len <<=
-            ch_uint<ch::interconnect::canonical::kLenWidth>(0_d);
-        io().fabric.wr_addr_burst <<=
-            ch_uint<2>(ch::interconnect::canonical::kBurstIncr);
-        io().fabric.wr_addr_id <<= req_tag;
-        io().fabric.wr_addr_valid <<= st_sendwra;
-        io().fabric.wr_beat_data <<= wr_data;
-        io().fabric.wr_beat_wstrb <<= wr_mask;
-        io().fabric.wr_beat_last <<= ch_bool(true);
-        io().fabric.wr_beat_valid <<= st_sendwrb;
+        if constexpr (kWriteCapable) {
+            const ch_uint<4> wr_op_canonical =
+                select((req_op == ch_uint<4>(ChCpuChannelProfile::kOpPutFull)),
+                       ch_uint<4>(ch::interconnect::canonical::kOpPutFull),
+                       ch_uint<4>(ch::interconnect::canonical::kOpPutPartial));
+            io().fabric.wr_addr_addr <<= req_addr;
+            io().fabric.wr_addr_opcode <<= wr_op_canonical;
+            io().fabric.wr_addr_size <<= req_size;
+            io().fabric.wr_addr_len <<=
+                ch_uint<ch::interconnect::canonical::kLenWidth>(0_d);
+            io().fabric.wr_addr_burst <<=
+                ch_uint<2>(ch::interconnect::canonical::kBurstIncr);
+            io().fabric.wr_addr_id <<= req_tag;
+            io().fabric.wr_addr_valid <<= st_sendwra;
+            io().fabric.wr_beat_data <<= wr_data;
+            io().fabric.wr_beat_wstrb <<= wr_mask;
+            io().fabric.wr_beat_last <<= ch_bool(true);
+            io().fabric.wr_beat_valid <<= st_sendwrb;
+        } else {
+            // I 腿只读特化：**写通道完全 tie 0**（含 payload ⇒ 字段契约表的 tie 值成立）
+            io().fabric.wr_addr_addr <<= ch_uint<AW>(0_d);
+            io().fabric.wr_addr_opcode <<= ch_uint<4>(0_d);
+            io().fabric.wr_addr_size <<= ch_uint<3>(0_d);
+            io().fabric.wr_addr_len <<=
+                ch_uint<ch::interconnect::canonical::kLenWidth>(0_d);
+            io().fabric.wr_addr_burst <<= ch_uint<2>(0_d);
+            io().fabric.wr_addr_id <<= ch_uint<IDW>(0_d);
+            io().fabric.wr_addr_valid <<= ch_bool(false);
+            io().fabric.wr_beat_data <<= ch_uint<DW>(0_d);
+            io().fabric.wr_beat_wstrb <<= ch_uint<SW>(0_d);
+            io().fabric.wr_beat_last <<= ch_bool(false);
+            io().fabric.wr_beat_valid <<= ch_bool(false);
+        }
 
         // ══ fabric 侧：读响应捕获 ════════════════════════════════════════
         // `norm(resp, corrupt)`：Okay && corrupt ⇒ SlaveErr；其余原样
@@ -293,8 +313,13 @@ public:
         const ch_uint<DW> rd_data =
             select(rd_last_bad, ch_uint<DW>(0_d),
                    ch_uint<DW>(io().fabric.rd_beat_data.impl()));
-        // ready：可容纳才拉高（避免覆盖待交付的响应）
-        const ch_bool rd_beat_ready = !rd_rsp_valid;
+        // ready：**只在「能捕获」或「空闲排空」时拉高**
+        // ⚠️ canonical 模型允许**组合应答**（例：wishbone_classic 的 typ=0 ack 从端）⇒
+        //    写响应可能与**末拍 `wr_beat` 握手同拍**到达（此时桥仍在 kSendWrBeat）⇒
+        //    若此刻拉高 ready ⇒ 响应被 fabric 视为已握手 ⇒ **销毁**（桥随后在
+        //    kWaitR 无超时死等）⇒ ⇒ 故此处在「不能捕获」时**不拉高** ⇒
+        //    fabric 保持 valid（标准 valid/ready）⇒ 桥进入 kWaitR 后再捕获 ⇒ **不丢响应**。
+        const ch_bool rd_beat_ready = !rd_rsp_valid & (st_idle | st_waitr);
         io().fabric.rd_beat_ready <<= rd_beat_ready;
         // ⚠️ 捕获门控 = 「有在途事务且在等响应」（`st_waitr`）⇒
         //    ① 空闲期的 stray 响应被 ready 排空但**不捕获**（不误上送）
@@ -312,7 +337,7 @@ public:
         const ch_uint<3> wr_status =
             select(wr_corrupt_norm,
                    ch_uint<3>(ch::interconnect::canonical::kRespSlaveErr), wr_resp);
-        const ch_bool wr_resp_ready = !wr_rsp_valid;
+        const ch_bool wr_resp_ready = !wr_rsp_valid & (st_idle | st_waitr);
         io().fabric.wr_resp_ready <<= wr_resp_ready;
         const ch_bool wr_capture =
             st_waitr & ch_bool(io().fabric.wr_resp_valid.impl()) & wr_resp_ready;

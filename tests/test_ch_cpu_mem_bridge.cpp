@@ -189,6 +189,109 @@ using DutRw = BridgeDutT<kAW, kIDW, kDW, kSW, true>;
 using DutRo = BridgeDutT<kAW, kIDW, kDW, kSW, false>;
 using BridgeDutOne = BridgeDutT<kAW, 1, kDW, kSW, true>;
 
+/// 两腿装配（ADR-098 D2「每腿 1 实例 · 共 2」）：I 腿只读 + D 腿读写，各 1 个桥实例。
+/// ⚠️ 走 `ch_module` 嵌套 ⇒ **产物面（Verilog 发射）也覆盖 I 腿的只读变体**。
+class BridgePairDut : public ch::Component {
+public:
+    __io(
+        ch_in<ch_bool> rst_n{"rst_n"};
+        // ── I 腿（只读特化）───────────────────────────────────────
+        ch_in<ch_uint<kAW>> i_a_addr{"i_a_addr"};
+        ch_in<ch_uint<kIDW>> i_a_tag{"i_a_tag"};
+        ch_in<ch_bool> i_a_valid{"i_a_valid"};
+        ch_out<ch_bool> i_a_ready{"i_a_ready"};
+        ch_out<ch_uint<kAW>> i_rd_req_addr{"i_rd_req_addr"};
+        ch_out<ch_bool> i_rd_req_valid{"i_rd_req_valid"};
+        ch_out<ch_bool> i_opcode_err{"i_opcode_err"};
+        // ── D 腿（读写）───────────────────────────────────────────
+        ch_in<ch_uint<kAW>> d_a_addr{"d_a_addr"};
+        ch_in<ch_uint<kIDW>> d_a_tag{"d_a_tag"};
+        ch_in<ch_bool> d_a_valid{"d_a_valid"};
+        ch_out<ch_bool> d_a_ready{"d_a_ready"};
+        ch_out<ch_uint<kAW>> d_rd_req_addr{"d_rd_req_addr"};
+        ch_out<ch_bool> d_rd_req_valid{"d_rd_req_valid"};
+        ch_out<ch_bool> d_opcode_err{"d_opcode_err"};
+    )
+    BridgePairDut(ch::Component *parent = nullptr, const std::string &name = "bridge_pair_dut")
+        : ch::Component(parent, name) {}
+    void create_ports() override { new (io_storage_) io_type; }
+
+    void describe() override {
+        ch::ch_module<BridgeDutT<kAW, kIDW, kDW, kSW, false>> ileg{"ileg"};
+        ch::ch_module<BridgeDutT<kAW, kIDW, kDW, kSW, true>> dleg{"dleg"};
+
+        // ── I 腿：A 驱动 + 其余输入 tie（未驱动输入会读回未定义值）──
+        ileg.io().rst_n <<= ch_bool(io().rst_n.impl());
+        ileg.io().a_addr <<= ch_uint<kAW>(io().i_a_addr.impl());
+        ileg.io().a_tag <<= ch_uint<kIDW>(io().i_a_tag.impl());
+        ileg.io().a_opcode <<= ch_uint<4>(kCpuOpGet);
+        ileg.io().a_valid <<= ch_bool(io().i_a_valid.impl());
+        ileg.io().a_size <<= ch_uint<3>(2_d);
+        ileg.io().a_len <<= ch_uint<8>(0_d);
+        ileg.io().a_mask <<= ch_uint<kSW>(0xF);
+        ileg.io().a_dst <<= ch_uint<4>(0_d);
+        ileg.io().a_last <<= ch_bool(true);
+        ileg.io().dw_data <<= ch_uint<kDW>(0_d);
+        ileg.io().dw_mask <<= ch_uint<kSW>(0_d);
+        ileg.io().dw_tag <<= ch_uint<kIDW>(0_d);
+        ileg.io().dw_last <<= ch_bool(true);
+        ileg.io().dw_valid <<= ch_bool(false);
+        ileg.io().r_ready <<= ch_bool(true);
+        ileg.io().fabric.rd_req_ready <<= ch_bool(true);
+        ileg.io().fabric.rd_beat_data <<= ch_uint<kDW>(0_d);
+        ileg.io().fabric.rd_beat_resp <<= ch_uint<3>(0_d);
+        ileg.io().fabric.rd_beat_corrupt <<= ch_bool(false);
+        ileg.io().fabric.rd_beat_id <<= ch_uint<kIDW>(0_d);
+        ileg.io().fabric.rd_beat_last <<= ch_bool(true);
+        ileg.io().fabric.rd_beat_valid <<= ch_bool(false);
+        ileg.io().fabric.wr_addr_ready <<= ch_bool(true);
+        ileg.io().fabric.wr_beat_ready <<= ch_bool(true);
+        ileg.io().fabric.wr_resp_resp <<= ch_uint<3>(0_d);
+        ileg.io().fabric.wr_resp_corrupt <<= ch_bool(false);
+        ileg.io().fabric.wr_resp_id <<= ch_uint<kIDW>(0_d);
+        ileg.io().fabric.wr_resp_valid <<= ch_bool(false);
+        io().i_a_ready <<= ch_bool(ileg.io().a_ready.impl());
+        io().i_rd_req_addr <<= ch_uint<kAW>(ileg.io().fabric.rd_req_addr.impl());
+        io().i_rd_req_valid <<= ch_bool(ileg.io().fabric.rd_req_valid.impl());
+        io().i_opcode_err <<= ch_bool(ileg.io().opcode_err.impl());
+
+        // ── D 腿：同上 ────────────────────────────────────────────
+        dleg.io().rst_n <<= ch_bool(io().rst_n.impl());
+        dleg.io().a_addr <<= ch_uint<kAW>(io().d_a_addr.impl());
+        dleg.io().a_tag <<= ch_uint<kIDW>(io().d_a_tag.impl());
+        dleg.io().a_opcode <<= ch_uint<4>(kCpuOpGet);
+        dleg.io().a_valid <<= ch_bool(io().d_a_valid.impl());
+        dleg.io().a_size <<= ch_uint<3>(2_d);
+        dleg.io().a_len <<= ch_uint<8>(0_d);
+        dleg.io().a_mask <<= ch_uint<kSW>(0xF);
+        dleg.io().a_dst <<= ch_uint<4>(0_d);
+        dleg.io().a_last <<= ch_bool(true);
+        dleg.io().dw_data <<= ch_uint<kDW>(0_d);
+        dleg.io().dw_mask <<= ch_uint<kSW>(0_d);
+        dleg.io().dw_tag <<= ch_uint<kIDW>(0_d);
+        dleg.io().dw_last <<= ch_bool(true);
+        dleg.io().dw_valid <<= ch_bool(false);
+        dleg.io().r_ready <<= ch_bool(true);
+        dleg.io().fabric.rd_req_ready <<= ch_bool(true);
+        dleg.io().fabric.rd_beat_data <<= ch_uint<kDW>(0_d);
+        dleg.io().fabric.rd_beat_resp <<= ch_uint<3>(0_d);
+        dleg.io().fabric.rd_beat_corrupt <<= ch_bool(false);
+        dleg.io().fabric.rd_beat_id <<= ch_uint<kIDW>(0_d);
+        dleg.io().fabric.rd_beat_last <<= ch_bool(true);
+        dleg.io().fabric.rd_beat_valid <<= ch_bool(false);
+        dleg.io().fabric.wr_addr_ready <<= ch_bool(true);
+        dleg.io().fabric.wr_beat_ready <<= ch_bool(true);
+        dleg.io().fabric.wr_resp_resp <<= ch_uint<3>(0_d);
+        dleg.io().fabric.wr_resp_corrupt <<= ch_bool(false);
+        dleg.io().fabric.wr_resp_id <<= ch_uint<kIDW>(0_d);
+        dleg.io().fabric.wr_resp_valid <<= ch_bool(false);
+        io().d_a_ready <<= ch_bool(dleg.io().a_ready.impl());
+        io().d_rd_req_addr <<= ch_uint<kAW>(dleg.io().fabric.rd_req_addr.impl());
+        io().d_rd_req_valid <<= ch_bool(dleg.io().fabric.rd_req_valid.impl());
+        io().d_opcode_err <<= ch_bool(dleg.io().opcode_err.impl());
+    }
+};
+
 template <typename PortT> uint64_t pv(ch::Simulator &sim, PortT &port) {
     return static_cast<uint64_t>(sim.get_port_value(port));
 }
@@ -434,6 +537,46 @@ DUAL_BACKEND_TEST_PAIR(
         REQUIRE(pv(sim, io.r_mask) == 0u);
         REQUIRE(pv(sim, io.r_status) == kRespOkayV);
         REQUIRE(pv(sim, io.r_bad) == 0);
+    });
+
+DUAL_BACKEND_TEST_PAIR(
+    BridgePairDut,
+    "ch-cpu mem bridge: two-leg assembly (I-leg read-only + D-leg) one instance each",
+    "[ch-cpu][bridge][dual]", [&]() {
+        auto &io = dev.instance().io();
+        sim.set_input_value(io.rst_n, 0);
+        sim.set_input_value(io.i_a_addr, 0);
+        sim.set_input_value(io.i_a_tag, 0);
+        sim.set_input_value(io.i_a_valid, 0);
+        sim.set_input_value(io.d_a_addr, 0);
+        sim.set_input_value(io.d_a_tag, 0);
+        sim.set_input_value(io.d_a_valid, 0);
+        sim.tick();
+        sim.set_input_value(io.rst_n, 1);
+        sim.tick();
+
+        // ── I 腿：1 个只读桥实例 ⇒ 读请求落在 I 腿自己的 fabric 面 ──
+        sim.set_input_value(io.i_a_addr, 0x1000);
+        sim.set_input_value(io.i_a_tag, 1);
+        sim.set_input_value(io.i_a_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.i_a_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.i_rd_req_valid) == 1);
+        REQUIRE(pv(sim, io.i_rd_req_addr) == 0x1000u);
+        REQUIRE(pv(sim, io.d_rd_req_valid) == 0); // 两腿互不串扰
+
+        // ── D 腿：1 个读写桥实例 ⇒ 读请求落在 D 腿自己的 fabric 面 ──
+        sim.set_input_value(io.d_a_addr, 0x2000);
+        sim.set_input_value(io.d_a_tag, 2);
+        sim.set_input_value(io.d_a_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.d_a_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.d_rd_req_valid) == 1);
+        REQUIRE(pv(sim, io.d_rd_req_addr) == 0x2000u);
+        REQUIRE(pv(sim, io.i_opcode_err) == 0);
+        REQUIRE(pv(sim, io.d_opcode_err) == 0);
     });
 
 // ════════════════════════════════════════════════════════════════════════
@@ -734,6 +877,51 @@ TEST_CASE("ch-cpu mem bridge: DW last!=1 is rejected (no silent truncation)",
     REQUIRE(pv(sim, io.opcode_err) == 0);
 }
 
+TEST_CASE("ch-cpu mem bridge: write response in the last wr_beat handshake cycle is not lost",
+          "[ch-cpu][bridge]") {
+    ch::ch_device<DutRw> dev;
+    Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+    bridge_idle(sim, io);
+    bridge_reset(sim, io);
+
+    // A + DW 同拍 ⇒ 写地址 ⇒ 写数据
+    sim.set_input_value(io.a_addr, 0x18000);
+    sim.set_input_value(io.a_opcode, kCpuOpPutFull);
+    sim.set_input_value(io.a_mask, 0xF);
+    sim.set_input_value(io.a_tag, 13); // IDW=4 ⇒ tag 必须落在 4 bit 内
+    sim.set_input_value(io.a_valid, 1);
+    sim.set_input_value(io.dw_data, 0x5a5a5a5a);
+    sim.set_input_value(io.dw_mask, 0xF);
+    sim.set_input_value(io.dw_tag, 13);
+    sim.set_input_value(io.dw_valid, 1);
+    sim.tick();
+    sim.set_input_value(io.a_valid, 0);
+    sim.set_input_value(io.dw_valid, 0);
+    sim.tick(); // wr_addr_ready ⇒ 进入发写数据
+
+    // 组合应答：写响应与**末拍 wr_beat 握手同拍**到达（canonical 模型允许）
+    sim.set_input_value(io.fabric.wr_resp_resp, kRespOkayV);
+    sim.set_input_value(io.fabric.wr_resp_valid, 1);
+    sim.eval_combinational();
+    // 此刻桥仍在 kSendWrBeat ⇒ **不得**拉高 ready（否则响应被销毁）
+    REQUIRE(pv(sim, io.fabric.wr_beat_valid) == 1);
+    REQUIRE(pv(sim, io.fabric.wr_resp_ready) == 0);
+    sim.tick(); // wr_beat_ready ⇒ 进入 kWaitR（响应仍被 fabric 保持）
+
+    // 进入 kWaitR ⇒ ready 拉高 ⇒ 响应被接收 ⇒ 不丢
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.fabric.wr_resp_ready) == 1);
+    sim.tick();
+    sim.set_input_value(io.fabric.wr_resp_valid, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.r_valid) == 1);
+    REQUIRE(pv(sim, io.r_status) == kRespOkayV);
+    REQUIRE(pv(sim, io.r_bad) == 0);
+    REQUIRE(pv(sim, io.r_tag) == 13u);
+    REQUIRE(pv(sim, io.r_data) == 0u);
+}
+
 TEST_CASE("ch-cpu mem bridge: PutPartial keeps partial wstrb", "[ch-cpu][bridge]") {
     ch::ch_device<DutRw> dev;
     Simulator sim(dev.context());
@@ -915,6 +1103,109 @@ TEST_CASE("ch-cpu mem bridge: idle cycles never false-alarm opcode_err", "[ch-cp
         REQUIRE(pv(sim, io.opcode_err) == 0);
         REQUIRE(pv(sim, io.r_valid) == 0);
     }
+
+    // 空闲期 stray 响应：ready 排空（可观测）但**不上送**（不误上送）
+    sim.set_input_value(io.fabric.rd_beat_data, 0xdead);
+    sim.set_input_value(io.fabric.rd_beat_valid, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.fabric.rd_beat_ready) == 1); // 排空
+    REQUIRE(pv(sim, io.r_valid) == 0);              // 不误上送
+    sim.tick();
+    sim.set_input_value(io.fabric.rd_beat_valid, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.r_valid) == 0);
+    REQUIRE(pv(sim, io.opcode_err) == 0);
+}
+
+TEST_CASE("ch-cpu mem bridge: slot orphan (non-write A / mismatched-tag A discards the slot)",
+          "[ch-cpu][bridge]") {
+    ch::ch_device<DutRw> dev;
+    Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+    bridge_idle(sim, io);
+    bridge_reset(sim, io);
+
+    // ① DW 先到（tag=50）⇒ 入 early-DW 槽
+    sim.set_input_value(io.dw_data, 0xfeed);
+    sim.set_input_value(io.dw_mask, 0xF);
+    sim.set_input_value(io.dw_tag, 50);
+    sim.set_input_value(io.dw_valid, 1);
+    sim.tick();
+    sim.set_input_value(io.dw_valid, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.opcode_err) == 0);
+
+    // ② 非写 A（读 · tag=51）到达 ⇒ 槽内 DW 成孤儿 ⇒ 丢弃 + 单拍脉冲
+    sim.set_input_value(io.a_addr, 0x15000);
+    sim.set_input_value(io.a_tag, 51);
+    sim.set_input_value(io.a_opcode, kCpuOpGet);
+    sim.set_input_value(io.a_valid, 1);
+    sim.tick();
+    sim.set_input_value(io.a_valid, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.opcode_err) == 1);
+    REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 0); // 槽内 DW 不得与读 A 配对成写
+    sim.tick();
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.opcode_err) == 0);
+
+    // ③ 复位（清状态与槽）⇒ 重新入槽
+    bridge_reset(sim, io);
+    sim.set_input_value(io.dw_data, 0xfeed);
+    sim.set_input_value(io.dw_mask, 0xF);
+    sim.set_input_value(io.dw_tag, 50);
+    sim.set_input_value(io.dw_valid, 1);
+    sim.tick();
+    sim.set_input_value(io.dw_valid, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.opcode_err) == 0);
+
+    // ④ 异 tag 的写 A（tag=52）⇒ 槽内 DW（tag=50）成孤儿 ⇒ 丢弃 + 脉冲
+    sim.set_input_value(io.a_addr, 0x16000);
+    sim.set_input_value(io.a_tag, 52);
+    sim.set_input_value(io.a_opcode, kCpuOpPutFull);
+    sim.set_input_value(io.a_valid, 1);
+    sim.tick();
+    sim.set_input_value(io.a_valid, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.opcode_err) == 1);
+    REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 0); // 不得用槽内 DW 发起写
+    sim.tick();
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.opcode_err) == 0);
+
+    // ⑤ 复位（清状态与槽）⇒ 重新入槽 ⇒ 随后同 tag 的写 A 必须**等新的 DW**
+    bridge_reset(sim, io);
+    sim.set_input_value(io.dw_data, 0xfeed);
+    sim.set_input_value(io.dw_mask, 0xF);
+    sim.set_input_value(io.dw_tag, 50);
+    sim.set_input_value(io.dw_valid, 1);
+    sim.tick();
+    sim.set_input_value(io.dw_valid, 0);
+
+    sim.set_input_value(io.a_addr, 0x17000);
+    sim.set_input_value(io.a_tag, 51); // 异 tag ⇒ 槽成孤儿 ⇒ 丢弃
+    sim.set_input_value(io.a_opcode, kCpuOpPutFull);
+    sim.set_input_value(io.a_valid, 1);
+    sim.tick();
+    sim.set_input_value(io.a_valid, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.opcode_err) == 1);
+    REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 0); // 槽已弃 ⇒ 等新 DW
+    sim.tick();
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.opcode_err) == 0);
+
+    // ⑥ 槽已被丢弃 ⇒ 后续同 tag=50 的写 A 必须**等新的 DW**（不得复用已弃槽）
+    sim.set_input_value(io.a_addr, 0x18000);
+    sim.set_input_value(io.a_tag, 50);
+    sim.set_input_value(io.a_opcode, kCpuOpPutFull);
+    sim.set_input_value(io.a_valid, 1);
+    sim.tick();
+    sim.set_input_value(io.a_valid, 0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 0); // 槽已弃 ⇒ 等 DW
+    REQUIRE(pv(sim, io.opcode_err) == 0);
 }
 
 TEST_CASE("ch-cpu mem bridge: read-only leg (kWriteCapable=false) rejects writes",

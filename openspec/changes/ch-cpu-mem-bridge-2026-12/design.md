@@ -38,10 +38,11 @@
 
 | 信号 | 处置 | 值 |
 |---|---|---|
-| `wr_addr_valid` / `wr_beat_valid` | tie | 0（桥驱动 ⇒ 恒 0） |
-| `wr_addr_addr` / `wr_addr_opcode` / `wr_addr_size` / `wr_addr_len` / `wr_addr_burst` / `wr_addr_id` | tie | 0 |
-| `wr_beat_data` / `wr_beat_wstrb` / `wr_beat_last` | tie | 0 |
-| `wr_addr_ready` / `wr_beat_ready` / `wr_resp_*` | 未使用输入 | 由 fabric 侧驱动（桥不读） |
+| `wr_addr_valid` / `wr_beat_valid` | tie（桥**输出**） | 0 |
+| `wr_addr_addr` / `wr_addr_opcode` / `wr_addr_size` / `wr_addr_len` / `wr_addr_burst` / `wr_addr_id` | tie（桥**输出**） | 0（**含 payload** ⇒ 不得残留读请求地址） |
+| `wr_beat_data` / `wr_beat_wstrb` / `wr_beat_last` | tie（桥**输出**） | 0 |
+| `wr_addr_ready` / `wr_beat_ready` / `wr_resp_resp` / `wr_resp_corrupt` / `wr_resp_id` / `wr_resp_valid` | 未使用**输入** | 由 fabric 侧驱动（桥不读） |
+| `rd_beat_ready` / `wr_resp_ready` | 桥**输出** | 按 §7 的捕获窗口门控（I 腿无响应源 ⇒ 空闲拍为 1 = 排空，其余拍为 0） |
 
 ## 3. 状态机
 
@@ -147,6 +148,21 @@ R 通道单出口 ⇒ 读响应与写响应合流。**固定优先级：`rd_beat
 | N | `rd_beat_valid=1` **且** `wr_resp_valid=1` | 两者分别入读/写寄存器；R 仍**读优先** ⇒ 读先交付，写延后一拍 |
 | N | `wr_resp_valid=1` 且 CPU 未 ready（R 被反压） | 写响应保持在寄存器 ⇒ 不丢响应 |
 | 空闲 | stray `rd_beat` / `wr_resp`（无在途事务） | `ready` 拉高**排空**，但**不捕获** ⇒ 不误上送（D7 前提：不承诺跨复位区分） |
+
+### 7.1 响应 ready 的捕获窗口（对下游的显式前提）
+
+桥的 `rd_beat_ready` / `wr_resp_ready` **只在「可捕获」（`kWaitR`）或「空闲排空」（`kIdle`）时为 1**，
+其余拍恒 0 ⇒ **fabric 保持 `valid`**（标准 valid/ready）⇒ 响应**不会被销毁**。
+
+| 拍 | fabric 输入 | 桥的行为 |
+|---|---|---|
+| N（末拍 `wr_beat` 握手**同拍**） | `wr_resp_valid=1`（**组合应答**从端，例：wishbone_classic 的 typ=0 ack） | 桥仍在 `kSendWrBeat` ⇒ **不拉高** `wr_resp_ready` ⇒ fabric **保持** valid ⇒ 响应**不被销毁** |
+| N+1（`kWaitR`） | 响应仍有效 | `wr_resp_ready=1` ⇒ 捕获 ⇒ 正常交付（读优先 / 写 1 深保持的合流规则不变） |
+
+⚠️ **若下游在末拍 `wr_beat` 握手同拍给出 `wr_resp`，而 fabric 侧又**不保持** `valid`
+⇒ 响应被销毁 ⇒ 桥随后在 `kWaitR` **无超时死等** ⇒ ⇒ **对下游的显式前提**：
+canonical 从端的写响应 MUST NOT 在末拍写数据握手同拍被**消费掉**（组合应答从端 MUST 保持 `valid`
+直到 `ready`）；读方向因 `MemMappedCore` 用寄存器 `act` 门控 `rd_beat_valid` ⇒ 结构上免疫。
 
 ## 8. 失败形态
 

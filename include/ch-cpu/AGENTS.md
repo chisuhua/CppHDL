@@ -80,6 +80,11 @@ namespace 统一 `ch::ch_cpu`；头文件内禁 `using namespace`（ADR-096 D7 R
   空闲拍不误报。
 - **响应合流**：读 / 写响应合流为单一 R；**固定优先级 `rd_beat` 优先**，`wr_resp` 进 1 深保持
   （读响应交付后的下一拍交付写响应）；空闲期 stray 响应被 `ready` 排空但**不误上送**。
+- **响应 ready 的捕获窗口（对下游的显式前提）**：`rd_beat_ready` / `wr_resp_ready` **只在
+  「可捕获（`kWaitR`）」或「空闲排空（`kIdle`）」时为 1**，其余拍恒 0 ⇒ fabric 保持 `valid`
+  ⇒ 响应不被销毁 ⇒ ⚠️ **组合应答从端**（例：wishbone_classic 的 typ=0 ack）在**末拍
+  `wr_beat` 握手同拍**给出的写响应 MUST 被 fabric **保持**（否则桥在 `kWaitR` 无超时死等）；
+  读方向因 `MemMappedCore` 用寄存器 `act` 门控 `rd_beat_valid` ⇒ 结构上免疫。
 - **失败形态**：`rd_beat.last != 1` ⇒ **显式失败应答**（`SlaveErr` · `bad=1` · `data=0` ·
   锁存 tag）+ `opcode_err`；**不静默拼接**。
 - **复位**（ADR-098 D7）：与 SoC 共享**系统级同步 `rst_n`** ⇒ `rst_n=0` 期间 R `valid=0` +
