@@ -79,6 +79,19 @@
 - **依赖**：ADR-096（Accepted）行为权威；ADR-097（Accepted）分层/兼容权威；本 change 不改
   两者正文；上游改善 = 已归档 change 的验收报告与 `include/ch-cpu/AGENTS.md` §已知缺口。
 
+## 用户可见变更
+
+- **无 ISA / 行为变化**：官方 riscv-tests 40 镜像 `cycles` / `retired` 与基线逐值相等；
+  `test_ch_cpu` 既有 24 用例保持全绿；ctest target 与计数锚点不变；无 spec delta。
+- **库头变更（唯一）**：`include/ch-cpu/core/channel_adapter.h` 的
+  `ChCpuAdapter::slave_forward_out` 返回类型 `void` → `ch_bool`（返回非法帧拒收信号
+  `a.len!=0 || !a.last || !dw.last`），`s.a_valid` / `s.dw_valid` 由该信号门控；
+  `ChCpuMasterPorts` / `ChCpuSlavePorts` 字段集零变化。ch-cpu 为新增产品线（无下游消费者），
+  仓内调用点仅测试 DUT 与示例。
+- **测试 / 示例 / 登记面**：`tests/ch_cpu_tb.h`、`tests/test_ch_cpu.cpp`、
+  `examples/ch-riscv-mini/tb_ch_riscv_mini.cpp`、`include/ch-cpu/AGENTS.md`、
+  `.rddf/checks/{input-port-required-registry,interconnect-adapter-field-contracts}.md`。
+
 ## Acceptance
 
 > 单一真相 = ADR-096 V3 / V7 中本稿列出的未闭合子项 + §设计前置 + 本稿以下判据。每条判据

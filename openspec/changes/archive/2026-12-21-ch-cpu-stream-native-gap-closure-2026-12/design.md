@@ -41,9 +41,9 @@
     3. 异 tag A 与非写 A 都丢弃暂存槽 + 1 拍脉冲，**不阻塞**后续合法请求。
   - `rst_n=0` 复位：清 backend 状态（`pending[2]` / `early[2]` / `rsp[2]` 队列）；
     观测脉冲为寄存单拍且 `& rst_n`（复位拍/释放首拍不补发）。
-  - 观测：`orphan_dw_pulse` 每拍 1 bit（`begin_cycle` 清零，`step` 末推入
-    `orphan_dw_log`），另有 `orphan_dw_tags` / 计数供断言。
-  - 「脉冲宽度 = 1 拍」断言：连续日志中 1 之后下一拍必为 0。
+  - 观测：`orphan_dw_pulse` 每拍 1 bit（`begin_cycle` 清零），另有 `orphan_dw_tags` /
+    计数供断言。
+  - 「脉冲宽度 = 1 拍」断言：触发脉冲后的下一拍 `begin_cycle` 后脉冲必为 0。
 - **跨腿全局 accept 序**：`next_accept_seq` 单调递增（每笔 A 握手分配；写 R 的 `seq`
   = 其 A 接受时的 seq，即使 R 在 DW 握手后才入队）。
 - **单拍 R 驱动**：`drive()`/示例主循环里：取所有非空 `rsp` 队列队头中 `seq` **最小**者

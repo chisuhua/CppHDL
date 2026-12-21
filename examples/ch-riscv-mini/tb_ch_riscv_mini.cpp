@@ -180,9 +180,8 @@ public:
     std::deque<Response> rsp[2];
     std::uint64_t next_accept_seq = 0;
 
-    /// 观测：孤儿 DW 丢弃（单拍脉冲 + 每拍日志）
+    /// 观测：孤儿 DW 丢弃（单拍脉冲 + 计数）
     bool orphan_dw_pulse = false;
-    std::vector<bool> orphan_dw_log;
     std::uint32_t orphan_dw_count = 0;
 
     /// 观测：跨腿全局返回序（seq）
@@ -471,7 +470,6 @@ int run_verification() {
                 if (r.delay > 0) --r.delay;
             }
         }
-        slave.orphan_dw_log.push_back(slave.orphan_dw_pulse);
     }
 
     // ── 断言（全部手推期望）──

@@ -374,7 +374,6 @@ public:
 
     /// 观测：本拍是否发生孤儿 DW 丢弃（寄存单拍；`begin_cycle` 清零）
     bool orphan_dw_pulse = false;
-    std::vector<bool> orphan_dw_log;       // 每拍一条（step 末尾追加）
     std::vector<std::uint32_t> orphan_dw_tags;
     std::uint32_t orphan_dw_count = 0;
 
@@ -657,7 +656,6 @@ public:
         settle(0);
         settle(1);
         sample();
-        slave.orphan_dw_log.push_back(slave.orphan_dw_pulse);
     }
 
     /// 跑 N 拍

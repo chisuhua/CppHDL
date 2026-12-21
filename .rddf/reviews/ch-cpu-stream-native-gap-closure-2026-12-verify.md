@@ -20,7 +20,7 @@
 | 判据 | 证据 |
 |---|---|
 | slave 模型 R-A1 语义（可定向驱动 · per-leg 1 深槽 · 同 tag 配对 · Get/异 tag 丢弃 + 1 拍脉冲 · 槽满丢新 + 脉冲 · `rst_n=0` 清空 + 脉冲屏蔽） | `tests/ch_cpu_tb.h` `SlaveState::{begin_cycle,reset_state,on_dw_accept,on_a_accept,mark_orphan_dw}`；`examples/ch-riscv-mini/tb_ch_riscv_mini.cpp` `Slave::{...}` 同语义。判别性用例：`tests/test_ch_cpu.cpp` `TEST_CASE("ch-cpu V3 slave 模型: early-DW 暂存槽 + 孤儿 DW 单拍脉冲（D7 R6）")` 5 组场景（配对提交 / 异 tag A / 非写 Get / 槽满 / 复位清空）全绿 |
-| 脉冲宽度 = 1 拍断言 | 同用例：`s.orphan_dw_pulse` 在 `begin_cycle()` 后清零；`REQUIRE(!s.orphan_dw_pulse)` 下一拍断言；`ChCpuTb::step` 逐拍 `orphan_dw_log` 记录 |
+| 脉冲宽度 = 1 拍断言 | 同用例：`s.orphan_dw_pulse` 在 `begin_cycle()` 后清零；`REQUIRE(!s.orphan_dw_pulse)` 下一拍断言；`orphan_dw_tags` / `orphan_dw_count` 记录丢弃标签与次数 |
 | 不阻塞后续合法请求 | 同用例：异 tag A 丢弃后 `pending[1].active && tag==6`、随后 DW tag6 配对提交断言 `read_word == 0x12345678` |
 | 示例 TB 同步具备语义 + ≥1 条判别断言 | `tb_ch_riscv_mini.cpp` 直驱 `Slave ms` 断言 7 条（锁存/配对提交/清槽/孤儿脉冲/不写错地址/单拍/复位清空）+ `RESULT: checks=27 fails=0` |
 
