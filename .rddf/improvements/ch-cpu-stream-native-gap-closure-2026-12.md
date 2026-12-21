@@ -7,7 +7,7 @@ source: >-
 phase: phase-6
 category: core-impl
 type: feature
-状态: approved
+状态: "✅ **已完成并归档**（2026-12-21 归档） · 原记录：approved"
 状态依据: planner 2026-12-21 起草并批准（首期未闭合项收口 · metis 第 1 轮 gap 分析已逐条处置；
   设计前置已在规划期钉死，见 §设计前置）
 created_at: 2026-12-21
