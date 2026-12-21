@@ -531,21 +531,6 @@ public:
         w.accept_seq = seq;
     }
 
-    /// 读响应入队
-    void enqueue_read(int leg, std::uint32_t addr, std::uint32_t tag) {
-        Response r;
-        r.data = ram.read_word(addr);
-        r.mask = 0xFu;  // 读：字节道全 1
-        r.status = 0;
-        r.tag = tag;
-        r.seq = next_accept_seq++;
-        if (err_leg == leg && (addr >> 2) == err_word) {
-            r.bad = true;
-            r.status = err_status;
-            r.data = 0;
-        }
-        rsp[leg].push_back(r);
-    }
 };
 
 

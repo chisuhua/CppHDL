@@ -9,7 +9,7 @@ category: chlib
 type: feature
 状态: "已完成"
 created_at: 2026-12-16
-evidence: measured
+evidence: test:tests/chlib/test_stream_gap.cpp
 ---
 
 # Improvement: chlib stream 接口组件库补全（ADR-091 全量落地）

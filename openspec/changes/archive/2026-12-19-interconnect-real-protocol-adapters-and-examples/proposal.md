@@ -169,3 +169,18 @@ architect 已在 ADR-094 §6 / D2 表 / D2b 与 ADR-095 V5 落 dated addendum（
   `tests/test_interconnect_dual.cpp` 的 WSkid 调用点 + 新增复位用例）；根 AGENTS 快照/锚点、`examples/CMakeLists.txt` /
   落选表头部计数同步；`verify_agents_size.sh` 通过；TL-C/CHI 示例为点对点独立通道链路并标注「仅协议层接口」；无路由/仲裁/一致性引擎。
 
+## 用户可见变更
+
+（本段按 `.rddf/checks/public-api-surface.md` 的载体机制填写 —— 每个归档 change MUST 一行以上，下游可发现性是唯一目的。）
+
+- **新增公开 API（新层独立并行）**：`include/interconnect/proto/<proto>/**` 11 个真实协议 L2 适配器
+  （`axi4_full` / `axi4_lite` / `apb` / `wishbone_classic` / `wishbone_pipelined` / `ahb_lite` /
+  `avalon_mm` / `tilelink_ul` / `tilelink_uh` / `tilelink_c` / `chi`，各 `Ports + Adapter`）；
+  共享 `include/interconnect/l2_err_gate.h` 与 `include/interconnect/proto/tilelink_mm_core.h`。
+- **行为变更（签名收紧，下游需复核）**：`PilotMemAdapter::WSkid` 签名改为 `WSkid(MP &p, ch_bool rst_n)`
+  —— `rst_n` **必填、无默认值**（复位时 flush 存拍），既有调用点必须显式传 `rst_n`。
+- **新增示例**：`examples/interconnect/<proto>/` 12 协议示例集（含既有 `axi4_stream`）与
+  `scripts/verify_examples_interconnect_emit.sh` 新护栏。
+- **零改动**：`include/chlib/**`、`include/core/**`、`include/bundle/**`、`include/axi4/**`、`src/**`、
+  `include/interconnect/{core,canonical}/**`、`examples/stream-*`；无公开符号移除 / 改名。
+

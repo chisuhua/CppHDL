@@ -163,3 +163,19 @@
   存在且互引；`verify_test_counts.sh` / `verify_docs_links.sh` / `verify_agents_size.sh` / `verify_product_lines.sh` /
   `verify_header_self_contained.sh` / `verify_port_naming.sh` / `verify_guard_reachability.sh` 绿。
 
+
+## 用户可见变更
+
+（本段按 `.rddf/checks/public-api-surface.md` 的载体机制填写 —— 每个归档 change MUST 一行以上，下游可发现性是唯一目的。）
+
+- **新增公开 API**：`include/ch-cpu/**` —— RV32I stream-native 微架构独立第二条权威
+  （`ChCpuDecoder` / `ChCpuAlu` / `ChCpuRegfile` / `ChCpuHazard` / `ChCpuCsr` / `ChCpuException` /
+  `ChCpuPc`、`ChFetchUnit` / `ChDataUnit`、`ChCpuPorts` / `ChCpuAdapter`，namespace `ch::ch_cpu`），
+  对外总线面 = canonical `PacketChannel`（A / DW / R 三通道 `ch_stream`，CPU profile opcode `kChCpuOp*`），
+  **零 `#include` / 零链接符号依赖 `include/cpu/**`**。
+- **新增示例**：`examples/ch-riscv-mini/`（设计头 `ch_riscv_mini_top.h` + 激励驱动 `tb_ch_riscv_mini.cpp`）；
+  新护栏 `scripts/verify_ch_cpu_no_cpu_dep.sh` / `scripts/verify_examples_ch_cpu_emit.sh`。
+- **行为/边界**：首期单拍 / 单 outstanding / 无预取 / 无 forwarding / 无分支预测 / 无 cache / 无中断，
+  `MRET` 延后、错误仅观测口、单后端 interpreter（无 Verilator 双后端 parity；边界见 `include/ch-cpu/AGENTS.md`）。
+- **零改动**：`include/cpu/**`、`include/axi4/**`、`include/interconnect/**`、`src/**`、
+  `include/{chlib,core,bundle,utils}/**`、`examples/riscv-mini/tests/riscv-tests/**`；无公开符号移除 / 改名。
