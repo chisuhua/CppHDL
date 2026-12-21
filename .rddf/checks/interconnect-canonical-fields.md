@@ -50,7 +50,7 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
 | ChCpu | a | size | 3 | yes | 常量 log2(SW)（SW=4 ⇒ 2） | 单拍每拍字节数 log2；adapter 生成 |
 | ChCpu | a | len | 8 | yes | 常量 0 | 单拍（首期无突发）；adapter tie 0 |
 | ChCpu | a | mask | SW | yes | 读全 1；写=实际字节道 | 与 DW.mask 同源同值 |
-| ChCpu | a | tag | IDW | yes | 每腿 tag=((n-1) mod 2^IDW)+1（初值 1，rst_n 不清零） | 事务标识；R.tag 必须回显 |
+| ChCpu | a | tag | IDW | yes | 每腿 tag = n mod 2^IDW（初值 1；IDW=4 序列 1..15,0；0 为合法 tag；rst_n 不清零） | 事务标识；R.tag 必须回显 |
 | ChCpu | a | opcode | 4 | yes | 0=Get,1=PutFull,2=PutPartial,3..15=表外闭集拒收 | CPU profile 自有 kChCpuOp*；不引用 fields.h kOp* |
 | ChCpu | a | dst | 4 | yes | 生成 0 | core 级 master 无路由键 |
 | ChCpu | a | last | 1 | yes | 常量 1 | 单拍 |

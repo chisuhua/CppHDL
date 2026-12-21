@@ -1,3 +1,37 @@
+## 2026-12-21 — **ch-cpu ISA 无关内核分层（`core/` + `riscv/`）+ 首期缺口收口**（ADR-097 · change `ch-cpu-isa-independent-core-2026-12` · change `ch-cpu-stream-native-gap-closure-2026-12`）
+
+**新增公开 API**（无破坏性变更；`include/cpu/**`、`include/axi4/**`、`include/interconnect/**`、`src/**`、
+`include/{chlib,core,bundle,utils}/**` 零改动）：
+
+- `include/ch-cpu/core/**`：ISA 无关通用微架构模板（`ChPcRegT` / `ChRegfileT` /
+  `ChFetchUnitT` / `ChDataUnitT` / `ChHazardT` / 5 个 `Ch*StageT` / `ChCpuCoreT` + 通道契约）；
+- `include/ch-cpu/riscv/**`：RV32I 适配器（`Rv32iIsa` / payload / decoder / ALU / CSR /
+  `Rv32iExceptionUnit` / mem-map / 兼容门面）；
+- 旧 14 个 `include/ch-cpu/*.h` 根头保留为转发/兼容层（旧类名 / 默认实例名 / 端口面 / 常量
+  `kChCpuOp*` / `kAlu*` / `kCsr*` / `kPcReset` / `kCause*` 等保持可用）；`tests/**` 与
+  `examples/ch-riscv-mini/**` 零改动即可编译运行；官方 40 镜像 `cycles`/`retired` 逐值不变。
+- **首期缺口收口**（gap-closure）：slave 模型 early-DW 暂存槽 + 孤儿 DW 观测脉冲（D7 R6）·
+  `ChCpuAdapter::slave_forward_out` 返回 `ch_bool` 拒收 `len!=0`/`last!=1`（字段集零变化）·
+  半笔写 + 复位 / tag 回绕上界用例 · `valid` 不组合依赖 `ready` 机判 · R7 共享 RAM 单拍 R 仲裁；
+  `test_ch_cpu` 30 用例 / 1594 断言、`tb_ch_riscv_mini` checks=27 fails=0、官方 8 片全绿。
+- 无新增 ctest target / 测试计数锚点不变。
+
+## 2026-12-20 — **ch-cpu stream-native RV32I 微架构 + `examples/ch-riscv-mini`**（ADR-096 · change `ch-cpu-stream-native-2026-12`）
+
+**新增公开 API**（独立第二条 RV32I 微架构权威；与旧 `include/cpu/**` 并行，零 `#include` /
+零链接符号依赖 `include/cpu/**`）：
+
+- `include/ch-cpu/**`：stream-native RV32I 5-stage 微架构（`ChCpuDecoder` / `ChCpuAlu` /
+  `ChCpuRegfile` / `ChCpuHazard` / `ChCpuCsr` / `ChCpuException` / `ChCpuPc`、
+  `ChFetchUnit` / `ChDataUnit`、`ChCpuPorts` / `ChCpuAdapter`，namespace `ch::ch_cpu`）；
+  对外总线面 = canonical `PacketChannel`（A / DW / R 三通道 `ch_stream`，CPU profile opcode `kChCpuOp*`）。
+- 新增示例 `examples/ch-riscv-mini/`（`ch_riscv_mini_top.h` + 驱动 `tb_ch_riscv_mini.cpp`）；
+  新护栏 `scripts/verify_ch_cpu_no_cpu_dep.sh` / `scripts/verify_examples_ch_cpu_emit.sh`。
+- 首期边界（ADR-096 D5）：单拍 / 单 outstanding / 无预取 / 无 forwarding / 无分支预测 / 无 cache /
+  无中断；`MRET` 延后、错误仅观测口、组件/示例判据单后端 interpreter（无 Verilator 双后端 parity）。
+- 旧线零改动：`include/cpu/**`、`include/axi4/**`、`include/interconnect/**`、`src/**`、
+  `include/{chlib,core,bundle,utils}/**`、`examples/riscv-mini/tests/riscv-tests/**`。
+
 ## 2026-12-18 — **通用互连层真实协议适配器 + examples/interconnect 示例集**（ADR-094 / ADR-095 · change `interconnect-real-protocol-adapters-and-examples`）
 
 **新增公开 API**（新层独立并行；`include/chlib/**`、`include/core/**`、`include/bundle/**`、`include/axi4/**`、`src/**`、`include/interconnect/{core,canonical}/**`、`examples/stream-*` 零改动）：
