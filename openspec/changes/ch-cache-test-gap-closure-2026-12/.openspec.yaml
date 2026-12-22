@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-22
+# 纯补测 change：只补 tests/test_ch_cache.cpp 的 P1/P2 用例 + 2 个编译负例 TU + 锚点同步，
+# 不新增/不修改任何 capability 的 Requirement（判据只扩面）⇒ 依
+# docs/developer_guide/openspec-specs-guide.md §硬性规则 3 声明「no spec changes」。
+skip_specs: true

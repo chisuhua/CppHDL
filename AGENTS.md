@@ -510,7 +510,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      **逐字不变**。
      ⚠️ 2026-12-22（同 change **Task 8** 批）：`test_ch_cache` 改为 `add_dual_backend_test`
      （带 `verilator_e2e` 标签）⇒ **CTEST_TOTAL 不变**（target 数不变）；锚点其余变化见下方各块。 -->
-- CTEST_TOTAL: lib=368, riscv-mini=3, riscv-full=13
+- CTEST_TOTAL: lib=370, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -565,7 +565,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2026-12-22（change `ch-cache-stream-native-2026-12` **Task 8** 批）377 → **382**（+5）：
      `tests/test_ch_cache.cpp` 新增 5 个 `DUAL_BACKEND_TEST_PAIR`（读 miss 计数+温命中 ·
      写穿 · 写命中合并 · 写错误失效 · 窗口外旁路）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=382, riscv-full=0
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=395, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
@@ -615,7 +615,7 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 373 | `cd build && ctest -N -LE perf \| tail -1` |
+  | 其中 non-perf | 375 | `cd build && ctest -N -LE perf \| tail -1` |
   | `tests/test_*.cpp` | 198 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |

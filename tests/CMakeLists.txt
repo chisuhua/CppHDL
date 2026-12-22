@@ -1929,7 +1929,9 @@ foreach(_cf
         "ch_cache_cap_pow2_violation:ch_cache_cap_pow2_violation"
         "ch_cache_assoc_violation:ch_cache_assoc_violation"
         "ch_cache_line_violation:ch_cache_line_violation"
-        "ch_cache_window_violation:ch_cache_window_violation")
+        "ch_cache_window_violation:ch_cache_window_violation"
+        "ch_cache_window_invalid_violation:ch_cache_window_violation"
+        "ch_cache_window_fits_violation:ch_cache_window_violation")
     string(REPLACE ":" ";" _parts "${_cf}")
     list(GET _parts 0 _src)
     list(GET _parts 1 _tok)

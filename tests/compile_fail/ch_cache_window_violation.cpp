@@ -1,16 +1,18 @@
-// tests/compile_fail/ch_cache_window_violation.cpp
-// 负例：cache 窗口非法（size < LINE_SIZE）⇒ 消费方的 static_assert 命中
-// ⇒ 固定诊断 token `ch_cache_window_violation`
 #include "ch-cache/ch_cache_config.h"
+#include "interconnect/window_desc.h"
 
 namespace {
 struct BadWindow {
-    // size = 8 < LINE_SIZE(16) ⇒ 窗口覆盖不到一整行 ⇒ 非法
-    static constexpr ch::interconnect::WindowDesc window{0x1000, 8};
+    // size < LINE_SIZE ⇒ 仅 size 条件失败；window_is_valid/window_fits 为真（隔离）
+    static constexpr ch::interconnect::WindowDesc window{0x1000, 0x8};
 };
+static_assert(ch::interconnect::window_is_valid(BadWindow::window) == true,
+              "isolation: valid");
+static_assert(ch::interconnect::window_fits(BadWindow::window, 32) == true,
+              "isolation: fits");
+static_assert(BadWindow::window.size < 16, "isolation: size<line");
+static_assert(ch::ch_cache::ch_cache_window_ok<BadWindow, 32, 16>(),
+              "ch_cache_window_violation");
 } // namespace
 
-static_assert(ch::ch_cache::ch_cache_window_ok<BadWindow, 32, 16>(),
-              "ch_cache_window_violation: cache window MUST be valid "
-              "(window_is_valid && window_fits && size >= LINE_SIZE)");
-static_assert(sizeof(BadWindow) > 0, "ok");
+int main() { return 0; }
