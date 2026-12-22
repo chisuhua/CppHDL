@@ -124,8 +124,18 @@
 - `rst_n = 0` ⇒ **根级同步清空**：状态机回 `kIdle`、有效位向量清零、替换指针复位为 0、fill 缓冲清零、
   锁存字段清零 ⇒ **上游 `rd_beat_valid` / `wr_resp_valid` = 0**（无陈旧响应上送）。
 - `valid` **不组合依赖 `ready`**（给可机判的 lnode fanin 判据；沿用 ADR-096 gap-closure R-A4 既有规则：
-  遇 `type_reg` / `type_mem` 停、`type_input` 穿透 driver）。
+  遇 `type_reg` / `type_mem` / `type_clock` / `type_reset` / `type_lit` 停、`type_input` 穿透 driver）。
 - 反压时 payload **保持**（不接受新请求时上游保持请求不变）。
+
+### `valid` fanin 判据节点清单（对应 `tests/test_ch_cache.cpp`）
+
+| 类别 | 节点（D/I cache 同一端口面） |
+|---|---|
+| 被测 `valid`（5） | `up.rd_beat_valid` · `up.wr_resp_valid` · `down.rd_req_valid` · `down.wr_addr_valid` · `down.wr_beat_valid` |
+| 禁止 fanin 的 `ready` 输入（5） | `up.rd_beat_ready` · `up.wr_resp_ready` · `down.rd_req_ready` · `down.wr_addr_ready` · `down.wr_beat_ready` |
+
+判据断言「非空遍历（判据非空转）＋ 5 个 `valid` 的 fanin 均不命中上述任一 `ready` 节点」；
+负例投毒 DUT `BadValidDut`（`valid = a & b_ready`）必红。
 
 ## 10. 窗口与 cache⊂fabric 断言
 

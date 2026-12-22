@@ -669,6 +669,22 @@ DUAL_BACKEND_TEST_PAIR(
                   kRespOkay, 1);
     cold_fill_line(sim, io, kAddr, kWordsErr2, 7);
     expect_warm_hit(sim, io, kAddr, kWordsErr2[0], 8);
+
+    // (c) 其余非 Okay 码（ExOkay / Retry / Denied）同样按错误处理并失效命中行
+    write_through(sim, io, kAddr, kOpPutFull, 0x11111111ull, 0b1111, 9,
+                  kRespExOkay, 0);
+    cold_fill_line(sim, io, kAddr, kWordsErr0, 10);
+    expect_warm_hit(sim, io, kAddr, kWordsErr0[0], 11);
+
+    write_through(sim, io, kAddr, kOpPutFull, 0x22222222ull, 0b1111, 12,
+                  kRespRetry, 0);
+    cold_fill_line(sim, io, kAddr, kWordsErr1, 13);
+    expect_warm_hit(sim, io, kAddr, kWordsErr1[0], 14);
+
+    write_through(sim, io, kAddr, kOpPutFull, 0x33333333ull, 0b1111, 15,
+                  kRespDenied, 0);
+    cold_fill_line(sim, io, kAddr, kWordsErr2, 8);
+    expect_warm_hit(sim, io, kAddr, kWordsErr2[0], 9);
 });
 
 
@@ -868,8 +884,8 @@ DUAL_BACKEND_TEST_PAIR(
     cache_idle(sim, io);
     cache_reset(sim, io);
 
-    // 先在窗口内放一行（用于证明旁路不改动 cache 状态 ⇒ 之后仍温命中）
-    constexpr uint64_t kCachedAddr = kWinBase + 0x20;
+    // 先在窗口内放**最后一字**所在行（边界：行 fill 的 4 拍不越出窗口）并证明旁路不改动 cache 状态
+    constexpr uint64_t kCachedAddr = kWinBase + kWinSize - 4;
     cold_fill_line(sim, io, kCachedAddr, kWordsBypass, 1);
 
     // ── (a) 窗口外**写**旁路：字段逐字保留（addr 低两位 / size=1 / opcode /
@@ -927,7 +943,7 @@ DUAL_BACKEND_TEST_PAIR(
     sim.set_input_value(io.down.wr_resp_valid, 0);
 
     // 旁路不动 cache 状态：窗口内那行仍温命中（0 笔下游读）
-    expect_warm_hit(sim, io, kCachedAddr, kWordsBypass[0], 2);
+    expect_warm_hit(sim, io, kCachedAddr, kWordsBypass[3], 2);
 
     // ── (b) 窗口外**读**旁路：非规范字段逐字保留 + 下游错误原样返回 ────
     constexpr uint64_t kOutRdAddr = kWinBase + kWinSize + 0x3;   // 低两位 = 3
@@ -969,7 +985,7 @@ DUAL_BACKEND_TEST_PAIR(
     sim.tick();
 
     // 读旁路同样不分配 / 不改动 cache 状态
-    expect_warm_hit(sim, io, kCachedAddr, kWordsBypass[0], 3);
+    expect_warm_hit(sim, io, kCachedAddr, kWordsBypass[3], 3);
 });
 
 
@@ -1290,6 +1306,36 @@ TEST_CASE("ch-cache: rst_n=0 clears valid bits and holds r_valid/wr_resp_valid l
     sim.eval_combinational();
     REQUIRE(pv(sim, io.up.rd_beat_valid) == 0);
     REQUIRE(pv(sim, io.up.wr_resp_valid) == 0);
+
+    // ── (c) 旁路在途（下游尚未应答）中途复位 ⇒ 清空 · 后续 stray 不当旁路响应 ──
+    sim.set_input_value(io.up.rd_req_addr, kWinBase + kWinSize + 8);
+    sim.set_input_value(io.up.rd_req_opcode, kOpGet);
+    sim.set_input_value(io.up.rd_req_size, 2);
+    sim.set_input_value(io.up.rd_req_len, 0);
+    sim.set_input_value(io.up.rd_req_burst, kBurstIncr);
+    sim.set_input_value(io.up.rd_req_id, 7);
+    sim.set_input_value(io.up.rd_req_valid, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.up.rd_req_ready) == 1);
+    REQUIRE(pv(sim, io.down.rd_req_valid) == 1);
+    sim.tick();
+    sim.set_input_value(io.up.rd_req_valid, 0);
+
+    sim.set_input_value(io.rst_n, 0);
+    sim.tick();
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.up.rd_beat_valid) == 0);
+    REQUIRE(pv(sim, io.down.rd_req_valid) == 0);
+    sim.set_input_value(io.down.rd_beat_valid, 1);
+    sim.set_input_value(io.down.rd_beat_last, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.up.rd_beat_valid) == 0);      // 复位期间 stray 不得上送
+    sim.tick();
+    sim.set_input_value(io.down.rd_beat_valid, 0);
+    sim.set_input_value(io.rst_n, 1);
+    sim.tick();
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.up.rd_beat_valid) == 0);
 }
 
 TEST_CASE("ch-cache: stray downstream response is drained and never forwarded",
