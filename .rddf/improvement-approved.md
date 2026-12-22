@@ -12,6 +12,7 @@
 | [ch-riscv-mini-soc-2026-12](improvements/ch-riscv-mini-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
 | [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
 | [ch-riscv-soc-multiprotocol-2026-12](improvements/ch-riscv-soc-multiprotocol-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
+| [ch-cache-test-gap-closure-2026-12](improvements/ch-cache-test-gap-closure-2026-12.md) | P1 | 2026-12-22 | planner（用户选方案 A · ch-cache 测试完整性审计 P1+P2 收口 · metis 1 轮已处置 · 待 builder P0） |
 
 > ℹ️ **2026-11-27 销账**：此前 2 条已批准提案**均已实施并归档** ⇒ 已迁入下方「## 已实施」段
 > （消除 `rddf dashboard` 的 divergence warning —— 「approved 计数在撒谎」，doctor 曾评 CRITICAL）。
