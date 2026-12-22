@@ -5,7 +5,7 @@ source: 用户 2026-12-22 指示 planner 对 ch-cache 测试完整性审计的 P
 phase: phase-6
 category: testing
 type: feature
-状态: approved（planner 2026-12-22 批准 · metis 第 1 轮已处置 · 待 builder P0）
+状态: "✅ **已完成并归档**（2026-12-22 归档） · 原记录：approved（planner 2026-12-22 批准 · metis 第 1 轮已处置 · 待 builder P0）"
 状态依据: planner 2026-12-22 起草并批准（用户选方案 A：单个 improvement 合并 P1+P2；metis 第 1 轮 gap 分析已逐条处置，见 `## metis 结论`）
 created_at: 2026-12-22
 evidence: unmeasured
