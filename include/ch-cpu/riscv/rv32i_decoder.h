@@ -258,7 +258,7 @@ inline Rv32iDecoded rv32i_decode(const ch_uint<32> &instr) {
     d.csr_op = csr_op;
     d.csr_addr = csr_addr;
     d.csr_imm = csr_imm;
-    d.csr_zimm = bits<4, 0>(ins);
+    d.csr_zimm = bits<19, 15>(ins);
     d.illegal_reason = illegal;
     d.sys_trap_kind = trap_kind;
     d.freeze = illegal == ch_uint<2>(1);

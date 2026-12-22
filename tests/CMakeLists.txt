@@ -1886,6 +1886,24 @@ add_test(NAME test_ch_cpu_positive_control_compile_ok
         -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
 set_tests_properties(test_ch_cpu_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
 
+# Isa 契约编译负例 TU ×3（ADR-097 V2：缺 trait / 缺 hook / 缺 SystemState）+ 正例对照
+foreach(_cf
+        "ch_cpu_isa_missing_trait:kXlen"
+        "ch_cpu_isa_missing_hook:wb_decode"
+        "ch_cpu_isa_missing_system_state:SystemState")
+    string(REPLACE ":" ";" _parts "${_cf}")
+    list(GET _parts 0 _src)
+    list(GET _parts 1 _tok)
+    add_test(NAME test_${_src}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_src}.cpp
+            "-DTOKEN=${_tok}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_src}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+
 # ============================================================================
 # ch-cpu mem bridge（ADR-098 D2 · CPU-profile ↔ canonical MemMapped 单拍桥）
 # ============================================================================

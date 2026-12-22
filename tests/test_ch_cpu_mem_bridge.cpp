@@ -579,6 +579,350 @@ DUAL_BACKEND_TEST_PAIR(
         REQUIRE(pv(sim, io.d_opcode_err) == 0);
     });
 
+DUAL_BACKEND_TEST_PAIR(
+    DutRw,
+    "ch-cpu mem bridge: response backpressure holds r_valid and payload",
+    "[ch-cpu][bridge][dual]", [&]() {
+        auto &io = dev.instance().io();
+        bridge_idle(sim, io);
+        bridge_reset(sim, io);
+
+        // ── 读响应反压：r_ready=0 ⇒ r_valid/payload 跨拍保持；a_ready=0 ──
+        sim.set_input_value(io.r_ready, 0);
+        sim.set_input_value(io.a_addr, 0x1000);
+        sim.set_input_value(io.a_tag, 5);
+        sim.set_input_value(io.a_opcode, kCpuOpGet);
+        sim.set_input_value(io.a_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.a_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.rd_req_valid) == 1);
+        sim.tick(); // rd_req_ready=1 ⇒ 等待响应
+
+        sim.set_input_value(io.fabric.rd_beat_data, 0x11223344);
+        sim.set_input_value(io.fabric.rd_beat_resp, kRespOkayV);
+        sim.set_input_value(io.fabric.rd_beat_last, 1);
+        sim.set_input_value(io.fabric.rd_beat_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.fabric.rd_beat_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.r_valid) == 1);
+        REQUIRE(pv(sim, io.r_data) == 0x11223344u);
+        REQUIRE(pv(sim, io.r_mask) == 0xFu);
+        REQUIRE(pv(sim, io.r_status) == kRespOkayV);
+        REQUIRE(pv(sim, io.r_tag) == 5u);
+        REQUIRE(pv(sim, io.r_bad) == 0);
+        REQUIRE(pv(sim, io.a_ready) == 0); // 单 outstanding：响应待交付不接新 A
+        for (int i = 0; i < 3; ++i) {
+            sim.tick();
+            sim.eval_combinational();
+            REQUIRE(pv(sim, io.r_valid) == 1);
+            REQUIRE(pv(sim, io.r_data) == 0x11223344u);
+            REQUIRE(pv(sim, io.r_mask) == 0xFu);
+            REQUIRE(pv(sim, io.r_status) == kRespOkayV);
+            REQUIRE(pv(sim, io.r_tag) == 5u);
+            REQUIRE(pv(sim, io.r_bad) == 0);
+            REQUIRE(pv(sim, io.a_ready) == 0);
+        }
+        sim.set_input_value(io.r_ready, 1);
+        sim.tick();
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.r_valid) == 0);
+        REQUIRE(pv(sim, io.a_ready) == 1);
+
+        // ── 写响应反压：r_ready=0 ⇒ r_valid/payload 跨拍保持 ──
+        sim.set_input_value(io.r_ready, 0);
+        sim.set_input_value(io.a_addr, 0x2000);
+        sim.set_input_value(io.a_opcode, kCpuOpPutFull);
+        sim.set_input_value(io.a_mask, 0xF);
+        sim.set_input_value(io.a_tag, 6);
+        sim.set_input_value(io.a_valid, 1);
+        sim.set_input_value(io.dw_data, 0xaabbccdd);
+        sim.set_input_value(io.dw_mask, 0xF);
+        sim.set_input_value(io.dw_tag, 6);
+        sim.set_input_value(io.dw_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.a_valid, 0);
+        sim.set_input_value(io.dw_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 1);
+        sim.tick(); // wr_addr_ready=1 ⇒ 发 wr_beat
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.wr_beat_valid) == 1);
+        sim.tick(); // wr_beat_ready=1 ⇒ waitR
+        sim.set_input_value(io.fabric.wr_resp_resp, kRespOkayV);
+        sim.set_input_value(io.fabric.wr_resp_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.fabric.wr_resp_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.r_valid) == 1);
+        REQUIRE(pv(sim, io.r_data) == 0u);
+        REQUIRE(pv(sim, io.r_mask) == 0u);
+        REQUIRE(pv(sim, io.r_status) == kRespOkayV);
+        REQUIRE(pv(sim, io.r_tag) == 6u);
+        REQUIRE(pv(sim, io.r_bad) == 0);
+        REQUIRE(pv(sim, io.a_ready) == 0);
+        for (int i = 0; i < 3; ++i) {
+            sim.tick();
+            sim.eval_combinational();
+            REQUIRE(pv(sim, io.r_valid) == 1);
+            REQUIRE(pv(sim, io.r_data) == 0u);
+            REQUIRE(pv(sim, io.r_mask) == 0u);
+            REQUIRE(pv(sim, io.r_status) == kRespOkayV);
+            REQUIRE(pv(sim, io.r_tag) == 6u);
+            REQUIRE(pv(sim, io.r_bad) == 0);
+            REQUIRE(pv(sim, io.a_ready) == 0);
+        }
+        sim.set_input_value(io.r_ready, 1);
+        sim.tick();
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.r_valid) == 0);
+        REQUIRE(pv(sim, io.a_ready) == 1);
+    });
+
+DUAL_BACKEND_TEST_PAIR(
+    DutRw,
+    "ch-cpu mem bridge: fabric request backpressure holds valid and payload",
+    "[ch-cpu][bridge][dual]", [&]() {
+        auto &io = dev.instance().io();
+        bridge_idle(sim, io);
+        bridge_reset(sim, io);
+
+        // ── 读请求：rd_req_ready=0 保持 valid + 全字段稳定 ──
+        sim.set_input_value(io.fabric.rd_req_ready, 0);
+        sim.set_input_value(io.a_addr, 0x3000);
+        sim.set_input_value(io.a_tag, 7);
+        sim.set_input_value(io.a_opcode, kCpuOpGet);
+        sim.set_input_value(io.a_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.a_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.rd_req_valid) == 1);
+        REQUIRE(pv(sim, io.fabric.rd_req_addr) == 0x3000u);
+        REQUIRE(pv(sim, io.fabric.rd_req_opcode) == kOpGet);
+        REQUIRE(pv(sim, io.fabric.rd_req_size) == 2u);
+        REQUIRE(pv(sim, io.fabric.rd_req_len) == 0u);
+        REQUIRE(pv(sim, io.fabric.rd_req_burst) == kBurstIncr);
+        REQUIRE(pv(sim, io.fabric.rd_req_id) == 7u);
+        REQUIRE(pv(sim, io.a_ready) == 0); // 请求在途 ⇒ 不接新 A
+        for (int i = 0; i < 3; ++i) {
+            sim.tick();
+            sim.eval_combinational();
+            REQUIRE(pv(sim, io.fabric.rd_req_valid) == 1);
+            REQUIRE(pv(sim, io.fabric.rd_req_addr) == 0x3000u);
+            REQUIRE(pv(sim, io.fabric.rd_req_opcode) == kOpGet);
+            REQUIRE(pv(sim, io.fabric.rd_req_size) == 2u);
+            REQUIRE(pv(sim, io.fabric.rd_req_len) == 0u);
+            REQUIRE(pv(sim, io.fabric.rd_req_burst) == kBurstIncr);
+            REQUIRE(pv(sim, io.fabric.rd_req_id) == 7u);
+            REQUIRE(pv(sim, io.a_ready) == 0);
+        }
+        sim.set_input_value(io.fabric.rd_req_ready, 1);
+        sim.tick();
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.rd_req_valid) == 0);
+        // 完成读响应（释放单 outstanding）
+        sim.set_input_value(io.fabric.rd_beat_data, 0x0);
+        sim.set_input_value(io.fabric.rd_beat_resp, kRespOkayV);
+        sim.set_input_value(io.fabric.rd_beat_last, 1);
+        sim.set_input_value(io.fabric.rd_beat_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.fabric.rd_beat_valid, 0);
+        sim.tick(); // r_ready=1 ⇒ 交付
+
+        // ── 写地址：wr_addr_ready=0 保持 valid + 全字段稳定 ──
+        sim.set_input_value(io.fabric.wr_addr_ready, 0);
+        sim.set_input_value(io.a_addr, 0x4000);
+        sim.set_input_value(io.a_opcode, kCpuOpPutFull);
+        sim.set_input_value(io.a_mask, 0xF);
+        sim.set_input_value(io.a_tag, 8);
+        sim.set_input_value(io.a_valid, 1);
+        sim.set_input_value(io.dw_data, 0x12345678);
+        sim.set_input_value(io.dw_mask, 0xF);
+        sim.set_input_value(io.dw_tag, 8);
+        sim.set_input_value(io.dw_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.a_valid, 0);
+        sim.set_input_value(io.dw_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 1);
+        REQUIRE(pv(sim, io.fabric.wr_addr_addr) == 0x4000u);
+        REQUIRE(pv(sim, io.fabric.wr_addr_opcode) == kOpPutFull);
+        REQUIRE(pv(sim, io.fabric.wr_addr_size) == 2u);
+        REQUIRE(pv(sim, io.fabric.wr_addr_len) == 0u);
+        REQUIRE(pv(sim, io.fabric.wr_addr_burst) == kBurstIncr);
+        REQUIRE(pv(sim, io.fabric.wr_addr_id) == 8u);
+        REQUIRE(pv(sim, io.a_ready) == 0);
+        for (int i = 0; i < 3; ++i) {
+            sim.tick();
+            sim.eval_combinational();
+            REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 1);
+            REQUIRE(pv(sim, io.fabric.wr_addr_addr) == 0x4000u);
+            REQUIRE(pv(sim, io.fabric.wr_addr_opcode) == kOpPutFull);
+            REQUIRE(pv(sim, io.fabric.wr_addr_size) == 2u);
+            REQUIRE(pv(sim, io.fabric.wr_addr_len) == 0u);
+            REQUIRE(pv(sim, io.fabric.wr_addr_burst) == kBurstIncr);
+            REQUIRE(pv(sim, io.fabric.wr_addr_id) == 8u);
+            REQUIRE(pv(sim, io.a_ready) == 0);
+        }
+        sim.set_input_value(io.fabric.wr_addr_ready, 1);
+        sim.tick();
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 0);
+        REQUIRE(pv(sim, io.fabric.wr_beat_valid) == 1);
+
+        // ── 写数据：wr_beat_ready=0 保持 valid + data/wstrb/last 稳定 ──
+        sim.set_input_value(io.fabric.wr_beat_ready, 0);
+        for (int i = 0; i < 3; ++i) {
+            sim.tick();
+            sim.eval_combinational();
+            REQUIRE(pv(sim, io.fabric.wr_beat_valid) == 1);
+            REQUIRE(pv(sim, io.fabric.wr_beat_data) == 0x12345678u);
+            REQUIRE(pv(sim, io.fabric.wr_beat_wstrb) == 0xFu);
+            REQUIRE(pv(sim, io.fabric.wr_beat_last) == 1);
+            REQUIRE(pv(sim, io.a_ready) == 0);
+        }
+        sim.set_input_value(io.fabric.wr_beat_ready, 1);
+        sim.tick();
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.wr_beat_valid) == 0);
+        // 完成写响应
+        sim.set_input_value(io.fabric.wr_resp_resp, kRespOkayV);
+        sim.set_input_value(io.fabric.wr_resp_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.fabric.wr_resp_valid, 0);
+        sim.tick(); // r_ready=1 ⇒ 交付
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.r_valid) == 0);
+        REQUIRE(pv(sim, io.a_ready) == 1);
+    });
+
+DUAL_BACKEND_TEST_PAIR(
+    DutRw,
+    "ch-cpu mem bridge: reset across read/write phases clears state and drains stray",
+    "[ch-cpu][bridge][dual]", [&]() {
+        auto &io = dev.instance().io();
+        bridge_idle(sim, io);
+        bridge_reset(sim, io);
+
+        // ── ① 读等待阶段复位 ⇒ R valid=0、无 fabric 事务泄漏 ──
+        sim.set_input_value(io.a_addr, 0x5000);
+        sim.set_input_value(io.a_tag, 1);
+        sim.set_input_value(io.a_opcode, kCpuOpGet);
+        sim.set_input_value(io.a_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.a_valid, 0);
+        sim.tick(); // rd_req accepted ⇒ waitR
+        sim.set_input_value(io.rst_n, 0);
+        sim.tick();
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.r_valid) == 0);
+        REQUIRE(pv(sim, io.fabric.rd_req_valid) == 0);
+        REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 0);
+        REQUIRE(pv(sim, io.opcode_err) == 0);
+        sim.set_input_value(io.rst_n, 1);
+        sim.tick();
+        // 空闲 stray 响应：ready 排空但不上送
+        sim.set_input_value(io.fabric.rd_beat_data, 0xdead);
+        sim.set_input_value(io.fabric.rd_beat_resp, kRespOkayV);
+        sim.set_input_value(io.fabric.rd_beat_last, 1);
+        sim.set_input_value(io.fabric.rd_beat_valid, 1);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.rd_beat_ready) == 1);
+        REQUIRE(pv(sim, io.r_valid) == 0);
+        sim.tick();
+        sim.set_input_value(io.fabric.rd_beat_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.r_valid) == 0);
+        REQUIRE(pv(sim, io.opcode_err) == 0);
+
+        // ── ② early-DW 槽复位清空：复位后同 tag 写 A 不得复用旧槽 ──
+        bridge_reset(sim, io);
+        sim.set_input_value(io.dw_data, 0xfeed);
+        sim.set_input_value(io.dw_mask, 0xF);
+        sim.set_input_value(io.dw_tag, 9);
+        sim.set_input_value(io.dw_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.dw_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 0);
+        REQUIRE(pv(sim, io.opcode_err) == 0);
+        sim.set_input_value(io.rst_n, 0);
+        sim.tick();
+        sim.set_input_value(io.rst_n, 1);
+        sim.tick();
+        sim.set_input_value(io.a_addr, 0x6000);
+        sim.set_input_value(io.a_opcode, kCpuOpPutFull);
+        sim.set_input_value(io.a_mask, 0xF);
+        sim.set_input_value(io.a_tag, 9);
+        sim.set_input_value(io.a_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.a_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 0); // 旧槽已被复位清掉 ⇒ 等新 DW
+        REQUIRE(pv(sim, io.opcode_err) == 0);
+
+        // ── ③ 写地址等待阶段复位 ⇒ fabric valid 清零 ──
+        bridge_reset(sim, io);
+        sim.set_input_value(io.fabric.wr_addr_ready, 0);
+        sim.set_input_value(io.a_addr, 0x7000);
+        sim.set_input_value(io.a_opcode, kCpuOpPutFull);
+        sim.set_input_value(io.a_mask, 0xF);
+        sim.set_input_value(io.a_tag, 10);
+        sim.set_input_value(io.a_valid, 1);
+        sim.set_input_value(io.dw_data, 0x11112222);
+        sim.set_input_value(io.dw_mask, 0xF);
+        sim.set_input_value(io.dw_tag, 10);
+        sim.set_input_value(io.dw_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.a_valid, 0);
+        sim.set_input_value(io.dw_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 1);
+        sim.set_input_value(io.rst_n, 0);
+        sim.tick();
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.fabric.wr_addr_valid) == 0);
+        REQUIRE(pv(sim, io.fabric.wr_beat_valid) == 0);
+        REQUIRE(pv(sim, io.r_valid) == 0);
+        sim.set_input_value(io.rst_n, 1);
+        sim.tick();
+        sim.set_input_value(io.fabric.wr_addr_ready, 1);
+
+        // ── ④ 响应待交付复位 ⇒ R valid=0 且释放后不复活 ──
+        bridge_reset(sim, io);
+        sim.set_input_value(io.r_ready, 0);
+        sim.set_input_value(io.a_addr, 0x8000);
+        sim.set_input_value(io.a_tag, 11);
+        sim.set_input_value(io.a_opcode, kCpuOpGet);
+        sim.set_input_value(io.a_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.a_valid, 0);
+        sim.tick(); // rd_req accepted
+        sim.set_input_value(io.fabric.rd_beat_data, 0x1234);
+        sim.set_input_value(io.fabric.rd_beat_resp, kRespOkayV);
+        sim.set_input_value(io.fabric.rd_beat_last, 1);
+        sim.set_input_value(io.fabric.rd_beat_valid, 1);
+        sim.tick();
+        sim.set_input_value(io.fabric.rd_beat_valid, 0);
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.r_valid) == 1);
+        sim.set_input_value(io.rst_n, 0);
+        sim.tick();
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.r_valid) == 0);
+        REQUIRE(pv(sim, io.opcode_err) == 0);
+        sim.set_input_value(io.rst_n, 1);
+        sim.tick();
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.r_valid) == 0);
+        sim.set_input_value(io.r_ready, 1);
+        sim.tick();
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.r_valid) == 0);
+        REQUIRE(pv(sim, io.a_ready) == 1);
+    });
+
 // ════════════════════════════════════════════════════════════════════════
 // 单后端判据（interpreter · 违例 / 边界 / 契约）
 // ════════════════════════════════════════════════════════════════════════

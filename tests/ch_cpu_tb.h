@@ -420,6 +420,10 @@ public:
 
     /// 反压注入：指定腿的 a_ready 在下一拍为 0（测反压保持）
     bool stall_a[2] = {false, false};
+    /// DW 反压注入：指定腿在 pending 写时 dw_ready 保持 0（测 DW 反压保持）
+    bool stall_dw[2] = {false, false};
+    /// 响应可驱动延迟（按腿；默认 2 = 既有行为；测试可调大/调小）
+    int rsp_delay[2] = {2, 2};
 
     /// 复位清空 slave 状态（随核同复位）：pending / early 槽 / 响应队列
     void reset_state() {
@@ -453,6 +457,7 @@ public:
         r.bad = werr;
         r.tag = tag;
         r.seq = seq;
+        r.delay = rsp_delay[leg];
         rsp[leg].push_back(r);
     }
 
@@ -501,6 +506,7 @@ public:
             r.status = 0;
             r.tag = tag;
             r.seq = seq;
+            r.delay = rsp_delay[leg];
             if (err_leg == leg && (addr >> 2) == err_word) {
                 r.bad = true;
                 r.status = err_status;
@@ -613,6 +619,25 @@ public:
         sim->set_input_value(io().rst_n, 1u);
     }
 
+    /// 运行中复位入口：拉低 rst_n 并置 in_reset（step() 可逐拍断言复位输出）。
+    /// clear_slave=false 保留 slave 状态/响应队列（用于陈旧响应注入场景）。
+    void begin_reset(bool clear_slave = true) {
+        in_reset = true;
+        sim->set_input_value(io().rst_n, 0u);
+        if (clear_slave) slave.reset_state();
+        req[0] = SampledReq{};
+        req[1] = SampledReq{};
+        ready_a[0] = ready_a[1] = false;
+        ready_dw[0] = ready_dw[1] = false;
+        driven_r_leg = -1;
+    }
+
+    /// 运行中复位释放：恢复 rst_n=1 与 in_reset=false（调用方随后 step() 观察新程序）
+    void end_reset() {
+        in_reset = false;
+        sim->set_input_value(io().rst_n, 1u);
+    }
+
     /// 把程序（32 位字）装到 I 区
     void load_program(const std::vector<std::uint32_t> &words,
                       std::uint32_t base = kIBase) {
@@ -660,7 +685,7 @@ public:
             // 写事务在途 ⇒ 本腿优先等 DW（DW ready=1），且不接新 A
             // ⚠️ 用 `active` 判定（地址 0 是合法地址 ⇒ 不用 addr 判定）
             if (slave.pending[leg].active) {
-                ready_dw[leg] = true;
+                ready_dw[leg] = !slave.stall_dw[leg];
                 continue;
             }
             if (slave.stall_a[leg]) continue;

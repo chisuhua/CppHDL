@@ -245,6 +245,28 @@ namespace 统一 `ch::ch_cpu`；头文件内禁 `using namespace`（ADR-096 D7 R
   由 `active` / `valid` 区分，不靠 tag 值）。详见 change `ch-cpu-stream-native-gap-closure-2026-12`
   的 `design.md` §4。
 
+## 测试充分性收口（2026-12-22 · change `ch-cpu-test-gap-closure`）
+
+> 纯补测 change（不新增功能、不改契约语义）；生产代码仅 1 处缺陷最小修复（D1，见下）。
+
+- **P1 契约判据**（`tests/test_ch_cpu.cpp` / `tests/test_ch_cpu_mem_bridge.cpp`）：反压/握手保持（I/D A、
+  D DW、`rsp_delay` 变体）· branch/trap 杀年轻 store/CSR 写 + trap 不退休（minstret 精确值 + MRET 冻结
+  `obs_instret`）· 同拍 trap vs 年轻 taken branch（慢 load 排队构造）· `Rv32iExceptionUnit`/
+  `Rv32iSystemState` 逐拍/映射直测 · CSR `mcycle`/`minstret` 递增/只读 + `csrrc`/`csrrwi/csrrsi/csrrci`
+  微程序 · JALR 微程序做实（修正旧标题/常量自洽断言）· MemBridge +3 `DUAL_BACKEND_TEST_PAIR`
+  （响应反压/单 outstanding、fabric 请求反压、各阶段 reset + stray 排空）。
+- **P2 边界判据**：decoder 立即数/非法表 · ALU shamt/比较边界 · SB 四偏移 / LB·LBU 跨偏移 / LH·LHU /
+  SH@3 / SH@1 怪癖 / SW 对齐 · Fetch/Data 组件直测 · IF/ID/EX/MEM/WB stage 直测（MEM phase0/1/2 + flush
+  phase2 排空、WB consume 门控 + 兼容门面 `tr_*` 分解）· adapter helper / `ch_cpu_size_log2` ·
+  非 Okay 错误状态全集 + 运行中复位 / 多次中途复位陈旧响应。
+- **编译负例**：`tests/compile_fail/ch_cpu_isa_missing_{trait,hook,system_state}.cpp`（token `kXlen` /
+  `wb_decode` / `SystemState`）+ 正例 `ChCpuCoreT<Rv32iIsa>` `describe()` 强制实例化。
+- **缺陷修复（D1）**：`riscv/rv32i_decoder.h::csr_zimm` 原 `bits<4,0>(ins)` → `bits<19,15>(ins)`
+  （CSR 立即数形式 zimm = `instr[19:15]`；依据 ADR-096 D3/D7 R8 + RV32I Zicsr）；回归 = decoder 表用例 +
+  `V4 CSR 6 指令` 用例；设计记录 = `openspec/changes/ch-cpu-test-gap-closure/design.md` §8.1。
+- **可达性记录**：trap 可观测点/「两场景」结构折叠、`ChMemStageT` phase 表、`tok_*` flush 现状、
+  `trap_start` 单拍协议见 change `design.md` §1（不改 ADR-096/097 正文）。
+
 ## 相关文档
 
 - `docs/adr/ADR-096-ch-cpu-stream-native-packet-channel.md`（D1–D7 / V1–V8）

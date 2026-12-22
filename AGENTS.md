@@ -510,7 +510,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      **逐字不变**。
      ⚠️ 2026-12-22（同 change **Task 8** 批）：`test_ch_cache` 改为 `add_dual_backend_test`
      （带 `verilator_e2e` 标签）⇒ **CTEST_TOTAL 不变**（target 数不变）；锚点其余变化见下方各块。 -->
-- CTEST_TOTAL: lib=370, riscv-mini=3, riscv-full=13
+- CTEST_TOTAL: lib=373, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -565,7 +565,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2026-12-22（change `ch-cache-stream-native-2026-12` **Task 8** 批）377 → **382**（+5）：
      `tests/test_ch_cache.cpp` 新增 5 个 `DUAL_BACKEND_TEST_PAIR`（读 miss 计数+温命中 ·
      写穿 · 写命中合并 · 写错误失效 · 窗口外旁路）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=395, riscv-full=0
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=398, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
@@ -615,12 +615,17 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 375 | `cd build && ctest -N -LE perf \| tail -1` |
+  | 其中 non-perf | 378 | `cd build && ctest -N -LE perf \| tail -1` |
   | `tests/test_*.cpp` | 198 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 45 | `ls samples/*.cpp \| wc -l`（44 已注册 + 1 已禁用 · 2026-12-17 新增 5 个 ADR-091 stream 示例）|
   | examples 的 main() 程序 | 54 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪 · 2026-12-20 新增 `tb_ch_riscv_mini`）|
+    - **2026-12-22**（change `ch-cpu-test-gap-closure` · P1/P2 单元测试缺口收口）：
+      lib CTEST **370 → 373**（+3 Isa 契约编译负例 TU：missing trait/hook/SystemState）·
+      non-perf 375 → **378** · `DUAL_BACKEND_PARITY_PAIRS` 395 → **398**（+3 MemBridge dual pair）·
+      `DUAL_BACKEND_PARITY_TOTAL` / `VERILATOR_E2E_TOTAL` / `tests/test_*.cpp` /
+      `EXAMPLES_TEST_SOURCES` 不变。
     - **2026-12-22**（同 change **Task 8** 批）：`test_ch_cache` 双后端化 ⇒ `VERILATOR_E2E_TOTAL`
       lib 92 → **93** · `DUAL_BACKEND_PARITY_TOTAL` 79 → **80** · `DUAL_BACKEND_PARITY_PAIRS` 377 → **382**；
       `CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` / non-perf / `tests/test_*.cpp` **不变**。
