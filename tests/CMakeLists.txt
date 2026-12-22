@@ -1950,6 +1950,12 @@ add_test(NAME test_ch_cache_positive_control_compile_ok
         -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
 set_tests_properties(test_ch_cache_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
 
+# 组件级判据：ChStreamDCache / ChStreamICache（读 / 写穿 / 错误 / 旁路 / 复位 ·
+# 五条核心判据走双后端 DUAL_BACKEND_TEST_PAIR）
+add_dual_backend_test(test_ch_cache
+    SOURCES test_ch_cache.cpp
+    TIMEOUT 600)
+
 # ============================================================================
 # Performance Benchmarks
 # ============================================================================

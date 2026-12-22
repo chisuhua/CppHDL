@@ -70,6 +70,8 @@ struct ChCacheConfig {
     static constexpr unsigned LINE_SIZE = LineSize;
     /// 字节道数（派生量 · 非模板参数）
     static constexpr unsigned STRB_W = DW / 8;
+    /// 每字字节数的 log2（= 一个 32-bit 字在行内占用的字节数位宽）
+    static constexpr unsigned STRB_LOG2 = detail::ilog2(STRB_W);
     /// 组数（sets）
     static constexpr unsigned NUM_SETS = CAPACITY / (ASSOC * LINE_SIZE);
     /// 每行字数（32-bit 字）
@@ -84,12 +86,17 @@ struct ChCacheConfig {
     static constexpr unsigned IDX_BITS = detail::ilog2(NUM_SETS);
     /// 标签位宽
     static constexpr unsigned TAG_BITS = AW - OFF_BITS - IDX_BITS;
-    /// 行内字选位宽（log2(STRB_W)）
-    static constexpr unsigned WORD_SEL_BITS = detail::ilog2(STRB_W);
+    /// 行内字选位宽（= 行内字数位宽 = `OFF_BITS - log2(STRB_W)`）
+    /// ⚠️ **不是** `log2(STRB_W)`：字选字段覆盖 `addr[OFF_BITS-1 : log2(STRB_W)]`
+    ///   ⇒ 位宽 = `OFF_BITS - log2(STRB_W)`（默认几何 16B line ⇒ 4-2 = 2 bit · 与
+    ///   design.md §3「字选 = `addr[OFF_BITS-1:2]`」一致）。
+    static constexpr unsigned WORD_SEL_BITS = OFF_BITS - STRB_LOG2;
     /// 有效位向量位宽（NUM_SETS × ASSOC · **可复位** ⇒ 不入无复位的 ch_mem）
     static constexpr unsigned VALID_BITS = NUM_SETS * ASSOC;
 
     static_assert(OFF_BITS >= 2, "ch_cache_line_violation: LINE_SIZE MUST be >= 4 bytes");
+    static_assert(OFF_BITS >= STRB_LOG2,
+                  "ch_cache_line_violation: LINE_SIZE MUST hold at least one word");
     static_assert(TAG_BITS >= 1, "ch_cache_width_violation: AW too small for the geometry");
 };
 

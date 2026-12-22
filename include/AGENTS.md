@@ -24,6 +24,7 @@ include/
 ├── interconnect/       # 通用可插拔互连层（canonical/core/proto · AGENTS.md）
 ├── cpu/                # RV32I core, cache (AGENTS.md)
 ├── ch-cpu/             # stream-native RV32I 微架构（core/ ISA 无关 + riscv/ RV32I 适配 + 根转发头 · ADR-096/097 · AGENTS.md）
+├── ch-cache/           # stream-native cache 库（ChStreamDCache / ChStreamICache · ADR-098 D1/D5 · AGENTS.md）
 ├── lnode/              # Logic node impl types
 ├── bv/                 # Bit-vector math (gmp/mpfr)
 └── utils/              # Cross-cutting helpers (logger, format, source_info, destruction_manager)

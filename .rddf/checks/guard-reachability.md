@@ -55,6 +55,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_arch_ledger_residuals.sh` | `build-and-test:Verify arch ledger residual registry`, `build-and-test:Verify arch ledger residual registry (self-test)` | `none` | — |
 | `scripts/verify_assertion_quality_fixtures.sh` | `build-and-test:Verify assertion quality fixtures (spec)`, `pr-verilator-fast:Verify assertion quality fixtures (spec)` | `none` | — |
 | `scripts/verify_axi_window_overlap_guard.sh` | `build-and-test:Verify AXI window tables are pairwise non-overlapping`, `build-and-test:Verify AXI window overlap guard (self-test)` | `none` | — |
+| `scripts/verify_ch_cache_no_cpu_dep.sh` | `build-and-test:Verify ch-cache zero forbidden deps (ADR-098 D1)`, `build-and-test:Verify ch-cache zero forbidden deps (self-test)` | `none` | — |
 | `scripts/verify_ch_cpu_no_cpu_dep.sh` | `build-and-test:Verify ch-cpu zero include/cpu dependency (ADR-096 D1)`, `build-and-test:Verify ch-cpu zero include/cpu dependency (self-test)` | `none` | — |
 | `scripts/verify_chlib_dtor_composability.sh` | `build-and-test:Verify chlib dtor composability (ADR-067)`, `build-and-test:Verify chlib dtor composability (self-test)` | `none` | — |
 | `scripts/verify_chlib_naming_honesty.sh` | `build-and-test:Verify chlib naming honesty registry`, `build-and-test:Verify chlib naming honesty registry (self-test)` | `none` | — |
@@ -122,3 +123,4 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_test_counts.sh` | `build-and-test:Verify AGENTS.md test counts`, `pr-verilator-fast:Verify AGENTS.md test counts` | `none` | — |
 | `scripts/verify_verif_migration_state.sh` | `build-and-test:Verify verif migration state (R13 closure probe)`, `build-and-test:Verify verif migration state (self-test)` | `none` | — |
 | `scripts/verify_verilator_pch.sh` | `pr-verilator-fast:Verify verilator PCH toolchain (split-capable models)`, `pr-verilator-fast:Verify verilator PCH toolchain (self-test)` | `gate-event-only` | — |
+

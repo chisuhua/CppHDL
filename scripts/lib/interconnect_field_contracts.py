@@ -6,8 +6,9 @@
   R1 规范字段表：schema 列齐备；必填规范字段行存在（opcode/resp/burst/last 等）；width 与编码一致
   R2 适配器字段契约表：schema 列齐备；处置枚举合法；每条 tie/转接等行捕获测试名非空
   R3 捕获测试存在（收紧）：每行捕获测试名 MUST 是 `tests/test_interconnect_*.cpp`
-     或 `tests/test_ch_cpu*.cpp`（ADR-096 D2）中真实 Catch2 `TEST_CASE("...")`
-     名字的子串（示例 TB 名不算）
+     或 `tests/test_ch_cpu*.cpp`（ADR-096 D2）或 `tests/test_ch_cache*.cpp`（ADR-098 D1）
+     中真实 Catch2 `TEST_CASE("...")` 名字的子串（示例 TB 名不算；`DUAL_BACKEND_TEST_PAIR`
+     / `DUAL_BACKEND_TEST` 展开为两条 TEST_CASE，NAME 实参同样计入）
   R4 交叉引用：协议专属字段名不得与规范字段表同名（仅作信息/后续隔离扫描源）
   R5 PacketChannel opcode 命名空间表（ADR-094 §6.1 G1）：表头 schema、width=4、
      `(profile, channel)` 内 canonical_opcode / protocol_opcode 不重复、必填通道齐全
@@ -126,13 +127,76 @@ def parse_all_tables(text: str, header_cols: list[str]):
     return out, errors
 
 
+def _string_concat_at(text: str, pos: int):
+    """解析从 pos 起（跳过空白）的相邻 C++ 字符串字面量拼接；无字面量返回 None。"""
+    parts = []
+    n = len(text)
+    while True:
+        while pos < n and text[pos].isspace():
+            pos += 1
+        if pos >= n or text[pos] != '"':
+            break
+        pos += 1
+        buf = []
+        while pos < n and text[pos] != '"':
+            if text[pos] == "\\" and pos + 1 < n:
+                buf.append(text[pos:pos + 2])
+                pos += 2
+            else:
+                buf.append(text[pos])
+                pos += 1
+        if pos >= n:
+            return None
+        pos += 1
+        parts.append("".join(buf))
+    return "".join(parts) if parts else None
+
+
+def _dual_backend_macro_names(text: str) -> list[str]:
+    """`DUAL_BACKEND_TEST_PAIR(DUT, NAME, TAGS, BODY)`（及别名 `DUAL_BACKEND_TEST`）
+    展开为 `TEST_CASE(NAME " [interpreter]" ...)` 与 `NAME " [verilator]"` 两条，
+    NAME 取自第二个实参（可为相邻字符串字面量拼接）。"""
+    out = []
+    n = len(text)
+    for m in re.finditer(r"\bDUAL_BACKEND_TEST(?:_PAIR)?\s*\(", text):
+        i = m.end()
+        depth = 0
+        # 跳过第一个实参（DUT 类型）到顶层逗号
+        while i < n:
+            ch = text[i]
+            if ch == '"':
+                i += 1
+                while i < n and text[i] != '"':
+                    i += 2 if text[i] == "\\" else 1
+                i += 1
+                continue
+            if ch in "([{<":
+                depth += 1
+            elif ch in ")]}>":
+                if ch == ")" and depth == 0:
+                    break
+                if depth > 0:
+                    depth -= 1
+            elif ch == "," and depth == 0:
+                break
+            i += 1
+        if i >= n or text[i] != ",":
+            continue
+        name = _string_concat_at(text, i + 1)
+        if name:
+            out.append(name + " [interpreter]")
+            out.append(name + " [verilator]")
+    return out
+
+
 def parse_test_case_names(root: pathlib.Path) -> list[str]:
     names = []
     tests_dir = root / "tests"
     if not tests_dir.is_dir():
         return names
     files = sorted(tests_dir.glob("test_interconnect_*.cpp")) + sorted(
-        tests_dir.glob("test_ch_cpu*.cpp"))
+        tests_dir.glob("test_ch_cpu*.cpp")) + sorted(
+        tests_dir.glob("test_ch_cache*.cpp"))
     for p in files:
         try:
             text = p.read_text(encoding="utf-8", errors="ignore")
@@ -140,6 +204,7 @@ def parse_test_case_names(root: pathlib.Path) -> list[str]:
             continue
         for m in re.finditer(r'TEST_CASE\s*\(\s*"((?:[^"\\]|\\.)*)"', text):
             names.append(m.group(1))
+        names.extend(_dual_backend_macro_names(text))
     return names
 
 
@@ -238,7 +303,7 @@ def check(root: pathlib.Path) -> tuple[int, list[str], list[str]]:
         if cap and not any(cap in nm for nm in capture_names):
             errors.append(
                 f"R3 第 {i} 行捕获测试不在 tests/test_interconnect_*.cpp 或 "
-                f"tests/test_ch_cpu*.cpp 的真实 TEST_CASE 中：{cap}")
+                f"tests/test_ch_cpu*.cpp 或 tests/test_ch_cache*.cpp 的真实 TEST_CASE 中：{cap}")
     if not adapter_rows:
         notices.append("R2 适配器字段契约表暂无行（按实施子批逐协议登记）")
     return (1 if errors else 0), errors, notices
@@ -392,6 +457,38 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
             fails += 1
         else:
             print("  ✅ self-test: R3 覆盖 tests/test_ch_cpu*.cpp")
+        (root / ADAPTER).write_text(adapter_ok, encoding="utf-8")
+
+        # 正例（R3 扩展面 · ADR-098 D1）：tests/test_ch_cache*.cpp 的 TEST_CASE 可作捕获测试
+        (root / "tests/test_ch_cache_dummy.cpp").write_text(
+            'TEST_CASE("test_chcache_case") {}\n', encoding="utf-8")
+        (root / ADAPTER).write_text(
+            adapter_ok.replace("test_dummy_case", "test_chcache_case"), encoding="utf-8")
+        rc, errs, _ = check(root)
+        if rc != 0:
+            print("  ❌ self-test: R3 未覆盖 tests/test_ch_cache*.cpp:", errs)
+            fails += 1
+        else:
+            print("  ✅ self-test: R3 覆盖 tests/test_ch_cache*.cpp")
+        (root / ADAPTER).write_text(adapter_ok, encoding="utf-8")
+
+        # 正例（Task 8 · 双后端宏）：DUAL_BACKEND_TEST_PAIR 展开为两条 TEST_CASE，
+        # 捕获测试名取自 NAME 实参（含跨行相邻字符串字面量拼接）
+        (root / "tests/test_ch_cache_dummy.cpp").write_text(
+            'DUAL_BACKEND_TEST_PAIR(\n'
+            '    Dummy,\n'
+            '    "test_chcache_macro "\n'
+            '    "case",\n'
+            '    "[dual]", [&]() {})\n', encoding="utf-8")
+        (root / ADAPTER).write_text(
+            adapter_ok.replace("test_dummy_case", "test_chcache_macro case"),
+            encoding="utf-8")
+        rc, errs, _ = check(root)
+        if rc != 0:
+            print("  ❌ self-test: R3 未解析 DUAL_BACKEND_TEST_PAIR 的 NAME:", errs)
+            fails += 1
+        else:
+            print("  ✅ self-test: R3 解析 DUAL_BACKEND_TEST_PAIR 的 NAME")
         (root / ADAPTER).write_text(adapter_ok, encoding="utf-8")
 
         # 投毒 6（R5）：width != 4

@@ -1606,6 +1606,20 @@ jobs:
       shell: bash
       run: bash scripts/verify_ch_cpu_no_cpu_dep.sh --self-test
 
+    - name: Verify ch-cache zero forbidden deps (ADR-098 D1)
+      # include/ch-cache/** + tests/test_ch_cache*.cpp MUST NOT include
+      # cpu/** / ch-cpu/** / interconnect/proto/** / interconnect.h (incl. .d closure);
+      # reverse: include/ch-cpu/** MUST NOT include ch-cache/**.
+      shell: bash
+      run: bash scripts/verify_ch_cache_no_cpu_dep.sh
+
+    - name: Verify ch-cache zero forbidden deps (self-test)
+      # Poisons: ch-cache include ch-cpu/cpu/proto/interconnect.h => red;
+      # ch-cpu include ch-cache => red; .d closure with include/cpu/ => red;
+      # legal deps + SoC including both => green.
+      shell: bash
+      run: bash scripts/verify_ch_cache_no_cpu_dep.sh --self-test
+
     - name: Verify examples/ch-riscv-mini emit smoke (ADR-096 D6)
       # --emit-rtl --out <dir> exits 0 with artifacts; missing --out exits 2.
       shell: bash

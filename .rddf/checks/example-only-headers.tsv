@@ -33,6 +33,7 @@ include/bundle/axi_lite_bundle.h	库组件的 tests 用法（库侧零消费者�
 include/bundle/axi_protocol.h	库组件的 tests 用法（库侧零消费者）
 include/bundle/common_bundles.h	库组件的 tests 用法（库侧零消费者）
 include/bundle/fragment.h	库组件的 tests 用法（库侧零消费者）
+include/ch-cache/ch_stream_i_cache.h	库组件的 tests 用法（库侧零消费者：消费者是 tests/test_ch_cache.cpp；ADR-098 D1/D5 · change ch-cache-stream-native-2026-12）
 include/codegen_dag.h	公开 API（src 实现 TU + tests 用法）⇒ R2：实现 ≠ 使用
 include/core/bundle/bundle_utils.h	库组件的 tests 用法（库侧零消费者）
 include/core/bundle/tlm/tlm_bundle_converter.h	库组件的 tests 用法（库侧零消费者）
