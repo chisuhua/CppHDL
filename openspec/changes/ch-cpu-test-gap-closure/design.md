@@ -152,6 +152,8 @@
 - `./build/tests/test_ch_cpu_mem_bridge`：**All tests passed (607 assertions in 32 test cases)**（real 2m07.6s；
   interpreter + verilator 两半均执行）。
 - `ctest -R 'ch_cpu_isa_missing|ch_cpu_positive_control'`：4/4 PASS（含 3 负例 + 正例）；
+  `ctest --test-dir build -R '^test_ch_cpu_official_g'`：**8/8 PASS**（Total 796.94s）；
+  非官方 14 项（`test_ch_cpu` / `test_ch_cpu_mem_bridge` / 编译负例与正例）亦全过 ⇒ `^test_ch_cpu` 22/22 全绿。
   `ctest -N -R '^test_ch_cpu'` = 22；`ctest -N -LE perf` = 378；`ctest -N` 总 = 389（= lib 373 + mini 3 + full 13）。
 - 锚点同步：`CTEST_TOTAL` lib 370→373 · non-perf 375→378 · `DUAL_BACKEND_PARITY_PAIRS` 395→398 ·
   `DUAL_BACKEND_PARITY_TOTAL` 80 / `VERILATOR_E2E_TOTAL` 93 / `tests/test_*.cpp` 198 / `EXAMPLES_TEST_SOURCES` 不变；
