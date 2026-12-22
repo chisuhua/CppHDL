@@ -4,7 +4,8 @@
 判据：
   R0 fail-closed：两张登记表存在；core/** 或 canonical/** 扫描面非空
   R1 词表派生：黑名单 = adapter-field-contracts 的「端口字段」列标识符 + 已登记协议名
-      − canonical-fields 的 field/stream 集合 − 显式规范豁免 + 显式协议词表
+      − canonical-fields 的 field/stream/width 集合与规范流控名（`<stream>_valid|_ready`）
+      − 显式规范豁免 + 显式协议词表
       （黑名单非空 ⇒ 非空计数断言）
   R2 扫描：`include/interconnect/core/**` + `canonical/**` 剥注释/字符串后，
       精确词边界命中黑名单 ⇒ 红（L2 `proto/**` 豁免；注释/字符串里的协议词不得红）
@@ -100,6 +101,9 @@ def parse_tables(root: pathlib.Path):
     for r in crows:
         canonical.add(r.get("field", "").strip())
         canonical.add(r.get("stream", "").strip())
+        # 宽度参数（DW / IDW / SW ...）是规范词表的一部分，不是协议专属字段
+        for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", r.get("width", "")):
+            canonical.add(tok)
     canonical -= {"", "-"}
     return canonical, arows
 
@@ -118,11 +122,16 @@ def derive_blacklist(canonical: set, arows: list, protos: set) -> set:
     tokens = set()
     for r in arows:
         raw = r.get("端口字段", "")
-        # 去掉括号注释后取标识符
+        # 去掉括号注释与端口侧前缀（up./down.）后取标识符
         raw = re.sub(r"（.*?）|\(.*?\)", " ", raw)
+        raw = re.sub(r"\b(?:up|down)\.", "", raw)
         for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", raw):
-            if len(tok) >= 2 and tok not in canonical and tok not in ALLOW:
-                tokens.add(tok)
+            if len(tok) < 2 or tok in canonical or tok in ALLOW:
+                continue
+            # 规范流控信号 `<canonical stream>_valid / _ready` 属规范词表
+            if tok.endswith(("_valid", "_ready")) and tok.rsplit("_", 1)[0] in canonical:
+                continue
+            tokens.add(tok)
     for tok in EXPLICIT:
         if tok not in canonical and tok not in ALLOW:
             tokens.add(tok)
@@ -240,7 +249,8 @@ evidence: probe:scripts/verify_interconnect_protocol_isolation.sh
 ---
 | profile | stream | field | width | required | encoding/reserved | note |
 |---|---|---|---|---|---|---|
-| MemMapped | rd_req | addr | 32 | yes | - | x |
+| MemMapped | rd_req | addr | DW | yes | - | x |
+| MemMapped | rd_beat | data | DW | yes | - | x |
 """
     adapter = """---
 scope: t
@@ -263,7 +273,8 @@ evidence: probe:scripts/verify_interconnect_protocol_isolation.sh
         (pdir / "p_adapter.h").write_text("// stub\n", encoding="utf-8")
         (pdir / "p_ports.h").write_text("// stub\n", encoding="utf-8")
         core = root / "include/interconnect/core/mem_mapped_core.h"
-        core.write_text("int ok = addr; // bogus_proto_field 注释里不红\n"
+        core.write_text("int ok = addr + DW + rd_beat_ready; // 规范宽度/流控名不误报\n"
+                        "// bogus_proto_field 注释里不红\n"
                         "// state_machine routing 注释里不红\n"
                         "const char* s = \"bogus_proto_field\";\n", encoding="utf-8")
         rc, errs, _ = scan(root)
