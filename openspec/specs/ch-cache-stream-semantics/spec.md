@@ -1,7 +1,17 @@
 # ch-cache-stream-semantics Specification
 
 ## Purpose
-TBD - created by archiving change ch-cache-stream-native-2026-12. Update Purpose after archive.
+
+本 capability 管辖 stream-native cache 库（`include/ch-cache/**`，namespace `ch::ch_cache`）的
+**行为契约** —— 面向通用互连 canonical MemMapped 双边、协议无关、可复用的 `ChStreamDCache`
+与只读特化 `ChStreamICache`。
+
+它规定：依赖边界与常驻护栏、端口面与根级复位、编译期宽度/几何/窗口守卫、读命中与整行原子
+fill、write-through / write-no-allocate 写策略与写错误失效、窗口外 1:1 旁路、窗口内非法请求
+显式失败、复位/流纪律与 stray 排空，以及承载这些契约的字段登记与双后端判据。
+
+它不规定缓存一致性、写回、多 outstanding、乱序、burst fill 与预取，也不替代各协议适配器
+（`include/interconnect/proto/**`）或 SoC 顶层装配契约。
 
 ## Requirements
 
