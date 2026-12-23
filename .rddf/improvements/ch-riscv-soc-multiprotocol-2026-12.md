@@ -1,17 +1,19 @@
 ---
 name: ch-riscv-soc-multiprotocol-2026-12
 priority: P1
-source: ADR-098（Accepted · 2026-12-21）D3/D5/V5；用户 2026-12-21 批准 ADR-098 并指示 planner
+source: ADR-098（Accepted · 2026-12-21）D3/D5/V5；ADR-099（Accepted · 2026-12-23）D1/D6/D7 ⑲；用户 2026-12-21 批准 ADR-098 并指示 planner
   据 ADR 立项 （拆分为 ch-cache / bridge / mini-soc / full-soc / 多协议 wrapper）
 phase: phase-6
 category: interconnect
 type: feature
-状态: approved（planner 2026-12-21 批准 · metis 第 1 轮已处置 · 待 builder P0）
-状态依据: planner 2026-12-21 起草并批准（ADR-098 Accepted 后立项；metis 第 1 轮批量（2026-12-21，5 份合并轮）已逐条处置，见
+状态: approved（planner 2026-12-21 批准 · **2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮批量 4 份已处置 · 待 builder P0）
+状态依据: planner 2026-12-21 起草并批准（ADR-098 Accepted 后立项）；**2026-12-23 按 ADR-099（Accepted · 2026-12-23 用户签批）回写产品形态**（metis 第 2 轮批量 4 份已处置，见
   `## metis 结论`）
 created_at: 2026-12-21
 evidence: unmeasured
-依赖: ADR-098, ADR-092, ADR-093, ADR-094, ADR-095
+依赖: ADR-099, ADR-098, ADR-092, ADR-093, ADR-094, ADR-095
+上游依赖（硬）: ch-riscv-mini-soc-2026-12（共享 SoC core + 薄 wrapper 框架 + s2 接缝）· ch-cache-stream-native-2026-12（A5 cache×9 兼容 smoke 前置）· **ch-riscv-soc-product-shape-2026-12（`include/ch-dev/**` 片上从端设备库 · 产品形态前提）**
+落地责任（本 change 认领 · ADR-099）: 不直接认领 ADR-098 的 Amends ①-⑦（由 product-shape / mini-soc / full-soc 认领）；但 MUST 遵守 ADR-099 D1/D6/D7 ⑲（s2 组件级变体面 · AHB 门仅作用 s2 · 载体/登记面）。
 roadmap_ref:
   project_id: 层次化父侧落点收口 + mem 端口实参跨层支持 + RV32I ISA 缺口 + PortPolicy 三档分化
   phase: phase-6
@@ -62,6 +64,15 @@ roadmap_ref:
      组合 smoke，逐协议列举）；构建并发取 `scripts/build-budget.sh` token + `nice -n 10`。
   7. **V 映射**：本稿 = ADR-098 **V5**（其余 7 协议 + 9 协议能力矩阵归属）+ V7（wrapper 相关部分）；
      **V8** 由 architect 跨角色收口。
+- **⚠️ 第 2 轮（2026-12-23 · metis 批量 4 份，按 ADR-099 回写）= 材料（不构成判定）**：
+
+  | # | metis 建议 | 处置（落在本稿哪一段） |
+  |---|---|---|
+  | **P0-1** | 3 份回写稿必须按 **ADR-099 D7 ⑱ 的 7 项 AC 面**逐条替换（观察口/拓扑/端到端路径/cache 接缝/装载+tohost/登记面/Out-of-Scope 措辞） | ✅ 本稿不拥有观察口/端到端/装载+tohost（归 mini/full）；本稿受影响面已回写：**拓扑（S=3，变体只作用 s2）**、**端到端归属（协议无关，官方镜像端到端 = 显式延后项）**、**登记面（D7 ⑲ 载体/CTEST/EXAMPLES_TEST_SOURCES；不进 soc 桶/不进 D4′）**、**Out-of-Scope 措辞（片上 regblock/设备库归 product-shape）** |
+  | **P0-2** | 补 ⑱ 未展开但会致错的 5 项规格（产品面仅 AXI4-Lite / 9=1+8 且只作用 s2 / AHB 门只作用 s2 / 系统复位含 s2 外部从端 / obs 语义 / `prog_*` 细则） | ✅ 本稿展开与自身相关的 3 项：**产品面仅 AXI4-Lite**；**9 协议 = 1 产品面 + 8 组件级变体，组件级变体只作用 s2**；**AHB-Lite 能力门只作用 s2**（canonical 从端输入与 adapter 之间）⇒ 不触及 s0/s1；obs/prog_* 语义归 mini/full（本稿不触） |
+  | **P0-3** | ADR-098 Amends ②③④⑤⑥ 的落地责任无人认领 | ✅ **不认领** ①-⑦（归 product-shape / mini-soc / full-soc）；本稿 frontmatter 明示 |
+  | **P1-5** | multiprotocol 的「官方镜像端到端延后」与 ADR-099 D6「改跑片上 RAM 路径（协议无关）」存在语义冲突 | ✅ **已消解**：9 协议 = **1 产品面（AXI4-Lite）+ 8 组件级变体**（仅作用 s2）；官方 riscv-tests 端到端**只跑片上 RAM 路径（协议无关）**（归 mini/full）⇒ **不存在**「按协议分叉的官方镜像端到端」；本稿的 8 个组件级变体 = 组件级 smoke（装配/emit + 单读写 + SB/SH）+ cache×9 兼容 smoke，**不承载官方镜像端到端**（这是 ADR-099 D6 的必然结果，不是延后项） |
+  | **P2-4** | AHB-Lite 能力门位置判据需写明「只作用 s2」 | ✅ 已写入 §架构依据 / A4（位置 = wrapper 内、canonical 从端输入与 adapter 之间；**只作用 s2，不触及 s0/s1**） |
 
 ## 架构依据
 
@@ -85,9 +96,9 @@ roadmap_ref:
   必要协议专属能力门；**不含** `ChCpuCore` / `MemMappedCore` / cache 实例化；共享 SoC core 与薄 wrapper 内 adapter
   同参 `AW/IDW/DW/SW`（per-protocol IDW 见矩阵；`static_assert` 类型一致）；`rst_n` 根级；L1/Core 零协议分支。
 - **AXI4-Lite / APB 两个参考协议**已由 `ch-riscv-mini-soc-2026-12` 交付（含其 SB/SH 判据）；本 change 交付其余 **7**
-  个 wrapper。9 协议能力矩阵归属：2（mini/full）+ 7（本 change）= 9。
-- **AHB-Lite 能力门位置（钉死）**：在 `ch_riscv_ahb_lite_wrapper.h` 内、canonical slave 输入与 `AhbLiteAdapter`
-  **之间**（adapter 之前）；被拒写期间仅用 `wr_addr_ready`/`wr_beat_ready` 排空 `wr_addr`/`wr_beat` 至 `last`，
+  个 wrapper。**9 协议 = 1 产品面（AXI4-Lite）+ 8 组件级变体**（ADR-099 D1）；**组件级变体只作用于 s2（对外扩展窗口）**（ADR-099 D6）。归属：1 产品面（mini/full）+ 8 组件级变体（APB 在 mini-soc + 本 change 7 个）= 9。
+- **AHB-Lite 能力门位置（钉死，ADR-099 D6）**：在 `ch_riscv_ahb_lite_wrapper.h` 内、canonical slave 输入与 `AhbLiteAdapter`
+  **之间**（adapter 之前）⇒ **只作用于 s2（对外扩展窗口）**，**不得触及 s0/s1 的片上设备**；被拒写期间仅用 `wr_addr_ready`/`wr_beat_ready` 排空 `wr_addr`/`wr_beat` 至 `last`，
   **不驱动任何 AHB `htrans`/`haddr`/`hwdata` 变化**；`wr_resp` 保持至上游握手 + id 回显；全宽读/写正向对照。
 - **测试落点（钉死）**：协议 wrapper 级 Catch2 放
   `examples/ch-riscv-soc-common/tests/test_ch_riscv_soc_protocols.cpp`（examples 侧可 include examples 头；注册
@@ -96,15 +107,15 @@ roadmap_ref:
   **SB/SH 判据层级** = wrapper/canonical 级 `PutPartial` / 非全 1 `wstrb` 写请求（不做 RV32I 指令级 e2e）：
   6 个 wstrb-capable 协议（AXI4-Full、WB classic、WB pipelined、Avalon-MM、TL-UL、TL-UH）验证读回 + 邻字节保持；
   AHB-Lite 验证显式保持型 `SlaveErr` + 零 AHB 总线写；参考协议 AXI4-Lite/APB 的 SB/SH 判据归 mini/full。
-- **AHB-Lite 能力门（D3/D6）**：落在 AHB-Lite 协议薄 wrapper（**不改 `include/interconnect/**`**，不进共享 SoC core）；
+- **AHB-Lite 能力门（D3/D6 · ADR-099 D6）**：落在 AHB-Lite 协议薄 wrapper（**不改 `include/interconnect/**`**，不进共享 SoC core）；
   拦截 `PutPartial` / 非全 1 `wstrb` 写请求，按 ADR-094 §6.4 形态回保持型 `SlaveErr`（排空 `wr_beat` 至 `last`、
-  id 回显）且不驱动 AHB 总线事务；能力门处置行登记 `.rddf/checks/interconnect-adapter-field-contracts.md`
+  id 回显）且不驱动 AHB 总线事务；**只作用于 s2，不触及 s0/s1**；能力门处置行登记 `.rddf/checks/interconnect-adapter-field-contracts.md`
   （协议列 `ahb_lite`）+ 捕获测试；若需完整 RV32I 字节/半字写 ⇒ 另立 AHB 窄写/RMW 方案（非目标）。
 - **D5 单拍通用**：首期 cache line-fill 单拍（`len=0`）对 9 个 MemMapped 协议接口通用 ⇒ 单拍协议不收到
   `len!=0`；burst 不属本 change；ADR-094 D3 的单拍协议拒收不变。
-- **D6 边界**：TL-C / CHI（PacketChannel 家族通道视图/一致性；CPU profile 明文不可混接）与 AXI4-Stream
+- **D6 边界（ADR-099 D6 细化）**：TL-C / CHI（PacketChannel 家族通道视图/一致性；CPU profile 明文不可混接）与 AXI4-Stream
   （StreamLink 非内存总线）**不宣称支持**；同族跨协议突发/窄传转换非目标；`InterconnectCrossFamilyGuard` 仍拒
-  隐式跨族连接；其余 7 协议的官方镜像端到端为**显式延后项**（在 change 登记，不得无声降级）。
+  隐式跨族连接；**官方 riscv-tests 端到端只跑片上 RAM 路径（协议无关，归 mini/full）** ⇒ **不存在**「按协议分叉的官方镜像端到端」；本 change 的 8 个组件级变体**不承载**官方镜像端到端（这是 ADR-099 D6 的必然结果）。
 - **保护面**：不改 `include/interconnect/**`（适配器复用既有）、`include/cpu/**`、`include/axi4/**`、
   `include/chlib/**`、`include/core/**`、`src/**`、`include/ch-cache/**`、`include/ch-cpu/**`、既有 examples、
   ADR-092..098 正文。
@@ -128,16 +139,15 @@ roadmap_ref:
   - 其余 7 协议官方镜像端到端延后项显式登记（change notes/proposal Out of Scope）。
 - **Out of Scope**：
   - `ch-riscv-mini-soc-2026-12` / `ch-riscv-full-soc-2026-12` / `ch-cache-stream-native-2026-12` /
-    `ch-cpu-mem-bridge-2026-12` 的主体交付（本 change 仅扩展 common wrapper 集与相关 smoke）；
-  - AXI4-Lite/APB 参考协议端到端（已在 mini/full 变更交付）· 官方镜像在其余 7 协议上的端到端（显式延后）·
+    `ch-cpu-mem-bridge-2026-12` / **`ch-riscv-soc-product-shape-2026-12`（`include/ch-dev/**` 片上从端设备库）** 的主体交付（本 change 仅扩展 common wrapper 集与相关 smoke）；
+  - **产品面协议**（AXI4-Lite，归 mini/full）· **官方 riscv-tests 端到端**（跑片上 RAM 路径、协议无关，归 mini/full）·
     AHB 窄写/RMW 支持 · TL-C / CHI / AXI4-Stream · 多 outstanding/乱序/WRAP/突发转换 · InstructionBuffer/StoreBuffer ·
-    `include/interconnect/**` 等保护面改动 · ADR 正文修改。
+    `include/interconnect/**` 等保护面改动 · ADR 正文修改；
+  - **片上从端设备库 / s0/s1 拓扑 / `prog_*` / tohost 根自有观测口语义**（归 product-shape / mini-soc / full-soc）。
 
 ## 显式延后项（在本 improvement 本体登记，不推给未生成的 proposal）
 
-- 其余 7 协议（AXI4-Full、WB×2、AHB-Lite、Avalon-MM、TL-UL、TL-UH）的**官方 riscv-tests 镜像端到端**延后：
-  依据 = ADR-098 D3 首期交付面（端到端固定 AXI4-Lite + APB；其余 7 协议为装配/emit + 单读写 smoke）；归位条件 =
-  后续单项协议深度覆盖 change（各自协议时序差异独立验证）。
+- **ADR-099 D6 后不存在「按协议分叉的官方 riscv-tests 镜像端到端」**：官方端到端只跑片上 RAM 路径（协议无关，归 mini/full）。本 change 的 8 个组件级变体（APB + 本 change 7 个）= 组件级 smoke（装配/emit + 单读写 + SB/SH）+ cache×9 兼容 smoke，**不承载官方镜像端到端**（非延后，而是分工）。
 - AHB-Lite 完整 RV32I `SB`/`SH` 语义（窄写/RMW）不实现：显式 `SlaveErr` + 零总线写；如需另立 AHB 窄写方案与 ADR。
 - TL-C / CHI / AXI4-Stream 接入不在本架构范围（ADR-098 D3 明文不宣称）。
 
@@ -167,24 +177,22 @@ roadmap_ref:
   各含对应 adapter slave 侧 + `XxxSlavePorts` 顶层平铺引脚 + err gate；IDW 依能力矩阵）；装配处 `static_assert`
   canonical 类型一致；共享 SoC core 唯一、wrapper 内无 core/fabric/cache 实例化、L1/Core 零协议分支
   （扩展 `scripts/verify_ch_riscv_soc_structure.sh` 规则 + 投毒）。
-- [ ] **A2 每协议装配/emit smoke + 单读写 smoke**：7 协议各自装配/emit smoke 与单读写 smoke 通过（手推期望断言、
+- [ ] **A2 每协议装配/emit smoke + 单读写 smoke（ADR-099 D7 ⑲）**：7 协议各自装配/emit smoke 与单读写 smoke 通过（手推期望断言、
   显式 PASS/FAIL；落 `examples/ch-riscv-soc-common/tests/test_ch_riscv_soc_protocols.cpp`，注册 CTest + 同步
-  `EXAMPLES_TEST_SOURCES`/`CTEST_TOTAL` 锚点）；`examples-rtl-sim-exclusions.tsv` / emit smoke 护栏 / 测试登记同步；
-  单拍协议不收到 `len!=0`；不新增 examples main 程序（计数不变）。
+  `EXAMPLES_TEST_SOURCES`/`CTEST_TOTAL` 锚点）；**载体钉死**：examples 侧测试源（可 include examples 头；根 `tests/` **不得** include examples）⇒ **不是** SoC 级根（不进 ADR-077 D4′ 枚举 / 不进覆盖表 `soc` 桶 / 不进期望源）；emit smoke 为**组件级 emit 断言**（在该 ctest 内跑 codegen 并检查产物，**不**进 `verify_examples_ch_cpu_emit.sh` 的 TB 清单）；单拍协议不收到 `len!=0`；不新增 examples main 程序（计数不变）。
 - [ ] **A3 每协议 SB/SH 判据（wrapper/canonical 级）**：6 个 wstrb-capable 协议（AXI4-Full、WB classic、WB pipelined、
   Avalon-MM、TL-UL、TL-UH）验证 `PutPartial`/非全 1 `wstrb` 读回 + 邻字节保持；AHB-Lite 验证 `PutPartial`/非全 1
   `wstrb` ⇒ 显式保持型 `SlaveErr`（排空 `wr_beat` 至 `last`、id 回显）+ **零 AHB 总线写**（不得整字覆盖）；
   正向对照（全宽写/读）；AXI4-Lite/APB 的 SB/SH 判据归 mini/full 变更。
 - [ ] **A4 AHB-Lite 能力门登记**：能力门位于 `ch_riscv_ahb_lite_wrapper.h` 内、canonical slave 输入与
-  `AhbLiteAdapter` 之间（不改 `include/interconnect/**`、不进共享 SoC core）；被拒写期间不驱动任何 AHB
+  `AhbLiteAdapter` 之间（不改 `include/interconnect/**`、不进共享 SoC core）⇒ **只作用于 s2（对外扩展窗口），不得触及 s0/s1**；被拒写期间不驱动任何 AHB
   `htrans`/`haddr`/`hwdata` 变化，仅用 `wr_addr_ready`/`wr_beat_ready` 排空；`.rddf/checks/interconnect-adapter-field-contracts.md`
   增 `ahb_lite` 处置行（10 列全非空）+ 捕获测试名 + 改错必红变异；`interconnect_field_contracts.py` R3 扫描面扩展
   `test_ch_riscv_soc*.cpp`（或确认捕获测试落 `tests/` 内）+ `--self-test`。
 - [ ] **A5 cache 单拍 fill × 9 协议兼容**：固定对象 = cache 单拍 fill 经 9 协议 adapter（AXI4-Lite/APB + 新增 7）的
   **组件级组合 smoke**（`test_ch_riscv_soc_protocols.cpp` 或同 change 固定测试文件，逐协议一例）；
   前置 = `ch-cache-stream-native-2026-12` 已交付；`InterconnectCrossFamilyGuard` 仍拒隐式跨族连接。
-- [ ] **A6 显式延后项与边界**：其余 7 协议的官方镜像端到端为显式延后项（change Out of Scope/notes 登记，理由 =
-  ADR-098 D3 首期交付面）；TL-C / CHI / AXI4-Stream 无支持宣称（文档/示例检查）；AHB 窄写/RMW 非目标登记。
+- [ ] **A6 边界与分工（ADR-099 D6）**：**官方 riscv-tests 端到端只跑片上 RAM 路径（协议无关，归 mini/full）**；本 change 的 8 个组件级变体**不承载**官方镜像端到端（分工，非延后）；TL-C / CHI / AXI4-Stream 无支持宣称（文档/示例检查）；AHB 窄写/RMW 非目标登记；**AHB-Lite 能力门只作用 s2**。
 - [ ] **A7 登记/锚点/护栏**：`examples/.non-product-lines` / `examples/CMakeLists.txt` / `examples-rtl-sim-exclusions.tsv` /
   扩展既有 `scripts/verify_examples_ch_cpu_emit.sh` / `runtime-budget-registry.tsv` / 根 `AGENTS.md` 计数锚点/AUTO 块 /
   `verify_agents_size.sh` 同步且绿（按实增）；`verify_examples_ch_cpu_emit.sh` / `verify_example_test_wiring.sh` /
@@ -200,9 +208,7 @@ roadmap_ref:
 
 ## Capabilities
 
-- **新增**：`ch-riscv-soc-multiprotocol` —— **其余 7 协议**薄 wrapper（AXI4-Full / WB×2 / AHB-Lite / Avalon-MM /
-  TL-UL / TL-UH）+ AHB-Lite 能力门契约（9 协议能力矩阵归属 = mini/full 2 参考协议 + 本 change 7 协议 ·
-  IDW/字节选通 · 单拍通用 · AHB 显式失败零总线写 · 薄 wrapper 结构判据 · 延后项边界）。经 change spec delta（ADDED）新增。
+- **新增**：`ch-riscv-soc-multiprotocol` —— **8 个组件级协议变体**的薄 wrapper（APB + AXI4-Full / WB×2 / AHB-Lite / Avalon-MM / TL-UL / TL-UH；**产品面 = AXI4-Lite 归 mini/full**）+ AHB-Lite 能力门契约（**只作用 s2** · IDW/字节选通 · 单拍通用 · AHB 显式失败零总线写 · 薄 wrapper 结构判据；官方镜像端到端跑片上 RAM 路径、组件级变体不承载）。经 change spec delta（ADDED）新增。
 - **复用/不改**：`generic-interconnect-contract`（L1/L2 与 12 协议适配器，不改）· `ch-riscv-soc-mini` /
   `ch-riscv-soc-full`（共享 core/wrapper 框架）· `ch-cache-stream-semantics`（单拍 fill 语义）·
   `examples-rtl-sim-coverage`。
@@ -219,6 +225,6 @@ roadmap_ref:
   锚点）允许改动。
 - **风险**：① AHB 若漏拦截 ⇒ 整字覆盖（A3 零总线写判据兜底）；② 薄 wrapper 复制 SoC core 的诱惑 ⇒ 结构判据 + 投毒；
   ③ per-protocol IDW 类型不匹配 ⇒ 装配 `static_assert`；④ 单拍协议收到 `len!=0` ⇒ 适配器显式报错/测试；
-  ⑤ 官方镜像只在 2 参考协议跑 ⇒ 其余 7 协议能力边界必须显式登记防误读；⑥ 新增示例/测试 target 影响计数锚点 ⇒ 同步。
-- **依赖**：上游硬依赖 = `ch-riscv-mini-soc-2026-12`（共享 core/wrapper 框架）；ADR-094 的 7 个协议适配器为既有
-  实现（不改）；ADR-098（Accepted）D3/D5 为设计权威。
+  ⑤ 官方镜像端到端跑片上 RAM 路径（协议无关）⇒ 组件级变体不承载端到端，边界由 A6/A2 明示；⑥ 新增示例/测试 target 影响计数锚点 ⇒ 同步；⑦ AHB 能力门误作用于 s0/s1 ⇒ A4 位置+作用域断言。
+- **依赖**：上游硬依赖 = `ch-riscv-mini-soc-2026-12`（共享 core/wrapper 框架 + s2 接缝）+ `ch-cache-stream-native-2026-12`（A5）+ **`ch-riscv-soc-product-shape-2026-12`（`include/ch-dev/**` 片上从端设备库 · 产品形态前提）**；ADR-094 的 7 个协议适配器为既有
+  实现（不改）；ADR-099（Accepted）D1/D6/D7 ⑲ + ADR-098 D3/D5 为设计权威。

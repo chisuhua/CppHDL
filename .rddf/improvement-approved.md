@@ -9,9 +9,10 @@
 
 | 提案 | 优先级 | 批准时间 | 批准者 |
 |---|---|---|---|
-| [ch-riscv-mini-soc-2026-12](improvements/ch-riscv-mini-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
-| [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
-| [ch-riscv-soc-multiprotocol-2026-12](improvements/ch-riscv-soc-multiprotocol-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted · metis 1 轮已处置 · 待 builder P0） |
+| [ch-riscv-soc-product-shape-2026-12](improvements/ch-riscv-soc-product-shape-2026-12.md) | P1 | 2026-12-23 | planner（ADR-099 Accepted · metis 第 2 轮已处置 · **硬前置** · 待 builder P0） |
+| [ch-riscv-mini-soc-2026-12](improvements/ch-riscv-mini-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
+| [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
+| [ch-riscv-soc-multiprotocol-2026-12](improvements/ch-riscv-soc-multiprotocol-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
 
 > ℹ️ **2026-11-27 销账**：此前 2 条已批准提案**均已实施并归档** ⇒ 已迁入下方「## 已实施」段
 > （消除 `rddf dashboard` 的 divergence warning —— 「approved 计数在撒谎」，doctor 曾评 CRITICAL）。
@@ -23,6 +24,7 @@
 > 2026-12-19：`ch-cpu-stream-native-2026-12` 批准并实施（已实施段）。
 > 2026-12-21：新增 1 条待实施（`ch-cpu-stream-native-gap-closure-2026-12` · P1 · planner 批准 · 上游 change 验收未闭合项收口 · metis 1 轮已处置 · 待 builder P0）。
 > 2026-12-21：新增 5 条待实施（ADR-098 拆分立项：`ch-cpu-mem-bridge-2026-12` / `ch-cache-stream-native-2026-12` / `ch-riscv-mini-soc-2026-12` / `ch-riscv-full-soc-2026-12` / `ch-riscv-soc-multiprotocol-2026-12` · P1 · planner 批准 · metis 1 轮批量已处置 · 待 builder P0）。
+> 2026-12-23：新增 1 条待实施（`ch-riscv-soc-product-shape-2026-12` · P1 · **ADR-099 Accepted** · 新 `include/ch-dev/**` 片上从端设备库 · metis 第 2 轮已处置 · 待 builder P0）；同日按 ADR-099 回写 `ch-riscv-mini-soc-2026-12` / `ch-riscv-full-soc-2026-12` / `ch-riscv-soc-multiprotocol-2026-12`（D7 ⑱ AC 面 + P0-2 展开规格 + Amends ②-⑥ 责任指派）· metis 第 2 轮批量 4 份已处置。
 
 ## 已实施
 
