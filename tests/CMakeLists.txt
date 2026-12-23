@@ -1977,6 +1977,39 @@ add_dual_backend_test(test_ch_cache
     TIMEOUT 600)
 
 # ============================================================================
+# ch-dev（片上从端设备库 · ADR-099 D4/D7）
+# ============================================================================
+foreach(_cf
+        "ch_dev_width_violation:ch_dev_width_violation"
+        "ch_dev_capacity_violation:ch_dev_capacity_violation"
+        "ch_dev_window_violation:ch_dev_window_violation"
+        "ch_dev_regspec_violation:ch_dev_regspec_violation")
+    string(REPLACE ":" ";" _parts "${_cf}")
+    list(GET _parts 0 _src)
+    list(GET _parts 1 _tok)
+    add_test(NAME test_${_src}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_src}.cpp
+            "-DTOKEN=${_tok}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_src}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+add_test(NAME test_ch_dev_positive_control_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/ch_dev_positive_control.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_ch_dev_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
+# 组件级判据：ChMemMappedRamSlave / ChMemMappedRegBlock（双后端 · 手推期望）
+add_dual_backend_test(test_ch_dev
+    SOURCES test_ch_dev.cpp
+    TIMEOUT 600)
+
+# ============================================================================
 # Performance Benchmarks
 # ============================================================================
 add_subdirectory(benchmark)

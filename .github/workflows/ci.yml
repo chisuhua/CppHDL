@@ -1620,6 +1620,20 @@ jobs:
       shell: bash
       run: bash scripts/verify_ch_cache_no_cpu_dep.sh --self-test
 
+    - name: Verify ch-dev zero forbidden deps (ADR-099 D4/D7)
+      # include/ch-dev/** + tests/test_ch_dev*.cpp MUST NOT include cpu/ / ch-cpu/ /
+      # ch-cache/ / axi4/ / interconnect/proto/ / interconnect.h (incl. .d closure);
+      # reverse: include/ch-cpu/** and include/ch-cache/** MUST NOT include ch-dev/**.
+      shell: bash
+      run: bash scripts/verify_ch_dev_no_forbidden_dep.sh
+
+    - name: Verify ch-dev zero forbidden deps (self-test)
+      # Poisons: ch-dev include ch-cache/ch-cpu/axi4/cpu/proto/interconnect.h => red;
+      # ch-cpu or ch-cache include ch-dev => red; .d closure with include/axi4/ => red;
+      # legal deps + SoC including all three => green.
+      shell: bash
+      run: bash scripts/verify_ch_dev_no_forbidden_dep.sh --self-test
+
     - name: Verify examples/ch-riscv-mini emit smoke (ADR-096 D6)
       # --emit-rtl --out <dir> exits 0 with artifacts; missing --out exits 2.
       shell: bash

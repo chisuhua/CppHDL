@@ -7,6 +7,7 @@
   R2 适配器字段契约表：schema 列齐备；处置枚举合法；每条 tie/转接等行捕获测试名非空
   R3 捕获测试存在（收紧）：每行捕获测试名 MUST 是 `tests/test_interconnect_*.cpp`
      或 `tests/test_ch_cpu*.cpp`（ADR-096 D2）或 `tests/test_ch_cache*.cpp`（ADR-098 D1）
+     或 `tests/test_ch_dev*.cpp`（ADR-099 D4）
      中真实 Catch2 `TEST_CASE("...")` 名字的子串（示例 TB 名不算；`DUAL_BACKEND_TEST_PAIR`
      / `DUAL_BACKEND_TEST` 展开为两条 TEST_CASE，NAME 实参同样计入）
   R4 交叉引用：协议专属字段名不得与规范字段表同名（仅作信息/后续隔离扫描源）
@@ -196,7 +197,8 @@ def parse_test_case_names(root: pathlib.Path) -> list[str]:
         return names
     files = sorted(tests_dir.glob("test_interconnect_*.cpp")) + sorted(
         tests_dir.glob("test_ch_cpu*.cpp")) + sorted(
-        tests_dir.glob("test_ch_cache*.cpp"))
+        tests_dir.glob("test_ch_cache*.cpp")) + sorted(
+        tests_dir.glob("test_ch_dev*.cpp"))
     for p in files:
         try:
             text = p.read_text(encoding="utf-8", errors="ignore")
@@ -303,7 +305,8 @@ def check(root: pathlib.Path) -> tuple[int, list[str], list[str]]:
         if cap and not any(cap in nm for nm in capture_names):
             errors.append(
                 f"R3 第 {i} 行捕获测试不在 tests/test_interconnect_*.cpp 或 "
-                f"tests/test_ch_cpu*.cpp 或 tests/test_ch_cache*.cpp 的真实 TEST_CASE 中：{cap}")
+                f"tests/test_ch_cpu*.cpp 或 tests/test_ch_cache*.cpp 或 "
+                f"tests/test_ch_dev*.cpp 的真实 TEST_CASE 中：{cap}")
     if not adapter_rows:
         notices.append("R2 适配器字段契约表暂无行（按实施子批逐协议登记）")
     return (1 if errors else 0), errors, notices
@@ -474,6 +477,18 @@ evidence: probe:scripts/verify_interconnect_field_contracts.sh
 
         # 正例（Task 8 · 双后端宏）：DUAL_BACKEND_TEST_PAIR 展开为两条 TEST_CASE，
         # 捕获测试名取自 NAME 实参（含跨行相邻字符串字面量拼接）
+        (root / "tests/test_ch_dev_dummy.cpp").write_text(
+            'TEST_CASE("test_chdev_case") {}\n', encoding="utf-8")
+        (root / ADAPTER).write_text(
+            adapter_ok.replace("test_dummy_case", "test_chdev_case"), encoding="utf-8")
+        rc, errs, _ = check(root)
+        if rc != 0:
+            print("  ❌ self-test: R3 未覆盖 tests/test_ch_dev*.cpp:", errs)
+            fails += 1
+        else:
+            print("  ✅ self-test: R3 覆盖 tests/test_ch_dev*.cpp")
+        (root / ADAPTER).write_text(adapter_ok, encoding="utf-8")
+
         (root / "tests/test_ch_cache_dummy.cpp").write_text(
             'DUAL_BACKEND_TEST_PAIR(\n'
             '    Dummy,\n'

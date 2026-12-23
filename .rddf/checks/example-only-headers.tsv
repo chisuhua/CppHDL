@@ -56,3 +56,28 @@ include/rtl_emit/product_check.h	公开 API（src 实现 TU + tests 用法）⇒
 include/utils/format_utils.h	库组件的 tests 用法（库侧零消费者）
 include/utils/source_info.h	库组件的 tests 用法（库侧零消费者）
 include/axi4/stream_interconnect_full.h	库组件的 tests 用法（库侧零消费者：Full adapter · tests/test_full_adapter_fields 使用；ADR-088）
+include/ch-dev/ch_mem_mapped_ram_slave.h	片上从端设备库（库侧零消费者：消费者是 tests/ + 下游 SoC 装配层；ADR-099 D4/D7 ③）
+include/ch-dev/ch_mem_mapped_reg_block.h	片上从端设备库（库侧零消费者：消费者是 tests/ + 下游 SoC 装配层；ADR-099 D4/D7 ③）
+include/ch-cpu/ch_cpu_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/ch-cpu/ch_cpu_alu.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/ch-cpu/ch_cpu_core.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/ch-cpu/ch_cpu_csr.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/ch-cpu/ch_cpu_decoder.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/ch-cpu/ch_cpu_pack.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/ch-cpu/ch_cpu_pc.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/ch-cpu/ch_cpu_regfile.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/ch-cpu/ch_data_unit.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/ch-cpu/ch_fetch_unit.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/ch-cpu/core/mem_bridge.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/interconnect.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/interconnect/proto/ahb_lite/ahb_lite_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/interconnect/proto/apb/apb_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/interconnect/proto/avalon_mm/avalon_mm_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/interconnect/proto/axi4_full/axi4_full_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/interconnect/proto/axi4_lite/axi4_lite_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/interconnect/proto/chi/chi_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/interconnect/proto/tilelink_c/tilelink_c_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/interconnect/proto/tilelink_uh/tilelink_uh_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/interconnect/proto/tilelink_ul/tilelink_ul_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/interconnect/proto/wishbone_classic/wishbone_classic_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/interconnect/proto/wishbone_pipelined/wishbone_pipelined_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）

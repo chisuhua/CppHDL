@@ -57,6 +57,23 @@
 - **风险**：① **字节银行拼接错误**（4 银行索引 / 字内偏移）⇒ A2 的邻字节保持用例兜底 ② **`wr_obs` 时点错**（在提交前脉冲 ⇒ tohost 事件丢）⇒ A2 提交拍用例 ③ **合计单 outstanding 的吞吐代价**（I 读 / D 写在设备处串行化 ⇒ 性能非目标，ADR-098 D6 已声明）④ **豁免登记口径错**（写成通配行 ⇒ 护栏判红）⇒ A5 逐路径登记 ⑤ **direct 写并发被误用**（SoC 侧 MUST 保证不重叠 ⇒ 归下游 3 份 improvement 的 A4 判据）⑥ **字段契约表缺行** ⇒ 扫描面扩展 + `--self-test` ⑦ **`ch-dev` 被误当 SoC 组件**（含 SoC 语义）⇒ A1 的依赖方向 + A6 的 AGENTS.md 口径。
 - **依赖**：上游 = **无**（纯新增库）；下游 = `ch-riscv-mini-soc-2026-12` · `ch-riscv-full-soc-2026-12` · `ch-riscv-soc-multiprotocol-2026-12`（**本 change MUST 先于三者**）；ADR-099（Accepted）为设计权威。
 
+## 用户可见变更
+
+- **新增公开库目录 `include/ch-dev/`（namespace `ch::ch_dev`）**：两个公开组件模板
+  `ChMemMappedRamSlave<AW,IDW,DW,SW,Words,WindowBase,WindowSize>`（canonical MemMapped 从端 RAM ·
+  4 字节银行无 RMW · direct 写口 · `wr_obs` 写观测）与
+  `ChMemMappedRegBlock<AW,IDW,DW,SW,RegSpec>`（`RegSpec` 策略驱动寄存器块），以及公共策略模型
+  `RegAccess` / `RegEntry` / `ChRegSpec` / `ChDevBasicRegSpec`（`ch_dev_common.h` 为内部公共头）。
+- **新增 capability（主 spec）**：新增 `openspec/specs/ch-memmapped-device/spec.md`
+  （`## ADDED Requirements`）⇒ `openspec list --specs` 的 capability 集合 **+1**；既有 spec **逐字未改**。
+- **无既有行为变化**：`include/{cpu,axi4,interconnect,ch-cpu,ch-cache,chlib,core,bundle,utils}/**`、
+  `src/**`、既有 examples **零 diff**；ADR-092..097 正文零 diff（ADR-098 仅 Amends ①⑦ dated 修订）。
+- **测试 / 登记 / 文档面**：新增 `tests/test_ch_dev.cpp`（19 个双后端 pair 共 38 用例）+ 4 个编译负例 TU +
+  1 个正例对照 ⇒ `tests/CMakeLists.txt` 新增 6 个 ctest 条目；新增 `scripts/verify_ch_dev_no_forbidden_dep.sh`
+  并登记 `ci.yml` / `.rddf/checks/guard-reachability.md` / 根 `AGENTS.md §护栏索引`；
+  `.rddf/checks/example-only-headers.tsv` 增 `ch-dev` 两个叶子头（并补登记 23 个既有漏登头 ⇒ `EXPECTED` 69）；
+  字段契约表增 `core:ch_dev` 行；`rst_n` 登记表增两设备行；计数锚点同步。
+
 ## Acceptance
 
 > 单一权威 = ADR-099 D4 + D7 ③⑥⑨⑩⑪ + 本节；每条须有工具证据（命令 + 输出摘要），禁凭 AC 文本推断。

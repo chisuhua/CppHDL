@@ -25,6 +25,7 @@ include/
 ├── cpu/                # RV32I core, cache (AGENTS.md)
 ├── ch-cpu/             # stream-native RV32I 微架构（core/ ISA 无关 + riscv/ RV32I 适配 + 根转发头 · ADR-096/097 · AGENTS.md）
 ├── ch-cache/           # stream-native cache 库（ChStreamDCache / ChStreamICache · ADR-098 D1/D5 · AGENTS.md）
+├── ch-dev/             # 片上从端设备库（ChMemMappedRamSlave / ChMemMappedRegBlock · ADR-099 D4 · AGENTS.md）
 ├── lnode/              # Logic node impl types
 ├── bv/                 # Bit-vector math (gmp/mpfr)
 └── utils/              # Cross-cutting helpers (logger, format, source_info, destruction_manager)

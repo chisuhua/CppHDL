@@ -2,7 +2,7 @@
 
 - **Status**: **当前态**（2026-12-17 起生效；ADR-092 / ADR-093 已 Accepted；实现按 planner/change 分期回填）
 - **性质**: 架构主题文档 —— **组合叙事 + 目标态架构快照**；**无规范力**，决策正本在 Primary ADRs
-- **Primary ADRs**: [ADR-092](../adr/ADR-092-generic-interconnect-layering-and-canonical-model.md)（Accepted）· [ADR-093](../adr/ADR-093-protocol-adapter-contract-and-capability-matrix.md)（Accepted）· [ADR-094](../adr/ADR-094-real-protocol-adapters-and-axi4-family.md)（Accepted）· [ADR-095](../adr/ADR-095-examples-interconnect-protocol-demos.md)（Accepted）
+- **Primary ADRs**: [ADR-092](../adr/ADR-092-generic-interconnect-layering-and-canonical-model.md)（Accepted）· [ADR-093](../adr/ADR-093-protocol-adapter-contract-and-capability-matrix.md)（Accepted）· [ADR-094](../adr/ADR-094-real-protocol-adapters-and-axi4-family.md)（Accepted）· [ADR-095](../adr/ADR-095-examples-interconnect-protocol-demos.md)（Accepted）· [ADR-099](../adr/ADR-099-ch-riscv-soc-product-shape-and-onchip-devices.md)（Accepted）
 - **关联**: ADR-042 D5 · ADR-008 D2 · ADR-054/056 · ADR-087/088/091
 - **关联 change**: `openspec/changes/archive/2026-12-18-generic-interconnect-architecture-2026-12/`（P0 已交付；P1/P2 分期见 ADR-092/093）· `backlog: interconnect-real-protocol-adapters-and-examples`（ADR-094/095 规划，待立项）
 
@@ -26,6 +26,8 @@ L3（未来）  可选协议引擎/扩展层（如一致性引擎）—— 本�
                  │  canonical ch_stream 家族
 L2  协议适配器层：<proto>_ports.h / <proto>_adapter.h（+ 必要时 <proto>_traits.h）
     原生端口 ↔ 规范流；协议特有通道汇合/拆分/保序/字段映射归 L2；路由策略与通用仲裁不归 L2
+                 │
+设备层（片上从端）：`include/ch-dev/**`（`ChMemMappedRamSlave` / `ChMemMappedRegBlock` · canonical 从端侧 · 协议无关 · ADR-099 D4）
                  │
 L1  协议无关 Fabric Core（类模板 helper，非 Component）：三族规范 profile + 通用交换/静态译码/仲裁/缓冲/错误应答
     L1 = chlib 组合子 + 锁存 select（命令面 live-until-locked）+ 锁至显式 `last` 的包装

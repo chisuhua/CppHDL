@@ -74,6 +74,8 @@ evidence: probe:scripts/verify_input_port_required_registry.sh
 | `ChCpuMemBridge` | `rst_n` | 永久复位 | `tests/test_ch_cpu_mem_bridge.cpp` |
 | `ChStreamDCache` | `rst_n` | 永久复位 | `tests/test_ch_cache.cpp` |
 | `ChStreamICache` | `rst_n` | 永久复位 | `tests/test_ch_cache.cpp` |
+| `ChMemMappedRamSlave` | `rst_n` | 永久复位 | `tests/test_ch_dev.cpp` |
+| `ChMemMappedRegBlock` | `rst_n` | 永久复位 | `tests/test_ch_dev.cpp` |
 | `Rv32iSystemState` | `rst_n` | 永久复位 | `include/ch-cpu/riscv/rv32i_compat.h` |
 | `Rv32iExceptionUnit` | `rst_n` | 永久复位 | `include/ch-cpu/riscv/rv32i_compat.h` |
 | `DCacheSync` | `strbe` | 写入放大 | `tests/chlib/test_cache_sync.cpp` |
