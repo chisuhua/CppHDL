@@ -2,7 +2,7 @@
 // include/ch-dev/ch_mem_mapped_reg_block.h —— canonical MemMapped 片上寄存器块
 //
 // ADR-099 D4（片上从端设备库 · namespace `ch::ch_dev` · 协议无关 · SoC 无关）
-// + `openspec/changes/ch-riscv-soc-product-shape-2026-12/design.md` §5。
+// + `openspec/changes/archive/2026-12-24-ch-riscv-soc-product-shape-2026-12/design.md` §5。
 //
 // `RegSpec` 策略类型提供寄存器表（offset / width / reset / access / 读副作用 /
 // 写副作用）；组件本身**不绑定任何外设语义**。首期示例 = `ChDevBasicRegSpec`

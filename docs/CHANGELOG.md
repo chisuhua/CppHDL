@@ -1,3 +1,36 @@
+## 2026-12-23 — **`ch-dev` 片上从端设备库（canonical MemMapped RAM 从端 + 寄存器块）**（ADR-099 D4 · change `ch-riscv-soc-product-shape-2026-12`）
+
+**新增公开 API**（新顶层库 `include/ch-dev/**` · namespace `ch::ch_dev`；`include/cpu/**`、
+`include/axi4/**`、`include/interconnect/**`、`include/ch-cpu/**`、`include/ch-cache/**`、
+`include/chlib/**`、`include/core/**`、`include/bundle/**`、`include/utils/**`、`src/**`、
+既有 examples 零改动）：
+
+- `include/ch-dev/ch_mem_mapped_ram_slave.h`：`ChMemMappedRamSlave<AW, IDW, DW, SW, Words, WindowBase, WindowSize>`
+  —— canonical MemMapped **从端** RAM：4 字节银行（4 × `ch_mem<ch_uint<8>, Words>` · 无 RMW ·
+  读 1 拍并行 `sread` · 写沿上提交）· 根级 `rst_n` · **direct 写口**（绝对字节地址 · 4B 对齐 ·
+  单拍脉冲 · 不受 `rst_n` 影响 · 窗口外/未对齐无效果）· **`wr_obs_*` 写观测口**（仅合法已提交
+  总线写产生 ⇒ direct 写不产生）· 合计单 outstanding · 响应反压保持 · `DecErr` / `SlaveErr` 分层 ·
+  禁止低位截断别名。
+- `include/ch-dev/ch_mem_mapped_reg_block.h`：`ChMemMappedRegBlock<AW, IDW, DW, SW, RegSpec>`
+  —— `RegSpec` 策略驱动的寄存器块（RO / RW / W1C · 保留位 · 读副作用 = 读握手拍 · 写副作用 =
+  提交拍且 `wstrb != 0` · 可观测计数）。
+- `include/ch-dev/ch_dev_common.h`：公共策略模型 `RegAccess` / `RegEntry` / `ChRegSpec` /
+  `ChDevBasicRegSpec` + 几何/窗口助手。
+- 编译期守卫 token：`ch_dev_width_violation` · `ch_dev_capacity_violation` ·
+  `ch_dev_window_violation` · `ch_dev_regspec_violation`（各配负例 TU + 正例对照）。
+- 新增 capability `ch-memmapped-device`（`openspec/specs/ch-memmapped-device/spec.md`）。
+- 判据：`tests/test_ch_dev.cpp`（19 个双后端 pair 共 38 用例 · 1258 断言）+ 4 负例 TU +
+  1 正例对照 ⇒ 新增 6 个 ctest 条目；计数锚点 `CTEST_TOTAL` lib 373 → **379**、
+  `VERILATOR_E2E_TOTAL` lib 93 → **94**、`DUAL_BACKEND_PARITY_TOTAL` 80 → **81**、
+  `DUAL_BACKEND_PARITY_PAIRS` 398 → **417**。
+- 护栏：新增 `scripts/verify_ch_dev_no_forbidden_dep.sh`（正反向 + `.d` 闭包 + `--self-test`），
+  登记 `ci.yml` / `.rddf/checks/guard-reachability.md` / 根 `AGENTS.md §护栏索引`。
+- 文档：`include/ch-dev/AGENTS.md`（新）· `include/AGENTS.md` ·
+  `docs/architecture/generic-interconnect-architecture.md`（§2 分层图 + Primary ADRs）·
+  ADR-098 Amends ①⑦ dated 修订。
+- **首期已知限制**：窄读不支持（⇒ `SlaveErr`）· direct 写 × 总线写同拍同址 = 未定义
+  （调用方 MUST NOT 依赖）· 仅单拍全字（`size == log2(DW/8)` · `len == 0` · `burst == INCR`）。
+
 ## 2026-12-22 — **ch-cpu ↔ canonical MemMapped 单拍桥**（ADR-098 D2 · change `ch-cpu-mem-bridge-2026-12`）
 
 **新增公开 API**（`include/cpu/**`、`include/interconnect/**`、`include/chlib/**`、

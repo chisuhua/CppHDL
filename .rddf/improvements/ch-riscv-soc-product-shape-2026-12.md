@@ -22,7 +22,7 @@ roadmap_ref:
 **主题**: stream-native cache 与 ch-riscv SoC 组合（ADR-098）
 
 - **关联 ADR**: `docs/adr/ADR-099-ch-riscv-soc-product-shape-and-onchip-devices.md`（**Accepted** · 2026-12-23 用户签批 · 审查指针 `.rddf/reviews/ADR-099-ch-riscv-soc-product-shape.md`）· ADR-098 D1/D2/D3/D6/V4/V5（**本 ADR-099 修订其 6 条**）· ADR-092 D1（per-slave 串行）· ADR-094 §6.4（错误应答与分层）· ADR-077 D1/D3/D4′（根自有观测口 · `prog_*` · SoC 层根登记）
-- **关联 change**: `openspec/changes/ch-riscv-soc-product-shape-2026-12/`（待 builder P0 由本 improvement 生成）
+- **关联 change**: `openspec/changes/archive/2026-12-24-ch-riscv-soc-product-shape-2026-12/`（已归档）
 - **上游依赖（硬）**: **无**。`include/ch-cache/**` 与 `include/ch-cpu/core/mem_bridge.h` 均已交付（已归档 change）⇒ 本 change 是**纯新增库**，不依赖任何未交付项。
 - **下游依赖（硬）**: `ch-riscv-mini-soc-2026-12`（共享 core 的 s0/s1 片上从端 + `prog_*` + tohost 装配）· `ch-riscv-full-soc-2026-12` · `ch-riscv-soc-multiprotocol-2026-12` ⇒ ⇒ **本 change MUST 先于三者交付**（ADR-099 §4「实施顺序」= `ch-dev` 组件级判据 → 共享 core → 两个 SoC 产品面）。
 - **审稿指针**: `.rddf/reviews/ADR-099-ch-riscv-soc-product-shape.md`

@@ -616,12 +616,18 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 378 | `cd build && ctest -N -LE perf \| tail -1` |
-  | `tests/test_*.cpp` | 198 | `ls tests/test_*.cpp \| wc -l` |
+  | 其中 non-perf | 384 | `cd build && ctest -N -LE perf \| tail -1` |
+  | `tests/test_*.cpp` | 199 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 45 | `ls samples/*.cpp \| wc -l`（44 已注册 + 1 已禁用 · 2026-12-17 新增 5 个 ADR-091 stream 示例）|
   | examples 的 main() 程序 | 54 | `grep -rl '^int main' examples --include='*.cpp' \| wc -l`（全部已跟踪 · 2026-12-20 新增 `tb_ch_riscv_mini`）|
+    - **2026-12-23**（change `ch-riscv-soc-product-shape-2026-12` · ADR-099 D4 · `ch-dev` 库）：
+      lib CTEST **373 → 379**（+6：`test_ch_dev` 1 + 4 编译负例 TU + 正例对照 1）·
+      non-perf 378 → **384** · `tests/test_*.cpp` 198 → **199** ·
+      `VERILATOR_E2E_TOTAL` lib 93 → **94** · `DUAL_BACKEND_PARITY_TOTAL` 80 → **81** ·
+      `DUAL_BACKEND_PARITY_PAIRS` 398 → **417**（+19 `test_ch_dev` dual pair）·
+      `EXAMPLES_TEST_SOURCES` 不变。
     - **2026-12-22**（change `ch-cpu-test-gap-closure` · P1/P2 单元测试缺口收口）：
       lib CTEST **370 → 373**（+3 Isa 契约编译负例 TU：missing trait/hook/SystemState）·
       non-perf 375 → **378** · `DUAL_BACKEND_PARITY_PAIRS` 395 → **398**（+3 MemBridge dual pair）·

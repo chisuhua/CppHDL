@@ -2,7 +2,7 @@
 // include/ch-dev/ch_mem_mapped_ram_slave.h —— canonical MemMapped 片上 RAM 从端
 //
 // ADR-099 D4（片上从端设备库 · namespace `ch::ch_dev` · 协议无关 · SoC 无关）
-// + `openspec/changes/ch-riscv-soc-product-shape-2026-12/design.md` §3/§4。
+// + `openspec/changes/archive/2026-12-24-ch-riscv-soc-product-shape-2026-12/design.md` §3/§4。
 //
 // ── 端口方向（canonical 从端侧 = MemMappedMasterPorts）──────────────────
 //   · `up`   = `canonical::MemMappedMasterPorts<AW,IDW,DW,SW>` —— 设备作**从端**

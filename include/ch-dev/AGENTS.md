@@ -4,7 +4,7 @@
 `ChMemMappedRamSlave`（4 字节银行 RAM 从端）与 `ChMemMappedRegBlock`（`RegSpec` 驱动寄存器块）。
 
 - 设计权威：`docs/adr/ADR-099-ch-riscv-soc-product-shape-and-onchip-devices.md` D4 / D7 ③⑥⑨⑩⑪⑰
-- 实施形态：`openspec/changes/ch-riscv-soc-product-shape-2026-12/design.md`（§3 存储 / §4 FSM / §5 寄存器模型）
+- 实施形态：`openspec/changes/archive/2026-12-24-ch-riscv-soc-product-shape-2026-12/design.md`（§3 存储 / §4 FSM / §5 寄存器模型）
 - 常驻护栏：`scripts/verify_ch_dev_no_forbidden_dep.sh`（零禁止依赖 · 正反向 + `.d` 闭包 + `--self-test`）
 - 判据用例：`tests/test_ch_dev.cpp`（双后端 · 手推期望）+ `tests/compile_fail/ch_dev_*`（4 负例 + 正例对照）
 
