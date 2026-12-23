@@ -1,7 +1,12 @@
 # ch-memmapped-device Specification
 
 ## Purpose
-TBD - created by archiving change ch-riscv-soc-product-shape-2026-12. Update Purpose after archive.
+
+定义 canonical MemMapped 家族**从端侧**片上设备库（`include/ch-dev/` · namespace `ch::ch_dev`）的契约 —— 提供与 `ch-cpu`（主端）/ `ch-cache`（cache）对称的第三类可复用 IP 库：协议无关、SoC 无关的片上 RAM 从端与寄存器块从端。
+
+- **覆盖**：① **依赖边界**（只依赖 canonical / `window_desc.h` / core / chlib / bundle / utils，禁止依赖 `cpu/` `ch-cpu/` `ch-cache/` `axi4/` `interconnect/proto/`，反向同守）⇒ ⇒ ② **端口面与编译期守卫**（canonical 从端端口 + 根级 `rst_n`；宽度 / 容量-窗口一致 / 窗口合法性 / 寄存器表以固定诊断 token fail-closed）⇒ ⇒ ③ **事务语义**（4 字节银行无 RMW · 读 1 拍 · 写沿上提交 · 合计单 outstanding · 反压保持 · DecErr/SlaveErr 分层）⇒ ⇒ ④ **direct 写口与 `wr_obs` 写观测语义**（绝对地址 / 4B 对齐 / 不受 `rst_n` 影响 / 仅合法总线写产生观测）⇒ ⇒ ⑤ **寄存器块语义**（RO/RW/W1C / 保留位 / 读副作用握手拍 / 写副作用提交拍且 `wstrb != 0`）。
+- **为什么存在**：闭合单芯片形态需要片上从端设备作为承重件（ADR-099 D4）；协议无关的可复用设备库必须与主端库在边界、事务契约与观测语义上统一口径，而不是散落在各 SoC 示例里。
+- **边界**：本 capability **只管**设备库自身的语义与边界；**不**管辖 SoC 组合形态（拓扑 / 地址映射 / tohost 装配）⇒ **不**管辖具体协议适配器（L2）⇒ **不**管辖窄读 / 多 outstanding 等后续扩展项。
 
 ## Requirements
 
