@@ -28,6 +28,7 @@
 
 | 提案 | 优先级 | 完成时间 | 状态 |
 |---|---|---|---|
+| [ch-cpu-test-gap-closure](improvements/ch-cpu-test-gap-closure.md) | P1 | 2026-12-23 | 已实施 |
 | [ch-cache-test-gap-closure-2026-12](improvements/ch-cache-test-gap-closure-2026-12.md) | P1 | 2026-12-22 | 已实施 |
 | [ch-cache-stream-native-2026-12](improvements/ch-cache-stream-native-2026-12.md) | P1 | 2026-12-22 | 已实施 |
 | [ch-cpu-mem-bridge-2026-12](improvements/ch-cpu-mem-bridge-2026-12.md) | P1 | 2026-12-21 | 已实施 |
