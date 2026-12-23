@@ -6,7 +6,7 @@ source: ADR-099（Accepted · 2026-12-23 用户签批）D1–D7；用户 2026-12
 phase: phase-6
 category: interconnect
 type: feature
-状态: approved（planner 2026-12-23 起草并批准 · metis 第 1 轮批量已处置 · 待 builder P0）
+状态: "✅ **已完成并归档**（2026-12-24 归档） · 原记录：approved（planner 2026-12-23 起草并批准 · metis 第 1 轮批量已处置 · 待 builder P0）"
 状态依据: planner 2026-12-23 起草并批准（ADR-099 Accepted 后立项；metis 第 1 轮批量（2026-12-23，
   4 份合并轮 = 新建 1 份 + 回写 3 份）已逐条处置，见 `## metis 结论`）
 created_at: 2026-12-23
