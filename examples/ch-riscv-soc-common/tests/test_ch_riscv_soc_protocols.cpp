@@ -506,3 +506,73 @@ DUAL_BACKEND_TEST_PAIR(ch::ch_riscv_soc::ChRiscvSocApbWrapper,
     REQUIRE(mem.value == 0xCDEF'AB44u);
     REQUIRE(apb_read(0x4000'0000u) == 0xCDEF'AB44u);
 });
+
+// ── IDW=1 无 ID 路径 · tag 回绕判据（A2 规格括注补齐 · 2026-12-24 复核）──────────
+//
+// IDW=1 ⇒ 核侧 tag 计数器每两笔回绕（req id 图案 1→0→1）。AXI4-Lite 协议侧无 ID ⇒
+// wrapper 应答面 `rd_beat_id` / `wr_resp_id` MUST 恒 0 且逐笔数据/响应各归其主
+// —— 这正是桥侧「回填锁存 CPU tag（不取下游 id）」在回绕下无串扰的前提。
+DUAL_BACKEND_TEST_PAIR(ch::ch_riscv_soc::ChRiscvSocAxi4LiteWrapper,
+                       "AXI4-Lite 薄 wrapper tag 回绕连发三读两写 id 恒 0 无串扰",
+                       "[ch-riscv-soc][axi4-lite][dual]", [&]() {
+    auto &io = dev.instance().io();
+    sim.set_input_value(io.rst_n, 1u);
+    idle_core_side(sim, io);
+    idle_axi_slave(sim, io);
+
+    // 三笔连发读：req id 走 mod-2 回绕图案 1 → 0 → 1，每笔 rdata 互异
+    //（⚠️ 体内不得用花括号逗号初始化 —— 预处理按顶层逗号切 macro 实参）
+    for (int t = 0; t < 3; ++t) {
+        const uint32_t req_id = (t == 1) ? 0u : 1u;  // 1 → 0 → 1
+        const uint32_t rdata_word = 0x1111'1111u * static_cast<uint32_t>(t + 1);
+        sim.set_input_value(io.core_side.rd_req_addr, 0x4000'0040u + 4u * static_cast<uint32_t>(t));
+        sim.set_input_value(io.core_side.rd_req_opcode, 0u);  // Get
+        sim.set_input_value(io.core_side.rd_req_size, 2u);
+        sim.set_input_value(io.core_side.rd_req_len, 0u);
+        sim.set_input_value(io.core_side.rd_req_burst, 0u);
+        sim.set_input_value(io.core_side.rd_req_id, req_id);
+        sim.set_input_value(io.core_side.rd_req_valid, 1u);
+        sim.tick();
+        sim.set_input_value(io.core_side.rd_req_valid, 0u);
+
+        sim.set_input_value(io.axi.rvalid, 1u);
+        sim.set_input_value(io.axi.rdata, rdata_word);
+        sim.tick();
+        REQUIRE(pv(sim, io.core_side.rd_beat_valid) == 1u);
+        // 应答 id 恒 0（协议侧无 ID ⇒ 不得透传 req id 或任何计数器值）
+        REQUIRE(pv(sim, io.core_side.rd_beat_id) == 0u);
+        // 数据逐笔各归其主（回绕图案下第 3 笔与第 1 笔 req id 同值仍无串扰）
+        REQUIRE(pv(sim, io.core_side.rd_beat_data) == rdata_word);
+        REQUIRE(pv(sim, io.core_side.rd_beat_resp) == 0u);
+        REQUIRE(pv(sim, io.core_side.rd_beat_last) == 1u);
+        sim.set_input_value(io.axi.rvalid, 0u);
+        sim.tick();
+    }
+
+    // 两笔连发写：req id 回绕 1 → 0，B 响应 id 恒 0
+    for (int t = 0; t < 2; ++t) {
+        const uint32_t wreq_id = (t == 0) ? 1u : 0u;  // 1 → 0
+        sim.set_input_value(io.core_side.wr_addr_addr, 0x4000'0080u + 4u * static_cast<uint32_t>(t));
+        sim.set_input_value(io.core_side.wr_addr_opcode, 1u);  // PutFull
+        sim.set_input_value(io.core_side.wr_addr_size, 2u);
+        sim.set_input_value(io.core_side.wr_addr_len, 0u);
+        sim.set_input_value(io.core_side.wr_addr_burst, 0u);
+        sim.set_input_value(io.core_side.wr_addr_id, wreq_id);
+        sim.set_input_value(io.core_side.wr_addr_valid, 1u);
+        sim.set_input_value(io.core_side.wr_beat_data, 0xDEAD'0000u + static_cast<uint32_t>(t));
+        sim.set_input_value(io.core_side.wr_beat_wstrb, 0xFu);
+        sim.set_input_value(io.core_side.wr_beat_last, 1u);
+        sim.set_input_value(io.core_side.wr_beat_valid, 1u);
+        sim.tick();
+        sim.set_input_value(io.core_side.wr_addr_valid, 0u);
+        sim.set_input_value(io.core_side.wr_beat_valid, 0u);
+
+        sim.set_input_value(io.axi.bvalid, 1u);
+        sim.tick();
+        REQUIRE(pv(sim, io.core_side.wr_resp_valid) == 1u);
+        REQUIRE(pv(sim, io.core_side.wr_resp_id) == 0u);
+        REQUIRE(pv(sim, io.core_side.wr_resp_resp) == 0u);
+        sim.set_input_value(io.axi.bvalid, 0u);
+        sim.tick();
+    }
+});

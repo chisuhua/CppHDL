@@ -113,7 +113,7 @@ examples/stream-full-soc/tests/test_stream_full_diff.cpp|golden differential J1-
 examples/stream-full-soc/tests/test_stream_full_decerr.cpp|A3 DECERR 穿透交付 wrapper：D1 四种未映射形态 4-beat/逐拍/末拍/rid · D2 保持型 B + bid 回显 · D3 双路径 bready 门控（M2 锚正面对）· D4 ERR 平面并行互不挡 + V7 并发确定性/MMIO 经引擎表 + D1b I5 前两对的映射半边（段末字 ⇒ 路由 + OKAY 直通）|40
 examples/stream-full-soc/tests/test_stream_full_trap.cpp|A3 trap 三元组：未映射取指 ⇒ reason=2 + mcause=2 + mepc=稳态陷阱环地址 + 陷阱后 m1 腿 AR 计数续增（活性）+ 运行期 stderr 无 [FATAL]|9
 examples/stream-full-core/tests/test_stream_full_core.cpp|StreamFullCoreTop/StreamFullCoreIc 唯一判据源（A1–A4）：S1 根端口面 67（23 in/44 out）+ 无禁用根口 + 复位单次取反同窗 · T1 路由/两次 store 落点/读回/obs 直通/axil 恒不活跃 · T2 DMA 多 beat 写 I-TCM 落盘执行 + dma_b_id 回显 + B 反压保持 · T3 wrapper 映射读写非零 ID 回显 + arlen 直通 · T4 wrapper 在途复位/B 代际 · T5 未映射 DECERR（4-beat/单拍/保持型 B/MMIO 直驱）· T6 取指未映射 trap 三元组 + 活性 + 无 [FATAL] · T7 prog_* 字索引回绕/优先于 AXI 写/不写 D-TCM · T8 itcm_init/dtcm_init（短/默认/末字/超长截断）· T9 静态输入 tie 机械核对|126
-examples/ch-riscv-soc-common/tests/test_ch_riscv_soc_protocols.cpp|ch-riscv SoC 共享 core 装配三窗口路由 + AXI4-Lite/APB 薄 wrapper 单次读/单次写/字节与半字写读回/邻字节保持（双后端）|71"
+examples/ch-riscv-soc-common/tests/test_ch_riscv_soc_protocols.cpp|ch-riscv SoC 共享 core 装配三窗口路由 + AXI4-Lite/APB 薄 wrapper 单次读/单次写/字节与半字写读回/邻字节保持 + AXI4-Lite 薄 wrapper tag 回绕连发三读两写（应答 id 恒 0 无串扰）（双后端）|79"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 源文件静态分析（`analyze_source`）与 **fail-closed 判定**已抽到共享 lib：

@@ -1203,3 +1203,37 @@ DUAL_BACKEND_TEST_PAIR(
     REQUIRE(pv(sim, io.up.rd_req_ready) == 1);
     REQUIRE(pv(sim, io.up.wr_addr_ready) == 1);
 });
+
+// ── 复核补齐（2026-12-24）：未对齐**总线写** ⇒ SlaveErr 且 MUST NOT 产生 wr_obs ──
+// AC A3「未对齐不触发」在写观测侧的直接断言（读向/direct 向原已有负例；
+// 本用例堵住「错误路径不提交 ⇒ 无观测」这条此前只靠隐含链的格子）。
+DUAL_BACKEND_TEST_PAIR(
+    Ram, "ch-dev ram: unaligned bus write -> SlaveErr with no wr_obs and no commit",
+    "[ch-dev][ram][error][dual]", [&]() {
+    auto &io = dev.instance().io();
+    ram_idle(sim, io);
+    dev_reset(sim, io);
+
+    // 窗口内未对齐写（4B 对齐失败）⇒ 错误分层：排空至 last + SlaveErr
+    drive_wr_addr(sim, io, kRamBase + 1, 7, kOpPutFull, 2, 0, /*burst=*/0);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.up.wr_addr_ready) == 1);
+    REQUIRE(pv(sim, io.wr_obs_valid) == 0);
+    sim.tick();
+    sim.set_input_value(io.up.wr_addr_valid, 0);
+    drive_wr_beat(sim, io, 0xFEEDF00Dull, 0xF, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.up.wr_beat_ready) == 1);
+    sim.tick();
+    sim.set_input_value(io.up.wr_beat_valid, 0);
+    REQUIRE(pv(sim, io.wr_obs_valid) == 0);  // 提交拍亦无观测（错误写不提交）
+    sim.set_input_value(io.up.wr_resp_ready, 1);
+    sim.eval_combinational();
+    REQUIRE(pv(sim, io.up.wr_resp_valid) == 1);
+    REQUIRE(pv(sim, io.up.wr_resp_resp) == kRespSlaveErr);
+    REQUIRE(pv(sim, io.wr_obs_valid) == 0);
+    sim.tick();
+    // 存储未改动：相邻两银行均不受未对齐写影响
+    REQUIRE(bus_read_ok(sim, io, kRamBase + 0, 8) == 0ull);
+    REQUIRE(bus_read_ok(sim, io, kRamBase + 4, 9) == 0ull);
+});

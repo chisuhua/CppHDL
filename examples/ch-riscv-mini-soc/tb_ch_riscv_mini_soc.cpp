@@ -473,11 +473,14 @@ int run_verification() {
         c.expect_eq("复位后错误粘滞位清零（opcode_err）",
                     u64(d.sim.get_port_value(d.io().obs_opcode_err)), 0u);
         reset_obs(d.obs);
+        // 复位后响应值 ≠ 复位前在途事务的旧值（0x1234_5678）⇒ 任何「旧响应补送/
+        // 与已放弃事务串扰」的路径都会让本判据读到旧值而转红。
+        d.slave.read_value = 0x0BAD'CAFEu;
         d.slave.respond = true;
         const bool hit = d.run_until_tohost(4000, true, "a4_reset");
         c.expect(hit, "复位后首笔新事务完成并写 tohost");
-        c.expect_eq("复位后首笔事务响应正确（手推 0x12345678）",
-                    d.obs.tohost_data, 0x1234'5678u);
+        c.expect_eq("复位后首笔事务响应 = 新值 0x0BADCAFE（与旧值 0x12345678 无配错）",
+                    d.obs.tohost_data, 0x0BAD'CAFEu);
     }
 
     report(c);
