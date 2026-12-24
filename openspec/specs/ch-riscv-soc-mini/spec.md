@@ -1,7 +1,12 @@
 # ch-riscv-soc-mini Specification
 
 ## Purpose
-TBD - created by archiving change ch-riscv-mini-soc-2026-12. Update Purpose after archive.
+
+定义 mini 档 ch-riscv SoC 的**产品形态契约**（ADR-099 D1–D7）：`examples/ch-riscv-soc-common/` 承载全仓**唯一一份**共享 SoC core（`ChCpuCoreT` + 每腿 `ChCpuMemBridge` + 每腿 cache 接缝组件 + `MemMappedCore<M=2, S=3>` + 三窗口 `WindowTable` + s0 片上 RAM / s1 片上 MMIO 从端实例 + s2 canonical 主端侧接口），mini 产品顶层 `ChRiscvMiniSocTop` = 闭合单芯片 + 恰一个对外扩展窗口。
+
+- **覆盖**：① 共享 core 唯一性（结构护栏断言 ADR-099 V1 六条）② 闭合单芯片拓扑（三窗口 base/size 跨产品逐字相同）③ cache 接缝 = 每腿一个组件实例（非策略对象）④ 对外协议面只由 `examples/ch-riscv-soc-common/` 的协议薄 wrapper（AXI4-Lite 产品面 / APB 组件级变体）承载 ⑤ 固件装载走根端口 `prog_we/prog_addr/prog_data`（绝对字节地址 · 4B 对齐 · 仅全字写 · 仅 `rst_n==0` 有效）⑥ 根自有观测口（`obs_retire_count` 拍间差分累计 · 粘滞错误口 · tohost 单拍脉冲）⑦ 端到端走片上 RAM 路径且期望值手推 ⑧ 系统级复位契约含 s2 外部从端共接 `rst_n` ⑨ 组装路径无额外缓冲（`core → bridge → 接缝 → fabric → 从口`）。
+- **为什么存在**：mini/full 产品线共享同一组装层是防止「核/bridge/cache 接缝契约随示例复制而漂移」的唯一手段；复制 core、加直通 shim、或承诺 CPU-only 复位都会让缺陷族（两后端一致地错、恒未驱动、复位后旧响应误配）绕开现有 parity 护栏。
+- **边界**：核内 ISA / 流水线时序归 `rv32i-*` 与 ch-cpu 相关 capability；片上从端设备事务语义归 `ch-memmapped-device`；本 capability 只管**组装层结构与产品形态**，不管核内微架构。
 
 ## Requirements
 

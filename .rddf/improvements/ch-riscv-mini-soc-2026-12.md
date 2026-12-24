@@ -6,7 +6,7 @@ source: ADR-098（Accepted · 2026-12-21）D3/D6/D7/V4；用户 2026-12-21 批�
 phase: phase-6
 category: cpu
 type: feature
-状态: approved（planner 2026-12-21 批准 · **2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮批量 4 份已处置 · 待 builder P0）
+状态: "✅ **已完成并归档**（2026-12-24 归档） · 原记录：approved（planner 2026-12-21 批准 · **2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮批量 4 份已处置 · 待 builder P0）"
 状态依据: planner 2026-12-21 起草并批准（ADR-098 Accepted 后立项）；**2026-12-23 按 ADR-099（Accepted · 2026-12-23 用户签批）回写产品形态**（metis 第 2 轮批量 4 份已处置，见
   `## metis 结论`）
 created_at: 2026-12-21
