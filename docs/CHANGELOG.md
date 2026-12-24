@@ -31,6 +31,48 @@
 - **首期已知限制**：窄读不支持（⇒ `SlaveErr`）· direct 写 × 总线写同拍同址 = 未定义
   （调用方 MUST NOT 依赖）· 仅单拍全字（`size == log2(DW/8)` · `len == 0` · `burst == INCR`）。
 
+## 2026-12-23 — **ch-cpu 单元测试缺口收口 + `csr_zimm` 解码修正**（change `ch-cpu-test-gap-closure`）
+
+**行为修正**（`include/ch-cpu/**` 语义面唯一改动）：
+
+- `include/ch-cpu/riscv/rv32i_decoder.h`：`csr_zimm` 解码由 `bits<4,0>(ins)` 改为 `bits<19,15>(ins)`
+  （CSR 立即数来自指令 `[19:15]` 位段）⇒ 修正 `csrrwi` / `csrrsi` / `csrrci` 等立即数形式的 zimm 值。
+
+**测试面**（无新公开 API / 无新 capability · `skip_specs: true`）：
+
+- `tests/test_ch_cpu.cpp` / `tests/ch_cpu_tb.h` / `tests/test_ch_cpu_mem_bridge.cpp` 补 P1/P2 判据
+  （反压保持 · 控制面 kill 域与同拍优先级 · ExceptionUnit/SystemState 逐拍方程 · CSR 计数器与 csrrc/
+  立即数形式 · JALR 手推 · MemBridge 反压/单 outstanding 等）；新增 3 个编译负例 TU
+  （`ch_cpu_isa_missing_{trait,hook,system_state}`）⇒ 新增 3 个 ctest 条目；
+  计数锚点 `CTEST_TOTAL` lib 370 → **373** · `non-perf` 375 → **378** ·
+  `DUAL_BACKEND_PARITY_PAIRS` 395 → **398**。
+
+## 2026-12-22 — **ch-cache 单元测试缺口收口（纯补测）**（change `ch-cache-test-gap-closure-2026-12`）
+
+**无公开 API / 行为变更**（`include/ch-cache/**` 生产代码零改动 · `skip_specs: true`）：
+
+- 补 `tests/test_ch_cache.cpp` 之前未判别的分支（下游反压 · 单 outstanding · 读错误变体 · 非法写字段 ·
+  I-cache 多拍 · reset 指针/响应寄存器 · 双后端异常路径等）并转为双后端判据；新增 2 个编译负例 TU
+  （`ch_cache_window_invalid_violation` / `ch_cache_window_fits_violation`）⇒ 新增 2 个 ctest 条目；
+  计数锚点 `CTEST_TOTAL` lib 368 → **370** · `DUAL_BACKEND_PARITY_PAIRS` 382 → **395** ·
+  `non-perf` 373 → **375**。
+
+## 2026-12-22 — **ch-cache stream-native I/D cache 库**（ADR-098 D1/D5 · change `ch-cache-stream-native-2026-12`）
+
+**新增公开 API**（新顶层库 `include/ch-cache/**` · namespace `ch::ch_cache`；保护面零改动）：
+
+- `include/ch-cache/ch_stream_i_cache.h`：`ChStreamICache`（I 腿只读）·
+  `include/ch-cache/ch_stream_d_cache.h`：`ChStreamDCache`（D 腿读写）—— stream-native cache，
+  canonical MemMapped 双边端口（上游从端 / 下游主端）+ 根级 `rst_n`；write-through · 单拍 fill ·
+  单 outstanding · 窗口旁路 · 窗口子集 constexpr 助手。
+- `include/ch-cache/ch_cache_config.h`：配置 / 几何 / 窗口助手 / 编译期守卫 token。
+- 新增 capability `ch-cache-stream-semantics`（`openspec/specs/ch-cache-stream-semantics/spec.md`）。
+- 判据：`tests/test_ch_cache.cpp`（双后端 · `verilator_e2e`）+ 编译负例 TU；新增护栏
+  `scripts/verify_ch_cache_no_cpu_dep.sh`（双向零依赖 + `.d` 闭包 + `--self-test`），登记 `ci.yml` /
+  `.rddf/checks/guard-reachability.md` / 根 `AGENTS.md §护栏索引`；字段契约表增 `core:ch_cache` 行；
+  `rst_n` 登记表增两行；计数锚点 `CTEST_TOTAL` lib 360 → **368** · `VERILATOR_E2E_TOTAL` lib 92 → **93** ·
+  `DUAL_BACKEND_PARITY_TOTAL` 79 → **80** · `DUAL_BACKEND_PARITY_PAIRS` 377 → **382**。
+
 ## 2026-12-22 — **ch-cpu ↔ canonical MemMapped 单拍桥**（ADR-098 D2 · change `ch-cpu-mem-bridge-2026-12`）
 
 **新增公开 API**（`include/cpu/**`、`include/interconnect/**`、`include/chlib/**`、

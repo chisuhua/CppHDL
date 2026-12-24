@@ -112,6 +112,21 @@
   ⑤ Verilator 双后端构建成本（并发度取 `scripts/build-budget.sh` token）；⑥ 窗口公式/位段实现错 ⇒ 负例 TU + 手推期望。
 - **依赖**：ADR-098（Accepted）D1/D5/V1/V3 为设计权威；下游：`ch-riscv-full-soc-2026-12` 依赖本 change。
 
+## 用户可见变更
+
+- **新增公开库目录 `include/ch-cache/`（namespace `ch::ch_cache`）**：`ChStreamICache`（I 腿只读）/
+  `ChStreamDCache`（D 腿读写）—— stream-native cache，canonical MemMapped 双边端口 + 根级 `rst_n`；
+  `ch_cache_config.h` 提供配置 / 几何 / 窗口 constexpr 助手与编译期守卫。
+- **新增 capability（主 spec）**：新增 `openspec/specs/ch-cache-stream-semantics/spec.md`
+  ⇒ `openspec list --specs` 的 capability 集合 **+1**；既有 spec **逐字未改**。
+- **无既有行为变化**：`include/cpu/**`、`include/axi4/**`、`include/interconnect/**`、`include/ch-cpu/**`、
+  `include/{chlib,core,bundle,utils}/**`、`src/**`、既有 examples **零 diff**；新增 `include/ch-cache/AGENTS.md`。
+- **测试 / 登记 / 文档面**：新增 `tests/test_ch_cache.cpp`（双后端 · `verilator_e2e`）+ 编译负例 TU；
+  新增护栏 `scripts/verify_ch_cache_no_cpu_dep.sh`（双向零依赖 + `.d` 闭包 + `--self-test`）并登记
+  `ci.yml` / `.rddf/checks/guard-reachability.md` / 根 `AGENTS.md §护栏索引`；字段契约表增 `core:ch_cache` 行；
+  `rst_n` 登记表增两行；计数锚点同步（`CTEST_TOTAL` lib 360 → 368 · `VERILATOR_E2E_TOTAL` lib 92 → 93 ·
+  `DUAL_BACKEND_PARITY_TOTAL` 79 → 80 · `DUAL_BACKEND_PARITY_PAIRS` 377 → 382）。
+
 ## Acceptance
 
 > 单一权威 = ADR-098 D1/D5 + V1/V3 + 本节；每条须有工具证据（命令 + 输出摘要），禁止凭 AC 文本推断。

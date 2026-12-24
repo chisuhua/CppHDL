@@ -88,6 +88,20 @@
   相关护栏全绿；保护面零 diff 且 `include/ch-cpu/**` 预期零 diff；本 improvement 已批准并登记
   `improvement-approved.md`，由 builder P0 生成 `openspec/changes/ch-cpu-test-gap-closure/`。
 
+## 用户可见变更
+
+- **一处行为修正（CSR 立即数解码）**：`include/ch-cpu/riscv/rv32i_decoder.h` 的 `csr_zimm` 解码由
+  `bits<4,0>(ins)` 改为 `bits<19,15>(ins)`（CSR 立即数来自指令 `[19:15]` 位段）⇒ 修正
+  `csrrwi` / `csrrsi` / `csrrci` 等立即数形式的 zimm 值；其余 `include/ch-cpu/**` 语义 / 公开 API /
+  端口面零变化。
+- **无新公开 API / 无新 capability**（`skip_specs: true`）：无新增公开头 / 组件 / spec delta。
+- **测试面**：`tests/test_ch_cpu.cpp` / `tests/ch_cpu_tb.h` / `tests/test_ch_cpu_mem_bridge.cpp` 增补
+  P1/P2 判据（反压保持 / 控制面 kill 域与同拍优先级 / ExceptionUnit·SystemState 逐拍方程 / CSR 计数器与
+  csrrc·立即数形式 / JALR 手推 / MemBridge 反压与单 outstanding 等）+ 3 个编译负例 TU
+  （`ch_cpu_isa_missing_{trait,hook,system_state}`）⇒ 新增 3 个 ctest 条目。
+- **计数锚点**：`CTEST_TOTAL` lib 370 → 373 · `non-perf` 375 → 378 ·
+  `DUAL_BACKEND_PARITY_PAIRS` 395 → 398；其余锚点不变。
+
 ## Acceptance
 
 - [ ] **A1 反压与握手保持（P1-1）**：I/D A 与 D DW 反压 ≥2 拍期间 `valid==1`、全部 payload 字段逐字段稳定、

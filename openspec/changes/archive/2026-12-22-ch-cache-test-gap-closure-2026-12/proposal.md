@@ -99,6 +99,16 @@
 - **验证结束判据**：A1–A12 全勾；`test_ch_cache` + 2 个新编译负例 ctest 全绿；相关护栏全绿；保护面零 diff；
   本 improvement 批准后进入 `improvement-approved.md`，由 builder P0 生成 change。
 
+## 用户可见变更
+
+- **无公开 API / 行为变更**（纯测试补强 · `skip_specs: true`）：`include/ch-cache/**` 生产代码零改动；
+  本 change 只把 cache spec 中此前未判别的分支补成可复跑的双后端 Catch2 判据（下游反压 / 单 outstanding /
+  读错误变体 / 非法写字段 / I-cache 多拍 / reset 指针与响应寄存器 / 窗口编译子条件等）。
+- **新增编译负例**：`tests/compile_fail/ch_cache_window_invalid_violation.cpp`、
+  `ch_cache_window_fits_violation.cpp`（+2 ctest 条目）。
+- **计数锚点**：`CTEST_TOTAL` lib 368 → 370 · `DUAL_BACKEND_PARITY_PAIRS` 382 → 395 · `non-perf` 373 → 375；
+  其余锚点不变。
+
 ## Acceptance
 
 - [ ] **A1 下游反压**：新增 dual pair 驱动 `down.rd_req_ready=0` / `down.wr_addr_ready=0` /
