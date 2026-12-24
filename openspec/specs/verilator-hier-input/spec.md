@@ -9,9 +9,10 @@
 - **边界**：本 capability **只管「被驱动的输入端口的可见性」**；**不**管辖「未驱动输入端口的处置」（⇒ 归层次化输出契约）⇒ **不**管辖端口命名规则（⇒ 归端口命名契约）。
 
 ## Requirements
+
 ### Requirement: VerilatorBackend MUST 不把有 driver 的 ch_in 展平为顶层 port
 
-`codegen_verilog.cpp::print_header()` MUST filter out `inputimpl` 节点（`type_input`）的 lnodes whose `driver() != nullptr`（等价 `num_srcs() > 0`）—— 这些 input 在 Verilog 中 MUST NOT 出现为顶层 `input` port，而 MUST 声明为内部 `logic` wire；其值由对应的 `assign <name> = <driver_name>;` 语句提供（driver name 走 proxy chain walk，类似 `type_output` 分支逻辑）。`emit_sim_main_postlude` 与 `build_port_access_table` MUST 同步过滤这些 input，否则 `set_input_Vtop` / `get_field_ptr_Vtop` switch case 会引用不存在的 Vtop 字段，verilator 编译失败。
+带 driver 的 `inputimpl` 节点（`type_input`）在 Verilog 中 MUST NOT 呈现为顶层 `input` port，而 MUST 声明为内部 `logic` wire；其值由对应的 `assign <name> = <driver_name>;` 语句提供（driver name 走 proxy chain walk，与 `type_output` 同型）。仿真主程序的端口写表与端口访问表 MUST 同步过滤这些 input，否则 `set_input_Vtop` / `get_field_ptr_Vtop` switch case 会引用不存在的 Vtop 字段，verilator 编译失败。
 
 #### Scenario: 顶层 ch_in + ch_module 子输入 + ch_reg + 顶层 ch_out 层次化设计
 
@@ -71,4 +72,3 @@
 - **AND** 跑完整 write+read 握手
 - **THEN** `rvalid == 1`（verilator 端握手正常完成，不再因 input 平铺 bug 而恒为 0）
 - **AND** `rdata == 0xDEADBEEF`（verilator 端 always_ff reg 正确传播）
-

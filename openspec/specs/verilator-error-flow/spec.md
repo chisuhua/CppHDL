@@ -9,6 +9,7 @@
 - **边界**：本 capability **只管「失败怎么被报告」**；**不**规定「失败之后该怎么办」（重试策略 / 是否致命 ⇒ 属调用方）⇒ **不**管辖 Verilator 工具链自身的诊断输出。
 
 ## Requirements
+
 ### Requirement: VerilatorError 类型契约
 `VerilatorBackend` 失败时 **MUST** 返回 `std::expected<void, VerilatorError>`，其中 `VerilatorError` **SHALL** 包含三个字段：`VerilatorErrorCode code`（枚举 8 个变体）、`std::string message`（人类可读，从原 `CHERROR` 格式字符串迁移）、`std::source_location location`（C++20 特性，自动捕获 file:line:function）。
 
@@ -55,15 +56,16 @@
 - **THEN** 0 行变更（向后兼容验证）
 
 ### Requirement: 错误码到 ADR-035 风险的可追溯映射
-每个 `VerilatorErrorCode` 变体 **SHALL** 在 `design.md` 中标注其对应的 ADR-035 §5 风险登记编号。`VerilatorCompile` → R8（codegen 回归），`Dlopen` → R1 + R10（ABI 不兼容 + 符号冲突），`DlsymMissing` → R5（IO 字段名错）。
+每个 `VerilatorErrorCode` 变体 **SHALL** 在枚举定义处标注其对应的 ADR-035 §5 风险登记编号，**或**显式标注 `@adr no-ADR`（无对应风险）。已标注的映射：`VerilatorCompile` → R8（codegen 回归），`Dlopen` → R1 + R10（ABI 不兼容 + 符号冲突），`DlsymMissing` → R5（IO 字段名错）；其余 5 个变体标注 `no-ADR`。
 
 #### Scenario: 风险追溯注释
 - **WHEN** 阅读 `include/core/verilator_backend.h` 的 `enum class VerilatorErrorCode` 定义
-- **THEN** 每个变体上方有 `/// @adr ADR-035 §5 R<n>` 注释，n ∈ {1, 5, 8, 10}
+- **THEN** 每个变体旁有 `@adr ADR-035 §5 R<n>` 注释（n ∈ {1, 5, 8, 10}）或显式 `@adr no-ADR`
+- **AND** `VerilatorCompile` → R8 · `Dlopen` → R1 + R10 · `DlsymMissing` → R5；其余变体标注 `no-ADR`
 
 #### Scenario: design.md D5 表格完整
-- **WHEN** 阅读 `openspec/changes/archive/2026-10-12-verilator-std-expected/design.md` 的 D5 表格
-- **THEN** 8 个变体全部列出对应的 ADR-035 风险或标注"无 ADR 风险"
+- **WHEN** 阅读 `include/core/verilator_backend.h` 的 `enum class VerilatorErrorCode` 定义并逐项核对
+- **THEN** 8 个变体全部标注对应的 ADR-035 风险编号或显式 `no-ADR`（无 ADR 风险）
 
 ### Requirement: 错误携带 std::source_location 用于日志
 `VerilatorError::location` **MUST** 反映错误触发的源代码位置（file:line:function），让 `CHWARN` / `CHERROR` 日志输出能直接指向失败源，无需用户手工 grep。
@@ -90,4 +92,3 @@
 #### Scenario: wrapper 测试
 - **WHEN** 测试 `bool VerilatorBackend::initialize(...)` 在 `try_initialize()` 失败时
 - **THEN** 返回 `false`（向后兼容契约）
-

@@ -914,7 +914,7 @@ VerilatorResult VerilatorBackend::build_port_access_table() {
                        t == lnodetype::type_reset);
         // verilator-issue-25-fix: mark clock/reset entries so
         // sync_inputs/sync_outputs can skip them; also save direct
-        // Vtop pointers for the 3-step clock toggle in eval_sequential.
+        // Vtop pointers for the 2-step clock toggle in eval_sequential.
         pa.is_clock = (t == lnodetype::type_clock);
         pa.is_reset = (t == lnodetype::type_reset);
         if (pa.is_clock) {

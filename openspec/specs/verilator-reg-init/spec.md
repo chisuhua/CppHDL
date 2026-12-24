@@ -9,6 +9,7 @@
 - **边界**：本 capability **只管「寄存器初值 / 复位」这一条对齐**；**不**管辖「复位后的功能行为」（⇒ 归各组件自己的 capability）⇒ **不**管辖「复位信号本身的产生方」（⇒ 归 SoC / 组件层）。
 
 ## Requirements
+
 ### Requirement: VerilatorBackend MUST 脉冲 default_reset 在 initialize 完成时
 
 `VerilatorBackend::try_initialize()` MUST 在 Vtop 实例构造后、首次 `eval_fn_()` 之前，对 `default_reset` port 执行一次 1→eval→0→eval 脉冲（4-step 序列），让 `always_ff @(posedge clk or posedge default_reset)` 块在 `@(posedge default_reset)` 沿加载 ch_reg 的初值。复位脉冲的 4-step 序列 MUST 与 `VerilatorBackend::reset()` (src/core/verilator_backend.cpp:791-813) 复用同一实现（避免逻辑漂移）。此行为 MUST 在 `reset_field_ptr_` 为空（设计无 async reset port）时回退到 `set_input_fn_` 路径。
@@ -59,7 +60,7 @@
 
 - **WHEN** fixture init 为非字面量表达式（如 `ch_bool(true)`）
 - **AND** 生成 Verilog
-- **THEN** 复位分支回落到 `1'b0`，且触发 `[CHWARN] ch_reg '<name>' init_node is not type_lit (type=N)` 警告
+- **THEN** 复位分支回落到 `1'b0`，且产出含 `init_node is not type_lit` 的 `CHWARN` 告警（实现文案：`[print_reg] ch_reg init_node is not type_lit (type=%d, size=%u, name=%s)`）
 - **NOTE**: 当前 `regimpl` 的 init_val 只支持 `type_lit`（src/core/node_builder.h:160-200），非 type_lit 路径实际不可达；警告是防御性的。
 
 ### Requirement: try_initialize 与 reset() MUST 共享 4-step 脉冲实现
@@ -77,4 +78,3 @@
 - **THEN** helper 走 `*reset_field_ptr_` 直写路径
 - **AND** 当 `reset_field_ptr_ == nullptr` 但 `reset_node_id_ != UINT32_MAX` 时，helper 走 `set_input_fn_` 路径
 - **AND** 两条路径 4-step 序列的语义等价（都是 reset 1→eval→reset 0→eval）
-

@@ -105,6 +105,12 @@ TBD - created by archiving change <change-name>. Update Purpose after archive.
 Purpose **替换**该骨架行（仓库先例：`axi4-full-slave-burst` / `sample-regression-guard`）。
 ⚠️ 骨架行里带着 **change 名** ⇒ 不替换就违反规则 1。
 
+**`## Purpose` 内容规范**（新 capability 归档时 / 补写 Purpose 时）：
+
+- **一段话讲清「这个 capability 管什么」**（一句核心契约 + 适用对象）；
+- 可附 **覆盖**（要点枚举 · 每条可指向对应 Requirement 或 Scenario）· **为什么存在**（不守它会怎样）· **边界**（不归本 capability 管的相邻面 ⇒ 点名归属）；
+- **不要**写过程日志（审稿轮次 / 归档日期 / change 名），**不要**留占位符（`verify_openspec_purpose.sh` 会判红）。
+
 ## 验证命令
 
 ```bash

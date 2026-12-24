@@ -9,6 +9,7 @@
 - **边界**：本 capability **不**管辖 JIT 的**性能**（⇒ 归 perf 基线）⇒ **不**管辖 JIT 的**正确性**（⇒ 归 golden 测试）⇒ **不**规定「JIT 应当支持哪些 LLVM 版本」这个**产品决策**（⇒ 属 roadmap）；只要求「区间判定 + 区间外的显式 opt-in 机制」存在。
 
 ## Requirements
+
 ### Requirement: LLVM version compatibility red-line test guards JitCompiler initialization
 
 The test suite MUST contain `tests/jit/test_jit_llvm_version.cpp` that verifies the LLVM-version compatibility contract of `JitCompiler::is_available()`. The test MUST be registered in `tests/CMakeLists.txt` using the existing **flat registration pattern** (`add_catch_test(test_jit_llvm_version jit/test_jit_llvm_version.cpp)`), NOT via a new `tests/jit/CMakeLists.txt`. The test MUST be discoverable via `ctest --test-dir build -R test_jit_llvm_version` and tagged `[jit][llvm-compat]`.
@@ -86,18 +87,11 @@ The new tests MUST NOT require:
 
 #### Scenario: No source code changes required
 
-- **WHEN** `git diff --stat HEAD~1 HEAD` is run after this change is committed
-- **THEN** the diff shows ONLY changes to:
-  - `tests/jit/test_jit_llvm_version.cpp` (new file, ~80 lines)
-  - `tests/jit/test_jit_init_succeeds.cpp` (new file, ~50 lines)
-  - `tests/CMakeLists.txt` (2 lines added, ~10 lines of comment)
-  - `docs/adr/ADR-027-llvm-version-detection.md` (v2.0 section appended, ~30 lines)
-- **AND** no changes appear under `src/`, `include/`, `CMakeLists.txt`, `.github/workflows/`, or `openspec/specs/`
+- **WHEN** 复查 `tests/jit/test_jit_llvm_version.cpp`、`tests/jit/test_jit_init_succeeds.cpp` 与 `tests/CMakeLists.txt` 的 `add_catch_test` 注册
+- **THEN** 两个测试源存在且按 flat 注册模式登记；不要求改动 `src/jit/jit_compiler.cpp`、`CMakeLists.txt`、`.github/workflows/ci.yml`、`perf_baseline.json` 的既有行为契约
 
 #### Scenario: Full test suite remains green
 
-- **WHEN** the change is committed and `ctest --test-dir build --output-on-failure` is run
+- **WHEN** `ctest --test-dir build --output-on-failure` is run
 - **THEN** all tests pass — including the new `test_jit_llvm_version` and `test_jit_init_succeeds`
-- **AND** `perf_regression` reports 0 regression (LLVM 22 JIT performance is 1.47-1.75x faster than baseline, well within the 1.6x jit threshold)
-- **AND** the `CH_JIT_ENABLE=OFF` PR-feedback matrix continues to pass without breaking on the new tests
-
+- **AND** `CH_JIT_ENABLE=OFF` 的构建矩阵继续通过这些测试（不因新测试而破坏）

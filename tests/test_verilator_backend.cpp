@@ -477,13 +477,9 @@ TEST_CASE("VerilatorBackend - ThreeEvalTickClockModel",
     REQUIRE_FALSE(backend.compiled_so_path().empty());
 }
 
-// Sha1CacheHitSkipsCompile is removed: the implementation has no
-// cache write-back path (compiled .so is never copied to
-// ~/.cache/cpphdl/verilator/<key>/), so the cache can never hit and
-// this test was permanently vacuous (passes whether or not caching works).
-// To re-enable: add a cache write-back step to initialize() after a
-// successful verilator build, then restore this test with a shared
-// cache directory across the two backend instances.
+// Sha1CacheHitSkipsCompile: 缓存写回已实现（writeback_to_cache 把
+// libVtop.so 复制到 ~/.cache/cpphdl/verilator/<key>/）⇒ 上述「无缓存写回」
+// 的历史注释已过期（ADR-035 §M3）。
 
 // ADR-035 §M4: dump_vcd writes a non-empty sim.vcd with valid VCD format.
 TEST_CASE("VerilatorBackend - VcdDumpWritesFile",

@@ -97,7 +97,7 @@
 
 #### Scenario: AXI4-Full burst write+read 4 笔
 
-- **WHEN** fixture 为 `AxiFullFixture`（简化自 `examples/axi4/axi4_full_example.cpp`，5-channel handshake + burst=4 笔），先后发 1 次 burst write 4 笔（`0x11, 0x22, 0x33, 0x44`）+ 1 次 burst read 4 笔
+- **WHEN** fixture 为 `AxiFullFixture`（简化自 `tests/test_axi4_full_burst.cpp` 的 AXI4-Full slave 形态，5-channel handshake + burst=4 笔），先后发 1 次 burst write 4 笔（`0x11, 0x22, 0x33, 0x44`）+ 1 次 burst read 4 笔
 - **AND** interpreter + verilator 各跑到 burst read 完成
 - **THEN** `rdata` 序列（4 笔）在两后端必须 == `[0x11, 0x22, 0x33, 0x44]`（按写入顺序）
 
@@ -166,12 +166,12 @@ fixture 生成 ⇒ 缺陷**同构** ⇒ 两边**同时错** ⇒ parity **恒绿*
 
 ### Requirement: codegen 模板测试 MUST 升级为 verilator --lint-only 真 lint
 
-至少 8 个 `tests/test_verilog_{arith,compare,shift,gen}.cpp` 的 `TEST_CASE` **MUST** 在原有 regex 字符串断言基础上，**追加**调用 `popen("verilator --lint-only -Wno-fatal <tmp>.v 2>&1")`，要求 exit code == 0。被升级的 8+ 个 TEST_CASE **SHALL** 从 `test_verilog_{arith,compare,shift,gen}` 各自至少 1 个，覆盖 add / mul / eq / shl / shr / always_ff / reduce / extend 8 类操作。
+至少 8 个 `tests/test_verilog_{arith,compare,shift,gen}.cpp` 的 `TEST_CASE` **MUST** 在原有 regex 字符串断言基础上，**追加**调用共享 helper `ch_test::lint_verilog(verilog)`（`tests/external_tool_helpers.h`，内部 `verilator --lint-only -Wno-fatal -Wno-WIDTH -Wno-UNOPTFLAT`），要求 exit code == 0。被升级的 8+ 个 TEST_CASE **SHALL** 从 `test_verilog_{arith,compare,shift,gen}` 各自至少 1 个，覆盖 add / mul / eq / shl / shr / always_ff / reduce / extend 8 类操作。
 
 #### Scenario: VerilogGen - ArithAdd lint 升级
 
 - **WHEN** `tests/test_verilog_arith.cpp::VerilogGen - ArithAdd` 跑通原有 regex 断言后
-- **AND** 追加 `popen("verilator --lint-only -Wno-fatal")` 真 lint
+- **AND** 追加 `ch_test::lint_verilog(verilog)` 真 lint
 - **THEN** `verilator --lint-only` 退出码 == 0
 
 #### Scenario: VerilogGen - RegisterWithComplexLogic lint 升级
@@ -201,27 +201,6 @@ fixture 生成 ⇒ 缺陷**同构** ⇒ 两边**同时错** ⇒ parity **恒绿*
 - **WHEN** helper 内部使用 `popen` / `mkstemp` / `WEXITSTATUS` / `WIFEXITED`
 - **THEN** 在 macOS / Linux 上都通过编译（与 `test_verilog_external.cpp` 现状一致，不引入 Windows 支持）
 
-### Requirement: 误导命名的 verilator 测试 MUST 改名
-
-`tests/test_verilator_three_way.cpp` **MUST** 改名为 `tests/test_codegen_literal_mask.cpp`，CTest target 名同步改为 `test_codegen_literal_mask`，并**保留**旧名 ctest alias（`add_test(NAME test_verilator_three_way COMMAND test_codegen_literal_mask)`，因 CTest 无 ALIASES 测试属性）以维持历史 ctest 命令兼容。文件内容除顶行注释与 TEST_CASE tag 行外 0 改动；tag 从 `[verilog][verilator]` 改为 `[verilog][codegen][literal-mask]`。
-
-#### Scenario: 文件名 + target 同步
-
-- **WHEN** 阅读 `tests/CMakeLists.txt` 的 `add_catch_test` 注册
-- **THEN** 存在 `add_catch_test(test_codegen_literal_mask test_codegen_literal_mask.cpp)` 行
-- **AND** 紧随其后 `add_test(NAME test_verilator_three_way COMMAND test_codegen_literal_mask)`（旧名 alias）
-- **AND** `tests/test_verilator_three_way.cpp` 文件不存在
-
-#### Scenario: ctest alias 兼容
-
-- **WHEN** 运行 `ctest -R test_verilator_three_way --output-on-failure`
-- **THEN** 命中 alias test 并执行 `test_codegen_literal_mask` 可执行文件，全部原 TEST_CASE 通过（行为不变）
-
-#### Scenario: 行为 0 改动
-
-- **WHEN** `git diff` 本 change 涉及 `tests/test_codegen_literal_mask.cpp`（原 `test_verilator_three_way.cpp`），排除顶行注释与 TEST_CASE tag 行
-- **THEN** 其余部分 diff 为空（允许变化仅：顶行 `// tests/test_codegen_literal_mask.cpp` 1 行 + tag 从 `[verilog][verilator]` 改为 `[verilog][codegen][literal-mask]`）
-
 ### Requirement: Verilator 仿真覆盖深度 MUST 在 ctest 中可见
 
 `ctest -N` **MUST** 列出 6 个新 test：`test_verilator_trace_parity` / `test_verilator_bundle_e2e` / `test_verilator_stream_e2e` / `test_verilator_memory_e2e` / `test_verilator_complex_e2e` / `test_codegen_literal_mask`（原 `test_verilator_three_way` 改名），且每个新 test 在 `BUILD_VERILATOR=ON` 时**至少 1 个** TEST_CASE 在有 verilator on PATH 时**实际执行**（非全 SKIP）。
@@ -238,19 +217,3 @@ fixture 生成 ⇒ 缺陷**同构** ⇒ 两边**同时错** ⇒ parity **恒绿*
 - **AND** `ctest -R "test_verilator_(trace_parity|bundle_e2e|stream_e2e|memory_e2e|complex_e2e)" --output-on-failure`
 - **THEN** 每个 test 至少 1 个 TEST_CASE 显示 `Passed`（非 `Skipped`）
 - **AND** 总通过数 ≥ 12（trace parity 3 + bundle 4 + stream 2 + memory 2 + complex 2 - 部分 SKIP = 至少 12 个实际执行）
-
-### Requirement: 8 阶段 tasks.md MUST 包含全部覆盖补足（6 实施阶段 + 2 verify gate）
-
-`tasks.md` **MUST** 按 8 阶段组织：阶段 1 (trace parity) / 阶段 2 (bundle 仿真) / 阶段 3 (Stream/FIFO 仿真) / 阶段 4 (lint 升级 + 改名) / 阶段 5 (阶段 1-4 verify gate，**不 archive**) / 阶段 6 (Memory 设计：sync_fifo + axi4_full) / 阶段 7 (复杂设计：rv32i_pipeline + spi_fsm) / 阶段 8 (全量 ctest 0 回归 + `openspec validate --specs` + 唯一一次 `openspec archive`)。每阶段独立可 commit。
-
-#### Scenario: 8 阶段 tasks 完整
-
-- **WHEN** 阅读 `openspec/changes/archive/2026-10-14-strengthen-verilator-e2e-coverage/tasks.md`
-- **THEN** 包含 8 个 `##` 阶段 heading（阶段 1-4 + 阶段 5 verify gate + 阶段 6/7 + 阶段 8 最终 verify + archive），每阶段含 ≥3 个 `- [ ]` task 且以 commit 或 verify 任务收尾
-- **AND** 所有 task 最终状态为 `[x]` 后才能 `openspec archive`（archive 只在阶段 8 一次，阶段 5 仅有 verify gate 不 archive）
-
-#### Scenario: archive 前置 openspec validate 通过
-
-- **WHEN** `openspec validate strengthen-verilator-e2e-coverage --strict`
-- **THEN** 输出 `Change 'strengthen-verilator-e2e-coverage' is valid`
-- **AND** `openspec validate --specs --strict` 输出 8/8 passed（+1 新 capability `verilator-e2e-coverage`）
