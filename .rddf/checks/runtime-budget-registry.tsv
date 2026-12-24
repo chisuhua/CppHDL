@@ -58,3 +58,4 @@ test_ch_cpu_official_g5	ctest	Release	179.7	derived	600	baseline	-	C++ 解释器
 test_ch_cpu_official_g6	ctest	Release	174.7	derived	600	baseline	-	C++ 解释器（单线程；宿主 ubuntu 24.04）	cycles=8036 ÷ 46 拍/s（实测吞吐）= 174.7 s；预算 600（ctest TIMEOUT，约 3x 余量）；ADR-096 D6
 test_ch_cpu_official_g7	ctest	Release	178.4	derived	600	baseline	-	C++ 解释器（单线程；宿主 ubuntu 24.04）	cycles=8207 ÷ 46 拍/s（实测吞吐）= 178.4 s；预算 600（ctest TIMEOUT，约 3x 余量）；ADR-096 D6
 test_ch_cpu_official_g8	ctest	Release	188.6	derived	600	baseline	-	C++ 解释器（单线程；宿主 ubuntu 24.04）	cycles=8677 ÷ 46 拍/s（实测吞吐）= 188.6 s；预算 600（ctest TIMEOUT，约 3x 余量）；ADR-096 D6
+tb_ch_riscv_mini_soc	guard-example	any	3839	measured	4800	raise-with-registration	2027-01-24	本机 4 核 Release worktree · nice 10 · 宿主 load ~18-22（其他会话编译）	实测 3839 s（RESULT: checks=89 fails=0 · 12 官方镜像 + 5 手推微程序 · 解释器后端）⇒ 默认 30 s 必超时；4800 = 1.25x 余量；change ch-riscv-mini-soc-2026-12

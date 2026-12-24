@@ -407,3 +407,51 @@ VERIF-CHECKS: 15
   该形态由 P1 的**逐从口单测**（`tests/test_axi_lite_crossbar.cpp` 的 20 用例 / 508 断言）
   与 `SocCrossbarMap` 的 8 条 `static_assert` + 7 条 target 断言共同承担；
   本段判的是 **SoC 侧装配可用性**（6 个从口的事务通路），不重复承担路由本身的判别力。
+
+---
+
+## ch-riscv-mini-soc {#ch-riscv-mini-soc}
+
+> **产品**：`examples/ch-riscv-mini-soc/ch_riscv_mini_soc_top.h` 的 `ChRiscvMiniSocTop`（ADR-099 D1/D5/D6/D7）。
+> **独立 TB**：`examples/ch-riscv-mini-soc/tb_ch_riscv_mini_soc.sv`（`generated=no` 终态 · 手写）。
+> **期望值手推**（禁从产物/仿真输出转录）；C++ 侧 `tb_ch_riscv_mini_soc.cpp` 的默认模式为同一产品面的解释器路径判据。
+
+### 1. 产物形态（手推）
+
+- **module 集（2）**：`top` + `ChRiscvSocAxi4LiteWrapper`（协议薄 wrapper 为 `ch_layer`；共享 core inline）。
+- **顶层端口 34** = 框架 2（`default_clock` / `default_reset`）+ 根自有 32：
+  `rst_n`(1) · `prog_we/prog_addr/prog_data`(3) · 根自有观测 7（`obs_retire_count` / `obs_fetch_err` /
+  `obs_data_err` / `obs_opcode_err` / `obs_tohost_valid` / `obs_tohost_addr` / `obs_tohost_data`）·
+  AXI4-Lite 主端引脚 21（`axi_*`）。
+- **窗口几何（ADR-099 D1）**：s0 `0x8000_0000/0x0002_0000` · s1 `0x1000_0000/0x0000_1000` ·
+  s2 `0x4000_0000/0x1000_0000`。
+
+### 2. 手推微程序（4 字 · 独立 TB 与 C++ 侧同源）
+
+| 字 | 指令 | 编码 | 语义（手推） |
+|---|---|---|---|
+| 0 | `lui x8, 0x80010` | `0x80010437` | x8 = `0x8001_0000`（tohost 槽） |
+| 1 | `addi x5, x0, 1` | `0x00100293` | x5 = 1 |
+| 2 | `sw x5, 0(x8)` | `0x00542023` | 写 `tohost`（D 区首字） |
+| 3 | `jal x0, 0` | `0x0000006F` | 自环 |
+
+- 装载走根 `prog_*`（绝对字节地址 · 4B 对齐 · 仅 `rst_n == 0` 有效）：I 区基址 `0x8000_0000`。
+- 期望：tohost 单拍脉冲 ⇒ `obs_tohost_addr == 0x8001_0000` 且 `obs_tohost_data == 1`；
+  `obs_retire_count` 单调不减且 > 0；`obs_*_err` 恒 0。
+
+### 3. 独立 `.sv` TB 的 4 条判据（`min_checks = 4`）
+
+1. 装载期 / 运行前 `obs_retire_count == 0`（复位后尚未执行）。
+2. 运行后 `obs_retire_count > 0`（核真的取指/退休）。
+3. 出现 tohost 单拍脉冲：`obs_tohost_addr == 0x8001_0000` 且 `obs_tohost_data == 1`。
+4. `obs_fetch_err == obs_data_err == obs_opcode_err == 0`。
+
+C++ 侧默认模式（解释器路径）另覆盖：官方 riscv-tests 固定 12 子集（片上 RAM 路径）、
+SB/SH 读回 + 邻字节保持、s1 MMIO 写后读回、负向对照 tohost=3、`prog_*` 门控、
+A4 系统复位契约（含 s2 外部从端）—— 详见 `tb_ch_riscv_mini_soc.cpp` 的 **手推** 期望。
+
+### 4. 已知盲区
+
+- SoC 端到端首期**单后端**（解释器）：继承 ADR-096 D5 L5（残余风险显式登记于本 change）。
+- 协议薄 wrapper 组件级判据（`test_ch_riscv_soc_protocols`）为双后端（`verilator_e2e`）。
+- 层次化观测仅覆盖顶层端口（子树内部 `ch_out` 不可观测）；片内 RAM 内容不经根端口回读。

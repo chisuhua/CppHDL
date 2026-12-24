@@ -307,7 +307,8 @@ planner 已立项（`.rddf/improvements/rv32i-soc-platform-2026-11.md` + `riscv-
 >   **本身是形态负载**（`target` = 扁平产品 · `hier` = 同一 target 的层次化补充行）⇒ ⇒ D4 的口号
 >   「`kind` 不编码形态」与既有桶定义**存在张力** ⇒ ⇒ 本条**承认**该张力并**钉死读法**：
 >   - **成员资格**（谁算「SoC 层产品」）= **本 addendum 登记的 SoC 级根枚举**（当前 =
->     `AxiSocTop`〔**ADR-073**〕· `Rv32iSocTop`〔**D1**〕· `Rv32iFullSocTop`〔**S4c-3a** 订正〕）
+>     `AxiSocTop`〔**ADR-073**〕· `Rv32iSocTop`〔**D1**〕· `Rv32iFullSocTop`〔**S4c-3a** 订正〕·
+>     `ChRiscvMiniSocTop`〔**2026-12-24 dated 增补** · change `ch-riscv-mini-soc-2026-12` · ADR-099 D1/D7〕）
 >     ⇒ ⇒ **MUST NOT 由 `kind` 列判定**（否则「恰好一行」退化为**同义反复**：成员按定义就有
 >     ≥1 行 `soc` ⇒ ⇒ floor **恒真** ⇒ ⇒ 规则对**催生它的那个案例**（full 线 0 行 `soc`）
 >     不可判 ⇒ ⇒ 规则本身失效）⇒ ⇒ **MUST NOT** 改引「D1 的枚举」（D1 只登记**一个** SoC 级根
@@ -380,3 +381,13 @@ planner 已立项（`.rddf/improvements/rv32i-soc-platform-2026-11.md` + `riscv-
 > APPROVE）+ 该文件末尾 dated（用户裁决）⇒ ⇒ ⚠️ 本条**不改**覆盖表的任何登记行。
 > **日期**：2026-12-03 · **Author**：architect role · **审稿记录**：
 > `.rddf/reviews/ADR-077-D4prime-kind-bucket-floor-ceiling.md`（oracle → critic · arch 档）。
+
+
+---
+
+### dated addendum（2026-12-24 · change `ch-riscv-mini-soc-2026-12` · **D4′ SoC 级根枚举增补**）
+
+- **D4′ 的 SoC 级根枚举增补**：`ChRiscvMiniSocTop`（`examples/ch-riscv-mini-soc/ch_riscv_mini_soc_top.h` · ADR-099 D1/D7）。
+- **与覆盖表逐字一致**：`.rddf/checks/examples-rtl-sim-targets.tsv` 的 `kind=soc` 桶新增
+  `tb_ch_riscv_mini_soc`（`component=ChRiscvMiniSocTop` · 恰好一行）；`REGISTERED_SOC` 2 → 3。
+- **Author**：builder（2026-12-24）· 关联 change：`openspec/changes/ch-riscv-mini-soc-2026-12/`。

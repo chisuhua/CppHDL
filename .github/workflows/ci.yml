@@ -1645,6 +1645,19 @@ jobs:
       shell: bash
       run: bash scripts/verify_examples_ch_cpu_emit.sh --self-test
 
+    - name: Verify ch-riscv SoC shared assembly structure (ADR-099 V1)
+      # 6 structural assertions over examples/ch-riscv-*: unique MemMappedCore<2,3>,
+      # thin wrapper instantiates no core/fabric/cache, shared core has no L2 adapter
+      # type names and no ch-cache include, product tops differ only in seam args,
+      # no src/ under ch-riscv-soc-common, plus naming scan.
+      shell: bash
+      run: bash scripts/verify_ch_riscv_soc_structure.sh
+
+    - name: Verify ch-riscv SoC shared assembly structure (self-test)
+      # Per-assertion poison => MUST go red; baseline => green.
+      shell: bash
+      run: bash scripts/verify_ch_riscv_soc_structure.sh --self-test
+
     - name: Verify assertion quality fixtures (spec)
       # The fixture set IS the spec of the assertion-quality guardrail:
       # each fixture pins one mechanism (comment stripping / macro bodies /
@@ -1959,7 +1972,9 @@ jobs:
   examples-runtime:
     name: Examples Runtime Guard
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 120 min：`tb_ch_riscv_mini_soc`（官方镜像 12 子集 + 手推微程序，解释器后端）
+    # 实测 ~64 min（本机 4 核 load ~20）；30 min 会杀掉整个 job（见 runtime-budget-registry.tsv）。
+    timeout-minutes: 120
 
     env:
       BUILD_VERILATOR: 'OFF'

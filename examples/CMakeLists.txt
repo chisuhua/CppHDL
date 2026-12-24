@@ -95,6 +95,8 @@ set(CH_TRACKED_EXAMPLE_TARGETS
 
     # PHASE: stream-native CPU 族（ADR-096 · change `ch-cpu-stream-native-2026-12`）
     tb_ch_riscv_mini
+    # ch-riscv mini SoC（ADR-099 · change `ch-riscv-mini-soc-2026-12`）
+    tb_ch_riscv_mini_soc
 
     # PHASE: 通用互连层真实协议示例集（ADR-094 / ADR-095）
     tb_ic_axi4_full_example
@@ -179,6 +181,10 @@ add_subdirectory(interconnect)
 
 # stream-native CPU 族示例（ADR-096 · D3）
 add_subdirectory(ch-riscv-mini)
+
+# ch-riscv SoC 共享组装层 + mini SoC 示例（ADR-099 · change `ch-riscv-mini-soc-2026-12`）
+add_subdirectory(ch-riscv-soc-common)
+add_subdirectory(ch-riscv-mini-soc)
 
 # ---------------------------------------------------------------------------
 # 聚合 target：一次构建全部**被跟踪**的 example。

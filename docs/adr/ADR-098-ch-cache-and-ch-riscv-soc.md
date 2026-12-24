@@ -198,3 +198,16 @@
 - [ ] **V6 首期无额外缓冲**：组装路径只有 `core → bridge → (cache) → fabric`，无 InstructionBuffer/StoreBuffer/直通 shim，无旧 `ICachePrefetch`/`DCacheWriteBuffer` 名号冒充；如后续新增，须另立 ADR 并满足 flush/`valid` 不依赖 `ready`/tag 丢弃契约。
 - [ ] **V7 文档 / 登记 / 护栏**：`include/ch-cache/AGENTS.md`、`include/ch-cpu/AGENTS.md`（bridge）、`include/AGENTS.md` 同步；字段契约表（协议列 `core:ch_cpu`/`core:ch_cache`/`ahb_lite` 能力门）/ `interconnect-canonical-fields.md` **不改**（无新增字段，除非 change 举证）/ `input-port-required-registry.md`（bridge/cache/SoC 顶层 `rst_n` 行 + 用例指针）/ `address-map-sites.tsv`（如新增常量）同步；相关护栏全绿且改动护栏跑 `--self-test`；`interconnect_field_contracts.py` 扫描面扩展 + `--self-test`；测试计数锚点（`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` / `EXAMPLES_TEST_SOURCES`）变更显式登记；`stream_ready_ownership` R8b 豁免结论入文档；`verify_no_duplicate_rv32i_headers.sh` 的 examples 目录形态处置（无 `src/` 优先）；构建并发按预算 token + `nice -n 10`。
 - [ ] **V8 回填**：planner 立项后回填 AC 映射（V1–V7 ↔ change AC 编号）与「关联 change」指针；ADR 完成标志 5 条齐备（四要素 / 双审闭合 / Status 转已决 / 关联 change 已落库或 backlog 登记 / 审稿指针落 `.rddf/reviews/`）。
+
+
+---
+
+### dated addendum（2026-12-24 · change `ch-riscv-mini-soc-2026-12` · **Amends ②③④⑤**）
+
+> **实质变更（非「无决策变更」）** · Author：builder（按 ADR-099 D1/D2/D3/D5/D6/D7 回写）· 关联 change：`openspec/changes/ch-riscv-mini-soc-2026-12/`
+> **Amends ① 与 ⑦ 归 `ch-riscv-soc-product-shape-2026-12`（已归档）**，不在本段范围。
+
+- **Amends ②（D2 组装顺序）**：显式钉死为 `core → bridge → (cache 接缝组件) → fabric → 从口`（mini 档接缝 = `ChSocDirectPath` 逐字段直通组件；full 档为 `ChStreamICache`/`ChStreamDCache`）。接缝**每腿一个组件实例**（`ChRiscvSocCore<ILegSeam, DLegSeam>` 两个类型参数），不再是策略对象。
+- **Amends ③（D3 拓扑句）**：mini 档 `ch-riscv-mini-soc` 的拓扑固定 `MemMappedCore<M=2, S=3>` + 三窗口：s0 `0x8000_0000/0x0002_0000`（片上 RAM）· s1 `0x1000_0000/0x0000_1000`（片上 MMIO 寄存器块）· s2 `0x4000_0000/0x1000_0000`（对外扩展窗口）。
+- **Amends ④（D3/V4 观察口）**：根自有观测口固定为 `obs_retire_count`（核 `obs_instret` 的拍间差分累计 · 单调不减）+ 3 个粘滞错误口（`obs_fetch_err`/`obs_data_err`/`obs_opcode_err`，清除仅由 `rst_n`）+ 3 个 tohost 事件口（`obs_tohost_valid` 单拍脉冲 / `obs_tohost_addr` / `obs_tohost_data`）；**不是** `obs_pc`/`obs_instret` 直通。
+- **Amends ⑤（V4/V5 端到端面）**：官方 riscv-tests 端到端改跑**片上 RAM 路径**（协议无关）；AXI4-Lite（产品面）/ APB（组件级变体）的官方镜像端到端为**显式延后项**（两者只做组件级双后端判据）。装载走根 `prog_we/prog_addr/prog_data`（绝对字节地址 · 4B 对齐 · 仅全字写 · 仅 `rst_n==0` 有效）；tohost 判定在装配层消费 s0 RAM 的 `wr_obs_*`。

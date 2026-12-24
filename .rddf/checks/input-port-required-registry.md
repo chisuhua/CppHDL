@@ -79,6 +79,9 @@ evidence: probe:scripts/verify_input_port_required_registry.sh
 | `Rv32iSystemState` | `rst_n` | 永久复位 | `include/ch-cpu/riscv/rv32i_compat.h` |
 | `Rv32iExceptionUnit` | `rst_n` | 永久复位 | `include/ch-cpu/riscv/rv32i_compat.h` |
 | `DCacheSync` | `strbe` | 写入放大 | `tests/chlib/test_cache_sync.cpp` |
+| `ChRiscvMiniSocTop` | `rst_n` | 永久复位 | `examples/ch-riscv-mini-soc/tb_ch_riscv_mini_soc.cpp` |
+| `ChRiscvSocAxi4LiteWrapper` | `rst_n` | 永久复位 | `examples/ch-riscv-soc-common/tests/test_ch_riscv_soc_protocols.cpp` |
+| `ChRiscvSocApbWrapper` | `rst_n` | 永久复位 | `examples/ch-riscv-soc-common/tests/test_ch_riscv_soc_protocols.cpp` |
 
 ## ⚠️ 已知缺口（**如实登记** ⇒ 不编造判别性用例）
 

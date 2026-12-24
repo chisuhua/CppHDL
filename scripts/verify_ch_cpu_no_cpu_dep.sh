@@ -70,7 +70,8 @@ def strip_comments(text: str) -> str:
 def scan_source_files(base: pathlib.Path) -> list[str]:
     """返回违规描述列表（C1）。"""
     targets: list[pathlib.Path] = []
-    for rel in ("include/ch-cpu", "examples/ch-riscv-mini"):
+    for rel in ("include/ch-cpu", "examples/ch-riscv-mini",
+                "examples/ch-riscv-soc-common", "examples/ch-riscv-mini-soc"):
         d = base / rel
         if d.is_dir():
             for pat in ("*.h", "*.hpp", "*.cpp", "*.cc"):
@@ -160,7 +161,8 @@ def scan_depfiles(base: pathlib.Path) -> list[str]:
     for d in build.rglob("*.d"):
         name = d.name.lower()
         # 只挑 ch-cpu 相关目标的 .d（按目标名/源文件名）
-        if not any(k in name for k in ("test_ch_cpu", "tb_ch_riscv_mini")):
+        if not any(k in name for k in ("test_ch_cpu", "tb_ch_riscv_mini",
+                                       "test_ch_riscv_soc_protocols", "tb_ch_riscv_mini_soc")):
             continue
         raw = d.read_text(encoding="utf-8", errors="ignore")
         for token in raw.split():
@@ -193,6 +195,17 @@ if self_test:
         v = scan_source_files(tmp)
         if not v:
             print("SELF-TEST FAIL: 负例（真 include cpu/）未被抓到", file=sys.stderr)
+            ok = False
+    # 负例 1b：ch-riscv mini SoC 新目录里 include cpu/ ⇒ 必红
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        (tmp / "examples" / "ch-riscv-mini-soc").mkdir(parents=True)
+        (tmp / "examples" / "ch-riscv-mini-soc" / "bad.h").write_text(
+            '#include "cpu/riscv/rv32i_mem_map.h"\n')
+        v = scan_source_files(tmp)
+        if not v:
+            print("SELF-TEST FAIL: 负例（examples/ch-riscv-mini-soc include cpu/）未被抓到",
+                  file=sys.stderr)
             ok = False
     # 负例 2：tests/test_ch_cpu.cpp 里 include <cpu/foo.h>
     with tempfile.TemporaryDirectory() as td:

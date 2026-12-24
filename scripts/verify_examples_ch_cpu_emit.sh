@@ -19,6 +19,7 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SELF_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 ROOT="$REPO_ROOT"
 BIN=""
 SELF_TEST=0
@@ -33,10 +34,17 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ -z "$BIN" ]; then
-    for cand in "$ROOT/build/examples/ch-riscv-mini/tb_ch_riscv_mini" \
-                "$ROOT/build/examples/tb_ch_riscv_mini"; do
-        if [ -x "$cand" ]; then BIN="$cand"; break; fi
+EMIT_TARGETS=("tb_ch_riscv_mini" "tb_ch_riscv_mini_soc")
+BINS=()
+if [ -n "$BIN" ]; then
+    BINS+=("$BIN")
+else
+    for tgt in "${EMIT_TARGETS[@]}"; do
+        for cand in "$ROOT/build/examples/ch-riscv-mini/$tgt" \
+                    "$ROOT/build/examples/ch-riscv-mini-soc/$tgt" \
+                    "$ROOT/build/examples/$tgt"; do
+            if [ -x "$cand" ]; then BINS+=("$cand"); break; fi
+        done
     done
 fi
 
@@ -74,6 +82,9 @@ if [ "\$has_emit" = "1" ]; then
         exit1)
             [ -n "\$out" ] || exit 2
             mkdir -p "\$out"; echo "// fake" > "\$out/ch_riscv_mini_top.sv"; exit 1 ;;
+        misplaced)
+            [ -n "\$out" ] || exit 2
+            echo "// fake" > "./misplaced.sv"; exit 0 ;;
     esac
 fi
 [ "\$mode" = "loose" ] && exit 0
@@ -84,30 +95,37 @@ FAKE
 
     # 正例：合规假 tb ⇒ 本脚本 MUST 绿（exit 0）
     make_tb "$WORK/good.sh" good
-    if ! bash "$0" --bin "$WORK/good.sh" >/dev/null 2>&1; then
+    if ! bash "$SELF_SCRIPT" --bin "$WORK/good.sh" >/dev/null 2>&1; then
         echo "SELF-TEST FAIL: 正例（合规假 tb）应 exit 0" >&2; fail=1
     fi
     # 投毒 1：false-green（exit 0 但无产物）⇒ C1 MUST 转红
     make_tb "$WORK/no_artifact.sh" no-artifact
-    if bash "$0" --bin "$WORK/no_artifact.sh" >/dev/null 2>&1; then
+    if bash "$SELF_SCRIPT" --bin "$WORK/no_artifact.sh" >/dev/null 2>&1; then
         echo "SELF-TEST FAIL: C1 投毒（exit 0 无产物）未转红" >&2; fail=1
     fi
     # 投毒 2：usage-loose（缺 --out 仍 exit 0）⇒ C2 MUST 转红
     make_tb "$WORK/loose.sh" loose
-    if bash "$0" --bin "$WORK/loose.sh" >/dev/null 2>&1; then
+    if bash "$SELF_SCRIPT" --bin "$WORK/loose.sh" >/dev/null 2>&1; then
         echo "SELF-TEST FAIL: C2 投毒（缺 --out exit 0）未转红" >&2; fail=1
     fi
     # 投毒 3：diagnostic exit 1 但有产物 ⇒ C1 MUST 转红
     make_tb "$WORK/exit1.sh" exit1
-    if bash "$0" --bin "$WORK/exit1.sh" >/dev/null 2>&1; then
+    if bash "$SELF_SCRIPT" --bin "$WORK/exit1.sh" >/dev/null 2>&1; then
         echo "SELF-TEST FAIL: C1 投毒（emit exit 1）未转红" >&2; fail=1
+    fi
+    # 投毒 4：exit 0 但产物未落到 --out 目录 ⇒ C1 MUST 转红
+    make_tb "$WORK/misplaced.sh" misplaced
+    # 该假 tb 把产物写到 `./misplaced.sv`（当前目录）⇒ 在 $WORK 里跑，
+    # 避免污染仓库根（否则每次 --self-test 留下一个未跟踪的 misplaced.sv）。
+    if (cd "$WORK" && bash "$SELF_SCRIPT" --bin "$WORK/misplaced.sh" >/dev/null 2>&1); then
+        echo "SELF-TEST FAIL: C1 投毒（产物写错位置）未转红" >&2; fail=1
     fi
     echo "verify_examples_ch_cpu_emit.sh --self-test: $([ "$fail" = "0" ] && echo PASS || echo FAIL)"
     exit "$fail"
 fi
 
-if [ ! -x "$BIN" ]; then
-    echo "::warning::tb_ch_riscv_mini 未构建（$BIN 不存在）⇒ 跳过 emit smoke（fail-closed 由 CI 构建顺序保证）" >&2
+if [ "${#BINS[@]}" -eq 0 ]; then
+    echo "::warning::ch-cpu emit TB 均未构建（${EMIT_TARGETS[*]}）⇒ 跳过 emit smoke（fail-closed 由 CI 构建顺序保证）" >&2
     exit 0
 fi
 
@@ -115,22 +133,29 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 fail=0
 
-# C1 正例
-if ! "$BIN" --emit-rtl --out "$WORK/out" >/dev/null 2>&1; then
-    echo "VIOLATION C1: tb_ch_riscv_mini --emit-rtl --out 返回非 0" >&2
-    fail=1
-elif [ -z "$(ls -A "$WORK/out" 2>/dev/null)" ]; then
-    echo "VIOLATION C1: --emit-rtl 未产出任何文件" >&2
-    fail=1
-fi
-
-# C2 缺 --out ⇒ exit 2
-"$BIN" --emit-rtl >/dev/null 2>&1
-rc=$?
-if [ "$rc" != "2" ]; then
-    echo "VIOLATION C2: 缺 --out 应 exit 2，实际 $rc" >&2
-    fail=1
-fi
+for BIN in "${BINS[@]}"; do
+    if [ ! -x "$BIN" ]; then
+        echo "::warning::未构建的 TB 跳过：$BIN" >&2
+        continue
+    fi
+    name="$(basename "$BIN")"
+    outdir="$WORK/${name}_out"
+    # C1 正例
+    if ! "$BIN" --emit-rtl --out "$outdir" >/dev/null 2>&1; then
+        echo "VIOLATION C1: $name --emit-rtl --out 返回非 0" >&2
+        fail=1
+    elif [ -z "$(ls -A "$outdir" 2>/dev/null)" ]; then
+        echo "VIOLATION C1: $name --emit-rtl 未产出任何文件" >&2
+        fail=1
+    fi
+    # C2 缺 --out ⇒ exit 2
+    "$BIN" --emit-rtl >/dev/null 2>&1
+    rc=$?
+    if [ "$rc" != "2" ]; then
+        echo "VIOLATION C2: $name 缺 --out 应 exit 2，实际 $rc" >&2
+        fail=1
+    fi
+done
 
 if [ "$fail" = "0" ]; then
     echo "verify_examples_ch_cpu_emit: OK"
