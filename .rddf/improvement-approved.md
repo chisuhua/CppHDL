@@ -9,7 +9,6 @@
 
 | 提案 | 优先级 | 批准时间 | 批准者 |
 |---|---|---|---|
-| [ch-riscv-mini-soc-2026-12](improvements/ch-riscv-mini-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
 | [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
 | [ch-riscv-soc-multiprotocol-2026-12](improvements/ch-riscv-soc-multiprotocol-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
 
@@ -29,6 +28,7 @@
 
 | 提案 | 优先级 | 完成时间 | 状态 |
 |---|---|---|---|
+| [ch-riscv-mini-soc-2026-12](improvements/ch-riscv-mini-soc-2026-12.md) | P1 | 2026-12-24 | 已实施 |
 | [ch-riscv-soc-product-shape-2026-12](improvements/ch-riscv-soc-product-shape-2026-12.md) | P1 | 2026-12-23 | 已实施 |
 | [ch-cpu-test-gap-closure](improvements/ch-cpu-test-gap-closure.md) | P1 | 2026-12-23 | 已实施 |
 | [ch-cache-test-gap-closure-2026-12](improvements/ch-cache-test-gap-closure-2026-12.md) | P1 | 2026-12-22 | 已实施 |
