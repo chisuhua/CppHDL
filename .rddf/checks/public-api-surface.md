@@ -137,12 +137,16 @@ evidence: probe:scripts/verify_hierarchical_p8.sh
 
 | `riscv::AddressDecoder` 的**端口面**（`include/cpu/riscv/address_decoder.h`）· `riscv::kMmioBytes`（`include/cpu/riscv/rv32i_mem_map.h`） | ① **端口面 +1 输出**：`timer_cs`（**具名**）⇒ ⇒ **片选 10 个**（2 TCM + **8 MMIO**）+ `error_cs` ⇒ ⇒ **11** 个片选类输出 ⇒ ⇒ **公开面变更**（既有端口名 / 方向 / 位宽不变）<br>② **MMIO 窗口由 7 段扩到 8 段**：`kMmioBytes` 由 `0x7000` → **`0x8000`**（TIMER 段**追加在末尾** `0x8010_7000` ⇒ ⇒ **既有 7 段的基址 / 取值逐项不变**）<br>③ ⚠️ **核内 pre-cache 分流的窗口随之右移一格**：`in_mmio()` / `kMmioBase + kMmioBytes` ⇒ ⇒ 地址 `0x8010_7000..0x8010_7FFF` 由「落进 D-L1」改为「走 MMIO 通道」⇒ ⇒ **既有程序零影响**（无程序触碰该段）⇒ ⇒ 该段在 SoC 侧由 crossbar 映射到 TIMER / `ERR`（S4b P3） | 2026-11-27 | change `rv32i-soc-peripherals-interconnect-2026-11`（**D-1** · S4b-P2）| ⚠️ **迁移指引**：① 下游若**实例化** `AddressDecoder` ⇒ ⇒ **新增的 `timer_cs` 输出 MUST 被消费或显式断言为 0**（输出未消费 ⇒ ⇒ 判据里请显式断言「该片选在本用例中为 0」以免**静默漂移**）② 下游若把 `kMmioBytes` 当「**7 段**的常量」硬编码 ⇒ ⇒ MUST 改为派生读取 （`0x7000` → `0x8000`）③ 下游若自带 MMIO 窗口表 ⇒ ⇒ MUST 与库层表对齐（否则**地址路由错位** ⇒ ⇒ 编译期 `static_assert` 拦不住跨仓副本 ⇒ ⇒ 需自建断言）|
 | `chlib` stream 组件（`include/chlib/stream*.h` · `include/chlib/fifo.h`） | ⚠️ **行为订正（dated；标称路径逐位不变）**：`stream_arbiter_round_robin` stall 期选中/payload 稳定（`last_grant` 仅 `output.fire` 推进）· `stream_join` ready 加 `AND_{j≠i} valid[j]` 门控 · `stream_s2m_pipe` 补 1 深度 skid buffer（`input.ready` 含 skid 占用项）· `stream_fifo`/`sync_fifo` 支持任意 `DEPTH >= 1`（`DEPTH=1` 容量=1）与末尾可选 `flush`（取代 ADR-045 §2.3 的 2 的幂约束）· `stream_fork(..., false)` 改为真异步（取代 ADR-057 D2 建图期拒绝）· width adapter 默认 `padding=false` 非整数倍宽度编译期 `static_assert` 拒收（`padding=true` 显式允许） | 2026-12-16 | ADR-091（Accepted）· change `stream-interface-gap-remediation-2026-12` | 下游若按旧缺陷边缘建期望值 MUST 复核；默认位向量路径 / 整数倍默认调用逐位不变；详见 ADR-091 D3.3/D3.5/D3.6 与 `.rddf/checks/chlib-naming-honesty-registry.md` |
-### **已弃用（尚未移除）** —— 下游现在就该迁移
+### **已弃用（尚未移除）**
 
 | 符号 | 弃用日 | 依据 | 移除窗口 | 迁移指引 |
 |---|---|---|---|---|
 | `ch_bool` / `port<ch_bool>` 上的 `&&` / `\|\|` | 2026-10-19 | ADR-036 | ⚠️ **日历锁：最早 2027-04-17** | 改用 `&` / `\|`；mixed 语义 MUST 写成显式 nonzero-test（`(lhs != 0_d) & rhs`） |
 | `ICacheComplete` / `DCacheComplete` | 2026-10-20 | ADR-039 / ADR-041 | （尚无窗口） | 改用 `ICacheSync` / `DCacheSync`（或 `_async` 变体） |
+| `AxiLiteSlave` | 2026-12-25 | ADR-094 §7 G5 | 就绪矩阵全满足 + 下游窗口届满（复审目标日 2027-06-30 · 流程触发点：新层 AXI4-Lite 从端能力立项/就位 · 任何触及 `include/axi4/**` 的 change 启动） | 不建议新设计采用；继任能力尚未确立；现有下游暂无可执行替换路径 |
+| `AxiToAxiLiteConverter` | 2026-12-25 | ADR-094 §7 G5 | 同上 | 不建议新设计采用；继任能力尚未确立；现有下游暂无可执行替换路径 |
+| `AxiLiteToAxiAdapter` | 2026-12-25 | ADR-094 §7 G5 | 同上 | 不建议新设计采用；继任能力尚未确立；现有下游暂无可执行替换路径 |
+| `AxiLiteMatrix2x2` | 2026-12-25 | ADR-094 §7 G5 | 同上 | 不建议新设计采用；继任能力尚未确立；现有下游暂无可执行替换路径 |
 
 > ⚠️ **本节的规则**：
 > - **移除 / 改名**任何**公开符号** ⇒ ⇒ MUST 在本节加一行（符号 · 日期 · 依据 · 迁移指引）

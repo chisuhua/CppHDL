@@ -19,6 +19,28 @@
   行为调用白名单 + `--self-test`），登记 `ci.yml` / `.rddf/checks/guard-reachability.md` / 根 `AGENTS.md §护栏索引`。
 - 文档：`include/ch-stream/AGENTS.md`（新）· `include/AGENTS.md` · `docs/usage_guide/`（仓外用法）。
 
+## 2026-12-25 — **legacy AXI4 退役 R1 批次：类 4 三头 4 符号弃用登记 + `byte_lane` 中立化**（ADR-094 §7 G5 · change `axi4-legacy-retirement-2026-12`）
+
+**弃用公告（跨仓迁移指引）** —— 以下 4 个公开符号**已弃用（尚未移除）**（活账
+`.rddf/checks/public-api-surface.md`「已弃用（尚未移除）」章）：
+
+- `AxiLiteSlave`（`include/axi4/axi4_lite_slave.h`）
+- `AxiToAxiLiteConverter`（`include/axi4/axi_to_axilite.h`）
+- `AxiLiteToAxiAdapter`（`include/axi4/axi_to_axilite.h`）
+- `AxiLiteMatrix2x2`（`include/axi4/axi4_lite_matrix.h`）
+
+**迁移指引**：**不建议新设计采用；继任能力尚未确立；现有下游暂无可执行替换路径**。
+**移除窗口**：就绪矩阵全满足 + 下游窗口届满（复审目标日 2027-06-30 · 流程触发点：新层 AXI4-Lite
+从端能力立项/就位 · 任何触及 `include/axi4/**` 的 change 启动）。依据：ADR-094 §7 G5（Accepted）。
+
+**`byte_lane` 中立化（行为逐位不变 · 消费者零改动）**：
+
+- 新增 `include/chlib/byte_lane_mask.h`（`::chlib::detail` 下 3 个 `inline` 函数：
+  `byte_lane_mask` / `byte_lane_valid_mask` / `byte_lane_apply`）。
+- `include/axi4/byte_lane.h` 改为**转发头**（`namespace axi4::detail { using ...; }`）⇒
+  `axi4::detail::byte_lane_mask<32>` 等旧符号路径**全部可用** ⇒ `include/cpu/**` 等消费者零改动。
+- `include/chlib.h` 聚合头加一行；`include/chlib/AGENTS.md` STRUCTURE 加一行。
+
 ## 2026-12-23 — **`ch-dev` 片上从端设备库（canonical MemMapped RAM 从端 + 寄存器块）**（ADR-099 D4 · change `ch-riscv-soc-product-shape-2026-12`）
 
 **新增公开 API**（新顶层库 `include/ch-dev/**` · namespace `ch::ch_dev`；`include/cpu/**`、

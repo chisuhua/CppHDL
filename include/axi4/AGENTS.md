@@ -20,7 +20,7 @@ include/axi4/
 ├── stream_interconnect_lite.h # ADR-087 Lite 回填：19 根 Lite 端口 ↔ 30 字段 Full signals 的 adapter
 ├── axi_resp.h               # AXI 响应码（`AxiResp`，**全 AXI 家族唯一权威**）
 ├── axi_to_axilite.h        # AXI ↔ AXI-Lite bidirectional converter
-├── byte_lane.h             # 字节道（WSTRB）掩码工具（支持 8/16/32/64 bit 总线）
+├── byte_lane.h             # 字节道（WSTRB）掩码工具（**转发头** → `chlib/byte_lane_mask.h` · ADR-094 §7 G5）
 └── peripherals/
     ├── axi_gpio.h           # GPIO: data/dir/interrupt, 4 registers
     ├── axi_uart.h           # UART: TX/RX data, status, ctrl
@@ -44,7 +44,7 @@ include/axi4/
 | 互连层共用契约类型（地址窗口 / 默认映射 / 合法性校验） | `interconnect_common.h` |
 | AXI 响应码（唯一权威） | `axi_resp.h` |
 | Protocol conversion | `axi_to_axilite.h` |
-| 字节道（WSTRB）掩码 | `byte_lane.h` — `byte_lane_mask<DATA_WIDTH>` / `byte_lane_apply<W>` |
+| 字节道（WSTRB）掩码 | `byte_lane.h`（转发头 → `chlib/byte_lane_mask.h`）— `byte_lane_mask<DATA_WIDTH>` / `byte_lane_apply<W>` |
 | Peripherals | `peripherals/axi_gpio.h`, `axi_uart.h`, `axi_timer.h`, `axi_pwm.h`, `axi_i2c.h`, `axi_spi.h`, `axi_dma.h` |
 
 ## CONVENTIONS
@@ -227,7 +227,7 @@ include/axi4/
   MUST NOT 整字覆盖寄存器。**适用范围**：6 个 AXI4-Lite peripheral
   （`peripherals/axi_*.h`）与通用 slave（`axi4_lite_slave.h` 的 `AxiLiteSlave`、
   `axi4_full.h` 的 `Axi4Slave`）遵守**同一套**语义。
-  实现（`include/axi4/byte_lane.h`）：
+  实现（`include/chlib/byte_lane_mask.h` · `include/axi4/byte_lane.h` 仅转发头）：
   1. `WSTRB` 位 i ↔ 字节道 i（bit0 → byte0 …），每道 8 bit；
      `WSTRB` 宽度 = `DATA_WIDTH / 8`（一条总线有 `DATA_WIDTH / 8` 条字节道）
   2. 写路径：`new = (old & ~mask) | (wdata & mask)`，`mask` 由 `WSTRB` 逐字节展开
@@ -248,6 +248,7 @@ include/axi4/
   - 实现入口：`axi4::detail::byte_lane_mask<DATA_WIDTH>(wstrb)` 展开一次，
     `axi4::detail::byte_lane_apply<W>(old, wdata, mask)` 逐寄存器套用
     （`BUS_WIDTH` 默认 `max(W, 32)`，非推导上下文；32 bit 调用点写 `byte_lane_mask<32>`）
+    —— `axi4::detail::*` 是 `using` 转发自 `::chlib::detail::*`（中立实现位置 · 行为逐位不变）
   - ⚠️ master 侧 MUST 驱动 `WSTRB`（AXI 要求）—— 未驱动的 `wstrb` 读出为 0，
     此时写为"无字节被选中"的空写，寄存器值不变
 - **UART 串行语义（`AxiLiteUart<UART_BIT_PERIOD>`）**:

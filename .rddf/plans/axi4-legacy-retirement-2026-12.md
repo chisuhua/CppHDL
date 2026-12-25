@@ -75,7 +75,7 @@ Expected: 当前 `|` 行数 = 4（表头 + 分隔 + 2 既有行）· 符号命�
 - [ ] **Step 4: 跑测试确认通过** —— 同 Step 2 的命令 + 护栏：
 
 ```bash
-awk '/已弃用（尚未移除）/,/^## /' .rddf/checks/public-api-surface.md | grep -cE '^\|'   # == 6
+awk '/已弃用（尚未移除）/,/^## /' .rddf/checks/public-api-surface.md | grep -cE '^\|'   # == 8
 awk '/已弃用（尚未移除）/,/^## /' .rddf/checks/public-api-surface.md | grep -cE 'AxiLiteSlave|AxiToAxiLiteConverter|AxiLiteToAxiAdapter|AxiLiteMatrix2x2'   # == 4
 grep -c '^### \*\*已弃用（尚未移除）\*\*$' .rddf/checks/public-api-surface.md   # == 1
 awk '/已弃用（尚未移除）/,/^## /' .rddf/checks/public-api-surface.md | grep -cE '不建议新设计采用|暂无可执行替换路径|2027-06-30|流程触发点'   # == 4

@@ -13,6 +13,9 @@
 // Bitwise operations
 #include "chlib/bitwise.h"
 
+// Byte lane (WSTRB) mask helpers — neutral location (ADR-094 §7 G5)
+#include "chlib/byte_lane_mask.h"
+
 // Combinational logic components
 #include "chlib/combinational.h"
 

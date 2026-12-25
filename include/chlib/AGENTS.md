@@ -11,6 +11,7 @@ include/chlib/
 ├── arithmetic.h           # Basic arithmetic ops
 ├── arithmetic_advance.h   # Advanced arithmetic
 ├── bitwise.h              # Bitwise operations
+├── byte_lane_mask.h       # Byte lane (WSTRB) 写掩码助手（中立位置 · ADR-094 §7 G5）
 ├── combinational.h        # Combinational logic
 ├── fifo.h                 # FIFO implementations
 ├── if.h / if_stmt.h       # Conditional logic

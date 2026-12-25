@@ -156,6 +156,8 @@
   承诺「直接替换」⇒ ⚠️ 新层虽有 AXI4-Lite **主/从端口 + 适配器四象限**（`include/interconnect/proto/axi4_lite/`），
   但 `AxiLiteSlave` 是 **4 寄存器简化态机** ⇒ 与标准 AMBA 面**非同一契约** ⇒ ⇒ 缺的是**功能等价性**，不是「方向」。
 
+<!-- touched-components: -->
+
 ## Capabilities
 
 - **新增**：无（本批次**零 spec delta** ⇒ 不新增 capability spec）。
@@ -194,6 +196,22 @@
   **B4** = 类 1 拆解 + 类 2/3 物理退役 + 类 4 三头的最终移除 + `include/axi4/**` 目录级退役（依赖 B3 + 新层替身 +
   跨仓窗口届满）· **B5** = `include/cpu/**` 对 `axi4/**` 的彻底解耦（依赖 `ch-cpu` 取代 `include/cpu/**`）。
 
+## 用户可见变更
+
+- **弃用公告（公开符号，尚未移除）**：`AxiLiteSlave`（`include/axi4/axi4_lite_slave.h`）·
+  `AxiToAxiLiteConverter` 与 `AxiLiteToAxiAdapter`（`include/axi4/axi_to_axilite.h`）·
+  `AxiLiteMatrix2x2`（`include/axi4/axi4_lite_matrix.h`）⇒ 活账 `.rddf/checks/public-api-surface.md`
+  「已弃用（尚未移除）」章登记（弃用日 / 依据 ADR-094 §7 G5 / 移除窗口 / 迁移指引）；**无编译期信号**
+  （不加 `[[deprecated]]`）。迁移指引：不建议新设计采用；继任能力尚未确立；现有下游暂无可执行替换路径。
+- **新增公开头 `include/chlib/byte_lane_mask.h`（namespace `::chlib::detail`）**：3 个 `inline` 工具函数
+  `byte_lane_mask` / `byte_lane_valid_mask` / `byte_lane_apply`（实现自 `include/axi4/byte_lane.h` 迁至中立位置）；
+  `include/axi4/byte_lane.h` 改为**转发头**（`using` 保持 `axi4::detail::*` 旧符号路径可用）⇒ 既有消费者零改动、
+  行为逐位不变；`include/chlib.h` 聚合头加一行。
+- **能力面无变化**：`openspec/specs/**` 零 diff（不触发 spec delta）；`tests/**` 与 `tests/CMakeLists.txt`
+  零 diff（4 个计数锚点逐字未变）。
+- **文档面**：`docs/CHANGELOG.md` 新增 `## 2026-12-25` 段（弃用公告 + 跨仓迁移指引）· `include/axi4/AGENTS.md`
+  实现位置注释同步 · `include/chlib/AGENTS.md` STRUCTURE 加一行。
+
 ## Acceptance
 
 > 单一权威 = 本节（+ 「## 架构依据」引用的 ADR 条款 + 资产矩阵 §A1–A5）· 每条 MUST 有工具证据（命令 + 输出摘要）·
@@ -205,7 +223,7 @@
       **逐字含**「不建议新设计采用」与「暂无可执行替换路径」；**章标题等值**于 `### **已弃用（尚未移除）**`
       （⇒ 后缀「—— 下游现在就该迁移」已删）；新增行 MUST NOT 含粗体 `**移除**` / `**改名**` / `**物理删除**`；
       **负向**：`.rddf/checks/public-api-removals.tsv` 与 `EXPECTED_PROBES` **不变**、`EXPECTED_REMOVAL_ROWS=37` 不变。
-      **Evidence:** `awk '/已弃用（尚未移除）/,/^## /' .rddf/checks/public-api-surface.md | grep -cE '^\|'`（== **6**：既有 2 + 新增 4）·
+      **Evidence:** `awk '/已弃用（尚未移除）/,/^## /' .rddf/checks/public-api-surface.md | grep -cE '^\|'`（== **8**：表头 + 分隔 + 既有 2 + 新增 4）·
       `awk '/已弃用（尚未移除）/,/^## /' .rddf/checks/public-api-surface.md | grep -cE 'AxiLiteSlave|AxiToAxiLiteConverter|AxiLiteToAxiAdapter|AxiLiteMatrix2x2'`（== 4）·
       `grep -c '^### \*\*已弃用（尚未移除）\*\*$' .rddf/checks/public-api-surface.md`（== 1）·
       `awk '/已弃用（尚未移除）/,/^## /' .rddf/checks/public-api-surface.md | grep -cE '不建议新设计采用|暂无可执行替换路径|2027-06-30|流程触发点'`（== 4）·
