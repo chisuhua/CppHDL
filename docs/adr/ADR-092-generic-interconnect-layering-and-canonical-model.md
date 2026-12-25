@@ -39,6 +39,12 @@
 - **L1 MUST NOT 出现具体协议字段名或协议分支**（按 `include/interconnect/canonical/**` 字段表派生词表扫描）；
   L1 不提供**路由算法**（路径计算/自适应/VC 分配）；L1 只做**单跳静态译码交换**，不是多跳 NoC fabric；
   自定义 NoC 路由策略由使用方在 L1 之上的独立组合实现。
+  **⚠️ 2026-12-25 dated 修订（architect · 无其他决策变更 · 依 [ADR-101](ADR-101-interconnect-fabric-and-noc-layers.md)）**：
+  ① D1 上文 L1 形态句「L1 引擎 = 类模板 helper（非 `Component`）」**保持有效**，另**新增一档**「**装配层（`include/interconnect/fabric/**`）= `Component`**」
+  （`core/**` 仍 helper-only、不得出现 `__io`；`fabric/**` 属装配档而非 L1，只组装 L1+L2、不自实现协议语义/多跳路由）；② 「目录落点」**新增第 4 个子目录档**
+  `include/interconnect/fabric/**`（装配层），并说明 `include/noc/**`（多跳路由层）是 **L1 之上**的独立目录（不属 interconnect 的三层）；
+  ③ 「单跳静态译码交换」的**「静态」仅指路由映射静态**（MemMapped 即地址窗口表）—— 实测 L1 的 **MemMapped 引擎**含 **per-slave 动态 grant +
+  轮转指针防饿死**（`include/interconnect/core/mem_mapped_core.h:57-75,137,278-284,347,512-518`；ADR-092 D3 ②/⑨），**仲裁是动态的**；其余句不变。
 - 现有 `EngineMS`/`FullAdapter`/`LiteAdapter`/`StreamFull*Top` **保存不动**，不包装旧引擎；既有 AXI4/Lite
   接入新层非既定承诺（若做另立 ADR/change）。
   **⚠️ 2026-12-18 dated 修订（architect · 无其他决策变更）**：上句「既有 AXI4/Lite 接入新层非既定承诺」

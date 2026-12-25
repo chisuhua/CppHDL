@@ -1,13 +1,13 @@
 # ADR-094 —— 通用互连层真实协议适配器范围与 AXI4 Full/Lite 新层重实现
 
-- **Status**: **Accepted**（2026-12-18 用户签批 · 起草同日至 Proposed；oracle 首轮 REJECT（F-01～F-11）→ 修订 → 增量复核 **APPROVE** · critic 第 1 轮 REJECT（1 BLOCKER + 4 SF）→ 已逐条修订 → 闭合复审因模型不可用降级为内置自检代替，见审稿指针）· **2026-12-18 dated addenda（G1–G4，见 §6）**：oracle 首轮 REJECT（AF-01～AF-07）→ 修订 → 增量复核 APPROVE；critic 审稿因模型不可用按降级路径以内置自检代替（见审稿指针）
-- **Date**: 2026-12-18
+- **Status**: **Accepted**（2026-12-18 用户签批 · 起草同日至 Proposed；oracle 首轮 REJECT（F-01～F-11）→ 修订 → 增量复核 **APPROVE** · critic 第 1 轮 REJECT（1 BLOCKER + 4 SF）→ 已逐条修订 → 闭合复审因模型不可用降级为内置自检代替，见审稿指针）· **2026-12-18 dated addenda（G1–G4，见 §6）**：oracle 首轮 REJECT（AF-01～AF-07）→ 修订 → 增量复核 APPROVE；critic 审稿因模型不可用按降级路径以内置自检代替（见审稿指针）· ✅ **2026-12-25 dated addendum（§7 G5「类 4 三头的退役路径」）= 已决并生效**：oracle 第 1 轮 REJECT（8 条）→ 增量复审 7/8 闭合 → #4 最小修补；critic 第 1 轮 REJECT（2 BLOCKER + 2 SHOULD_FIX + 1 NIT）→ 复审 **APPROVE · mergeable: yes**（5/5 闭合 · 预算用尽 · 无返工项）⇒ **§7 G5 生效**（D1 对类 1/2/3/5 的既有决策**不受影响、继续有效**）
+- **Date**: 2026-12-18（rev 2026-12-25 · §7 dated addendum 起草）
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092 D1/D2/D3 · ADR-093 D1/D2/D3/D4 · ADR-087/088（stream-bus 保存不动）· ADR-042 D5 · ADR-008 D2 · 主题文档 `docs/architecture/generic-interconnect-architecture.md`
-- **关联 change**: `openspec/changes/interconnect-real-protocol-adapters-and-examples/`（已立项）
-- **AC 映射**: V1→AC-1 · V2→AC-2 · V3→AC-3 · V4→AC-4 · V5→AC-5 · V6→AC-6 · V7→AC-7
-- **审稿指针**: `.rddf/reviews/ADR-094-real-protocol-adapters-and-axi4-family.md`
-- **与既有 ADR 关系**: 部分取代 ADR-092 D1「既有 AXI4/Lite 接入新层非既定承诺（若做须另立 ADR/change）」一句（仅该句；其余不变）· 为 ADR-093 D3 封闭协议清单新增 **APB** 行并统一各协议首期能力边界（经 ADR-093 D3 dated addendum 回指本 ADR）· 不改 ADR-087/088/091。
+- **关联 change**: `openspec/changes/interconnect-real-protocol-adapters-and-examples/`（已立项）· **`backlog: axi4-legacy-retirement-2026-12`**（§7 的关联 change **未立项** ⇒ 按 ADR 完成标志以 improvement 名占位，立项后回填 AC 映射）
+- **AC 映射**: V1→AC-1 · V2→AC-2 · V3→AC-3 · V4→AC-4 · V5→AC-5 · V6→AC-6 · V7→AC-7 · **V8–V11（§7）→ 暂缺**（关联 change 未立项 ⇒ 立项后回填）
+- **审稿指针**: `.rddf/reviews/ADR-094-real-protocol-adapters-and-axi4-family.md`（§7 G5 的 oracle/critic 审稿记录追加于同文件）
+- **与既有 ADR 关系**: 部分取代 ADR-092 D1「既有 AXI4/Lite 接入新层非既定承诺（若做须另立 ADR/change）」一句（仅该句；其余不变）· 为 ADR-093 D3 封闭协议清单新增 **APB** 行并统一各协议首期能力边界（经 ADR-093 D3 dated addendum 回指本 ADR）· **§7 G5**：D1「新旧关系」条目**仅**对类 4 三头（`axi4_lite_slave.h` / `axi4_lite_matrix.h` / `axi_to_axilite.h`）追加「**公开弃用 + 就绪矩阵**」，**其余类逐字不变**；D1 `:33-34` 的 protected-diff 承诺是 **ADR-094 自身 change 实施期**的承诺（**有时效**）⇒ 不构成对后续 change 的永久禁令（§7.2 澄清）· **并承接 D1 末句「后续是否淘汰旧实现另立 ADR」**：该句对**类 4 三头**由本 §7 承接（退役路径 = 本 addendum + **独立移除 change**，**不再另立 ADR**）；对**其余类**（含 `include/axi4/**` 其余 **21** 头的目录级退役）该句**继续有效** · 不改 ADR-087/088/091。
 
 ---
 
@@ -38,7 +38,9 @@
   「丢弃」并绑定捕获测试，不得静默改语义）。
   **禁止照抄旧 `FullMasterSignals` 的 4-bit len / `wid` 与旧 `LiteAdapter` 硬编码 `size=3` 的方言**
   （旧方言是缺陷教训，不是可复用契约）。
-- **新旧关系**：`include/axi4/**` = 既有已签批产品线（冻结，不删不迁）；`include/interconnect/proto/axi4_*`
+- **新旧关系**：`include/axi4/**` = 既有已签批产品线（冻结，不删不迁；⚠️ **类 4 三头** = `axi4_lite_slave.h` /
+  `axi4_lite_matrix.h` / `axi_to_axilite.h` 的退役路径见 **§7**（标记弃用 + 移除窗口）—— **其余类的「冻结，不删不迁」逐字不变**）；
+  `include/interconnect/proto/axi4_*`
   = 新通用层真实协议适配器。两者不得复用对方内部引擎/信号结构；共享面仅 `chlib` stream 组合子、bundle
   与端口基础设施。后续是否淘汰旧实现另立 ADR。
 - **部分取代**：ADR-092 D1 句「既有 AXI4/Lite 接入新层非既定承诺（若做须另立 ADR/change）」由本 ADR 承接并解除。
@@ -276,3 +278,138 @@
 
 - 所有错误应答保持型语义同 ADR-092 D3 ⑤；每类配捕获测试（读/写）+ 字段契约表登记。
 - **PacketChannel（TL-C/CHI）不在本表**：L2 不做协议级错误包合成；表外 opcode 按 §6.1 闭集拒收处理。
+
+---
+
+## 7. 2026-12-25 Dated addendum（G5 —— 类 4 三头的退役路径：公开弃用 + 就绪矩阵）
+
+> **状态**: **已决 · 2026-12-25 生效** —— oracle 第 1 轮 REJECT（8 条 finding）→ §7 整节重写 → oracle **增量复审 7/8 闭合**
+> （#4 残余 = 活账章标题未删 ⇒ 已按其最小修补落 §7.2 + V8）⇒ critic 第 1 轮 **REJECT**（2 BLOCKER + 2 SHOULD_FIX +
+> 1 NIT）→ §7 5 处修补 → critic **复审 APPROVE · mergeable: yes**（5/5 闭合 · 预算用尽 · 无返工项）⇒ ⇒ **§7 G5 生效**。
+> ⚠️ **复审后的残留 NIT（不阻断 · 记账）**：① D1「新旧关系」条目仍用「标记弃用」字样（与元数据 / §7.1 的「公开弃用 +
+> 就绪矩阵」**语义相容**，仅术语对齐）② §7.1 表 #1 列了 2 个测试文件，而 V10 锚点只覆盖前者（V10 是**最小**锚点集 ⇒
+> `test_axi_lite_verilator_e2e.cpp` 的消失不会被 V10 抓到）⇒ ⇒ 两者留待**下一次触及本 ADR** 时顺手处理。
+>
+> **触发**: 用户 2026-12-25 裁决（目标 A+B 都要 · 分两条独立 change）· oracle 架构审查（REJECT「三合一 + 整体搬迁」
+> 原案 · 采纳「依赖闭包切分 / 最小可行正确子集」）· 24 头资产矩阵
+> （`.rddf/improvements/axi4-legacy-retirement-2026-12.md.research.md` §A1–A5）
+>
+> **范围边界**: 本节**只**承载**一个**决策 = §7.1（D1 对类 4 三头的处置）。D1 对**类 1 / 2 / 3 / 5** 的「冻结，不删不迁」
+> **逐字不变**；D1 其余各款、D2 / D2b / D3 / D4、§3 选项表、§4 后果、§5 V1–V7、§6 G1–G4 **一律不变**。
+>
+> **不属于本节**（决策/实施分层 + 避免「一文档一决策」违规）：① `include/axi4/byte_lane.h` 的**协议无关工具清出**
+> 属**零行为变化的库面整理**，落 improvement `axi4-legacy-retirement-2026-12`；② 类 4 三头的**物理移除**属**独立移除
+> change**；③ `[[deprecated]]` 属性、永久到期护栏、跨仓下游跟踪 ⇒ 均**不在**本节（见 §7.1 负面与 §7.2）。
+
+### 7.1 **G5-D1** —— 类 4 三头的 4 个公开符号：**作为一个原子退役单元**公开弃用
+
+**决策**：D1「新旧关系」条目中，类 4 三头（`include/axi4/axi4_lite_slave.h` ·
+`include/axi4/axi4_lite_matrix.h` · `include/axi4/axi_to_axilite.h`）的 **4 个**公开符号**作为一个原子单元**
+**标记弃用**（4 个符号**同生共死**：任一未就绪 ⇒ 全部不可移除 ⇒ 避免「crossbar 未就位长期阻塞其余符号」）：
+
+| # | 符号 | 位置 | 继任者 / 缺口（**如实**） | 管辖 capability | 行为测试证据 | 下游公告证据 |
+|---|---|---|---|---|---|---|
+| 1 | `AxiLiteSlave` | `axi4_lite_slave.h` | ⚠️ **功能等价继任者未确立**：新层有标准 AMBA AXI4-Lite **主/从端口 + 适配器四象限**（`include/interconnect/proto/axi4_lite/axi4_lite_adapter.h`：`master_in/out` + `slave_in/out`），但本符号是 **4 寄存器简化态机** ⇒ 与标准 AMBA 面**非同一契约** ⇒ 等价性**未证** | `axi-slave-conformance` | `tests/test_axi_lite_slave_conformance.cpp`（双后端）+ `test_axi_lite_verilator_e2e.cpp` | CHANGELOG 弃用条目 |
+| 2 | `AxiToAxiLiteConverter` | `axi_to_axilite.h` | ⚠️ **无协议等价继任者**：新层**不提供** AXI↔AXI4-Lite 转换器 | `axi-slave-conformance`（spec:5,269,274） | ⚠️ **仓内零库级测试**（`tests/` 对该头 include 命中 = 0）⇒ 移除前**须补**等价测试 | 同上 |
+| 3 | `AxiLiteToAxiAdapter` | `axi_to_axilite.h`（同头 · `class` 定义于 `:221`） | ⚠️ 同 #2（与 #2 同头 ⇒ 同零测试） | ⚠️ **无 capability 管辖**（`axi-slave-conformance` spec **仅**提及 `AxiToAxiLiteConverter`）⇒ 该符号的契约缺口**本身**须在移除 change 前补齐 | ⚠️ 同 #2 | 同上 |
+| 4 | `AxiLiteMatrix2x2` | `axi4_lite_matrix.h` | ⚠️ **无 crossbar 继任者**：新层只有静态译码交换 core，**无 crossbar** | `axi-interconnect-routing`（spec:318-322 **明文要求**它有专门的双后端单元测试文件） | `tests/test_axi_lite_matrix_2x2.cpp`（双后端） | 同上 |
+
+⇒ ⇒ **「同等协议面就位」的判定主体 = architect**（依 capability + 验证证据）⇒ **机器只查锚点存在**
+（头文件 / capability 条目 / 测试 target 名）⇒ ⇒ 本节的门槛是「**可审计，关键产物可机判**」
+（⛔ **不**声称「完全可机判」：语义等价**不能**靠「出现 Ports/Adapter」自动成立）。
+
+**退役窗口（两轨 · 均**非**自动触发）**：
+
+| 轨 | 内容 | 触发方式 |
+|---|---|---|
+| **就绪矩阵**（必要条件） | 上表 **4 行全部**满足（继任者 + 功能等价性已证 + 等价测试 target 在位 + capability 覆盖无缺口）**且** 下游窗口届满 ⇒ ⇒ 允许发起**独立移除 change** | 移除 change 启动时由 architect 核 |
+| **下游窗口** | 起点 = **首个包含公开弃用公告的 CHANGELOG 日期条目**（登记公告链接 + 起止日期 + 已知下游跟踪项；⚠️ 仓内 `docs/CHANGELOG.md` 为**日期分节**、**无版本号/release 机制** ⇒ 故以日期条目为锚；**若未来**引入版本号机制则以版本为准）⇒ 「届满」**≠**「所有未知下游均已迁移」 | 发布流程 |
+| **复审目标日** | **2027-06-30** —— ⚠️ 是**目标日**，**不是**硬期限、**不**产生到期红色信号、**不**自动触发 | ⚠️ **无机械兜底** ⇒ 真实触发点 = **流程事件**：① 新层 AXI4-Lite 从端能力立项/就位时；② 任何触及 `include/axi4/**` 的 change 启动时 |
+
+⇒ ⇒ **移除 change 内的原子迁移清单**（**不在**本节授权，但必须在那一个 change 内完成 ⇒ 避免「旧 spec 尚在、旧覆盖已撤」
+的中间态）：6 处库级测试（实际覆盖 2 个头：5 + 1）· 3 个 examples 顶层 · **2 份 capability spec**（含
+`axi-interconnect-routing` spec:318-322 的「专门单元测试文件」义务）· 相关护栏 · 4 个计数锚点。
+
+**选项对比**：
+
+| 选项 | 结论 | 理由 |
+|---|---|---|
+| **① 公开弃用 + 就绪矩阵 + 独立移除 change + 流程触发的复审** | ✅ **采纳** | 零物理移动 ⇒ 零 spec delta · 零测试迁移 · 零计数锚点变动；弃用先行 + 移除后置 ⇒ 下游有两阶段；**且不假装**有它没有的机器信号 |
+| ② 继续无限期冻结 | ❌ | 与新层在同一协议面并存 ⇒ 两套语义源 ⇒ 下游不知该用哪套 |
+| ③ 立即物理移除到 `examples/` | ❌ | 3 个头被 **capability spec 管辖**（`axi-slave-conformance` 管辖 `AxiLiteSlave` + `AxiToAxiLiteConverter`；`axi-interconnect-routing` 管辖 `AxiLiteMatrix2x2` 且 spec:318-322 明文要求专门单元测试文件）⇒ 物理移走 ⇒ **spec delta**；且库级测试要么跟着迁（改桶 + 4 个锚点）**或** include `examples/`（**层次倒置**） |
+| ③' 保留旧头作转发头、实现迁到另一库目录 | ⏸ **延后评估**（不在本决策内） | 该形态**不必然**要求 spec delta / 测试迁移 ⇒ ⇒ 但它**既不创造继任能力、也不减少两套语义源** ⇒ ⇒ 待就绪矩阵推进时**另评估** |
+| ④ 纯日历日期（无就绪矩阵） | ❌ | 与就位时点脱钩 ⇒ 可能到期而条件未满足 |
+| ⑤ 纯就绪矩阵（无任何时间锚） | ❌ | 条件长期未齐 ⇒ 退回选项 ② 的无限期冻结（⇒ 故保留 2027-06-30 作**目标日** + 流程触发点） |
+
+**后果 / 代价**：
+
+- **正面**: ① 退役从「无限期冻结」变为**有条件、有矩阵、有触发点**的流程；② 窗口期零回归面（零物理移动 ⇒ 零 spec
+  delta / 零测试迁移 / 零锚点变动 / 零护栏改路径）；③ 弃用公告**如实**告诉下游「不建议新设计采用 + 继任能力尚未确立
+  + 暂无可执行替换路径」⇒ 阻止新增采用；④ 4 个符号的**门槛缺口被逐项登记**（含 2 个 converter 的**零测试**与
+  `AxiLiteToAxiAdapter` 的**无 capability 管辖**）⇒ 这些缺口在移除前**必须**补齐。
+- **负面**: ① 窗口期内两套语义源**并存**（本节**限制暴露期**而非消除它）；② 迁移指引**无法承诺「直接替换」** ⇒ 只能
+  说「暂无可执行替换路径」；③ **无编译器可见信号**（本节**不加** `[[deprecated]]` ⇒ 依据 ADR-036:28-29 的仓内先例：
+  「先加属性、后迁调用点」曾产生 **315** `-Wdeprecated-declarations`（20 个文件）并**被迫回滚**）⇒ ⇒ 下游只能经
+  CHANGELOG / 活账 / 评审纪律得知；④ **无到期红色信号** ⇒ 复审依赖流程触发点 ⇒ 漏触发则退化为无限期冻结
+  （**明确接受**的代价 —— 故本节**不**声称「硬期限」）；⑤ **R1 的完成不构成退役进度**（目录级退役在后续批次）。
+- **风险**: ① 触发点漏挂 ⇒ 长期暴露（缓解：触发点写在**流程事件**上（新层从端立项 / 任何触及 `include/axi4/**` 的
+  change）⇒ 不依赖人记日子）；② 弃用公告被读成「已可迁移」⇒ 缓解：措辞**必须**含「暂无可执行替换路径」+ V9 断言；
+  ③ 弃用登记被误当作移除登记 ⇒ 提前动 tsv ⇒ 触发 `EXPECTED_PROBES` 锚点漂移（缓解：§7.2 + V8 负向断言）；
+  ④ 「已弃用」章**无永久机械护栏**（`verify_public_api_visibility.sh` 的 R1–R6 **不读**该章）⇒ 本节由 V8 的**按符号**
+  断言守 ⇒ 永久护栏 = **独立 follow-up**（新增 guard 需连带改 `guard-reachability.md` + `ci.yml` + 根 `AGENTS.md`
+  护栏索引 ⇒ **不在**本节授权范围）；⑤ **弃用 ≠ 撤销 spec** ⇒ 窗口期内既有 capability spec 仍是旧实现的
+  **兼容契约** ⇒ 撤销属移除 change 的 spec delta。
+
+### 7.2 **G5-D2** —— 本节的实施边界（供 change 消费）
+
+- 本节**只**授权：① 活账「已弃用（尚未移除）」章新增 **4 行**（按上表 4 个**精确符号**各一行；弃用日 = **2026-12-25**
+  （**起草日即口径** —— 即使签批晚于该日亦以该日为准 ⇒ 消除漂移空间）·
+  依据 = 本节 · 移除窗口 = 就绪矩阵 + 复审目标日 2027-06-30 + 流程触发点 · 迁移指引 = 「不建议新设计采用；继任能力
+  尚未确立；现有下游暂无可执行替换路径」）；② **并**删去该章**标题**的后缀「—— 下游现在就该迁移」（⇒ 该章标题 MUST
+  等于 `### **已弃用（尚未移除）**`）⇒ ⚠️ **取舍**：既有 2 条弃用行（ADR-036 的 `ch_bool` `&&`/`||` · ADR-039/041 的
+  `ICacheComplete`/`DCacheComplete`）的迁移**仍然成立**，且各自「迁移指引」列**已含具体替换物**（`&`/`|` ·
+  `ICacheSync`/`DCacheSync`）⇒ ⇒ 删标题后缀**不丢信息**，只是去掉一个对**新增 4 行不成立**的全局断言 ⇒ ⚠️ 除
+  「新增 4 行」+「章标题后缀」外，活账**其余内容不得改动**；③ `docs/CHANGELOG.md` 公开弃用条目；④ 本 ADR 的修订落盘。
+- 本节**不**授权：物理移除类 4 三头 · 改动 `openspec/specs/**`（**零 spec delta**）· 改动 `tests/**` 与
+  `tests/CMakeLists.txt`（**零计数锚点变动**）· 改动 D1 对类 1 / 2 / 3 / 5 的冻结表述 · **改动 `include/axi4/**` 的
+  任何头**（含 `byte_lane.h`；其工具清出属 improvement）· 加 `[[deprecated]]` · 新增永久护栏 · 启动跨仓下游跟踪。
+- **protected-diff 的收窄澄清**：D1 `:33-34`（「**不修改** `include/axi4/**`（含其 AGENTS.md）…（protected diff 为空）」）与
+  §5 V3（`:182-183`）是 **ADR-094 自身关联 change** 的**实施 / 验收范围** ⇒ ⇒ **后续 change 必须声明自己的
+  protected diff** ⇒ ⇒ 本节**既不继承**原禁令，**也不授予**新例外。
+
+### 7.3 Verification（前瞻可勾选验收判据）
+
+> **AC 映射**：change `axi4-legacy-retirement-2026-12` **未立项** ⇒ AC 编号**暂缺**（立项后回填）。
+
+- [ ] **V8 弃用登记（按符号断言 · 可机判）**：活账「已弃用（尚未移除）」章**新增且仅新增** 4 行，分别对应
+      `AxiLiteSlave` · `AxiToAxiLiteConverter` · `AxiLiteToAxiAdapter` · `AxiLiteMatrix2x2`
+      ⇒ ⇒ 章内**数据行总数 = 6**（既有 2 + 新增 4）⇒ 每新增行 **5 列非空**（符号 / 弃用日 / 依据 / 移除窗口 /
+      迁移指引）⇒ 弃用日列 MUST 等于 `2026-12-25`（起草日即口径）⇒ 移除窗口文本**逐字含**「2027-06-30」与「流程触发点」
+      ⇒ 迁移指引文本**逐字含**「不建议新设计采用」与「暂无可执行替换路径」⇒ ⇒ **负向断言**：
+      `.rddf/checks/public-api-removals.tsv` 与 `EXPECTED_PROBES` **不变**（弃用**不得**登记为移除）。
+      ⚠️ **约束**：新增 4 行 MUST NOT 出现粗体 `**移除**` / `**改名**` / `**物理删除**` ⇒ 否则
+      `verify_public_api_visibility.sh` R2 的行数正则（区间覆盖本节，锚点 `EXPECTED_REMOVAL_ROWS=37`）误计 ⇒ 红。
+      ⚠️ **断言方式**：按**符号**匹配（**不得**用「整章行数 == 4」—— 既有 2 行会打破该判据；亦**不得**让关键字断言
+      作用于全章 ⇒ 旧行会打破）。
+      ⚠️ **章标题等值断言**：该章标题 MUST **等值**于 `### **已弃用（尚未移除）**`（⇒ 后缀「—— 下游现在就该迁移」
+      MUST 已删）⇒ ⇒ 实施后不同时公开「现在就该迁移」与「暂无可执行替换路径」两种相反指引。
+      ⚠️ 该断言是**等值**判定（**非**关键字扫描）⇒ 不违反 V8「禁关键字扫全章」的约束。
+- [ ] **V9 公开公告（CHANGELOG）**：`docs/CHANGELOG.md` 新增公开条目，**非空**且**逐字含** 4 个符号名 +
+      「不建议新设计采用」+「暂无可执行替换路径」+「复审目标日 2027-06-30」⇒ ⇒ 弃用**可被仓外发现**
+      （本节**不产生**编译器信号 ⇒ 公告是唯一对外通道）。
+- [ ] **V10 就绪矩阵的锚点存在性**：4 个符号在活账各占 1 行；`#1` / `#2` / `#4` 的**管辖 capability 引用存在**
+      （`axi-slave-conformance` / `axi-interconnect-routing`）⇒ `#3`（`AxiLiteToAxiAdapter`）**明文标注「无 capability
+      管辖」**（缺口已登记 ⇒ 移除 change 前须补）⇒ `#1` / `#4` 的**行为测试 target** MUST **文件存在** **且**
+      **注册为 ctest target**（`tests/CMakeLists.txt` ⇒ 机判口径唯一：`test_axi_lite_slave_conformance` ·
+      `test_axi_lite_matrix_2x2`）⇒ ⇒ `#2` / `#3` 的「⚠ 零库级测试」在矩阵中
+      **如实登记**（移除前须补）。
+- [ ] **V11 弃用登记批的零改动面（口径限定 · 不与 byte_lane 批次冲突）**：本 addendum **只**授权「弃用登记批」
+      （活账 4 行 + 章标题后缀 + `docs/CHANGELOG.md` 公开条目 + 本 ADR 修订）⇒ ⇒ 以签批基线 commit 计，
+      `include/axi4/**` · `include/cpu/**` · `openspec/specs/**` · `tests/**` diff **全为空**
+      （⇒ **本 addendum 不授权任何头改动**）⇒ ⇒ 行为逐位不变；
+      既有护栏 `verify_header_self_contained.sh` · `verify_header_odr.sh` · `verify_public_api_visibility.sh` ·
+      `verify_example_only_headers.sh` · `verify_test_counts.sh` · `verify_axi_window_overlap_guard.sh` 全绿
+      （后者扫 `include/axi4/axi4_lite_matrix.h` ⇒ 本批次**零改动**）。
+      ⚠️ **口径归属**：`byte_lane` 的**协议无关工具清出**属 **improvement** `axi4-legacy-retirement-2026-12` 的
+      **另一批次**（同仓、不同批次）⇒ ⇒ 其「`include/axi4/byte_lane.h` 转发改写 + `include/axi4/AGENTS.md` 注释行」
+      由**该 improvement 自带判据**承担（AC-3 / AC-4）⇒ ⇒ **本条不覆盖**它 ⇒ ⇒ 两者**不构成冲突**，各自判据独立成立。

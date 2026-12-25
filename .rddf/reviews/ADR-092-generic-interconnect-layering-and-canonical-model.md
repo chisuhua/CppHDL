@@ -59,3 +59,16 @@
   不构成决策反转、无需新 ADR；提醒 planner 立项时 `<!-- touched-components: ... -->` 不要混入 interconnect 组件名
   （`chlib_naming_honesty.py` R3 以 proposal 含 `"include/chlib/"` 子串判定最近 chlib change）。
 - **审稿轮次**：1 轮（oracle APPROVE）；未触及核心决策轴，不触发 critic 复审。
+
+## 6. 2026-12-25 dated 修订（architect · 依 ADR-101 · 只增档不反转）
+
+- **事项**：ADR-101（Proposed · 已双审闭合）新增「装配层 `include/interconnect/fabric/`（Component 形态）」与「多跳路由层 `include/noc/`（独立目录）」，需把这两项落进已签批的 ADR-092 D1（目录落点 + 形态纪律 + 措辞精度）。
+- **改动**：`docs/adr/ADR-092-generic-interconnect-layering-and-canonical-model.md` D1 段新增 dated 修订块（纯插入 +6/-0，原句逐字未动）：
+  ① 保留「L1 引擎 = 类模板 helper（非 `Component`）」，另新增一档「装配层（`include/interconnect/fabric/**`）= `Component`」（`core/**` 仍 helper-only、不得出现 `__io`；`fabric/**` 属装配档而非 L1，只组装 L1+L2、不自实现协议语义/多跳路由）；
+  ② 「目录落点」新增第 4 个子目录档 `include/interconnect/fabric/**`，并说明 `include/noc/**`（多跳路由层）是 L1 之上的独立目录（不属 interconnect 的三层）；
+  ③ 「单跳静态译码交换」的「静态」仅指路由映射静态（MemMapped 即地址窗口表）—— 实测 L1 的 MemMapped 引擎含 per-slave 动态 grant + 轮转指针防饿死（`include/interconnect/core/mem_mapped_core.h:57-75,137,278-284,347,512-518`；ADR-092 D3 ②/⑨），仲裁是动态的；其余句不变。
+- **oracle 第 1 轮**：判定 **APPROVE**（无阻断项；3 条可选 NIT 已采纳：证据行号补准、主语改为「L1 的 MemMapped 引擎」、「第 4 个子目录档」、`include/noc/**` 加「（多跳路由层）」标签、① 补「fabric/** 属装配档而非 L1」；另修正 ADR-101 D6 的「ADR-092 D2a ⑨」→「D3 ⑨」）。
+- **critic 第 1 轮**：审查结论 **APPROVE**（`mergeable: yes` · `scope_exceeded: false` · 无 BLOCKER · 无 SHOULD_FIX）。逐项确认：只增档不反转（原句逐字保留、目录落点纯增量、`include/noc/**` 与 D1:41 预留位同向）；「静态」精度化与 D3 ②/⑨ 一致（修复同文档自相矛盾，非反转）；与 ADR-101 D1/D2/D6 逐条对应；「L1 MUST NOT 出现具体协议字段名」不受影响（扫描面 = `core/**` + `canonical/**`）。
+- **NITS（记录，不阻断）**：① 修订块为单个 bullet 内连续长句（与既有 dated 修订形态一致）；② `include/interconnect/AGENTS.md` 边界段尚无 `fabric/**` 行 —— 属实施期文档同步项（ADR-101 V1 已列）。
+- **审稿轮次**：oracle 1 轮 + critic 1 轮（均 APPROVE）。
+- **验证建议（交 fabric change）**：`git diff -- docs/adr/ADR-092-*.md` 应纯插入；`grep -c '__io' include/interconnect/core/**` 应为 0；fabric 立项时明确 `fabric/**` 在 `verify_interconnect_protocol_isolation` 词表扫描中的归属（fabric 需实例化 L2 adapter 类型，不能按 core/canonical 禁词口径扫，否则假红）。

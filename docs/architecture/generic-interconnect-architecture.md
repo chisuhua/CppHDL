@@ -2,7 +2,7 @@
 
 - **Status**: **当前态**（2026-12-17 起生效；ADR-092 / ADR-093 已 Accepted；实现按 planner/change 分期回填）
 - **性质**: 架构主题文档 —— **组合叙事 + 目标态架构快照**；**无规范力**，决策正本在 Primary ADRs
-- **Primary ADRs**: [ADR-092](../adr/ADR-092-generic-interconnect-layering-and-canonical-model.md)（Accepted）· [ADR-093](../adr/ADR-093-protocol-adapter-contract-and-capability-matrix.md)（Accepted）· [ADR-094](../adr/ADR-094-real-protocol-adapters-and-axi4-family.md)（Accepted）· [ADR-095](../adr/ADR-095-examples-interconnect-protocol-demos.md)（Accepted）· [ADR-099](../adr/ADR-099-ch-riscv-soc-product-shape-and-onchip-devices.md)（Accepted）
+- **Primary ADRs**: [ADR-092](../adr/ADR-092-generic-interconnect-layering-and-canonical-model.md)（Accepted）· [ADR-093](../adr/ADR-093-protocol-adapter-contract-and-capability-matrix.md)（Accepted）· [ADR-094](../adr/ADR-094-real-protocol-adapters-and-axi4-family.md)（Accepted）· [ADR-095](../adr/ADR-095-examples-interconnect-protocol-demos.md)（Accepted）· [ADR-099](../adr/ADR-099-ch-riscv-soc-product-shape-and-onchip-devices.md)（Accepted）· [ADR-101](../adr/ADR-101-interconnect-fabric-and-noc-layers.md)（Proposed · 装配层 `fabric/` + `noc/` 定位）
 - **关联**: ADR-042 D5 · ADR-008 D2 · ADR-054/056 · ADR-087/088/091
 - **关联 change**: `openspec/changes/archive/2026-12-18-generic-interconnect-architecture-2026-12/`（P0 已交付；P1/P2 分期见 ADR-092/093）· `backlog: interconnect-real-protocol-adapters-and-examples`（ADR-094/095 规划，待立项）
 
@@ -127,3 +127,19 @@ L0  ch_stream<T> 链路原语（`include/chlib/stream*.h`，不改语义）
   `tilelink_uh`/`tilelink_c`/`chi`）+ `pilot_mem` WSkid 复位 flush + 字段契约表/测试/双后端 parity/编译负例 +
   `examples/interconnect` 12 协议示例集 + `scripts/verify_examples_interconnect_emit.sh`；
   `PilotMemAdapter::WSkid(MP &p, ch_bool rst_n)` 必填（ADR-094 §6.2 G2）。
+
+## 10. 库族分类表（权威 = ADR-101 §2.5 · 2026-12-25）
+
+| 层 | 落点 | ns | 性质 | `ch-*` 前缀 |
+|---|---|---|---|---|
+| L0 语义 | `include/chlib/**` | `chlib` | 行为语义唯一持有者 | —（不属 `ch-` 前缀判据） |
+| L0 视图层 | `include/ch-stream/**` | `ch::ch_stream_component` | 协议无关**局部**接线件的 Component 化 | ✅ 用（归类为「视图层」） |
+| L1 引擎 | `include/interconnect/core/**` | `ch::interconnect` | helper-only（**不得** `__io`） | — |
+| L2 协议适配 | `include/interconnect/proto/*/**` | `ch::interconnect::proto::*` | 协议差异收敛 | — |
+| **装配层** | `include/interconnect/fabric/**` | `ch::interconnect::fabric` | L1+L2 → 有端口的 Component | ❌ 不用（避免与领域 IP 混指） |
+| **多跳路由层** | `include/noc/**` | `ch::noc` | 定位见 ADR-101 D2（详细设计 ADR-102） | ❌ 不用 |
+| 领域 IP | `include/ch-{cache,cpu,dev}/**` | `ch::ch_*` | canonical profile 上的领域 IP（`ch-cache`/`ch-dev` = MemMapped；`ch-cpu` 原生 = PacketChannel + MemMapped 桥接面） | ✅ 用 |
+
+⇒ `ch-*` 前缀 = **可复用组件库**；机器判据 = 「位于 `include/<name>/` 顶层且带 `ch-` 前缀」（**只判命名，不判语义**）。
+依赖栈（DAG，无环）：`ch-stream → chlib` · `fabric → interconnect/{core,proto,canonical} + chlib`（**fabric ↛ ch-stream** · ADR-100 表 2）·
+`noc → fabric 的协议中立单跳接口 + ch-stream`。
