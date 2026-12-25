@@ -81,3 +81,4 @@ include/interconnect/proto/tilelink_uh/tilelink_uh_adapter.h	既有公开头（�
 include/interconnect/proto/tilelink_ul/tilelink_ul_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
 include/interconnect/proto/wishbone_classic/wishbone_classic_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
 include/interconnect/proto/wishbone_pipelined/wishbone_pipelined_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
+include/ch-stream.h	ch-stream 视图层聚合入口（ADR-100 · 库侧零消费者 · 消费者为 tests/examples；2026-12-25 登记）

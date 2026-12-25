@@ -2010,6 +2010,37 @@ add_dual_backend_test(test_ch_dev
     TIMEOUT 600)
 
 # ============================================================================
+# ch-stream（stream 视图层 · ADR-100）
+# ============================================================================
+add_dual_backend_test(test_ch_stream_mux
+    SOURCES test_ch_stream_mux.cpp
+    TIMEOUT 600)
+
+foreach(_cf
+        "ch_stream_n_violation:ch_stream_component_n_violation"
+        "ch_stream_n_set_violation:ch_stream_component_n_violation"
+        "ch_stream_payload_violation:ch_stream_component_payload_violation")
+    string(REPLACE ":" ";" _parts "${_cf}")
+    list(GET _parts 0 _src)
+    list(GET _parts 1 _tok)
+    add_test(NAME test_${_src}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_src}.cpp
+            "-DTOKEN=${_tok}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_src}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+add_test(NAME test_ch_stream_positive_control_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/ch_stream_positive_control.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_ch_stream_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
+# ============================================================================
 # Performance Benchmarks
 # ============================================================================
 add_subdirectory(benchmark)

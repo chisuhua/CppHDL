@@ -85,6 +85,23 @@
 - **依赖**：ADR-100（Proposed · 双审闭合 · **本 change 的设计权威**）· ADR-092 D1（L0 不改语义）· ADR-091（`chlib` 语义完备 + D3.7 普通 select 行为不变）· ADR-099 D4/D7（库边界范式）· ADR-075 E1（端口具名）· ADR-072 D1（产品端口面）· ADR-054（ready 链形态 E）。
 - **并行性**：与 `axi4-legacy-retirement-2026-12`（目标 B）**无写点交集**（B 只碰 `include/axi4/**` + `include/chlib/byte_lane_mask.h` + `include/chlib.h` + 活账；A 碰 `include/ch-stream/**` + `include/ch-stream.h`）⇒ ⇒ 但 ⚠ **有断言交集**：B 的 AC-3 要求 `include/cpu/**` 零 diff、A 的 A7 要求 `include/chlib/**` 零 diff ⇒ ⇒ **合并顺序**：**A 先合并**，或 B 合并前 A **rebase 并提升 `<base>`** ⇒ ⇒ 不得让 B 的 `include/chlib/*` 提交落入 A 的 `<base>..HEAD` 区间。
 
+## 用户可见变更
+
+- **新增公开库目录 `include/ch-stream/`（namespace `ch::ch_stream_component`）** + 顶层聚合入口
+  `include/ch-stream.h`：公开类型 `ChStreamMux<N, T>` 与 `ChStreamMuxPorts<N, T>`（`chlib::stream_mux`
+  的薄 Component 包装 · 平铺具名端口 `in{i}_payload`/`in{i}_valid`/`in{i}_ready` · `select` ·
+  `out_payload`/`out_valid`/`out_ready`；支持集 `N ∈ {2,3,4,8}`；`T ∈ {ch_uint<W> (W<=64), ch_bool}`；无 `rst_n`）。
+- **新增 capability（主 spec）**：`openspec/specs/ch-stream-component-contract/spec.md`
+  （change delta ADDED · 5 Requirement + 5 Scenario）。
+- **无既有行为变化**：`include/chlib/**`、`include/core/**`、`include/axi4/**`、`include/interconnect/**`、
+  `include/cpu/**`、`include/ch-cpu/**`、`include/ch-cache/**`、`include/ch-dev/**`、`src/**`、
+  `examples/stream/**` **零 diff**。
+- **测试 / 登记 / 文档面**：新增 `tests/test_ch_stream_mux.cpp`（4 个双后端 pair + 端口面用例）+
+  3 个编译负例 TU + 1 个正例对照；新增护栏 `scripts/verify_ch_stream_no_forbidden_dep.sh` 并登记
+  `ci.yml` / `.rddf/checks/guard-reachability.md` / 根 `AGENTS.md §护栏索引`；公开 API 活账登记
+  `include/ch-stream.h` + `ChStreamMux*`；`touched-components` 空标记；计数锚点同步；
+  `docs/CHANGELOG.md` + `docs/usage_guide/07-stream-components.md` 更新。
+
 ## Acceptance
 
 > 单一权威 = ADR-100（Proposed · 双审闭合）+ 本节 · 每条 MUST 有工具证据（命令 + 输出摘要）· 禁止凭 AC 文本推断实现存在。`base` = 本 change 的基线 commit（占位）。

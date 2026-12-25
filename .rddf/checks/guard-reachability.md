@@ -59,6 +59,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_ch_cpu_no_cpu_dep.sh` | `build-and-test:Verify ch-cpu zero include/cpu dependency (ADR-096 D1)`, `build-and-test:Verify ch-cpu zero include/cpu dependency (self-test)` | `none` | — |
 | `scripts/verify_ch_dev_no_forbidden_dep.sh` | `build-and-test:Verify ch-dev zero forbidden deps (ADR-099 D4/D7)`, `build-and-test:Verify ch-dev zero forbidden deps (self-test)` | `none` | — |
 | `scripts/verify_ch_riscv_soc_structure.sh` | `build-and-test:Verify ch-riscv SoC shared assembly structure (ADR-099 V1)`, `build-and-test:Verify ch-riscv SoC shared assembly structure (self-test)` | `none` | — |
+| `scripts/verify_ch_stream_no_forbidden_dep.sh` | `build-and-test:Verify ch-stream zero forbidden deps + call whitelist (ADR-100 D2/D5)`, `build-and-test:Verify ch-stream zero forbidden deps + call whitelist (self-test)` | `none` | — |
 | `scripts/verify_chlib_dtor_composability.sh` | `build-and-test:Verify chlib dtor composability (ADR-067)`, `build-and-test:Verify chlib dtor composability (self-test)` | `none` | — |
 | `scripts/verify_chlib_naming_honesty.sh` | `build-and-test:Verify chlib naming honesty registry`, `build-and-test:Verify chlib naming honesty registry (self-test)` | `none` | — |
 | `scripts/verify_component_naming.sh` | `build-and-test:Verify component naming model (path uniqueness + two dimensions)`, `build-and-test:Verify component naming model (self-test)` | `none` | — |

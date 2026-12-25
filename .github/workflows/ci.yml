@@ -1634,6 +1634,21 @@ jobs:
       shell: bash
       run: bash scripts/verify_ch_dev_no_forbidden_dep.sh --self-test
 
+    - name: Verify ch-stream zero forbidden deps + call whitelist (ADR-100 D2/D5)
+      # include/ch-stream/** + tests/test_ch_stream*.cpp MUST NOT include axi4/ /
+      # interconnect/ / interconnect.h / cpu/ / ch-cpu/ / ch-cache/ / ch-dev/ (incl. .d closure);
+      # reverse: table-2 libs MUST NOT include ch-stream/**; behavior call whitelist
+      # (only chlib::stream_mux; no stream_fork/stream_demux/stream_arbiter/mux<).
+      shell: bash
+      run: bash scripts/verify_ch_stream_no_forbidden_dep.sh
+
+    - name: Verify ch-stream zero forbidden deps + call whitelist (self-test)
+      # Poisons: ch-stream include ch-cache/ch-cpu/axi4/cpu/interconnect/ch-dev => red;
+      # chlib include ch-stream => red; .d closure with include/axi4/ => red;
+      # stream_demux / mux< call => red; legal deps + stream_mux only => green.
+      shell: bash
+      run: bash scripts/verify_ch_stream_no_forbidden_dep.sh --self-test
+
     - name: Verify examples/ch-riscv-mini emit smoke (ADR-096 D6)
       # --emit-rtl --out <dir> exits 0 with artifacts; missing --out exits 2.
       shell: bash

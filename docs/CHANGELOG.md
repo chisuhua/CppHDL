@@ -1,3 +1,24 @@
+## 2026-12-25 — **`ch-stream` 视图层：`ChStreamMux<N, T>`（`chlib::stream_mux` 的薄 Component 包装）**（ADR-100 · change `stream-component-library-2026-12`）
+
+**新增公开 API**（新顶层库 `include/ch-stream/**` · namespace `ch::ch_stream_component`；`include/chlib/**`、
+`include/core/**`、`include/axi4/**`、`include/interconnect/**`、`include/cpu/**`、`include/ch-cpu/**`、
+`include/ch-cache/**`、`include/ch-dev/**`、`src/**` 零改动）：
+
+- `include/ch-stream/ch_stream_mux.h`：`ChStreamMux<N, T>` / `ChStreamMuxPorts<N, T>` ——
+  `chlib::stream_mux` 的薄 Component 包装（零算法委托）。平铺具名端口
+  `in{i}_payload` / `in{i}_valid` / `in{i}_ready`（i ∈ [0,N)）· `select`（`ch_uint<compute_idx_width(N)>`）·
+  `out_payload` / `out_valid` / `out_ready`；C++ 访问路径 `io().ports.<member>`。
+  路数支持集 `{2,3,4,8}`（越界编码仅 `N=3` 存在）；`T ∈ {ch_uint<W> (W<=64), ch_bool}`；无 `rst_n`。
+- 聚合入口 `include/ch-stream.h`。
+- 编译期守卫 token：`ch_stream_component_n_violation`（N ∉ {2,3,4,8}）·
+  `ch_stream_component_payload_violation`（T 不在支持包络）。
+- 判据：`tests/test_ch_stream_mux.cpp`（4 个双后端 pair · 9 用例 · 112 断言）+ 3 负例 TU + 1 正例对照
+  ⇒ 新增 5 个 ctest 条目；计数锚点 `CTEST_TOTAL` lib 380 → **385**、`VERILATOR_E2E_TOTAL` lib 95 → **96**、
+  `DUAL_BACKEND_PARITY_TOTAL` riscv-mini 82 → **83**、`DUAL_BACKEND_PARITY_PAIRS` riscv-mini 425 → **429**（`N=2/3/4/8` 各 1 对）。
+- 护栏：新增 `scripts/verify_ch_stream_no_forbidden_dep.sh`（denylist + 反向同守 + `.d` 闭包 +
+  行为调用白名单 + `--self-test`），登记 `ci.yml` / `.rddf/checks/guard-reachability.md` / 根 `AGENTS.md §护栏索引`。
+- 文档：`include/ch-stream/AGENTS.md`（新）· `include/AGENTS.md` · `docs/usage_guide/`（仓外用法）。
+
 ## 2026-12-23 — **`ch-dev` 片上从端设备库（canonical MemMapped RAM 从端 + 寄存器块）**（ADR-099 D4 · change `ch-riscv-soc-product-shape-2026-12`）
 
 **新增公开 API**（新顶层库 `include/ch-dev/**` · namespace `ch::ch_dev`；`include/cpu/**`、

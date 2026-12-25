@@ -646,7 +646,45 @@ public:
 
 ---
 
-## 8. 相关文档
+## 8. Component 形态：`ChStreamMux<N, T>`（`include/ch-stream` · ADR-100）
+
+仓外 C++ 用户要**用 C++ 组装自己的 HDL 设计**时，用 `include/ch-stream.h`（聚合入口）拿到
+**具名 `__io` 的 Component 形态** stream 组件（pilot = `ChStreamMux<N, T>`）。
+
+```cpp
+#include "ch-stream.h"   // 聚合入口（顶层公共头）
+
+class MyTop : public ch::Component {
+public:
+    __io(/* 你的端口 */);
+    ch::ch_module<ch::ch_stream_component::ChStreamMux<4, ch::core::ch_uint<8>>> mux{"mux"};
+    void describe() override {
+        auto &m = mux.io().ports;          // 平铺具名成员（io().ports.<member>）
+        m.in0_payload <<= io().in0_payload;
+        m.in0_valid   <<= io().in0_valid;
+        io().in0_ready <<= m.in0_ready;
+        // … in1..in3 同理
+        m.select <<= io().select;
+        io().out_payload <<= m.out_payload;
+        io().out_valid   <<= m.out_valid;
+        m.out_ready      <<= io().out_ready;
+    }
+};
+```
+
+- **公开几何**：`N ∈ {2,3,4,8}`（`N=3` 有越界编码）；`T ∈ {ch_uint<W> (W<=64), ch_bool}`；无 `rst_n`。
+- **端口面**：`in{i}_payload` / `in{i}_valid` / `in{i}_ready` · `select` · `out_payload` / `out_valid` / `out_ready`
+  （端口名与 C++ 成员名**同名同形** · 平铺）。
+- **行为**：`chlib::stream_mux` 的薄包装（零算法委托）⇒ `in[i].ready == (select == i) & out_ready` ·
+  `out_valid == in[select].valid` · `out_payload == in[select].payload` · 越界 ⇒ `out_valid == 0` 且全部 `in[i]_ready == 0`。
+- ⚠️ **普通 select 的调用方义务**（本库是**非** safe-select Mux）：`out_valid && !out_ready` 期间
+  **调用方 MUST** 保持 `select` 与**被选中上游**的 `valid` / `payload` 稳定（stall 期改 `select` 会按组合语义改选）。
+- 边界：`include/ch-stream/**` 禁依赖 `axi4/` · `interconnect/` · `cpu/` · `ch-cpu/` · `ch-cache/` · `ch-dev/`
+  （护栏 `scripts/verify_ch_stream_no_forbidden_dep.sh`）。
+
+---
+
+## 9. 相关文档
 
 - [Component 设计指南](02-component-design.md) —— `__io` / 多层装配 / 跨层连线 / Bundle 成员接口
 - [Bundle 使用模式](03-bundle-patterns.md) —— `bundle_base` / `as_master()` / `as_slave()`
