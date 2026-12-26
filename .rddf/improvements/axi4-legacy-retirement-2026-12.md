@@ -7,7 +7,7 @@ source: 用户 2026-12-25 裁决（目标 A+B 都要 · 分两条独立 change�
 phase: phase-6
 category: architecture
 type: refactor
-状态: approved（brainstorm 5 段已确认 · B1 形态经用户裁决修订为 R1（弃用登记 · 零物理移动）· **metis 第 1 轮 18 条 finding 已逐条处置**（见「## metis 结论」）· **已批准**（2026-12-25 planner 批准 · **ADR-094 §7 G5 已决生效**（Accepted） · 待 builder P0））
+状态: "✅ **已完成并归档**（2026-12-26 归档） · 原记录：approved（brainstorm 5 段已确认 · B1 形态经用户裁决修订为 R1（弃用登记 · 零物理移动）· **metis 第 1 轮 18 条 finding 已逐条处置**（见「## metis 结论」）· **已批准**（2026-12-25 planner 批准 · **ADR-094 §7 G5 已决生效**（Accepted） · 待 builder P0））"
 状态依据: 用户 2026-12-25 确认 5 段；同日实测核实推翻原 B1「物理移到 examples/legacy/」（3 头被 capability spec 管辖
   + 6 处库级测试 ⇒ 物理移走连带 spec delta 与计数锚点变动）⇒ 用户裁决 R1；metis 第 1 轮（2026-12-25）18 条已处置（🔴8/🟠5/🟡3）。
 created_at: 2026-12-25

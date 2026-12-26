@@ -11,7 +11,6 @@
 |---|---|---|---|
 | [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
 | [ch-riscv-soc-multiprotocol-2026-12](improvements/ch-riscv-soc-multiprotocol-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
-| [axi4-legacy-retirement-2026-12](improvements/axi4-legacy-retirement-2026-12.md) | P1 | 2026-12-25 | planner（**ADR-094 §7 G5 已决生效**（Accepted · oracle 2 轮 + critic 2 轮）· metis 第 1 轮 18 条已处置 · B1 形态经用户裁决改为 R1（弃用登记 · 零物理移动）· 已挂 phase-6 · 待 builder P0） |
 
 > ℹ️ **2026-11-27 销账**：此前 2 条已批准提案**均已实施并归档** ⇒ 已迁入下方「## 已实施」段
 > （消除 `rddf dashboard` 的 divergence warning —— 「approved 计数在撒谎」，doctor 曾评 CRITICAL）。
@@ -30,6 +29,7 @@
 
 | 提案 | 优先级 | 完成时间 | 状态 |
 |---|---|---|---|
+| [axi4-legacy-retirement-2026-12](improvements/axi4-legacy-retirement-2026-12.md) | P1 | 2026-12-26 | 已实施 |
 | [axi4-legacy-retirement-2026-12.md.research](improvements/axi4-legacy-retirement-2026-12.md.research.md) | P1 | 2026-12-26 | 已实施 |
 | [stream-component-library-2026-12](improvements/stream-component-library-2026-12.md) | P1 | 2026-12-26 | 已实施 |
 | [ch-riscv-mini-soc-2026-12](improvements/ch-riscv-mini-soc-2026-12.md) | P1 | 2026-12-24 | 已实施 |

@@ -8,7 +8,7 @@ source: 用户 2026-12-25 裁决（目标 A+B 都要 · 分两条独立 change�
 phase: phase-6
 category: core-impl
 type: feature
-状态: approved（brainstorm 5 段已获用户 2026-12-25 确认 · **metis gap 分析第 1 轮已逐条处置**（见「## metis 结论」）· **已批准**（2026-12-25 planner 批准 · **ADR-100 Accepted**（2026-12-25 用户签批） · 待 builder P0））
+状态: "✅ **已完成并归档**（2026-12-26 归档） · 原记录：approved（brainstorm 5 段已获用户 2026-12-25 确认 · **metis gap 分析第 1 轮已逐条处置**（见「## metis 结论」）· **已批准**（2026-12-25 planner 批准 · **ADR-100 Accepted**（2026-12-25 用户签批） · 待 builder P0））"
 状态依据: 用户 2026-12-25 确认 brainstorm 呈现的 5 段（架构依据 / 范围 / 关键场景 / 技术约束 / 验收标准）；
   metis 第 1 轮（2026-12-25）14 条 finding 已逐条处置并回写本稿（🔴 8 / 🟠 5 / 🟡 1）；待 planner 批准。
 created_at: 2026-12-25

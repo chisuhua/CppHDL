@@ -1,7 +1,12 @@
 # ch-stream-component-contract Specification
 
 ## Purpose
-TBD - created by archiving change stream-component-library-2026-12. Update Purpose after archive.
+
+定义 `include/ch-stream/` 视图层（stream 通用 Component 库 · namespace `ch::ch_stream_component`）的公开契约 —— 把 `chlib::stream_mux` 的行为原样包装为具名端口的 `ch::Component`，供仓外用户用 C++ 组装 HDL 设计。
+
+- **覆盖**：① 端口契约（平铺具名 · `io().ports.<member>`）⇒ ② `select` 宽度与越界语义 ⇒ ③ 路数支持集 `{2,3,4,8}` 与编译期守卫 token ⇒ ④ 零算法与行为委托（唯一行为持有者 `chlib::stream_mux` + 调用面白名单）⇒ ⑤ 依赖边界（正反两张表 + 护栏 `verify_ch_stream_no_forbidden_dep.sh`）。
+- **为什么存在**：仓内 stream 组件此前只有函数式 API（`chlib::stream_mux`），没有带 `__io` 具名端口的 Component 形态（ADR-100 D1/D4）；仓外用户要用 `ch_module` 嵌套装配需要稳定端口面。
+- **边界**：本 capability **只管** `ChStreamMux<N,T>` 的公开契约与边界；不辖 `chlib` 既有组合子语义，也不辖后续 ch-stream 组件（各自另立 Requirement）。
 
 ## Requirements
 
