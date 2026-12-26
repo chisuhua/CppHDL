@@ -1,6 +1,6 @@
 # ADR-101 —— 互联组件库的**装配层**：`include/interconnect/fabric/`（装配）+ `ch-stream`（视图层）的库族定位（NoC 路由层另立 ADR-102）
 
-- **Status**: **Proposed**（2026-12-25 起草 · oracle → critic 双审完成 ⇒ **待用户签批转 Accepted**）
+- **Status**: **Accepted**（2026-12-25 起草 · oracle → critic 双审完成（无 BLOCKER）· **2026-12-26 用户签批**）
 - **Date**: 2026-12-25
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092（三层分层 · **本 ADR 修订其「目录落点」与「L1 只做静态译码交换」的措辞精度**）·

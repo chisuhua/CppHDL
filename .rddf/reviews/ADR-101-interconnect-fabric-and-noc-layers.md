@@ -83,7 +83,7 @@
 
 ## 4. 收口
 
-- ADR-101 Status：`Draft` → **`Proposed`**（待用户签批转 `Accepted`）。
+- ADR-101 Status：`Draft` → **`Proposed`**（双审闭合后）→ **`Accepted`**（**2026-12-26 用户签批** · 无新增 finding）。
 - 关联 change：`openspec/changes/stream-component-library-2026-12/`（已批准 · P1）· `openspec/changes/axi4-legacy-retirement-2026-12/`（已批准 · P1）· fabric 装配层 change = `backlog: fabric-assembly-layer`（待立项）· noc 路由层 change = 待 ADR-102 签批后立项。
 - AC 映射：V1–V10 → 暂缺（关联 change 未全部立项 ⇒ 立项后回填）。
 - 审稿指针：本文件。
