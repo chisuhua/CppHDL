@@ -79,6 +79,14 @@
   通道依赖死锁 · 跨跳公平性 · 首期范围 · 单跳接口契约 · PacketChannel M×S 单跳交换的 owner（当前
   `PacketChannelCore` 只有单通道 1 深 FIFO，`packet_channel_core.h:26-38`，**无** M×S 译码/仲裁/交换）
   ⇒ ⇒ **全部由 ADR-102 定**；**ADR-102 签批前 `noc/` 不得开工**（V9 门控）。
+  **⚠️ 2026-12-26 dated 修订（architect · 依 [ADR-102](ADR-102-noc-routing-layer.md) · 用户签批 · 无决策反转）**：
+  ① D3 的边 `noc → fabric 的协议中立单跳接口 + ch-stream` 钉正为**可判口径**：`noc` 只依赖 `interconnect/canonical/packet_channel.h`
+  + `fields.h` 的**类型**（`PacketChannelPayload`）+ `chlib` / `core` / `bundle` / `utils` 基础设施，**不** include `interconnect/fabric/**` ·
+  `interconnect/core/**` · `interconnect/proto/**`；**删去** `noc → ch-stream` 这条边（无消费者 —— `ch-stream` 的 pilot `ChStreamMux` 不支持 bundle / >64 payload）；
+  ② D2 / V8 的「`noc` MUST 消费 fabric 的协议中立单跳接口」按**类型契约**理解（`ch_stream<PacketChannelPayload>` 端口对 · 契约见 ADR-102 D2）
+  ⇒ `noc` 与 `fabric` **共同消费** canonical 类型契约，不构成 `noc → fabric` 目录依赖边；③ V5 依赖图无环按上列可判边复判；
+  ④ V9 的 `fabric V6 绿` + `legacy 移除` 降为 **noc 集成验收**前置（本地口 ⇄ fabric 单跳交换的端到端判据）⇒
+  **router 单元实现的前置仅 = ADR-102 签批**；其余决策逐字未变。
 
 ### 2.3 **D3** —— 依赖栈（**单向、无环**）
 
@@ -92,6 +100,8 @@
 - `fabric` ⇒ 依赖 `interconnect/{core,proto}` + `interconnect/canonical` + `chlib`；**MUST NOT 依赖 `ch-stream`**
   （ADR-100 表 2 已明文禁止 `include/interconnect/**` include `ch-stream/**` ⇒ ⇒ 本 ADR **不修订 ADR-100**）
 - `noc` ⇒ 依赖 `fabric` 的**协议中立单跳接口** + `ch-stream`（**禁**直接 include `interconnect/proto/**`）
+  ⚠️ 2026-12-26 订正见上方 D2 dated 修订：`noc` 只依赖 `interconnect/canonical/packet_channel.h` + `fields.h` 类型 + `chlib`/`core`/`bundle`/`utils`
+  （不再有 `ch-stream` 边 · 不 include `fabric/**`）。
 - `ch-stream` ⇒ 依赖 `chlib` 家族（**禁**依赖 `interconnect/**` —— ADR-100 D5 已锁）
 - ⇒ ⇒ **四个层两两不成环** ⇒ ⇒ 与 ADR-100 D5 的「协议无关」边界**一致**（`ch-stream` 不因 `fabric`/`noc` 的存在而扩边界）。
 
@@ -217,8 +227,10 @@
       ⇒ 装配层的 Component 只允许出现在 `fabric/**` ⇒ 护栏（新增或扩展既有协议隔离护栏）能判。
 - [ ] **V4 `noc/` 的协议无关性**：本 ADR 只定「`include/noc/**` 不得**直接** include `interconnect/proto/**`」；详细判据由 ADR-102 定
       （复用 `scripts/lib/interconnect_protocol_isolation.py` 的「adapter 词表 − canonical 允许词」派生方式，**另建 noc 扫描 profile**）。
+      ⚠️ 2026-12-26：具体扫描口径以 **ADR-102 V3** 为准（它明写**不**复用该扫描逻辑 —— 其词表含全三族豁免词 + `L1_FORBIDDEN`）。
 - [ ] **V5 依赖栈单向无环**：`ch-stream` ⇒ 禁依赖 `interconnect/**`（ADR-100 D5）· `fabric` ⇒ 依赖 `interconnect/{core,proto,canonical}` + `chlib`，
-      **禁**依赖 `ch-stream`（ADR-100 表 2）· `noc` ⇒ 依赖 `fabric` 的协议中立接口 + `ch-stream` ⇒ 依赖图**无环**（护栏可判）。
+      **禁**依赖 `ch-stream`（ADR-100 表 2）· `noc` ⇒ 依赖 `interconnect/canonical/packet_channel.h` + `fields.h` 类型（+ `chlib`/`core`/`bundle`/`utils`）
+      ⇒ 依赖图**无环**（护栏可判）⚠️ 2026-12-26 订正（见 D2 的 dated 修订）。
 - [ ] **V6 装配层的功能等价性（★ 核心 AC）**：按 §2.4.1/§2.4.2 **分层**判 —— ① **公共可等价子集**（单请求者 · 端口映射与
       观测面/拍点已定义 · 不含非等价行）**逐拍 + 载荷精确**；② **多 master 争用** **契约判据**（同 slave 不并发 · 异 slave 可并发 ·
       请求最终被服务 · stall 期稳定 · 无 beat 丢失/串线 · **不比较 grant 序列**）；③ **非等价行**（`prot` / `wid` / W-before-AW /
@@ -231,8 +243,11 @@
 - [ ] **V8 `noc/` 的边界（定位级）**：`noc/` MUST NOT 提供 L1 已有的单跳交换（避免重复）⇒ MUST NOT 直接依赖任何协议适配器
       ⇒ MUST 消费 fabric 的协议中立单跳接口 + `ch-stream` 的局部接线件 ⇒ **详细能力面（拓扑/路由/VC/死锁/公平性/单跳接口
       契约/PacketChannel 交换 owner）由 ADR-102 定** ⇒ 本 ADR **不声称**该边界已闭合。
+      ⚠️ 2026-12-26 订正：接口按**类型契约**理解（`ch_stream<PacketChannelPayload>`）· **无 `ch-stream` 依赖**（见 D2 dated 修订 · 详细判据以 ADR-102 为准）。
 - [ ] **V9 顺序门控**：`ch-stream`（ADR-100 已签批）→ `fabric`（V6 绿）→ legacy 移除 change → `noc`（**ADR-102 签批后**）
       ⇒ **任一前序未满足 ⇒ 后序不得开工**（与 ADR-094 §7 G5 就绪矩阵一致）⇒ 门控落 `.rddf/roadmap/objectives/` 或 change 依赖声明。
+      ⚠️ 2026-12-26 订正：`fabric V6 绿` + `legacy 移除` 是 **noc 集成验收**前置（本地口 ⇄ fabric 端到端），不是 router 单元实现前置
+      （ADR-102 签批即可开工 noc 实施 change；见 D2 dated 修订）。
 - [ ] **V10 架构全家族 / 实施分批**：D1 的 per-profile 抽象**必须**覆盖 MemMapped + PacketChannel 两家族（**架构完整** ⇒ 首批实施
       **仅** MemMapped）⇒ PacketChannel 批次的前置 = MemMapped 批次的 **V6 绿** ⇒ 且首批**不得**简化 per-profile 抽象
       （**抽象先行**）；StreamLink 为纯流 profile，不属 fabric 全家族。
