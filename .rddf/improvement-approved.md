@@ -11,7 +11,6 @@
 |---|---|---|---|
 | [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
 | [ch-riscv-soc-multiprotocol-2026-12](improvements/ch-riscv-soc-multiprotocol-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
-| [fabric-assembly-layer](improvements/fabric-assembly-layer.md) | P1 | 2026-12-26 | planner（ADR-101 Accepted · metis 第 1 轮批量已处置 · 待 builder P0） |
 | [noc-routing-layer](improvements/noc-routing-layer.md) | P1 | 2026-12-26 | planner（ADR-102 Accepted · metis 第 1 轮批量已处置 · 待 builder P0） |
 
 > ℹ️ **2026-11-27 销账**：此前 2 条已批准提案**均已实施并归档** ⇒ 已迁入下方「## 已实施」段
@@ -32,6 +31,7 @@
 
 | 提案 | 优先级 | 完成时间 | 状态 |
 |---|---|---|---|
+| [fabric-assembly-layer](improvements/fabric-assembly-layer.md) | P1 | 2026-12-26 | 已实施 |
 | [axi4-legacy-retirement-2026-12](improvements/axi4-legacy-retirement-2026-12.md) | P1 | 2026-12-26 | 已实施 |
 | [axi4-legacy-retirement-2026-12.md.research](improvements/axi4-legacy-retirement-2026-12.md.research.md) | P1 | 2026-12-26 | 已实施 |
 | [stream-component-library-2026-12](improvements/stream-component-library-2026-12.md) | P1 | 2026-12-26 | 已实施 |
