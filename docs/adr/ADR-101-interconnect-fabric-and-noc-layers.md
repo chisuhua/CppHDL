@@ -8,8 +8,9 @@
   ADR-090（产品 wrapper 落 examples）· ADR-099（`ch-dev` 库边界范式）· ADR-100（`ch-stream` 视图层 · **Accepted** 2026-12-25）·
   ADR-091（`chlib` stream 语义权威）
 - **关联 change**: `openspec/changes/stream-component-library-2026-12/`（已批准 · P1）· `openspec/changes/axi4-legacy-retirement-2026-12/`（已批准 · P1）·
-  **fabric 装配层 change** = `backlog: fabric-assembly-layer`（待立项）· **noc 路由层 change** = 待 ADR-102 签批后立项
-- **AC 映射**: V1–V10（§5）→ **暂缺**（关联 change 未全部立项 ⇒ 立项后回填）
+  **fabric 装配层 change** = `openspec/changes/fabric-assembly-layer/`（已立项 · P1）·
+  **noc 路由层 change** = `openspec/changes/noc-routing-layer/`（已立项 · P1）
+- **AC 映射**: V1→A1 · V2→A2 · V3→A3 · V5→A4 · V6→A5–A7 · V7→A8（本 change 交 V6 固定证据载体；legacy 移除 change 承接）· V9→A8 · V10→A9 · V4/V8→`noc-routing-layer`（ADR-102 V3/V4）
 - **审稿指针**: `.rddf/reviews/ADR-101-interconnect-fabric-and-noc-layers.md`
 
 ---
@@ -217,7 +218,7 @@
 
 ## 5. Verification（前瞻可勾选验收判据）
 
-> **AC 映射**：关联 change 未全部立项 ⇒ 编号**暂缺**（立项后回填）。
+> **AC 映射**：V1→A1 · V2→A2 · V3→A3 · V5→A4 · V6→A5–A7 · V7→A8 · V9→A8 · V10→A9 · V4/V8→`noc-routing-layer`（A1–A14）。
 
 - [ ] **V1 目录与命名族**：落 `include/interconnect/fabric/**`（ns `ch::interconnect::fabric`）+ `include/noc/**`（ns `ch::noc`）；
       库族分类表（§2.5）落 `include/AGENTS.md` + `docs/architecture/generic-interconnect-architecture.md` ⇒ 「`ch-*` 指什么」**可 grep**。

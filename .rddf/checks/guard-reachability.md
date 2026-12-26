@@ -94,6 +94,7 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_improvement_status_truth.sh` | `build-and-test:Verify improvement status truth`, `build-and-test:Verify improvement status truth (self-test)` | `none` | — |
 | `scripts/verify_input_port_additions.sh` | `build-and-test:Verify input-port additions (event-driven, PR only)`, `build-and-test:Verify input-port additions (self-test)` | `none` | — |
 | `scripts/verify_input_port_required_registry.sh` | `build-and-test:Verify input-port required registry (D2-A)`, `build-and-test:Verify input-port required registry (self-test)` | `none` | — |
+| `scripts/verify_interconnect_fabric_boundary.sh` | `build-and-test:Verify interconnect fabric boundary (ADR-101 V3/V5)`, `build-and-test:Verify interconnect fabric boundary (self-test)` | `none` | — |
 | `scripts/verify_interconnect_field_contracts.sh` | `build-and-test:Verify interconnect field contracts (A6)`, `build-and-test:Verify interconnect field contracts (self-test)` | `none` | — |
 | `scripts/verify_interconnect_protocol_isolation.sh` | `build-and-test:Verify interconnect protocol isolation (A1)`, `build-and-test:Verify interconnect protocol isolation (self-test)` | `none` | — |
 | `scripts/verify_interconnect_window_guard.sh` | `build-and-test:Verify interconnect window guard (A7)`, `build-and-test:Verify interconnect window guard (self-test)` | `none` | — |

@@ -5,6 +5,8 @@
 - L0 = `ch_stream`（`include/chlib/stream.h`，不改）；
 - L1 = `core/**`（协议无关 Fabric Core）+ `canonical/**`（三族规范 profile 类型）；
 - L2 = `proto/<proto>/**`（协议适配器：Ports + Adapter + 可选 Traits）；
+- 装配层 = `fabric/**`（`ch::interconnect::fabric` · `ch::Component` 子类 · per-profile 装配骨架 + 首批 MemMapped；
+  **只有 `fabric/**` 允许 `__io` / `public ch::Component`**，`core/**` 保持 helper-only · ADR-101 D6）；
 - 中立窗口描述符 = `window_desc.h`（不得反向依赖 `include/axi4/**`）。
 
 ## 铁律

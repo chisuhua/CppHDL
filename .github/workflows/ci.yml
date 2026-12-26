@@ -799,6 +799,15 @@ jobs:
       shell: bash
       run: scripts/verify_interconnect_protocol_isolation.sh --self-test
 
+    - name: Verify interconnect fabric boundary (ADR-101 V3/V5)
+      # helper-only core + fabric dependency boundary (denylist) + reverse + .d closure.
+      shell: bash
+      run: scripts/verify_interconnect_fabric_boundary.sh
+
+    - name: Verify interconnect fabric boundary (self-test)
+      shell: bash
+      run: scripts/verify_interconnect_fabric_boundary.sh --self-test
+
     - name: Verify interconnect field contracts (A6)
       # Two registries schema + required canonical fields + capture-test existence.
       shell: bash

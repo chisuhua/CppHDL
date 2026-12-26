@@ -47,6 +47,7 @@ evidence: probe:scripts/verify_input_port_required_registry.sh
 | `AxiDma` | `rst_n` | 永久复位 | `tests/test_axi_dma.cpp` |
 | `AxiDmaLiteRegs` | `rst_n` | 永久复位 | `tests/test_axi_dma_lite_regs.cpp` |
 | `AxiInterconnect4x4` | `rst_n` | 永久复位 | `tests/test_axi_interconnect_4x4.cpp` |
+| `MemMappedFabric` | `rst_n` | 永久复位 | `tests/test_interconnect_fabric.cpp` |
 | `AxiLiteMatrix2x2` | `rst_n` | 永久复位 | `tests/test_axi_lite_matrix_2x2.cpp` |
 | `AxiLiteTop` | `rst_n` | 永久复位 | `examples/axi4/tests/test_verif_axi4_lite.cpp` |
 | `AxiSocTop` | `rst_n` | 永久复位 | `examples/axi4/tb_axi_soc_example.cpp` |

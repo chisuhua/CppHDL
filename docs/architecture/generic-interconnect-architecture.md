@@ -142,4 +142,4 @@ L0  ch_stream<T> 链路原语（`include/chlib/stream*.h`，不改语义）
 
 ⇒ `ch-*` 前缀 = **可复用组件库**；机器判据 = 「位于 `include/<name>/` 顶层且带 `ch-` 前缀」（**只判命名，不判语义**）。
 依赖栈（DAG，无环）：`ch-stream → chlib` · `fabric → interconnect/{core,proto,canonical} + chlib`（**fabric ↛ ch-stream** · ADR-100 表 2）·
-`noc → fabric 的协议中立单跳接口 + ch-stream`。
+`noc → interconnect/canonical/{packet_channel,fields}.h` + `chlib/core/bundle/utils`（仅类型契约，不依赖 fabric / ch-stream · ADR-101 D2 / ADR-102 D2 dated 修订）。

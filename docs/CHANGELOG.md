@@ -1,3 +1,18 @@
+## 2026-12-26 — **fabric 装配层：`MemMappedFabric<M,S,AW,IDW,DW,SW,Map,Adapter>`**（ADR-101 · change `fabric-assembly-layer`）
+
+- 新增 `include/interconnect/fabric/**`（ns `ch::interconnect::fabric`）：per-profile 装配骨架
+  `FabricAssembly` + `FabricMemMappedPorts` + `MemMappedFabric`（两几何：Lite 2×2 与 Full 4×4）+ `AGENTS.md`；
+  不聚合进 `include/interconnect.h`，不带 `ch-` 前缀。
+- 双后端判据 `tests/test_interconnect_fabric.cpp`（target `test_interconnect_fabric` · `add_dual_backend_test` · `TIMEOUT 600`）：
+  公共可等价子集逐拍 vs legacy golden（`AxiLiteMatrix2x2` / `AxiInterconnect4x4` 同 TEST_CASE 双跑）+
+  多 master 契约 + 非等价行 scoreboard + 边界/复位/反压 + 6 条判别变异自证。
+- 护栏 `scripts/verify_interconnect_fabric_boundary.sh`（core helper-only + 依赖边界 + 反向 + `.d` 闭包 + `--self-test`），
+  登记 `ci.yml` / `.rddf/checks/guard-reachability.md` / 根 `AGENTS.md §护栏索引`。
+- 登记面：`include/AGENTS.md` 库族分类表 · `include/interconnect/AGENTS.md` ·
+  `docs/architecture/generic-interconnect-architecture.md` stale DAG 修正 ·
+  `.rddf/checks/input-port-required-registry.md` · `.rddf/checks/example-only-headers.tsv`（`EXPECTED` 70 → 69；
+  fabric 新头登记 1 条，两个 L2 适配器头因获得 fabric 库侧消费者移出登记表）。
+
 ## 2026-12-25 — **`ch-stream` 视图层：`ChStreamMux<N, T>`（`chlib::stream_mux` 的薄 Component 包装）**（ADR-100 · change `stream-component-library-2026-12`）
 
 **新增公开 API**（新顶层库 `include/ch-stream/**` · namespace `ch::ch_stream_component`；`include/chlib/**`、

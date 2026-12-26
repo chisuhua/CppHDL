@@ -1663,6 +1663,7 @@ add_catch_test(test_interconnect_tilelink_uh test_interconnect_tilelink_uh.cpp)
 add_catch_test(test_interconnect_tilelink_c test_interconnect_tilelink_c.cpp)
 add_catch_test(test_interconnect_chi test_interconnect_chi.cpp)
 add_dual_backend_test(test_interconnect_dual SOURCES test_interconnect_dual.cpp TIMEOUT 300)
+add_dual_backend_test(test_interconnect_fabric SOURCES test_interconnect_fabric.cpp TIMEOUT 600)
 add_dual_backend_test(test_interconnect_wide SOURCES test_interconnect_wide.cpp TIMEOUT 300)
 add_test(NAME test_interconnect_burst_single_beat_compile_fail
     COMMAND ${CMAKE_COMMAND}

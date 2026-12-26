@@ -18,10 +18,10 @@
 
 | 锚点 | 值 | 归组形态 |
 |---|---|---|
-| `CTEST_TOTAL` | `lib=385, riscv-mini=3, riscv-full=13` | 已归组 |
-| `VERILATOR_E2E_TOTAL` | `lib=96, riscv-mini=1, riscv-full=1` | 已归组 |
-| `DUAL_BACKEND_PARITY_TOTAL` | `riscv-mini=83, riscv-full=1` | 已归组 |
-| `DUAL_BACKEND_PARITY_PAIRS` | `riscv-mini=429, riscv-full=0` | 已归组 |
+| `CTEST_TOTAL` | `lib=386, riscv-mini=3, riscv-full=13` | 已归组 |
+| `VERILATOR_E2E_TOTAL` | `lib=97, riscv-mini=1, riscv-full=1` | 已归组 |
+| `DUAL_BACKEND_PARITY_TOTAL` | `riscv-mini=84, riscv-full=1` | 已归组 |
+| `DUAL_BACKEND_PARITY_PAIRS` | `riscv-mini=437, riscv-full=0` | 已归组 |
 | `EXAMPLES_TEST_SOURCES` | `riscv-mini=27, riscv-full=13, ch-riscv-soc=1` | 已归组 |
 
 ## 3. 脚本处置表

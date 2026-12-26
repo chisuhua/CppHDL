@@ -73,8 +73,6 @@ include/interconnect.h	既有公开头（库侧零消费者 · 消费者为 test
 include/interconnect/proto/ahb_lite/ahb_lite_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
 include/interconnect/proto/apb/apb_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
 include/interconnect/proto/avalon_mm/avalon_mm_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
-include/interconnect/proto/axi4_full/axi4_full_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
-include/interconnect/proto/axi4_lite/axi4_lite_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
 include/interconnect/proto/chi/chi_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
 include/interconnect/proto/tilelink_c/tilelink_c_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
 include/interconnect/proto/tilelink_uh/tilelink_uh_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
@@ -82,3 +80,4 @@ include/interconnect/proto/tilelink_ul/tilelink_ul_adapter.h	既有公开头（�
 include/interconnect/proto/wishbone_classic/wishbone_classic_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
 include/interconnect/proto/wishbone_pipelined/wishbone_pipelined_adapter.h	既有公开头（库侧零消费者 · 消费者为 tests/examples；2026-12-23 随 ch-dev 登记批补登记）
 include/ch-stream.h	ch-stream 视图层聚合入口（ADR-100 · 库侧零消费者 · 消费者为 tests/examples；2026-12-25 登记）
+include/interconnect/fabric/mem_mapped_fabric.h	库组件的 tests 用法（库侧零消费者 · ADR-101 · 2026-12-26 登记）
