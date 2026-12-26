@@ -137,3 +137,11 @@
 跨跳 ready 环建图期负证；V1 两独立 TU 链接实际编译；`Route::Ports` 在 ≥2 种 kDEG（含 toy DEG=3）下扁平+层次化产物端口表 + Verilator lint。
 
 **预算**：critic 1/2 轮（无 BLOCKER ⇒ 不触发复审）。
+
+## 7. 收口（2026-12-26）
+
+- **用户签批**：2026-12-26 用户确认将 ADR-102 签批为 **Accepted**；ADR-102 `Status` 已由 `Proposed` 转 `Accepted`。
+- **双审闭合**：oracle 第 4 轮 APPROVE + critic 第 1 轮 APPROVE_WITH_CONDITIONS（无 BLOCKER）；SHOULD_FIX/NITS 已定点采纳（§6）。
+- **关联 change**：`backlog: noc-routing-layer`（待立项 · ADR-102 已签批 ⇒ 可立项）；`AC 映射` 待立项后回填。
+- **门控**：`noc/` 开工前置 = ADR-102 签批（ADR-101 V9 dated 修订）—— 已满足；`fabric V6 绿` + `legacy 移除` 仍为 noc 集成验收前置。
+- **提交**：`a5bd752f`（Proposed 态 + 审稿记录）；签批收口随本记录同批提交。
