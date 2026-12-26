@@ -93,13 +93,21 @@ roadmap_ref:
   - `NocMesh2D<W,H,Payload>`（Component · 根 `rst_n` + `LocalPortsView` 结构体成员 · `W*H` 个 `NocRouter` + 邻接 +
     tie-off）· `NocMesh2DBuilder<W,H,Payload>`（helper · 宿主声明本地口面 · 同 `LocalPortsView` concept）；
   - 本地口命名模板 `l{n}_in_*` / `l{n}_out_*`（`n=y*W+x`）· 根端口数 `6*W*H+1`；
-  - 首期能力集 = 单 VC + 确定性 XY + hop-local RR + wormhole + 输入 FIFO(2) + ready/valid 反压 + 2D mesh。
+  - 首期能力集 = 单 VC + 确定性 XY + hop-local RR + wormhole + 输入 FIFO(2) + ready/valid 反压 + 2D mesh；
+  - **端口名探针先行（change 第 1 task）**：`__io(ch_in<ch_bool> rst_n{"rst_n"}; Route::Ports ports;)` 实测产物端口名
+    （确认 `p{i}_*` 而非 `ports_p{i}_*`；若前缀化 ⇒ 按 design 调整 `Route::Ports`）· 结论回写 design；
+  - **几何 ↔ `DST_W` 选型表**（`kDstWidth = compute_idx_width(W*H)`；测试用同 `DST_W` 的 `PacketChannelPayload`）：
+    `1×1 ⇒ DST_W=1`（`compute_idx_width(1)=1`）· `1×2/2×1 ⇒ 1` · `2×2 ⇒ 2` · `3×2 ⇒ 3` · `4×4 ⇒ 4`；
+  - `node_id` 边界：`node_id == Route::kNodeCount` ⇒ `describe()` 抛 `CHFATAL_EXCEPTION`；`kNodeCount-1` 合法。
 - **判据**（ADR-102 V1–V14 · 双后端 parity `DUAL_BACKEND_TEST_PAIR` + `verilator_e2e` · 手推期望 · 判别变异）：
   - 路由等价穷举（`select_port` == `route_port` 全 `dst ∈ [0,2^DST_W)`）· mesh XY/边界/退化几何/loopback/越界 drain（V7）；
   - wormhole 锁 / 全驱动 / 复位 / 三判别场景 + 变异（V8）· hop-local 公平（V9）· 方向级 CDG 无环（V10）· 协议不透明性（V3）；
   - 通用 router 可插拔 toy `Route`（DEG=3 · kLocalPort=2 · 端口置换 · node_id≠0 · kDropPort 覆盖）（V5）；
   - 产物端口表 == 手推期望集（扁平 + 层次化 · ≥2 种 kDEG + NocMesh2D 非平凡几何 · Verilator lint）（V6）；
-  - 负例 TU（`W_total > 64` · `kDstWidth ≠ DST_W` · `kNodeCount > 2^DST_W`）· 正例对照（V6/V7）。
+  - 负例 TU 3 个独立 CTest（`W_total > 64` token `W_TOTAL_GT_64` · `kDstWidth ≠ DST_W` token `DST_WIDTH_MISMATCH` ·
+    `kNodeCount > 2^DST_W` token `NODE_COUNT_EXCEEDS_DST_W`）+ 正例对照 · `W_total == 64` 边界正例（V6/V7）；
+  - 判据源固定 `tests/test_noc_router.cpp`（target `test_noc_router` · `add_dual_backend_test` · `verilator_e2e` ·
+    `TIMEOUT 600`）。
 - **护栏**（可机判 · 逐条 `--self-test` · 脚本名固定）：
   - `scripts/verify_noc_boundary.sh`（V2 · 依赖正反 + `.d` 闭包 + 白名单 · 投毒：include `interconnect/proto` ⇒ 必红）；
   - `scripts/verify_noc_protocol_neutral.sh`（V3① · 独立 noc 扫描 profile · **不**复用 `interconnect_protocol_isolation.py`
@@ -263,7 +271,7 @@ roadmap_ref:
 ## Capabilities
 
 **delta**: added noc-routing-contract
-**语义要求**: NoC 单跳接口契约 | `include/noc/` 的每端口 MUST 为平铺具名 `ch_stream<PacketChannelPayload>`（`payload` = 打包 `ch_uint<W_total>`，`W_total <= 64`）；router MUST 只读 `dst`/`last`，`opcode`/`fields`/`extra` MUST 逐位透传；`dst` 越界 MUST 队首逐 beat drain 且不占仲裁/锁/不发错误应答 | 端口面与越界行为 | WHEN 驱动 `dst ∉ [0,W*H)` 的多拍包 | THEN 该输入逐 beat drain 且不向任何输出口发请求;;通用 router 与 Route 双模型 | router MUST 由 `Route` 策略参数化（标量参考 `route_port` + 硬件 `select_port` 穷举等价 + `Route::Ports` 四方法绑定接口 + `LocalPortsView`）；pilot `Mesh2DXY` MUST 实现 XY 维序/边界不 wrap/loopback；非 mesh toy Route MUST 可插拔 | 拓扑可插拔性 | WHEN 以 toy Route（DEG=3/kLocalPort=2/端口置换）编译并运行 | THEN 行为正确且变异硬编码 mesh ⇒ 判红;;wormhole 包级锁与全驱动 | 每输出口 MUST 实现 framing 锁（`next_locked = !last_fire & (locked \| out_valid)`）与 `pop_en` 败者不弹门控；`out_valid` MUST NOT 组合依赖 `out_ready`；无效拍 `out_valid=0` 且 `out_payload=0`；复位期 `out_valid=0`/`in_ready=0` | 多拍包与反压 | WHEN 无 stall 直通后插入竞争者 / 包内空泡竞争 / 两输入争一输出 | THEN 原包连续发完、锁保持、败者 FIFO 不弹;;hop-local RR 公平 | 每输出口独立 RR，`last_fire` 后推进 `ptr=(cur_owner+1)%kDEG`；对持续请求输入 MUST 满足 `ΔC_o ≤ kDEG`（外部可观测） | 公平性 | WHEN 多输入持续争同一输出口 | THEN 每输入在有限包数内获授权;;死锁自由 | 方向级 CDG（LinkIn/LocalIn/Eject/Drop）MUST 无环；单 VC | 死锁判据 | WHEN 对 Mesh2DXY 穷举 dst 建方向级 CDG | THEN 图无环且边界口无非法出边;;首期范围与扩展诚实性 | 首期 MUST 仅含单 VC/wormhole/FIFO(2)/RR/2D mesh；MUST NOT 预留空模板参数/空 Trait/未使用字段；M×S 单跳交换 MUST NOT 出现在 noc（owner=L1/fabric） | 范围边界 | WHEN 扫描 noc/ 公开 Component 与字段 | THEN 无单跳交换 Component 且无空扩展钩子
+**语义要求**: NoC 单跳接口契约 | `include/noc/` 的每端口 MUST 为平铺具名 `ch_stream<PacketChannelPayload>`（`payload` = 打包 `ch_uint<W_total>`，`W_total <= 64`）；router MUST 只读 `dst`/`last`，`opcode`/`fields`/`extra` MUST 逐位透传；`dst` 越界 MUST 队首逐 beat drain 且不占仲裁/锁/不发错误应答 | 端口面与越界行为 | WHEN 驱动 `dst ∉ [0,W*H)` 的多拍包 | THEN 该输入逐 beat drain 且不向任何输出口发请求;;通用 router 与 Route 双模型 | router MUST 由 `Route` 策略参数化（标量参考 `route_port` + 硬件 `select_port` 穷举等价 + `Route::Ports` 四方法绑定接口 + `LocalPortsView`）；pilot `Mesh2DXY` MUST 实现 XY 维序/边界不 wrap/loopback；非 mesh toy Route MUST 可插拔 | 拓扑可插拔性 | WHEN 以 toy Route（DEG=3/kLocalPort=2/端口置换）编译并运行 | THEN 行为正确且变异硬编码 mesh ⇒ 判红;;wormhole 包级锁与全驱动 | 每输出口 MUST 实现 framing 锁（`next_locked = !last_fire & (locked OR out_valid)`）与 `pop_en` 败者不弹门控；`out_valid` MUST NOT 组合依赖 `out_ready`；无效拍 `out_valid=0` 且 `out_payload=0`；复位期 `out_valid=0`/`in_ready=0` | 多拍包与反压 | WHEN 无 stall 直通后插入竞争者 / 包内空泡竞争 / 两输入争一输出 | THEN 原包连续发完、锁保持、败者 FIFO 不弹;;hop-local RR 公平 | 每输出口独立 RR，`last_fire` 后推进 `ptr=(cur_owner+1)%kDEG`；对持续请求输入 MUST 满足 `ΔC_o ≤ kDEG`（外部可观测） | 公平性 | WHEN 多输入持续争同一输出口 | THEN 每输入在有限包数内获授权;;死锁自由 | 方向级 CDG（LinkIn/LocalIn/Eject/Drop）MUST 无环；单 VC | 死锁判据 | WHEN 对 Mesh2DXY 穷举 dst 建方向级 CDG | THEN 图无环且边界口无非法出边;;首期范围与扩展诚实性 | 首期 MUST 仅含单 VC/wormhole/FIFO(2)/RR/2D mesh；MUST NOT 预留空模板参数/空 Trait/未使用字段；M×S 单跳交换 MUST NOT 出现在 noc（owner=L1/fabric） | 范围边界 | WHEN 扫描 noc/ 公开 Component 与字段 | THEN 无单跳交换 Component 且无空扩展钩子
 
 
 - **新增**：`noc-routing-contract` —— `include/noc/` 多跳路由层契约（协议中立单跳接口 + 通用 `Route` 双模型/绑定接口 +

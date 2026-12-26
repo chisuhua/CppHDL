@@ -82,18 +82,28 @@ roadmap_ref:
 
 - 新建 `include/interconnect/fabric/`（ns `ch::interconnect::fabric`）+ `include/interconnect/fabric/AGENTS.md`：
   - **per-profile 装配骨架**（抽象先行 · 可被 MemMapped 与 PacketChannel 两族共用；**不得**造空 Trait / 未使用模板参数，
-    ADR-093 D4）：把「profile 端口结构体 ⇄ canonical 信号 ⇄ L1 core ⇄ L2 适配器 / 拓扑描述符」的装配流程模板化。
-  - **首批实现 = MemMapped profile**：通用 `M×S` 装配 Component（`ch::Component` 子类 · 具名 `__io` 端口结构体 ·
-    `rst_n` 在根级 · 平铺具名 · 无 `unnamed_*`），经 `MemMappedCore<M,S,AW,IDW,DW,SW,Map>` + 对应 L2 协议适配器 +
-    `WindowTable` 窗口表装配；**至少可实例化为 AXI4-Lite 2×2 与 AXI4-Full 4×4 两种几何**（分别对标 legacy
-    `AxiLiteMatrix2x2` 与 `AxiInterconnect4x4` 的继任形态，见 A5/A6）。
-  - **公共组件名 / 模板参数签名在 change 的 `design.md` 定稿**，并登记进 capability + 公开 API 活账；本稿不写死名称。
+    ADR-093 D4）：可判形态 = 装配入口模板按 profile 槽位参数化（MemMapped profile 提供端口结构体 / 适配器 trait 点 /
+    `Map`）；骨架头对 MemMapped 专属端口字段名 0 直接引用 + 两几何真实实例化 + 编译 `-Wall -Wextra` 无未使用模板参数告警；
+  - **首批实现 = MemMapped profile**：公共组件名/签名固定 `template <unsigned M, unsigned S, unsigned AW, unsigned IDW,
+    unsigned DW, unsigned SW, typename Map, typename Adapter> class MemMappedFabric : public ch::Component` +
+    端口结构体 `FabricMemMappedPorts<...>`；`__io(ch_in<ch_bool> rst_n{"rst_n"}; ...)` 按几何扁平具名 `m0_*`/`s0_*`…；
+    `WindowTable<Map,S,AW>` 守卫 + `MemMappedCore<...>` + L2 适配器（`Axi4LiteAdapter` / `Axi4FullAdapter`）+
+    `static_assert(M >= 1 && S >= 1)`；**两几何实参钉死**：Lite 2×2 =
+    `<2,2,32,1,32,4,FabricLite2x2Map,Axi4LiteAdapter<32,32,4>>`；Full 4×4 =
+    `<4,4,32,4,32,4,FabricFull4x4Map,Axi4FullAdapter<32,4,32,4>>`（`Map` 窗口表在 `design.md` 定稿）；
+  - **`design.md` MUST 枚举并钉死**：① **公共可等价子集**（单请求者 · 无 `prot`/`wid` · `len ≤ 15`（4-bit↔8-bit 映射）·
+    `burst ∈ {INCR, FIXED}` · 无 W-before-AW · 观测信号集 · 采样拍点 · 比对窗口起止事件）；② **legacy golden 形态** =
+    同一 `TEST_CASE` 内 legacy 与 fabric 双跑逐拍比对（`tests/**` 允许同时 include `axi4/**` 与 `fabric/**` ⇒
+    `verify_interconnect_fabric_boundary.sh` 扫描面**只含 `include/**`**）；③ **观测矩阵**（ADR-088 D5 格式）与差异表落点；
+    ④ 复位语义（中途复位在途事务丢弃 · 复位期 `out_valid`/ready 值）与边界（M/S 最小 · 窗口重叠/未映射 ⇒ 对表 scoreboard ·
+    `len` 截断映射 · 未对齐地址（若双方不同须补差异行）· 同 master 并发读写 · 跨 slave 乱序响应/ID 复用 · `last` 丢拍）。
 - **判据与等价验证**（ADR-101 V6 · 本 change 核心 AC）：
-  - 公共可等价子集逐拍 + 载荷精确 vs legacy golden（`AxiLiteMatrix2x2` / `AxiInterconnect4x4` / 兼容流装配场景）；
+  - 公共可等价子集逐拍 + 载荷精确 vs legacy golden（`AxiLiteMatrix2x2` / `AxiInterconnect4x4` · 同 `TEST_CASE` 双跑）；
   - 多 master 争用契约判据（同 slave 不并发 · 异 slave 可并发 · 请求最终被服务 · stall 期稳定 · 无 beat 丢失/串线；
     **不比较 grant 序列**）；
   - 非等价行的事务级 scoreboard / 迁移验证（`prot` 丢弃 · `wid` 无 · `len` 8-bit · `W-before-AW` · 非法 size/burst ⇒ `SlaveErr`）；
-  - 手推期望（禁抄仿真输出）+ 判别变异清单（落 change 侧 / `.rddf/reviews/<change>-verify.md`）；观测矩阵按 ADR-088 D5 格式。
+  - 手推期望（禁抄仿真输出）+ 判别变异清单（落 `design.md` / `.rddf/reviews/fabric-assembly-layer-verify.md`）；
+    观测矩阵按 ADR-088 D5 格式落 `design.md §V6 证据表`。
 - **护栏**（可机判 · 逐条 `--self-test` · 脚本名固定）：
   - 新增 `scripts/verify_interconnect_fabric_boundary.sh`：`core/` helper-only 纪律（`include/interconnect/core/**` 内
     `__io(` / `public ch::Component` 命中 0 · Component 只允许 `fabric/**`）+ `fabric` 依赖边界（denylist：`ch-stream/**` ·
