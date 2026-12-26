@@ -1,7 +1,12 @@
 # interconnect-fabric-assembly Specification
 
 ## Purpose
-TBD - created by archiving change fabric-assembly-layer. Update Purpose after archive.
+
+定义**互连 fabric 装配层**（`include/interconnect/fabric/` · namespace `ch::interconnect::fabric`）的契约 —— 把 L1 core（`MemMappedCore` / `PacketChannelCore`）与 L2 协议适配器装成有具名端口的 `ch::Component`：per-profile 装配骨架先行（MemMapped + PacketChannel 两族），首批只实施 MemMapped（`MemMappedFabric<...>` + `FabricMemMappedPorts<...>`）。
+
+- **覆盖**：① **落点与 per-profile 抽象**（`fabric/` 目录族 + 命名空间；两族 profile 骨架，MUST NOT 造空 Trait / 空模板参数 / 占位文件）⇒ ⇒ ② **装配 Component 形态**（`ch::Component` 子类、`__io` 具名端口结构体、根级 `rst_n`、产物无 `unnamed_*`）⇒ ⇒ ③ **依赖单向无环**（只依赖 `interconnect/{core,proto,canonical}` + `chlib`；禁止 `ch-stream`/`axi4`/`cpu`/`ch-cpu`/`ch-cache`/`ch-dev`/`noc` 及反向 include）⇒ ⇒ ④ **core helper-only 纪律**（Component 只允许在 `fabric/**`，`core/` 内不得出现 `__io(` / `public ch::Component`）⇒ ⇒ ⑤ **功能等价性分层判据**（公共可等价子集逐拍 + 载荷精确 vs legacy golden（手推期望）· 多 master 争用走契约判据 · 非等价行走事务级 scoreboard / 迁移验证 · 每格配判别变异）。
+- **为什么存在**：L1 是 helper、L2 是适配器，库级缺少「同形态的装配 Component」落点 ⇒ 同一种装配会在示例层被手写多份（semantic duplication），且 legacy 退役所要求的「继任者 + 功能等价性已证」无法成立；装配层把两层装成唯一可复用的库级落点。
+- **边界**：本 capability 只管装配层的落点、形态、依赖纪律与等价性判据；**不**管辖 L1 core 与 L2 适配器的自身契约（各自头文件 / capability）、**不**管辖路由层（noc 等拓扑装配）、**不**管辖具体产品线的 SoC 组合形态。
 
 ## Requirements
 
