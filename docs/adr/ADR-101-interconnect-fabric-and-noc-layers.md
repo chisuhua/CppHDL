@@ -7,9 +7,9 @@
   ADR-094（AXI4 新层独立重实现 · **旧面退役的触发方**）· ADR-087（等价判据分层）· ADR-088（golden 差分范式）·
   ADR-090（产品 wrapper 落 examples）· ADR-099（`ch-dev` 库边界范式）· ADR-100（`ch-stream` 视图层 · **Accepted** 2026-12-25）·
   ADR-091（`chlib` stream 语义权威）
-- **关联 change**: `openspec/changes/stream-component-library-2026-12/`（已批准 · P1）· `openspec/changes/axi4-legacy-retirement-2026-12/`（已批准 · P1）·
-  **fabric 装配层 change** = `openspec/changes/fabric-assembly-layer/`（已立项 · P1）·
-  **noc 路由层 change** = `openspec/changes/noc-routing-layer/`（已立项 · P1）
+- **关联 change**: `openspec/changes/archive/2026-12-26-stream-component-library-2026-12/`（已归档）· `openspec/changes/archive/2026-12-26-axi4-legacy-retirement-2026-12/`（已归档）·
+  **fabric 装配层 change** = `openspec/changes/archive/2026-12-27-fabric-assembly-layer/`（已归档）·
+  **noc 路由层 change** = `openspec/changes/archive/2026-12-27-noc-routing-layer/`（已归档）
 - **AC 映射**: V1→A1 · V2→A2 · V3→A3 · V5→A4 · V6→A5–A7 · V7→A8（本 change 交 V6 固定证据载体；legacy 移除 change 承接）· V9→A8 · V10→A9 · V4/V8→`noc-routing-layer`（ADR-102 V3/V4）
 - **审稿指针**: `.rddf/reviews/ADR-101-interconnect-fabric-and-noc-layers.md`
 

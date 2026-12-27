@@ -9,9 +9,8 @@
   `stream_mux` 行为**回归不变** · safe-select 是**另设**形态）· ADR-099 D4/D7（`include/ch-dev` 的「允许 include /
   禁止 include 边界表 + 专属护栏」= **新库边界范式先例**）· ADR-075 E1（端口 MUST 具名）· ADR-072 D1（产品端口面 = 根组件
   自有 `__io`）· ADR-054（ready 链形态 E）· 主题文档 `docs/architecture/generic-interconnect-architecture.md`
-- **关联 change**: **`backlog: stream-component-library-2026-12`**（improvement 已起草 · **未立项** ⇒ 按 ADR 完成标志以
-  improvement 名占位，立项后回填 AC 映射）
-- **AC 映射**: V1–V8（§5）→ **暂缺**（关联 change 未立项 ⇒ 立项后回填编号）
+- **关联 change**: `openspec/changes/archive/2026-12-26-stream-component-library-2026-12/`（已归档）
+- **AC 映射**: V1→A1 · V3→A3 · V4→A4 · V5→A5 · V6→A6 · V7→A8 · V8→A9（V2=探针先行 → `design.md §1` 探针结论，无独立 AC；A2/A7/A10 为 change 侧增补，无 V 对应）
 - **审稿指针**: `.rddf/reviews/ADR-100-ch-stream-component-library.md`
 - **与既有 ADR 关系**: **不改** ADR-092 D1（L0 语义 · 只在其上新增**视图层**）· **不改** ADR-091（含 D3.7 的普通 select
   行为不变）· **不改** ADR-099（`ch-dev` 边界）· **不改** ADR-072 / ADR-075 / ADR-054 · 与 ADR-094（互连层协议适配器）
@@ -233,7 +232,7 @@
 
 ## 5. Verification（前瞻可勾选验收判据）
 
-> **AC 映射**：`backlog: stream-component-library-2026-12` **未立项** ⇒ AC 编号**暂缺**（立项后回填）。
+> **AC 映射**：`openspec/changes/archive/2026-12-26-stream-component-library-2026-12/`（已归档）⇒ V1→A1 · V3→A3 · V4→A4 · V5→A5 · V6→A6 · V7→A8 · V8→A9（V2=探针先行 → `design.md §1` 探针结论，无独立 AC；A2/A7/A10 为 change 侧增补）。
 
 - [ ] **V1 库 / 边界 / 调用面白名单（可机判）**：`include/ch-stream/` 存在（`ch_stream_mux.h` + `AGENTS.md` 含**两张**依赖表 +
       命名判据）；**剥注释后 include 闭包不得含** 表 1 禁止项（`axi4/` · `interconnect/`（含 `interconnect.h`）· `cpu/` ·
