@@ -1664,6 +1664,35 @@ add_catch_test(test_interconnect_tilelink_c test_interconnect_tilelink_c.cpp)
 add_catch_test(test_interconnect_chi test_interconnect_chi.cpp)
 add_dual_backend_test(test_interconnect_dual SOURCES test_interconnect_dual.cpp TIMEOUT 300)
 add_dual_backend_test(test_interconnect_fabric SOURCES test_interconnect_fabric.cpp TIMEOUT 600)
+
+# === NoC routing layer (ADR-102 / noc-routing-layer) ===
+add_dual_backend_test(test_noc_router SOURCES test_noc_router.cpp TIMEOUT 600)
+
+# 模板守卫编译负例 TU ×3（固定诊断 token）+ 正例对照（含 W_total==64 边界正例）
+foreach(_cf
+        "noc_w_total_gt_64:W_TOTAL_GT_64"
+        "noc_dst_width_mismatch:DST_WIDTH_MISMATCH"
+        "noc_node_count_exceeds_dst_w:NODE_COUNT_EXCEEDS_DST_W")
+    string(REPLACE ":" ";" _parts "${_cf}")
+    list(GET _parts 0 _src)
+    list(GET _parts 1 _tok)
+    add_test(NAME test_${_src}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_src}.cpp
+            "-DTOKEN=${_tok}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_src}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+add_test(NAME test_noc_positive_control_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/noc_positive_control.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_noc_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
 add_dual_backend_test(test_interconnect_wide SOURCES test_interconnect_wide.cpp TIMEOUT 300)
 add_test(NAME test_interconnect_burst_single_beat_compile_fail
     COMMAND ${CMAKE_COMMAND}

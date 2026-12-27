@@ -73,6 +73,8 @@ evidence: probe:scripts/verify_input_port_required_registry.sh
 | `ChWbStageT` | `rst_n` | 永久复位 | `include/ch-cpu/riscv/rv32i_compat.h` |
 | `ChCpuCoreT` | `rst_n` | 永久复位 | `tests/test_ch_cpu.cpp` |
 | `ChCpuMemBridge` | `rst_n` | 永久复位 | `tests/test_ch_cpu_mem_bridge.cpp` |
+| `NocRouter` | `rst_n` | 永久复位 | `tests/test_noc_router.cpp` |
+| `NocMesh2D` | `rst_n` | 永久复位 | `tests/test_noc_router.cpp` |
 | `ChStreamDCache` | `rst_n` | 永久复位 | `tests/test_ch_cache.cpp` |
 | `ChStreamICache` | `rst_n` | 永久复位 | `tests/test_ch_cache.cpp` |
 | `ChMemMappedRamSlave` | `rst_n` | 永久复位 | `tests/test_ch_dev.cpp` |

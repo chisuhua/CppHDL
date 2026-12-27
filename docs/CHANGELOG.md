@@ -1,3 +1,29 @@
+## 2026-12-27 — **NoC 多跳路由层：`include/noc/**`**（ADR-102 · change `noc-routing-layer`）
+
+**新增公开 API**（新顶层库 `include/noc/**` · namespace `ch::noc`；`include/interconnect/**`、`chlib`、
+`core`、`bundle`、`utils`、`ch-*`、`axi4`、`src/**` 零改动）：
+
+- `include/noc/route.h`：`Route` 双模型（标量 `route_port` + 硬件 `select_port`）+ `Route::Ports`
+  （`RoutePorts<Payload,DEG>` / `NocLinkPort<I,WTotal>` · 平铺 `p{i}_*`）+ `LocalPortsView` concept。
+- `include/noc/mesh_2d_xy.h`：pilot `Mesh2DXY<W,H>`（XY 维序 · 边界不 wrap · loopback · `kDEG=5` ·
+  `kLocalPort=0` · `kDropPort=5`）。
+- `include/noc/noc_router_core.h` / `noc_router.h`：`NocRouterCore<Payload,Route>` helper（FIFO(2) ·
+  wormhole 包级锁 · hop-local RR · 越界 drain）+ `NocRouter<Payload,Route>` Component 薄包装
+  （`rst_n` + `Route::Ports` · `node_id` 越界 `CHFATAL_EXCEPTION`）。
+- `include/noc/noc_mesh_2d.h`：`NocMesh2D<W,H,Payload>`（`W*H` 个 router + 邻接 + tie-off · 根端口
+  `6*W*H+1` · 本地口 `l{n}_*`）+ `NocMesh2DBuilder<W,H,Payload>` helper；聚合入口 `include/noc.h`。
+- 编译期守卫 token：`W_TOTAL_GT_64` · `DST_WIDTH_MISMATCH` · `NODE_COUNT_EXCEEDS_DST_W`。
+- 判据：`tests/test_noc_router.cpp`（7 个双后端 pair · `add_dual_backend_test` · `TIMEOUT 600`）+
+  3 负例 TU + 1 正例对照 ⇒ 新增 5 个 ctest 条目；计数锚点 `CTEST_TOTAL` lib 386 → **391**、
+  `VERILATOR_E2E_TOTAL` lib 97 → **98**、`DUAL_BACKEND_PARITY_TOTAL` riscv-mini 84 → **85**、
+  `DUAL_BACKEND_PARITY_PAIRS` riscv-mini 437 → **444**、`tests/test_*.cpp` 201 → **202**。
+- 护栏：新增 `scripts/verify_noc_boundary.sh` · `verify_noc_protocol_neutral.sh` ·
+  `verify_noc_single_hop_guard.sh` · `verify_noc_ready_ownership.sh`（各带 `--self-test`），
+  登记 `ci.yml` / `.rddf/checks/guard-reachability.md` / 根 `AGENTS.md §护栏索引`。
+- 登记面：`include/AGENTS.md` · `include/noc/AGENTS.md`（新）· `.rddf/checks/public-api-surface.md` ·
+  `.rddf/checks/example-only-headers.tsv`（`EXPECTED` 69 → 70）· `.rddf/checks/input-port-required-registry.md`
+  （`NocRouter` / `NocMesh2D` 两行）· ADR-102 AC 映射/关联 change 回填（决策正文零改动）。
+
 ## 2026-12-26 — **fabric 装配层：`MemMappedFabric<M,S,AW,IDW,DW,SW,Map,Adapter>`**（ADR-101 · change `fabric-assembly-layer`）
 
 - 新增 `include/interconnect/fabric/**`（ns `ch::interconnect::fabric`）：per-profile 装配骨架

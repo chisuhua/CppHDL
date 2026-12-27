@@ -6,8 +6,8 @@
 - **Parent / 关联**: ADR-101（定位与依赖方向 · **Accepted** 2026-12-26 · **本 ADR 附 dated 修订**：依赖边可判口径 + V9 门控降为集成验收）·
   ADR-092（三层分层 · D1:40-41「L1 不是多跳 NoC fabric」）· ADR-093 D4/D5（不造空钩子）· ADR-100（`ch-stream` 边界 · 已 Accepted）·
   ADR-087 D5 / ADR-042 D5（端口平铺具名）· ADR-008 D2（单时钟域）· ADR-088（手推期望 + 判别变异）
-- **关联 change**: `backlog: noc-routing-layer`（待立项 · ADR-102 已签批 ⇒ 可立项）
-- **AC 映射**: 暂缺（change 未立项 ⇒ 立项后回填）
+- **关联 change**: `openspec/changes/noc-routing-layer/`（已立项 · P1）
+- **AC 映射**: V1→A1 · V2→A2 · V3→A3 · V4→A4 · V5→A5 · V6→A6 · V7→A7 · V8→A8 · V9→A9 · V10→A10 · V11→A11 · V12→A12 · V13→A13 · V14→A14
 - **审稿指针**: `.rddf/reviews/ADR-102-noc-routing-layer.md`
 - **超长自检**: 本 ADR **~325 行**（> 250 自检线）⇒ 判定为**决策文档**（非设计规格）⇒ 不拆分（拆分切断决策/判据/矩阵的可审性）⇒
   逐项推导与观测矩阵落实施 change 的 `design.md` / `tasks.md`。

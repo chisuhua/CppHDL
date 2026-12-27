@@ -103,6 +103,10 @@ evidence: probe:scripts/verify_guard_reachability.sh
 | `scripts/verify_multi_if_output_assignability.sh` | `build-and-test:Verify multi_if output assignability (E1) and condition (E3)`, `build-and-test:Verify multi_if output assignability (self-test)` | `none` | — |
 | `scripts/verify_multi_if_width.sh` | `build-and-test:Verify multi_if acceptance surface`, `build-and-test:Verify multi_if acceptance surface (self-test)` | `none` | — |
 | `scripts/verify_no_duplicate_rv32i_headers.sh` | `build-and-test:Verify RV32I single-source convergence`, `build-and-test:Verify RV32I single-source convergence (self-test)`, `pr-verilator-fast:Verify RV32I single-source convergence`, `pr-verilator-fast:Verify RV32I single-source convergence (self-test)` | `none` | — |
+| `scripts/verify_noc_boundary.sh` | `build-and-test:Verify noc dependency boundary (ADR-102 V2)`, `build-and-test:Verify noc dependency boundary (self-test)` | `none` | — |
+| `scripts/verify_noc_protocol_neutral.sh` | `build-and-test:Verify noc protocol neutrality (ADR-102 V3)`, `build-and-test:Verify noc protocol neutrality (self-test)` | `none` | — |
+| `scripts/verify_noc_ready_ownership.sh` | `build-and-test:Verify noc ready ownership (ADR-102 D4)`, `build-and-test:Verify noc ready ownership (self-test)` | `none` | — |
+| `scripts/verify_noc_single_hop_guard.sh` | `build-and-test:Verify noc single-hop guard (ADR-102 V4)`, `build-and-test:Verify noc single-hop guard (self-test)` | `none` | — |
 | `scripts/verify_node_names_single_source.sh` | `build-and-test:Verify node-names single source (R1–R3)`, `build-and-test:Verify node-names single source guard self-test` | `none` | — |
 | `scripts/verify_openspec_delta.sh` | `build-and-test:Verify OpenSpec delta self-check`, `pr-verilator-fast:Verify OpenSpec delta self-check` | `none` | — |
 | `scripts/verify_openspec_purpose.sh` | `build-and-test:Verify openspec purpose placeholders (spec debt registry)`, `build-and-test:Verify openspec purpose placeholders (self-test)` | `none` | — |

@@ -393,7 +393,7 @@ A Phase is **NOT** complete until ALL three pass:
 > 只做了增量构建的开发者会看到失败 ⇒ 先跑
 > `cmake --build build --target all-examples`。
 
-## 护栏索引（67 个 · CI 全跑）
+## 护栏索引（71 个 · CI 全跑）
 
 > **唯一真相** = `.rddf/checks/guard-reachability.md`（派生自 `ci.yml` ⇒ `verify_guard_reachability.sh`
 > 双向 1:1 校验：引用存在 / 可执行位 / gate × 环境对齐）。
@@ -419,6 +419,7 @@ A Phase is **NOT** complete until ALL three pass:
 | ch-dev（片上从端设备库） | `verify_ch_dev_no_forbidden_dep` |
 | ch-riscv SoC 组装层 | `verify_ch_riscv_soc_structure` |
 | ch-stream（stream 视图层） | `verify_ch_stream_no_forbidden_dep` |
+| noc（多跳路由层） | `verify_noc_boundary` · `verify_noc_protocol_neutral` · `verify_noc_single_hop_guard` · `verify_noc_ready_ownership` |
 | 簿记 / 治理 | `verify_agents_size` · `verify_arch_ledger_residuals` · `verify_ledger_evidence` · `verify_roadmap_fragments` · `verify_docs_links` · `verify_guard_reachability` · `verify_openspec_delta` · `verify_openspec_purpose` |
 
 ## COMMANDS
@@ -513,7 +514,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      **逐字不变**。
      ⚠️ 2026-12-22（同 change **Task 8** 批）：`test_ch_cache` 改为 `add_dual_backend_test`
      （带 `verilator_e2e` 标签）⇒ **CTEST_TOTAL 不变**（target 数不变）；锚点其余变化见下方各块。 -->
-- CTEST_TOTAL: lib=386, riscv-mini=3, riscv-full=13
+- CTEST_TOTAL: lib=391, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -527,7 +528,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `verilator_e2e` 标签（此前 full 线零 verilator 覆盖）。
      ⚠️ 2026-12-22（change `ch-cache-stream-native-2026-12` **Task 8** 批）lib 92 → **93**：
      `test_ch_cache` 改为 `add_dual_backend_test`（5 条核心判据双后端）⇒ 带 `verilator_e2e` 标签。 -->
-- VERILATOR_E2E_TOTAL: lib=97, riscv-mini=1, riscv-full=1
+- VERILATOR_E2E_TOTAL: lib=98, riscv-mini=1, riscv-full=1
 <!-- CI anchor: 「**双后端 parity 源文件数**」。
      scripts/verify_dual_backend_parity.sh 的第 2 条检查与之比对；
      口径定义见 .rddf/roadmap/objectives/objective-test-coverage-100pct.md §2。
@@ -546,7 +547,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2026-12-22（change `ch-cache-stream-native-2026-12` **Task 8** 批）79 → **80**：
      `tests/test_ch_cache.cpp` 5 条核心判据改为 `DUAL_BACKEND_TEST_PAIR` ⇒ +1 文件。
 -->
-- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=84, riscv-full=1
+- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=85, riscv-full=1
 <!-- CI anchor: 「**双后端 parity macro 调用数**」= 上一个锚点的**深度**维度。
      ⚠️ 为什么两个锚点都要：只钉「文件数」的话，**从有多个 dual pair 的文件里
      删掉 1 个 pair** ⇒ 该文件仍被计数 ⇒ 护栏**看不见**（实测：变异 M1 恒绿）
@@ -573,7 +574,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      （AXI4-Lite 薄 wrapper tag 回绕连发三读两写 · 应答 id 恒 0 无串扰）·
      `tests/test_ch_dev.cpp` 新增 1 对（未对齐总线写 → SlaveErr 且无 wr_obs 无提交）
      ⇒ ⇒ **文件数不变**（两个文件均已有 macro ⇒ `DUAL_BACKEND_PARITY_TOTAL` 不变）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=437, riscv-full=0
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=444, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
@@ -623,8 +624,8 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 386 | `cd build && ctest -N -LE perf \| tail -1` |
-  | `tests/test_*.cpp` | 201 | `ls tests/test_*.cpp \| wc -l` |
+  | 其中 non-perf | 396 | `cd build && ctest -N -LE perf \| tail -1` |
+  | `tests/test_*.cpp` | 202 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 45 | `ls samples/*.cpp \| wc -l`（44 已注册 + 1 已禁用 · 2026-12-17 新增 5 个 ADR-091 stream 示例）|

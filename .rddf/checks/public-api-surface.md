@@ -49,6 +49,7 @@ evidence: probe:scripts/verify_hierarchical_p8.sh
 | `include/hierarchy_verilog.h` | 层次化 Verilog 发射入口（T3-005 已裁决） | 2026-11-07 |
 | `include/interconnect.h` | 通用可插拔互连层公共聚合入口（ADR-092/093） | 2026-12-17 |
 | `include/ch-stream.h` | ch-stream 视图层公共聚合入口（ADR-100） | 2026-12-25 |
+| `include/noc.h` | NoC 多跳路由层公共聚合入口（ADR-102） | 2026-12-27 |
 | `include/module.h` | 模块生命周期入口 | 2026-11-07 |
 | `include/simulator.h` | 仿真器入口 | 2026-11-07 |
 | `include/core/verilator_backend.h` | Verilator backend（T3-005 已裁决） | 2026-11-07 |
@@ -189,6 +190,7 @@ evidence: probe:scripts/verify_hierarchical_p8.sh
 | `stream_mux_with_select` · `stream_demux_with_select` · `stream_join_combine` · `stream_transaction_extender` · `stream_transaction_counter` | `include/chlib/stream.h` · `include/chlib/stream_transaction.h` | 2026-12-16 | 同上（D2#16/#18/#19 · D3.7/D3.8） | **新增**（无迁移）：safe-select（joinSel 同步握手）· N 路异构 Bundle 汇合 · 事务展长/计数（`noDelay=false`） |
 | `stream_width_order`（`stream_width_adapter` / `stream_narrow_to_wide` / `stream_wide_to_narrow` 的 `ORDER`/`PADDING` 模板参） | `include/chlib/stream_width_adapter.h` | 2026-12-16 | 同上（D2#9/#10 · D3.5） | **新增**（默认 `LOWER_FIRST` / `padding=false` 保持既有行为）：非整数倍默认编译期拒收，`PADDING=true` 显式允许 |
 | `ch::ch_stream_component::ChStreamMux<N, T>` / `ChStreamMuxPorts<N, T>` | `include/ch-stream/ch_stream_mux.h`（聚合入口 `include/ch-stream.h`） | 2026-12-25 | **ADR-100**（Accepted 2026-12-25）· change `stream-component-library-2026-12` | **新增**（无迁移）：`chlib::stream_mux` 的薄 Component 包装（平铺具名端口 `in{i}_payload`/`in{i}_valid`/`in{i}_ready` · `select` · `out_payload`/`out_valid`/`out_ready`）；路数支持集 `{2,3,4,8}`；`T ∈ {ch_uint<W> (W<=64), ch_bool}`；无 `rst_n` |
+| `ch::noc::RoutePorts<Payload,DEG>` / `NocLinkPort<I,WTotal>` / `Mesh2DXY<W,H>` / `NocRouterCore<Payload,Route>` / `NocRouter<Payload,Route>` / `NocMesh2D<W,H,Payload>` / `NocMesh2DBuilder<W,H,Payload>` / `MeshLocalPorts<W,H,Payload>` / `LocalPortsView` concept | `include/noc/**` + 聚合入口 `include/noc.h` | 2026-12-27 | **ADR-102**（Accepted 2026-12-26）· change `noc-routing-layer` | **新增**（无迁移）：多跳路由层（`Route` 双模型 + `Route::Ports` 绑定 · `NocRouter`/`NocMesh2D` 薄 Component · 平铺具名端口 `p{i}_*` / `l{n}_*` · `W_total <= 64` 编译期守卫）；与既有 `include/interconnect/**` 零重叠 |
 
 ## ⚠️ **状态标注**（**既非移除、亦非新增** · 2026-11-30 起登记）
 

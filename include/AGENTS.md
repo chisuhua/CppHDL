@@ -27,7 +27,7 @@ include/
 ├── ch-cache/           # stream-native cache 库（ChStreamDCache / ChStreamICache · ADR-098 D1/D5 · AGENTS.md）
 ├── ch-dev/             # 片上从端设备库（ChMemMappedRamSlave / ChMemMappedRegBlock · ADR-099 D4 · AGENTS.md）
 ├── ch-stream/          # stream 视图层（ChStreamMux<N,T> · ADR-100 · AGENTS.md）
-├── noc/                # NoC 多跳路由层（ADR-102 · 规划中）
+├── noc/                # NoC 多跳路由层（ADR-102 · Route 双模型/router/mesh · AGENTS.md）
 ├── lnode/              # Logic node impl types
 ├── bv/                 # Bit-vector math (gmp/mpfr)
 └── utils/              # Cross-cutting helpers (logger, format, source_info, destruction_manager)

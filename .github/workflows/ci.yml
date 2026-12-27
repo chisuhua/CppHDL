@@ -1658,6 +1658,56 @@ jobs:
       shell: bash
       run: bash scripts/verify_ch_stream_no_forbidden_dep.sh --self-test
 
+    - name: Verify noc dependency boundary (ADR-102 V2)
+      # include/noc/** + include/noc.h + tests/test_noc_router*.cpp MUST NOT include
+      # interconnect/{proto,fabric,core}/, canonical/{mem_mapped,stream_link}.h,
+      # bundle/axi*, cpu/, ch-cpu/, ch-cache/, ch-dev/, ch-stream/, axi4/ (incl. .d closure);
+      # reverse: existing libs MUST NOT include noc/**.
+      shell: bash
+      run: bash scripts/verify_noc_boundary.sh
+
+    - name: Verify noc dependency boundary (self-test)
+      # Poisons: proto/fabric/core/canonical/bundle/axi/cpu/ch-*/axi4 includes => red;
+      # existing lib include noc/ => red; .d closure with include/cpu/ => red.
+      shell: bash
+      run: bash scripts/verify_noc_boundary.sh --self-test
+
+    - name: Verify noc protocol neutrality (ADR-102 V3)
+      # Independent noc profile: include/noc/** + include/noc.h MUST NOT contain
+      # protocol-specific tokens (pilot_*, axi4_*, tilelink*, chi, tdata/tvalid/...).
+      shell: bash
+      run: bash scripts/verify_noc_protocol_neutral.sh
+
+    - name: Verify noc protocol neutrality (self-test)
+      # Poisons: tvalid/awvalid/tilelink_c/pilot_noc tokens => red; include proto => red;
+      # canonical dst/opcode/last + comments/strings => green.
+      shell: bash
+      run: bash scripts/verify_noc_protocol_neutral.sh --self-test
+
+    - name: Verify noc single-hop guard (ADR-102 V4)
+      # Public Component whitelist {NocRouter, NocMesh2D}; reverse proof that
+      # multi-hop route_port/select_port stay present in include/noc/**.
+      shell: bash
+      run: bash scripts/verify_noc_single_hop_guard.sh
+
+    - name: Verify noc single-hop guard (self-test)
+      # Poisons: new public single-hop Component => red; missing route_port/select_port
+      # reverse proof => red; whitelisted components + multi-hop policy => green.
+      shell: bash
+      run: bash scripts/verify_noc_single_hop_guard.sh --self-test
+
+    - name: Verify noc ready ownership (ADR-102 D4)
+      # include/noc/** stream_fifo construction MUST call stream_fifo_connect_ready;
+      # no direct pop_stream.ready write; exactly once per FIFO construction site.
+      shell: bash
+      run: bash scripts/verify_noc_ready_ownership.sh
+
+    - name: Verify noc ready ownership (self-test)
+      # Poisons: missing connect_ready => red; direct pop_stream.ready write => red;
+      # duplicate connect_ready => red; fifo + connect_ready => green.
+      shell: bash
+      run: bash scripts/verify_noc_ready_ownership.sh --self-test
+
     - name: Verify examples/ch-riscv-mini emit smoke (ADR-096 D6)
       # --emit-rtl --out <dir> exits 0 with artifacts; missing --out exits 2.
       shell: bash
