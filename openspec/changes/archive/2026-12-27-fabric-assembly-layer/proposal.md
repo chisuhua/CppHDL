@@ -105,6 +105,23 @@
 - **回滚路径**：删 `include/interconnect/fabric/**` + 撤回登记面（AGENTS 分类表 / CHANGELOG / 公开 API 活账 / 新 capability /
   护栏脚本与 CI 挂载 / 计数锚点）+ 判据用例；`include/axi4/**` 与既有 ADR 零变化。
 
+## 用户可见变更
+
+- **新增库内装配层 `include/interconnect/fabric/**`（namespace `ch::interconnect::fabric`）**：per-profile
+  装配骨架 `FabricAssembly` + `FabricMemMappedPorts` + `MemMappedFabric<M,S,AW,IDW,DW,SW,Map,Adapter>`
+  （首批 MemMapped profile · 两几何钉死实参：Lite 2×2 与 Full 4×4）+ `include/interconnect/fabric/AGENTS.md`；
+  **不**聚合进 `include/interconnect.h`（零 diff）· 不带 `ch-` 前缀。
+- **新增 capability（主 spec）**：`openspec/specs/interconnect-fabric-assembly/spec.md`（change delta ADDED）。
+- **无既有行为变化**：`include/interconnect/{core,canonical,proto}/**`、`include/axi4/**`、`include/chlib/**`、
+  `include/ch-stream/**`、`include/core/**`、`include/{cpu,ch-cpu,ch-cache,ch-dev}/**`、`src/**` 与既有 examples 零 diff；
+  `include/interconnect.h` 不新增聚合。
+- **测试 / 登记 / 文档面**：新增 `tests/test_interconnect_fabric.cpp`（target `test_interconnect_fabric` ·
+  `add_dual_backend_test` · `verilator_e2e`）· 新增护栏 `scripts/verify_interconnect_fabric_boundary.sh`
+  （登记 `ci.yml` / `.rddf/checks/guard-reachability.md` / 根 `AGENTS.md §护栏索引`）·
+  `include/AGENTS.md` 库族分类表 · `include/interconnect/AGENTS.md` · `docs/architecture/generic-interconnect-architecture.md`
+  stale DAG 修正 · `.rddf/checks/input-port-required-registry.md` · `.rddf/checks/example-only-headers.tsv` ·
+  `docs/CHANGELOG.md` · 计数锚点同步；ADR-101 AC 映射 / 关联 change 回填（决策正文零改动）。
+
 ## Acceptance
 
 > 单一权威 = ADR-101 §5 V1–V10 + 本节（AC 映射立项后回填 ADR-101）。每条 MUST 有工具证据（命令 + 输出摘要）；

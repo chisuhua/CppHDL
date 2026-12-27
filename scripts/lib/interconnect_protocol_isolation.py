@@ -125,6 +125,13 @@ def derive_blacklist(canonical: set, arows: list, protos: set) -> set:
         # 去掉括号注释与端口侧前缀（up./down.）后取标识符
         raw = re.sub(r"（.*?）|\(.*?\)", " ", raw)
         raw = re.sub(r"\b(?:up|down)\.", "", raw)
+        # 花括号速记（`prefix_{a,b,c}`）展开为 `prefix_a` / `prefix_b` / ...
+        # ⇒ 成员名（`valid` / `count` 等）不当作裸协议专属字段
+        def _expand_brace(m):
+            prefix, members = m.group(1), m.group(2)
+            return " ".join(prefix + "_" + x.strip()
+                            for x in members.split(",") if x.strip())
+        raw = re.sub(r"([A-Za-z_][A-Za-z0-9_]*)_\{([^{}]*)\}", _expand_brace, raw)
         for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", raw):
             if len(tok) < 2 or tok in canonical or tok in ALLOW:
                 continue
@@ -260,6 +267,7 @@ evidence: probe:scripts/verify_interconnect_protocol_isolation.sh
 | 适配器/组件 | 协议 | 端口字段 | 方向 | 处置 | 值 | 原因 | 错处置后果 | 捕获测试名 | 失效条件 |
 |---|---|---|---|---|---|---|---|---|---|
 | A | p | `bogus_proto_field` | in | tie | 0 | x | x | t | - |
+| A | p | `wr_obs_{valid,addr,data}` | out | tie | 0 | x | x | t | - |
 """
     with tempfile.TemporaryDirectory() as td:
         root = pathlib.Path(td)
@@ -273,16 +281,24 @@ evidence: probe:scripts/verify_interconnect_protocol_isolation.sh
         (pdir / "p_adapter.h").write_text("// stub\n", encoding="utf-8")
         (pdir / "p_ports.h").write_text("// stub\n", encoding="utf-8")
         core = root / "include/interconnect/core/mem_mapped_core.h"
-        core.write_text("int ok = addr + DW + rd_beat_ready; // 规范宽度/流控名不误报\n"
+        core.write_text("int ok = addr + DW + rd_beat_ready + valid;"
+                        " // 规范宽度/流控名与花括号速记成员不误报\n"
                         "// bogus_proto_field 注释里不红\n"
                         "// state_machine routing 注释里不红\n"
                         "const char* s = \"bogus_proto_field\";\n", encoding="utf-8")
         rc, errs, _ = scan(root)
         if rc != 0:
-            print("  ❌ self-test: 注释/字符串/规范字段被误报", errs)
+            print("  ❌ self-test: 注释/字符串/规范字段/速记成员被误报", errs)
             fails += 1
         else:
-            print("  ✅ self-test: 注释/字符串/规范字段不误报")
+            print("  ✅ self-test: 注释/字符串/规范字段/速记成员不误报")
+        core.write_text("int bad = wr_obs_valid;\n", encoding="utf-8")
+        rc, _, _ = scan(root)
+        if rc == 0:
+            print("  ❌ self-test: 花括号速记展开后的协议字段未转红")
+            fails += 1
+        else:
+            print("  ✅ self-test: 花括号速记展开后的协议字段 ⇒ 转红")
         core.write_text("int bad = bogus_proto_field;\n", encoding="utf-8")
         rc, _, _ = scan(root)
         if rc == 0:

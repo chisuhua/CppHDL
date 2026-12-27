@@ -133,6 +133,24 @@
 - **依赖**：上游硬依赖 = `ch-cpu-mem-bridge-2026-12`；ADR-098（Accepted）D3/D6/D7 为设计权威；
   下游 = `ch-riscv-full-soc-2026-12` 与 `ch-riscv-soc-multiprotocol-2026-12` 依赖本 change 的共享 core/wrapper 框架。
 
+## 用户可见变更
+
+- **新增示例产品单元 `examples/ch-riscv-mini-soc/`**：`ChRiscvMiniSocTop`（闭合单芯片 + 1 个对外扩展窗口）
+  + 驱动 `tb_ch_riscv_mini_soc.cpp`（main 程序）+ 独立 TB `tb_ch_riscv_mini_soc.sv`。
+- **新增共享 SoC 组装层 `examples/ch-riscv-soc-common/`**：唯一一份共享 SoC core（`ch_riscv_soc_core.h` +
+  `ch_riscv_soc_ip_block.h` · `ChCpuCoreT` + 每腿 `ChCpuMemBridge` + 每腿 cache 接缝组件 + `MemMappedCore<M=2,S=3>` +
+  三窗口 `WindowTable` + s0 片上 RAM / s1 片上 MMIO）· 协议薄 wrapper（AXI4-Lite 产品面 / APB 组件级变体）·
+  直通接缝组件 `ch_soc_direct_path.h`。
+- **新增 capability（主 spec）**：`openspec/specs/ch-riscv-soc-mini/spec.md`（change delta ADDED）。
+- **无既有行为变化**：`include/cpu/**`、`include/axi4/**`、`include/interconnect/**`、`include/{chlib,core,bundle,utils}/**`、
+  `include/{ch-cpu,ch-cache,ch-dev}/**`、`src/**` 与既有 examples（含 `examples/ch-riscv-mini`）零 diff。
+- **测试 / 护栏 / 登记面**：新增 CTest `examples/ch-riscv-soc-common/tests/test_ch_riscv_soc_protocols.cpp`；
+  新增结构护栏 `scripts/verify_ch_riscv_soc_structure.sh`（登记 `ci.yml` / `.rddf/checks/guard-reachability.md` /
+  根 `AGENTS.md §护栏索引`）；扩展 `scripts/verify_ch_cpu_no_cpu_dep.sh` 与 `scripts/verify_examples_ch_cpu_emit.sh`；
+  `.rddf/checks/examples-rtl-sim-targets.tsv`（`kind=soc` 增 `ChRiscvMiniSocTop`）· `.rddf/checks/soc-rtl-expectations.md` ·
+  `.rddf/checks/product-lines.md` · `.rddf/checks/runtime-budget-registry.tsv` · `.rddf/checks/input-port-required-registry.md` ·
+  `examples/.non-product-lines` · 根 `AGENTS.md` 计数锚点同步；ADR-077 D4′ / ADR-098 dated 段落地。
+
 ## Acceptance
 
 > 单一权威 = **ADR-099 D1/D2/D3/D5/D6/D7 + V1/V3/V4/V5/V6/V7（mini 相关部分）** + ADR-098 D6/D7（保护面 / 复位前提，仍有效）+ 本节；每条须有工具证据（命令 + 输出摘要），禁止凭 AC 文本推断。

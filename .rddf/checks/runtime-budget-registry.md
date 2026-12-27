@@ -75,6 +75,22 @@ R4 `(key, layer, build_config)` 唯一；可选 `--build-dir <dir>` 用
 判红 ⇒ `run_all_ported_tests.sh` / `scripts/verify_example_test_wiring.sh` 在启动时即退出 1
 （ADR-085 D4/D5）。
 
+### 4.1 复核记录
+
+- **2026-12-27 复核**（到期行 17 条 ⇒ 全部 `review_by` 更新为 `2027-01-17`）：
+  - **证据**：CI run `52111962494`（2026-12-27 · ubuntu-24.04 · `ctest -j4`）的 `Run tests`
+    日志 ⇒ Release 9 条（`test_rv32i_core_mmio` / `test_rv32i_csr_instructions` / `test_rv32i_trap_entry` /
+    `test_rv32i_official_suite_g1..g4` / `test_dma_boot` / `test_full_line_fetch_divergence`）与 Debug 7 条实测值；
+    guard-example 3 条取 CI run `51623366411`（2026-12-24 · Examples Runtime Guard 成功轮）日志时间戳差。
+  - **结果**：所有受影响条目实测 < 预算（余量最小 1.25x ⇒ 未触发 D2「同配置下变慢须先优化」）。
+    Debug 5 条由 `derived` 改为 `measured`（当日实测）；Debug `official_suite_g1..g4` 因
+    Debug leg 排除该 suite（`ci-runtime-u2404-2026-12`）无法直接实测 ⇒ 保留 `derived`，
+    按当日 Release 实测 × 当日实测最大 Debug/Release 倍率 16.3 重算；
+    `tb_riscv_soc` 由 `lower-bound` 改为 `measured`（50.2 s）。
+  - **注意**：今日 Debug/Release 倍率实测为 11.5–16.3（原登记用 6.4）⇒ Debug 多条余量收窄
+    （`test_rv32i_official_suite_g2/g3/g4` 约 1.25–1.27x）⇒ **下一次复核若继续变慢 MUST 按 D2
+    回到优化用例，不得再抬预算**。
+
 ## 5. 范围说明（存量非 300 的 ctest TIMEOUT 不回溯登记）
 
 ADR-085 V11 的「任何 TIMEOUT 调整 MUST 登记」是**本 ADR 生效后的流程约束**。
