@@ -97,6 +97,21 @@
   契约明写 + 判据；`Route` 双模型漂移 ⇒ 穷举等价 AC；fabric 未建 ⇒ 夹具 + 集成验收门登记；回滚 = 删 `include/noc/**` +
   登记面回退（`include/interconnect/**` / legacy 零变化）。
 
+## 用户可见变更
+
+- **新增公开库目录 `include/noc/`（namespace `ch::noc`）** + 顶层聚合入口 `include/noc.h`：`Route` 双模型接口
+  （标量 `route_port` + 硬件 `select_port`）+ `Route::Ports`（`RoutePorts<Payload,DEG>` / `NocLinkPort<I,WTotal>` ·
+  平铺 `p{i}_*`）+ `LocalPortsView` concept；pilot `Mesh2DXY<W,H>`；`NocRouterCore<Payload,Route>` helper +
+  `NocRouter<Payload,Route>` Component 薄包装；`NocMesh2D<W,H,Payload>` Component + `NocMesh2DBuilder<W,H,Payload>` helper。
+- **新增 capability（主 spec）**：`openspec/specs/noc-routing-contract/spec.md`（change delta ADDED · 6 Requirement + 6 Scenario）。
+- **无既有行为变化**：`include/core/**`、`include/chlib/**`、`include/bundle/**`、`include/utils/**`、
+  `include/interconnect/**`、`include/ch-stream/**`、`include/{axi4,cpu,ch-cpu,ch-cache,ch-dev}/**`、`src/**` **零 diff**。
+- **测试 / 登记 / 文档面**：新增 `tests/test_noc_router.cpp`（7 个双后端 pair + 端口表/穷举等价/CDG 用例）+ 3 个编译负例 TU +
+  1 个正例对照（含 `W_total==64` 边界）；新增护栏 `scripts/verify_noc_boundary.sh` · `verify_noc_protocol_neutral.sh` ·
+  `verify_noc_single_hop_guard.sh` · `verify_noc_ready_ownership.sh` 并登记 `ci.yml` / `.rddf/checks/guard-reachability.md` /
+  根 `AGENTS.md §护栏索引`；公开 API 活账登记 `include/noc.h` + 新增公开符号；`docs/CHANGELOG.md` 更新；计数锚点同步；
+  ADR-102 AC 映射 / 关联 change 回填（决策正文零改动）。
+
 ## Acceptance
 
 > 单一权威 = ADR-102 §5 V1–V14 + 本节（AC 映射立项后回填 ADR-102）。每条 MUST 有工具证据（命令 + 输出摘要）；
