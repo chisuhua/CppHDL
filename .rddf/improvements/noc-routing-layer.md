@@ -5,7 +5,7 @@ source: ADR-102（Accepted · 2026-12-26 用户签批）D1–D11 · V1–V14；�
 phase: phase-6
 category: interconnect
 type: feature
-状态: approved（planner 2026-12-26 批准 · ADR-102 Accepted（2026-12-26 用户签批）· metis 第 1 轮批量已处置 · 待 builder P0）
+状态: "✅ **已完成并归档**（2026-12-27 归档） · 原记录：approved（planner 2026-12-26 批准 · ADR-102 Accepted（2026-12-26 用户签批）· metis 第 1 轮批量已处置 · 待 builder P0）"
 状态依据: "ADR-102 Accepted（2026-12-26 用户签批 · oracle 4 轮 + critic APPROVE_WITH_CONDITIONS 双审闭合）· 关联 change `backlog: noc-routing-layer` · planner 2026-12-26 起草并批准（metis 第 1 轮已逐条处置，见 `## metis 结论`）"
 created_at: 2026-12-26
 evidence: unmeasured

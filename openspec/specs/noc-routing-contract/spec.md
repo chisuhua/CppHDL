@@ -1,7 +1,12 @@
 # noc-routing-contract Specification
 
 ## Purpose
-TBD - created by archiving change noc-routing-layer. Update Purpose after archive.
+
+定义 **NoC 多跳路由层**（`include/noc/` · namespace `ch::noc`）的契约 —— 协议中立的单跳接口（`ch_stream<PacketChannelPayload>` 平铺具名端口，`payload` = 打包 `ch_uint<W_total>`）与通用 router（`Route` 双模型：标量 `route_port` + 硬件 `select_port`；`Route::Ports` 绑定接口；`NocRouter` / `NocMesh2D` 薄 Component），首期实现确定性 XY · 单 VC · wormhole 锁 · hop-local RR · 输入 FIFO(2) · ready/valid 反压 · 2D mesh。
+
+- **覆盖**：① **单跳接口契约**（端口方向、平铺具名端口、`dst`/`last` 解码、`opcode`/`fields`/`extra` 逐位透传、`dst` 越界逐 beat drain）⇒ ⇒ ② **通用 router 与 `Route` 双模型**（`route_port` == `select_port` 穷举等价；pilot `Mesh2DXY` 的 XY 维序 / 边界不 wrap / loopback / 退化几何；非 mesh toy `Route` 可插拔）⇒ ⇒ ③ **wormhole 锁 / 全驱动 / 复位 / hop-local 公平 / 方向级 CDG 无环** ⇒ ⇒ ④ **首期范围边界**（`W_total ≤ 64`；多 VC / 自适应 / credit / QoS / 多播不在首期）⇒ ⇒ ⑤ **依赖边界与产物面**（`include/noc/**` 只依赖 core/chlib/canonical 类型；`NocRouter` / `NocMesh2D` 端口名模板 `p{i}_*` / `l{n}_*`）。
+- **为什么存在**：ADR-102 已把多跳路由层定位为独立库层（`include/noc/` · ns `ch::noc`）并给出可机判 V1–V14；L1 只做单跳静态译码交换（ADR-092 D1:40），多跳路由能力无库级落点。
+- **边界**：本 capability 只管路由层的单跳接口、`Route` 策略接口与 router/mesh 行为；**不**管辖 L1 core / L2 适配器 / fabric 装配层（各自能力）与具体产品线的 SoC 组合。
 
 ## Requirements
 
