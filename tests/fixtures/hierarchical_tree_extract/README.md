@@ -17,7 +17,7 @@
 共享同一套假设 ⇒ 判据**自证**（⇒ 分析层算错 ⇒ 两边一起错 ⇒
 「计数对但树形错」这个 Scenario **永远不可触发**）。
 
-## 提取机制（实测，verilator 5.048）
+## 提取机制（实测，verilator 5.048；**5.052 下复测同样成立** —— R0/R1/R2 全绿）
 
 ```
 verilator --json-only --Mdir obj_dir three_layer.v
@@ -31,4 +31,4 @@ python3 scripts/lib/verilog_tree_extract.py obj_dir/Vthree_layer.tree.json
 - 每个模块的 `stmtsp` 里 `type == 'CELL'` 的项 = 一个**实例**，带 `name`（实例名）
   与 `modp`（指向被实例化模块的 `addr`）；
 - ⇒ ⇒ **join = 用 `modp` 在 `addr → name` 表里查**（不需要 `--xml-only`，
-  该选项在 5.048 已被删除 ⇒ `third_party/verilator/Changes:228`）。
+  该选项**自 5.048 起**已被删除（5.052 仍无）⇒ `third_party/verilator/Changes:606`）。

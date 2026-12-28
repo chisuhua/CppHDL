@@ -1,3 +1,13 @@
+## 2026-12-28 — **Verilator 子模块升版：v5.048 → v5.052**（工具链 · 无 API 变化）
+
+- **子模块 pin**：`third_party/verilator` `d0aa828c`（v5.048）→ **`ea338be9`**（上游 **v5.052** tag · 2026-09-05）⇒ CI 的 verilator 构建缓存 key（`verilator-build-<os>-<submodule sha>`，取自 `git rev-parse HEAD:third_party/verilator`）随之失效 ⇒ nightly-verilator job 首次跑会重建一次 verilator（10–30 min）· 之后恢复命中。
+- **当前态版本声明同步**（**只改当前态**；历史实测记录原样保留，不改写任何带日期的测量结论）：
+  - `docs/usage_guide/05-verilator-backend.md` · `docs/developer_guide/verilator-integration.md` · `scripts/verify_hierarchical_tree_extract.sh` · `scripts/verify_examples_rtl_sim.sh` · `scripts/verify_verilator_pch.sh` · `CMakeLists.txt`：版本引用 v5.048 → **v5.052**；PCH 探测块的 `file:line` 引用随之上移（`configure.ac:704-712` → **`:796-809`**，5.052 里 `CFG_CXXFLAGS_PCH_I` / `CFG_GCH_IF_CLANG` 的定义在 800–805 · `AC_SUBST` 在 807–809）。
+  - `docs/adr/ADR-058-hierarchical-rtl-output.md` §5 Verification：「仓内钉的 verilator 是 5.048（`configure.ac:15`）」→ **5.052**（`configure.ac:15` 行号不变 · 仍为 `AC_INIT([Verilator],[5.052 2026-09-05]`）⇒ 其引用的 `Changes:228` 在 5.052 已漂移 ⇒ 同步改为 **`Changes:606`**（「Remove deprecated `--xml-only`」在 5.052 的实际行号）⇒ ⇒ **判据本体零改动**：提取工具仍 MUST 用 `--json-only`（**5.052 实测** `--json-only` 存在 · `--xml-only` 已无 ⇒ 判据依旧成立；`scripts/verify_hierarchical_tree_extract.sh` 在 5.052 下 R0/R1/R2 全绿）。
+  - `tests/fixtures/hierarchical_tree_extract/README.md`：提取机制标注补「**5.052 下复测同样成立**」；`Changes:228` → `Changes:606`。
+- ⚠️ **本地构建可用宿主预编译 Verilator 跳过 submodule 冷构建**（既有先例 = ADR-101 / ADR-102 的验收报告即用宿主 5.052 产出）：`cmake -B build -DBUILD_VERILATOR=OFF -DCPPHDL_VERILATOR_DIR=<prefix> -DCPPHDL_VERILATOR_WRAPPER=<prefix>/bin/verilator -DCPPHDL_VERILATOR_BIN=<prefix>/bin/verilator_bin`（`set(... CACHE PATH ...)` 不带 `FORCE` ⇒ 传入的路径不被覆盖 ⇒ ctest 仍把该 bin 注入子进程 PATH ⇒ 双后端用例**真跑**而非 SKIP）。
+- **零公开 API 变化** · **零 capability spec delta** · **零实现改动**（`include/**` · `src/**` 零 diff；仅子模块指针 + 文档/注释引用）。
+
 ## 2026-12-27 — **NoC 多跳路由层：`include/noc/**`**（ADR-102 · change `noc-routing-layer`）
 
 **新增公开 API**（新顶层库 `include/noc/**` · namespace `ch::noc`；`include/interconnect/**`、`chlib`、

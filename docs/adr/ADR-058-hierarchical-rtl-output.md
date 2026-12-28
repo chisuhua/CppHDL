@@ -425,8 +425,8 @@ Verilog 里，**文件级切分是纯下游工具链动作** —— 按 module �
       ⚠️ **「RTL module 树」MUST 从产物本身独立提取** ⇒ ⇒ MUST NOT 复用分析层的
       `ModuleDef` / `InstanceDef`（⇒ 否则判据**自证**，「计数对但树形错」**永远不可触发**）
       ⇒ ⇒ 提取工具 **MUST 用 `verilator --json-only`**（`.tree.json`）
-      ⇒ ⇒ ⚠️ **`--xml-only` 已作废**：仓内钉的 verilator 是 **5.048**
-      （`third_party/verilator/configure.ac:15`），其 `Changes:228` 明写「Remove deprecated
+      ⇒ ⇒ ⚠️ **`--xml-only` 已作废**：仓内钉的 verilator 是 **5.052**
+      （`third_party/verilator/configure.ac:15`），其 `Changes:606` 明写「Remove deprecated
       `--xml-only`」⇒ ⇒ **该选项在本仓不可用**（oracle R1 实测）
       ⇒ ⇒ ✅ **提取机制已实测可行**（2026-11-02 · C0-0 spike）：`.tree.json` 的 `modulesp`
       是**模块列表**（每项带 `addr` 与 `name`），每个模块的 `stmtsp` 里 `type == 'CELL'`

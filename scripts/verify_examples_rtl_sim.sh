@@ -814,7 +814,7 @@ PY
     #     大模型会**自动** split（阈值 20000 statements）⇒ ⇒ 走 PCH 路径 ⇒ ⇒
     #     本护栏因此**真实覆盖**「自动 split ⇒ PCH」这条编译路径（工具链缺陷面）。
     #     ⚠️ 这条路径曾因 vendored verilator 的 **CMake** 构建缺 `CFG_CXXFLAGS_PCH_I`
-    #     （上游 autoconf 在 `configure.ac:704-712` 定义）而**必失败**
+    #     （上游 autoconf 在 `configure.ac:796-809` 定义）而**必失败**
     #     （`g++: error: Vtb_*__pch.h.fast: linker input file not found`）
     #     ⇒ ⇒ 已由 `verilator-pch-toolchain-fix-2026-11` 在**仓内 CMake 层**注入修好
     #     ⇒ ⇒ 机械判据 = `scripts/verify_verilator_pch.sh`（构建期指纹 + 强制 split 编译

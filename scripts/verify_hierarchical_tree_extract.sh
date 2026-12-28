@@ -10,7 +10,7 @@
 #
 # 三条判据：
 #   **R0（fail-closed）**：verilator 与提取器 MUST 都可用 ⇒ 缺一即 **失败**
-#        （⚠️ 仓内钉的 verilator 是 **5.048**，`--xml-only` 已被删除 ⇒ 用 `--json-only`）
+#        （⚠️ 仓内钉的 verilator 是 **5.052**，`--xml-only` 已被删除 ⇒ 用 `--json-only`）
 #   **R1（效果）**：在**手写** 3 层 fixture 上 MUST 提出**恰好**期望的
 #        `(parent_module, inst_name, module_name)` 三元组（逐字节相等）
 #   **R2（判别力 · 负向对照）**：把 fixture 的**实例名**改坏 ⇒ 提取结果 MUST

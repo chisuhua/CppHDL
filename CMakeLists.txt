@@ -402,7 +402,7 @@ if(BUILD_VERILATOR)
     #
     # ⚠️ **PCH 选项必须由本仓注入**（`verilator-pch-toolchain-fix-2026-11`）：
     #   上游 **autoconf** 构建会探测并定义 `CFG_CXXFLAGS_PCH_I` / `CFG_GCH_IF_CLANG`
-    #   （`third_party/verilator/configure.ac:704-712`），而 vendored verilator 走
+    #   （`third_party/verilator/configure.ac:796-809`），而 vendored verilator 走
     #   **CMake** 构建（`third_party/verilator/CMakeLists.txt:125` 的
     #   `configure_file(include/verilated.mk.in … @ONLY)`）⇒ ⇒ **没有变量源**
     #   ⇒ ⇒ 生成的 `verilated.mk` 里 `CFG_CXXFLAGS_PCH_I = `（**空**）

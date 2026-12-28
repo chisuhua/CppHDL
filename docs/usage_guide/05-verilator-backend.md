@@ -33,7 +33,7 @@
 ### 启用 Verilator（git submodule）
 
 > **不要 `apt install verilator`** —— CppHDL 通过 `third_party/verilator` 子模块
-> 自己构建 Verilator（ExternalProject_Add），保证版本一致（v5.048）且无需
+> 自己构建 Verilator（ExternalProject_Add），保证版本一致（v5.052）且无需
 > 系统权限。`apt install verilator` 拿到的版本可能与本项目不兼容。
 >
 > 完整流程参见 `docs/developer_guide/verilator-integration.md`。

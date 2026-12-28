@@ -132,7 +132,7 @@ dependency graph on every incremental build.
 ### 缺陷（2026-11-17 实测 · 已修）
 
 vendored Verilator 走 **CMake** 构建 ⇒ 上游 **autoconf** 的 PCH 选项探测
-（`third_party/verilator/configure.ac:704-712`）**没有变量源** ⇒ ⇒ 生成的
+（`third_party/verilator/configure.ac:796-809`）**没有变量源** ⇒ ⇒ 生成的
 `verilated.mk` 里 `CFG_CXXFLAGS_PCH_I` 为**空** ⇒ ⇒ `VK_PCH_I_FAST` 只剩裸文件名 ⇒ ⇒
 GCC 按**未知扩展名**把它当 **linker input** ⇒ ⇒
 `g++: error: Vtb_xxx__pch.h.fast: linker input file not found`
