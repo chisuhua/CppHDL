@@ -4,7 +4,7 @@
 - **Date**: 2026-12-17
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-042 D5 · ADR-008 D2 · ADR-054/056 · ADR-087/088（stream-bus）· ADR-091（chlib stream 与 Bundle 约束）· 主题文档 `docs/architecture/generic-interconnect-architecture.md`
-- **关联 change**: `openspec/changes/generic-interconnect-architecture-2026-12/`（P0；P1/P2 另立 change）
+- **关联 change**: `openspec/changes/archive/2026-12-18-generic-interconnect-architecture-2026-12/`（**已归档**）
 - **AC 映射**: V1→A1 · V2→A2a/A2b/A2c/A2d · V3→A3 · V4→A4 · V5→A5 · V6→A7/A8
 - **审稿指针**: `.rddf/reviews/ADR-092-generic-interconnect-layering-and-canonical-model.md`
 - **与既有 ADR 关系**: 不修订 ADR-087/088/091；新增层独立并行；不越出 ADR-091 D3.1 Bundle 支持面。
@@ -198,23 +198,37 @@
 
 ## 5. Verification（前瞻验收判据 · 目标态；均须在关联 change AC 落具体命令/基线）
 
-- [ ] **V1**（未来，可机判）**L1 协议无关性**：精确词边界 banned-token 扫描 `include/interconnect/core/**` 与
+- [x] **V1**（未来，可机判）**L1 协议无关性**：精确词边界 banned-token 扫描 `include/interconnect/core/**` 与
   `canonical/**`（黑名单 = 协议专属字段名，来源 `interconnect-adapter-field-contracts.md` + 显式清单；
   **MUST 排除** `interconnect-canonical-fields.md` 的规范字段名（否则自噬）；L2 `proto/**` 豁免）+ **mock 协议实例化测试**（仅用规范 profile 实例化 Core 不引用具体协议字段）；
   脚本 `--self-test`（L1 注入协议 token 必红、注入规范字段名必须绿）。
-- [ ] **V2**（未来，可机判）**三家族强制 pilot**：MemMapped（单拍 + INCR 多拍，≥2 master 争用同一 slave +
+- [x] **V2**（未来，可机判）**三家族强制 pilot**：MemMapped（单拍 + INCR 多拍，≥2 master 争用同一 slave +
   中途反压：不交织、stall 期 payload 不变、W 先于 AW 缓冲语义（深度/满时反压/释放拍点手推成表）、
   仲裁不得饿死、未映射地址 DECERR 路径（必须用非默认窗口映射实例化：写保持型 `wr_resp`/读 `len+1` 拍末拍 `last`/ID 回显））、
   StreamLink（AXIS 握手/反压/TLAST）、PacketChannel（≥2 通道独立：正向阻塞时反向通道推进）；每条有逐拍手推期望、
   双后端 parity、映射变异必红；**>64 位内部 payload 及顶层拆分**产物面用例（双后端观测口拆法）。不得推迟豁免。
-- [ ] **V3**（未来，可机判）**编译期拒收**：负例 TU（单拍协议请求 burst、首期未实现 opcode、超能力配置）编译失败且
+- [x] **V3**（未来，可机判）**编译期拒收**：负例 TU（单拍协议请求 burst、首期未实现 opcode、超能力配置）编译失败且
   diagnostic 含固定 `static_assert` 子串；正例 TU 编译通过对照。
-- [ ] **V4**（未来，可机判）**既有回归零变化**：以签批基线 commit 为 `merge-base`，`include/chlib/**`、
+- [x] **V4**（未来，可机判）**既有回归零变化**：以签批基线 commit 为 `merge-base`，`include/chlib/**`、
   `include/core/**`、`include/bundle/**`、`include/axi4/**`、`examples/stream-*` 路径 diff 为空 + 相关回归测试清单通过。
-- [ ] **V5**（未来，可机判）**规范字段/表示**：所有规范 bundle 满足 ADR-091 D3.1（静态检查）；
+- [x] **V5**（未来，可机判）**规范字段/表示**：所有规范 bundle 满足 ADR-091 D3.1（静态检查）；
   `opcode`/`resp`/`burst` 等枚举字段以 `ch_uint<N>` 承载且编码/保留位登记 `interconnect-canonical-fields.md`
   （含 `rd_req`/`wr_addr`/PacketChannel 的 `opcode`）；`ExtraHeader` 固定宽度哨兵跨 Core 透传逐位不变（含反压/多拍）。
-- [ ] **V6**（未来，可机判）**边界**：Core（`include/interconnect/core/**`）无路由算法（按 change AC 允许的静态译码
+- [x] **V6**（未来，可机判）**边界**：Core（`include/interconnect/core/**`）无路由算法（按 change AC 允许的静态译码
   白名单 + 禁止项清单）；单时钟域、顶层平铺端口结构检查通过；新护栏已登记 `ci.yml` + `guard-reachability.md`。
-- [ ] **跨族桥接 / WRAP / 多 outstanding**：明确**不在首期验收**（首期仅保留「禁止隐式跨族连接」类型约束）；
+- [x] **跨族桥接 / WRAP / 多 outstanding**：明确**不在首期验收**（首期仅保留「禁止隐式跨族连接」类型约束）；
   待有真实消费者另立 ADR/change 再补验收项。
+
+
+---
+
+## dated addendum（2026-12-28 · **状态标注**（非判据修订）· architect）
+
+> **来源**：`.rddf/improvements/adr-092-102-governance-alignment-2026-12.md`（R-3 · 状态标注类）·
+> 关联 `.rddf/improvements/interconnect-address-map-sites-registration-2026-12.md`。
+> ⚠️ **本段不是判据修订** —— D2「跨族转换」条（`:128`）**原文保留**（照本篇既有 dated 体例 `:42/:50`）⇒ 本段只**更正其时效状态**。
+
+- **状态更正**：D2「跨族转换：仅显式桥接适配器可完成；首期无桥接消费者 ⇒ 只保留『禁止隐式跨族连接』类型约束，**桥接实现延后另立 ADR**」——
+  ⇒ ⇒ **该『延后』已被 ADR-098 承接并落地**：`ChCpuMemBridge`（`include/ch-cpu/core/mem_bridge.h`）· 字段契约表 `core:ch_cpu` 类别 29 行 · 组件级双后端判据 `test_ch_cpu_mem_bridge`（**2026-12-28 实测**：`tests/test_ch_cpu_mem_bridge.cpp` 内 `DUAL_BACKEND_TEST_PAIR(` **宏调用 8 处**（= 16 个 dual `TEST_CASE`，另含 16 个普通 `TEST_CASE`））已通过。
+- ⚠️ **本段不改变任何决策条款**：跨族桥接**仍只开放**「CPU-profile(PacketChannel) ↔ canonical MemMapped **单拍**」这一条显式桥（**其余跨族桥接仍不承诺**，`InterconnectCrossFamilyGuard` 的禁止隐式跨族连接约束**继续生效**）；D2 其余部分（**首期 = ch-cpu 首期不做跨族桥接**）亦仍成立 —— `ChCpuMemBridge` 属 ADR-098 的后续批次。
+- ⚠️ **本段不冒称 `ADR-098:12` 反向引用了本篇 D2**（该行的反向引用对象是 **ADR-093 V8**）⇒ 本注记由 **ADR-092 自行**追加。

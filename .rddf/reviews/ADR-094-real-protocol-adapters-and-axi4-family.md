@@ -103,3 +103,11 @@
 - **critic 复审**：**APPROVE**（`mergeable: yes` · `scope_exceeded: false` · 5/5 闭合 · **预算用尽** · 无返工项）；核验「新增 diff 自身未引入新矛盾」，并确认 §7.2 protected-diff 收窄 ↔ 元数据行互指一致、§7.2 授权② ↔ V8 章标题断言一致、V11 护栏清单 ↔ 零测试/零 spec/零锚点授权面自洽。
 - **残留 NIT（不阻断 · 记账）**：① D1「新旧关系」条目仍用「标记弃用」字样（与元数据 / §7.1 的「公开弃用 + 就绪矩阵」**语义相容**，仅术语对齐）；② §7.1 表 #1 列了 2 个测试文件而 V10 锚点只覆盖前者（V10 是**最小**锚点集 ⇒ `test_axi_lite_verilator_e2e.cpp` 的消失不会被 V10 抓到）⇒ ⇒ 留待**下一次触及本 ADR** 时顺手处理。
 - **结论**：§7 G5 在 oracle（2 轮）+ critic（2 轮）双审下**闭合并生效**；ADR 整体维持 **Accepted**（D1 对类 1/2/3/5 的既有决策**逐字不变**）。关联 change `axi4-legacy-retirement-2026-12` 尚未立项 ⇒ §7 的 V8–V11 **AC 编号暂缺**（立项后回填）。
+
+
+## 2026-12-28 治理对齐批复审（oracle 第 6 轮 + critic 第 1 轮）
+
+- **批次**：`adr-092-102-governance-alignment-2026-12`（主审账本 = `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7–§8）。
+- **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
+- **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
+- **本 ADR 本批落笔**：11 条 checkbox 收口（含 V7 的 4 个缩进子项）+ N-2 术语统一 + AC 映射字段行 + V10 锚点取齐。

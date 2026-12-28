@@ -127,3 +127,11 @@ stream 组件形态 ——（a）`include/chlib/stream.h` 的 **functional 组�
   版本 ⇒ 需回写：公开支持集 `{2,3,4,8}` · 调用面白名单（机判口径）· V5 的普通 select 调用方义务 + 判别用例 · 顶层头登记义务 ·
   example-only「实际被判违规的新头」+「豁免 ≠ 移除许可」· **计数 `CTEST_TOTAL` +5 / `PAIRS` +4** · `T` 支持包络理由 ·
   `N=3` 用例 · **平铺 API** 判据 · D1 论证订正。
+
+
+## 2026-12-28 治理对齐批复审（oracle 第 6 轮 + critic 第 1 轮）
+
+- **批次**：`adr-092-102-governance-alignment-2026-12`（主审账本 = `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7–§8）。
+- **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
+- **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
+- **本 ADR 本批落笔**：8 条 checkbox 收口 + AC 映射字段行。

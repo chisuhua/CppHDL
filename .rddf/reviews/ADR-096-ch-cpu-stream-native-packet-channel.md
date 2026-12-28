@@ -132,3 +132,11 @@
 - **审查域**：`其他审查`（ADR 文档，项目内 `docs/adr`，非治理面）。
 - **oracle**：**APPROVE** —— 公式与 4-bit 递增实现一致；与 D4（`rst_n` 不清零 / 复位陈旧响应）、V3 回绕上界（16 值域）、L3（每腿单 outstanding）无新矛盾；属描述性修订，不构成决策变更。低优先观察：`.rddf/checks/interconnect-canonical-fields.md:53` 仍保留旧公式（范围外，另做纯描述同步）。
 - **无 BLOCKER ⇒ 不触发 critic 复审**（ADR 行豁免：描述性措辞修订只走 oracle）；ADR 维持 **Accepted**。
+
+
+## 2026-12-28 治理对齐批复审（oracle 第 6 轮 + critic 第 1 轮）
+
+- **批次**：`adr-092-102-governance-alignment-2026-12`（主审账本 = `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7–§8）。
+- **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
+- **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
+- **本 ADR 本批落笔**：R-1 dated 段（核验口径澄清）+ V1 行尾追加 + N-1 状态标注 + 8 条 checkbox 收口。

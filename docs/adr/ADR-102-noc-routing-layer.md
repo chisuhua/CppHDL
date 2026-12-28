@@ -255,33 +255,33 @@ end-to-end 应答/重传 · 多本地口 · `W_total > 64` · 内部观测/debug
 
 ## 5. Verification（本 ADR 的前瞻判据 · 由实施 change 的 AC 引用并细化 · AC 编号映射立项后回填）
 
-- [ ] **V1 目录 / 命名 / 文档 / 公共面**：`include/noc/**` + `include/noc.h`（聚合入口）+ `include/noc/AGENTS.md` 存在；ns `ch::noc`；不带 `ch-` 前缀；
+- [x] **V1 目录 / 命名 / 文档 / 公共面**：`include/noc/**` + `include/noc.h`（聚合入口）+ `include/noc/AGENTS.md` 存在；ns `ch::noc`；不带 `ch-` 前缀；
       公开 API 活账登记（`public-api-surface.md`「登记清单」+ 新增公开符号表）· 若 `noc.h` 库侧零消费者则登记 `example-only-headers.tsv` + `EXPECTED`；
       `verify_header_self_contained` / `verify_header_odr`（⚠️ 只覆盖 `ch.hpp` 闭包 ⇒ 另加**两独立 TU 同 include `noc.h` 链接成功**）/
       安装树（仅 `-I<prefix>/include/cpp-hdl`）仓外消费编译 + 发射；`CHANGELOG.md`；
       实施 change 核对 `verify_port_naming` / `verify_component_naming` / `verify_hierarchical_port_naming` 词表。
-- [ ] **V2 依赖边界（正反 + `.d` 闭包）**：`include/noc/**` **与 `include/noc.h`** 直接 include 与 `.d` 闭包 MUST NOT 含 `interconnect/proto/**` · `interconnect/fabric/**` ·
+- [x] **V2 依赖边界（正反 + `.d` 闭包）**：`include/noc/**` **与 `include/noc.h`** 直接 include 与 `.d` 闭包 MUST NOT 含 `interconnect/proto/**` · `interconnect/fabric/**` ·
       `interconnect/core/**` · `canonical/{mem_mapped,stream_link}.h` · `bundle/axi*` · `cpu/**` · `ch-cpu/**` · `ch-cache/**` · `ch-dev/**` ·
       `ch-stream/**` · `axi4/**`；**反向**：既有库 MUST NOT include `noc/**`；护栏 + `--self-test`，登记 `ci.yml` / `guard-reachability.md` / 根 `AGENTS.md §护栏索引`。
-- [ ] **V3 协议中立（两条）**：① 头文件 / 依赖白名单扫描（**不**复用含全三族豁免词与 `L1_FORBIDDEN` 的 L1 扫描逻辑）；② **行为不透明性**：
+- [x] **V3 协议中立（两条）**：① 头文件 / 依赖白名单扫描（**不**复用含全三族豁免词与 `L1_FORBIDDEN` 的 L1 扫描逻辑）；② **行为不透明性**：
       全部 16 个 `opcode` × 非零 `fields`/`extra` 哨兵 · 多拍 + 反压下逐拍逐位与源 beat 一致；变异（让 `opcode`/`fields` 某 bit 参与选路或改值 ⇒ 判红）。
-- [ ] **V4 不重复单跳交换（可机判）**：公开 `Component` 白名单（首期 `NocRouter` · `NocMesh2D`）· 禁公开静态 `dst→端口` M×S 交换 `Component`；
+- [x] **V4 不重复单跳交换（可机判）**：公开 `Component` 白名单（首期 `NocRouter` · `NocMesh2D`）· 禁公开静态 `dst→端口` M×S 交换 `Component`；
       反向判据证明 `NocRouter` 多跳路由在位；`--self-test` 投毒新增一个公开单跳交换类必红。
-- [ ] **V5 通用 router 可插拔（含自证 + 变异）**：router 主体不硬编码 mesh 几何/坐标；**非对称 toy `Route`**（`DEG=3` · `kLocalPort=2` ·
+- [x] **V5 通用 router 可插拔（含自证 + 变异）**：router 主体不硬编码 mesh 几何/坐标；**非对称 toy `Route`**（`DEG=3` · `kLocalPort=2` ·
       方向口索引置换 · `node_id ≠ 0` · 覆盖 `kDropPort`）可插拔且行为正确；变异：硬编码 `kLocalPort=0` / `E=1,W=2` 端口序 / mesh 坐标除法 ⇒ 判红。
-- [ ] **V6 单跳接口契约 + 产物端口表**：端口方向按 D2 表（`ch_in`/`ch_out`）· 平铺具名 · 无 `unnamed_*` · `payload` = 打包 `ch_uint<W_total>`；
+- [x] **V6 单跳接口契约 + 产物端口表**：端口方向按 D2 表（`ch_in`/`ch_out`）· 平铺具名 · 无 `unnamed_*` · `payload` = 打包 `ch_uint<W_total>`；
       `static_assert(W_total <= 64)` 有负例 TU；`dst` 不改写；`opcode`/`fields`/`extra` 透传；
       **产物端口表断言**：对 `NocRouter`（≥2 种 `kDEG` 的 `Route` · 含 toy）与 `NocMesh2D`（≥1 个非平凡 `W×H`）·
       扁平 `--emit-rtl` 与层次化 `--emit-rtl --hierarchical` 的**顶层端口名字集 + 逐根位宽 == 手推期望集**（含 `rst_n` · 精确 `p{i}_...` / 本地口名 ·
       无 `unnamed_*`）+ Verilator `--lint-only`（`Route::Ports` 带 `::` 不匹配 `port_naming.py` 结构体正则 ⇒ 产物端口表是唯一可靠护栏）。
-- [ ] **V7 2D mesh XY + 边界 + `Route` 穷举等价**：`node_id(x,y)=y*W+x`；XY 维序；**边界不 wrap**（tie-off 全量表 · 真实位宽 ·
+- [x] **V7 2D mesh XY + 边界 + `Route` 穷举等价**：`node_id(x,y)=y*W+x`；XY 维序；**边界不 wrap**（tie-off 全量表 · 真实位宽 ·
       `--emit-rtl --hierarchical` + Verilator `--lint-only`）；**越界只在非 2 幂节点数测**（如 `3×2`: `dst=W*H=6`、`2^DST_W-1=7`）；2 幂节点数测
       全编码合法且 `route_port` 不返回边界口；`dst==本节点` loopback；`W=1`/`H=1`/`1×1` 退化；**`dst` 越界 drain**（3×2 下 `dst=W*H`
       与 `2^DST_W-1`：队首逐 beat drain · 不向任何输出口发请求 · 不占仲裁/锁 · 不发错误应答 · 期间并发的合法包路由/锁行为不受扰动 ·
       变异：让越界 beat 参与仲裁 ⇒ 必红）；**穷举等价**：全部 `dst ∈ [0, 2^DST_W)` 硬件
       `select_port` 选择 == `route_port`（手算）；`static_assert` 负例 TU：`kDstWidth ≠ Payload DST_W` 1 个 TU · **自定义 `Route` 使
       `kNodeCount > 2^DST_W`** 1 个 TU（`Mesh2DXY` 数学上恒满足 ⇒ 不用它测负例）。
-- [ ] **V8 wormhole 锁 / 全驱动 / 复位（状态方程 + 判别变异）**：状态方程按 D4（`cur_owner`/`sel_owner`/`out_valid`/`last_fire`/`next_locked`/
+- [x] **V8 wormhole 锁 / 全驱动 / 复位（状态方程 + 判别变异）**：状态方程按 D4（`cur_owner`/`sel_owner`/`out_valid`/`last_fire`/`next_locked`/
       `next_owner`/`next_ptr`/`pop_en`）· `out_valid` 不组合依赖 `out_ready`；单拍包 / 背靠背包；全双工独立（上游阻塞不阻塞反方向）；
       无效拍 `out_valid=0` 且 `out_payload=0`；复位清空 + 中途复位丢包 + 复位期 `out_valid=0`/`in_ready=0`；mesh 建图期无组合环；
       **判别场景（缺一不可）**：① **无 stall 头拍直通后插入竞争者**（`ptr` 起点与当前胜者之间夹新竞争者口 · 头拍 `out_ready=1` 直接握手 ⇒ body 期间
@@ -289,20 +289,20 @@ end-to-end 应答/重传 · 多本地口 · `W_total > 64` · 内部观测/debug
       ⇒ `locked` 保持 · `owner` 不变；变异：以 `out_valid==0` 清锁 ⇒ 必红）③ **败者不弹 FIFO**（≥2 输入同争一输出 · `out_ready` 恒 1 ·
       逐包逐拍比对输入接收集合 == 输出交付集合；变异：`pop_en` 去掉 `sel_owner==i` 门控 ⇒ 必红）；
       另配：released-too-early / re-arbitrate-mid-packet / last 后不释放 / 反转方向阻塞 / 无效 payload 非 0 各自转红。
-- [ ] **V9 hop-local 公平性**：`ptr` 在 `last_fire` 推进（用 `cur_owner`）· 无请求时组合扫描让位不写 `ptr`；`ΔC_o = C_o(t_fire) − C_o(t) ≤ kDEG`
+- [x] **V9 hop-local 公平性**：`ptr` 在 `last_fire` 推进（用 `cur_owner`）· 无请求时组合扫描让位不写 `ptr`；`ΔC_o = C_o(t_fire) − C_o(t) ≤ kDEG`
       （端点按 D5 定义 · 含间歇第三者 + 在途锁包）；判别变异（不推进指针 ⇒ 饿死 · 指针每拍空转 ⇒ 各自判红）。
-- [ ] **V10 死锁自由（可机判）**：方向级 CDG（`LinkIn`/`LocalIn`/`Eject`/`Drop` · 含对端映射）无环；活性前提记录；`--self-test` 投毒（含环转向策略 ⇒ 判红）。
-- [ ] **V11 首期范围边界**：多 VC / 自适应 / credit / QoS / 无序 / CDC / 非 mesh 拓扑 / 多播 / 重传 / 多本地口 / `W_total>64` 不属首期
+- [x] **V10 死锁自由（可机判）**：方向级 CDG（`LinkIn`/`LocalIn`/`Eject`/`Drop` · 含对端映射）无环；活性前提记录；`--self-test` 投毒（含环转向策略 ⇒ 判红）。
+- [x] **V11 首期范围边界**：多 VC / 自适应 / credit / QoS / 无序 / CDC / 非 mesh 拓扑 / 多播 / 重传 / 多本地口 / `W_total>64` 不属首期
       （可机判：无对应设施/字段）· 扩展点不造空模板参数/空 Trait/未使用字段（ADR-093 D4）。
-- [ ] **V12 capability + 判据 + 锚点**：新 capability spec（名立项时定 · 建议 `noc-routing-layer`）覆盖 D2/D4–D7/D9；双后端 parity
+- [x] **V12 capability + 判据 + 锚点**：新 capability spec（名立项时定 · 建议 `noc-routing-layer`）覆盖 D2/D4–D7/D9；双后端 parity
       （`DUAL_BACKEND_TEST_PAIR` · 带 `verilator_e2e` 标签）+ 手推期望（禁抄仿真输出）+ 判别变异；每个负例独立 CTest（1 SRC + 1 TOKEN）+ 正例对照 1；
       VerilatorBackend 用例顶层口宽 ≤ 64；同步根 `AGENTS.md §NOTES` 的 CI 锚点（`CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*`）
       + 非锚点快照；多 mesh 几何集中少量测试二进制并设 TIMEOUT / runtime-budget 登记。
-- [ ] **V13 既有面零影响（白名单）**：**允许**新增 `include/noc/**` · `include/noc.h` · `tests/**`（含 `tests/CMakeLists.txt` · compile_fail）·
+- [x] **V13 既有面零影响（白名单）**：**允许**新增 `include/noc/**` · `include/noc.h` · `tests/**`（含 `tests/CMakeLists.txt` · compile_fail）·
       指定护栏脚本 · 登记表 / `ci.yml` / 根与 `include/AGENTS.md` / `CHANGELOG.md`；**显式零 diff**：`include/core/**` ·
       `include/chlib/**` · `include/bundle/**` · `include/utils/**` · `include/interconnect/**` · `include/ch-stream/**` · `include/{axi4,cpu,ch-cpu,ch-cache,ch-dev}/**` · `src/**`
       （D8 的 M×S helper 属 fabric 批次，不在本 change）；依赖栈无环（ADR-101 V5 复判）。
-- [ ] **V14 门控与夹具**：`noc/` 开工前置 = ADR-102 签批（ADR-101 V9 dated 修订：router 单元实现不需 `fabric V6 绿`）；`fabric` 未建时夹具 =
+- [x] **V14 门控与夹具**：`noc/` 开工前置 = ADR-102 签批（ADR-101 V9 dated 修订：router 单元实现不需 `fabric V6 绿`）；`fabric` 未建时夹具 =
       TB 直驱 `p0_in` / 观测 `p0_out`（其余口全量 tie-off：非被测 `p{i}_in_valid=0` · payload 0 · `out_ready` 显式值）；
       本地口 ⇄ fabric 单跳交换的端到端判据 = **集成验收**门（fabric PacketChannel 批次回填）。
 

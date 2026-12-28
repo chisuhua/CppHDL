@@ -49,3 +49,11 @@ ADR-093 承接 ADR-092 的分层与规范模型，定义适配器契约、协议
 - **审查**：oracle（其他审查）判定 **APPROVE** —— `pilot_noc` 归既有「自定义 NoC 协议」行、
   `pilot_mem` 显式非 AXI4 且不新增产品行，不破坏封闭清单；形式沿用 ADR-088 的 dated 澄清先例。
 - **审稿轮次**：1 轮（oracle APPROVE）；未触及核心决策轴，不触发 critic 复审。
+
+
+## 2026-12-28 治理对齐批复审（oracle 第 6 轮 + critic 第 1 轮）
+
+- **批次**：`adr-092-102-governance-alignment-2026-12`（主审账本 = `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7–§8）。
+- **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
+- **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
+- **本 ADR 本批落笔**：8 条 checkbox 收口 + G-2 标签对齐。

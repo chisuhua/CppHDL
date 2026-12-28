@@ -390,4 +390,16 @@ planner 已立项（`.rddf/improvements/rv32i-soc-platform-2026-11.md` + `riscv-
 - **D4′ 的 SoC 级根枚举增补**：`ChRiscvMiniSocTop`（`examples/ch-riscv-mini-soc/ch_riscv_mini_soc_top.h` · ADR-099 D1/D7）。
 - **与覆盖表逐字一致**：`.rddf/checks/examples-rtl-sim-targets.tsv` 的 `kind=soc` 桶新增
   `tb_ch_riscv_mini_soc`（`component=ChRiscvMiniSocTop` · 恰好一行）；`REGISTERED_SOC` 2 → 3。
-- **Author**：builder（2026-12-24）· 关联 change：`openspec/changes/ch-riscv-mini-soc-2026-12/`。
+- **Author**：builder（2026-12-24）· 关联 change：`openspec/changes/archive/2026-12-24-ch-riscv-mini-soc-2026-12/`（**已归档**）。
+
+
+---
+
+## dated addendum（2026-12-28 · G-4b · architect）
+
+> **来源**：`.rddf/improvements/adr-092-102-governance-alignment-2026-12.md`（G-4b）· 关联 ADR-099 的同批 dated addendum（G-4 · 2026-12-28）。
+> ⚠️ **本段性质**：**登记面同步**（**不新增 SoC 级根**）· **不改 D4′ 的枚举规则**。
+
+- **SoC 级根枚举的当前状态**：`ChRiscvMiniSocTop` **已随 2026-12-24 的 mini 批纳入** D4′ 枚举（与覆盖表 `kind=soc` 桶**逐字一致**）；**`ChRiscvFullSocTop` 未随该批纳入** ⇒ ⇒ 覆盖表 `kind=soc` 桶现为 **3** 行（首期 mini 档）。
+- **full 档的增补时点**：随 `ch-riscv-full-soc-2026-12`（approved · 待 builder P0）落地**同批**增补 `ChRiscvFullSocTop`（枚举 + 覆盖表 + 期望源节 + 独立 `.sv` TB）⇒ ⇒ 与 ADR-099 G-4 的「未闭合子项清单 / Amends ⑥」条目**逐项对齐**。
+- **撤销触发点**：`ch-riscv-full-soc-2026-12` 的 **A9**（同批撤销 ADR-099 的「首期仅 mini」限定 + 恢复 `REGISTERED_SOC` **终态 4** 的表述）。

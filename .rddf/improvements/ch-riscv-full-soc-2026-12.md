@@ -7,13 +7,12 @@ phase: phase-6
 category: cpu
 type: feature
 状态: approved（planner 2026-12-21 批准 · **2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮批量 4 份已处置 · 待 builder P0）
-状态依据: planner 2026-12-21 起草并批准（ADR-098 Accepted 后立项）；**2026-12-23 按 ADR-099（Accepted · 2026-12-23 用户签批）回写产品形态**（metis 第 2 轮批量 4 份已处置，见
-  `## metis 结论`）
+状态依据: planner 2026-12-21 起草并批准（ADR-098 Accepted 后立项）；**2026-12-23 按 ADR-099（Accepted · 2026-12-23 用户签批）回写产品形态**（metis 第 2 轮批量 4 份已处置，见 `## metis 结论`）；**2026-12-28 planner 实质修订**：`REGISTERED_SOC` 2→4 改为 **3→4**（起点 3 = mini 批已落地的现值）· **Amends ⑥ 的 front-matter 与 A6/A8 的矛盾已消**（`ChRiscvMiniSocTop` 已随 mini 批落地 / `ChRiscvFullSocTop` 由本 change 落地）· **A8 改为「只追加 full 档位的增补性 dated 段，mini 侧 `ADR-098:205-213` 不回改不重写」** · **A6 补 ADR-099 D7 ⑫ 的两项 RTL 产品面产物**（`tb_ch_riscv_full_soc.sv` + `soc-rtl-expectations.md#ch-riscv-full-soc`）· **新增 A9（同批撤销 ADR-099 G-4 限定 · 逐项撤销语义）** 与 **A10（撤销动作的审稿）** · **Out of Scope 的「ADR 正文修改」一刀切改为「例外：A8/A9 显式具名的 dated 段」** ⇒ **本稿状态仍为 `approved`（2026-12-21 planner 批准）· 上述为对已批准稿的实质修订 ⇒ 已重新核对与 ADR-099 Amends ⑥ / A6 / A8 的一致性** · **2026-12-28 planner 二次修订（oracle 第 6 轮 B5）**：A9 的 G-4 子项明细表补入 **V4②③⑥ 行的「闭合证据落点」**（原写「本 change 的 cache 接缝判据」= **悬空引用** ⇒ 改为「待本 change P0 时由 change AC 具名承接 · 编号待 P0 后回填」）· A9 的**撤销触发条件措辞**与 ADR-099 侧 G-4 清单逐行拉齐 · 文档卫生（frontmatter 括号断裂 / 加粗嵌套 / 缺分号 / 过期句）修正
 created_at: 2026-12-21
 evidence: unmeasured
 依赖: ADR-099, ADR-098, ADR-096, ADR-097, ADR-092, ADR-093, ADR-094, ADR-095
 上游依赖（硬）: ch-riscv-mini-soc-2026-12（共享 SoC core + 协议 wrapper 框架）· ch-cache-stream-native-2026-12（I/D cache）· ch-cpu-mem-bridge-2026-12 · **ch-riscv-soc-product-shape-2026-12（`include/ch-dev/**` 片上从端设备库 · 硬前置）**
-落地责任（本 change 认领 · ADR-099 Amends）: '**Amends ②③④⑤**（ADR-098 的 D3 拓扑句 / D2 组装顺序 / D3·V4 观察口 / V4·V5 端到端面）—— **Amends ① 与 ⑦ 归 `ch-riscv-soc-product-shape-2026-12`**；**Amends ⑥**（ADR-077 D4′ SoC 级根枚举 + 覆盖表 `soc` 桶）**与 mini-soc 同批落地**（同一枚举 + 同一登记面 ⇒ 不重复落）'
+落地责任（本 change 认领 · ADR-099 Amends）: '**Amends ②③④⑤**（ADR-098 的 D3 拓扑句 / D2 组装顺序 / D3·V4 观察口 / V4·V5 端到端面）—— **Amends ① 与 ⑦ 归 `ch-riscv-soc-product-shape-2026-12`**；**Amends ⑥**（ADR-077 D4′ SoC 级根枚举 + 覆盖表 `soc` 桶）**分两部分**：`ChRiscvMiniSocTop` 部分已随 mini-soc 批落地（不重复落）；**`ChRiscvFullSocTop` 部分由本 change 落地**（同 A6/A8）'
 roadmap_ref:
   project_id: 层次化父侧落点收口 + mem 端口实参跨层支持 + RV32I ISA 缺口 + PortPolicy 三档分化
   phase: phase-6
@@ -106,7 +105,7 @@ roadmap_ref:
   - s1（MMIO 寄存器块）访问用例 + s2（对外扩展窗口）行为用例（DecErr 原样回 CPU）；AXI4-Lite（产品面）/APB（组件级变体）薄 wrapper 接 s2（smoke/组件级判据；官方镜像端到端不按协议分叉）。
   - 根自有观测口（`obs_retire_count` + 粘滞错误口 + tohost 事件口）/ D7 系统复位（含 s2 外部从端；途中复位/首笔事务正确/cache+错误粘滞清空）；
   - 示例登记：`CH_TRACKED_EXAMPLE_TARGETS`（`ChRiscvFullSocTop`）· `.non-product-lines`（增
-    `examples/ch-riscv-full-soc` 行）· **覆盖表 `soc` 桶增 `ChRiscvFullSocTop` 一行（`REGISTERED_SOC` 2→4）** ·
+    `examples/ch-riscv-full-soc` 行）· **覆盖表 `soc` 桶增 `ChRiscvFullSocTop` 一行（`REGISTERED_SOC` 3→4 · 起点 3 = mini 批已落地的现值 · 2026-12-28 实测 `examples-rtl-sim-targets.tsv` 锚点为 3）** ·
     ADR-077 D4′ SoC 级根枚举同步增 `ChRiscvFullSocTop`（与覆盖表逐字一致）· 扩展既有
     `scripts/verify_examples_ch_cpu_emit.sh` · `.rddf/checks/runtime-budget-registry.tsv` · 根 `AGENTS.md` 计数锚点与 AUTO 块；
   - 结构判据扩展既有 `scripts/verify_ch_riscv_soc_structure.sh`（覆盖 full 示例/规则 + ADR-099 V1 6 条 + 正反例投毒）；`verify_ch_cpu_no_cpu_dep.sh`
@@ -119,7 +118,7 @@ roadmap_ref:
     **片上从端设备库本身**（`ChMemMappedRamSlave` / `ChMemMappedRegBlock` / `include/ch-dev/**`）⇒ 归 `ch-riscv-soc-product-shape-2026-12`（硬前置，本 change 只消费）·
     **官方镜像的「按协议分叉的端到端」**（ADR-099 D6 改为片上 RAM 路径）⇒ 协议的官方镜像端到端为**显式延后项** ·
     InstructionBuffer / StoreBuffer / 预取 / burst · 写回/一致性/多 outstanding ·
-    TL-C / CHI / AXI4-Stream · 中断/MRET/CLINT · 保护面/ADR 正文修改。
+    TL-C / CHI / AXI4-Stream · 中断/MRET/CLINT · 保护面修改 · **ADR 正文修改（例外：本稿 Acceptance 中显式具名的 dated 段 —— 见 A8 的增补性 dated 段与 A9 的撤销条）**。
 
 ## Why
 
@@ -133,7 +132,7 @@ roadmap_ref:
 
 - 扩展 `examples/ch-riscv-soc-common/` 的共享 SoC core：按 ADR-099 D3 将 cache 接缝落为**每腿组件实例模板参数**（full = `ChStreamICache`/`ChStreamDCache`，mini = `ChSocDirectPath`；同型 canonical 端口；**不**用 `CachePolicy` 策略对象）+ `S=3` 三窗口（s0 RAM / s1 MMIO regblock / s2 外部扩展）；保持无 cache 路径（mini）零回归；新增窗口关系 `static_assert`（cache 可缓存窗口 ⊂/== s0 RAM 窗口；s1/s2 不可缓存）。
 - 新建 `examples/ch-riscv-full-soc/`：设计头 + TB（**S=3 闭合形态**：s0 片上 RAM / s1 片上 MMIO 寄存器块 / s2 对外扩展窗口；官方镜像子集 + 手推微程序跑**片上 RAM 路径**；`prog_*` 装载；tohost 事件由 s0 `wr_obs_*` 在装配层判定；s1 访问用例；s2 外部从端行为用例；D7 系统复位用例含 s2 外部从端；I/D 并发功能不变量；`--emit-rtl --out` 轻量形态）。
-- 登记：`CH_TRACKED_EXAMPLE_TARGETS`（`ChRiscvFullSocTop`）/ `.non-product-lines` / **覆盖表 `soc` 桶增 `ChRiscvFullSocTop`（`REGISTERED_SOC` 2→4）** / **ADR-077 D4′ 枚举同步增 `ChRiscvFullSocTop`** / emit smoke 护栏 / `runtime-budget-registry.tsv` / 根 `AGENTS.md` 计数锚点与 AUTO 块；结构判据覆盖 full（ADR-099 V1 6 条）。
+- 登记：`CH_TRACKED_EXAMPLE_TARGETS`（`ChRiscvFullSocTop`）/ `.non-product-lines` / **覆盖表 `soc` 桶增 `ChRiscvFullSocTop`（`REGISTERED_SOC` 3→4 · 起点 3 = mini 批已落地）** / **ADR-077 D4′ 枚举同步增 `ChRiscvFullSocTop`** / emit smoke 护栏 / `runtime-budget-registry.tsv` / 根 `AGENTS.md` 计数锚点与 AUTO 块；结构判据覆盖 full（ADR-099 V1 6 条）。
 - 保护面零改动；`examples/ch-riscv-mini` 与 mini SoC 零回归。
 
 ## Acceptance
@@ -146,7 +145,7 @@ roadmap_ref:
 - [ ] **A4 D7 系统复位（带 cache · ADR-098 D7 + ADR-099 D6）**：**s2 的外部从端与 SoC 共接 `rst_n`**；途中在途事务/缓存 fill 被复位放弃后首笔事务正确、无旧响应误配；**外部从端复位后不得补送旧响应**（负例）；`rst_n` 清空 cache 有效位/tag/在途状态（不复活旧行）**且清空 3 个粘滞错误口**；`rst_n=0` 期间行为稳定；CPU-only 复位不在契约内（文档/测试一致）。
 - [ ] **A5 无额外缓冲**：路径只有 `core → bridge → cache → fabric`；无 InstructionBuffer/StoreBuffer/直通 shim；
   无旧 `ICachePrefetch`/`DCacheWriteBuffer` 名号冒充。
-- [ ] **A6 示例登记与守恒（ADR-099 D7 ②③⑤⑬⑭⑯）**：**覆盖表 `.rddf/checks/examples-rtl-sim-targets.tsv` 的 `kind=soc` 桶增 `ChRiscvFullSocTop` 一行（每产品恰好一行）⇒ `REGISTERED_SOC` 2 → 4** ⇒ ⇒ **不进** `examples-rtl-sim-exclusions.tsv`（落选表）⇒ 守恒 `tracked == 覆盖 ∪ 落选` 仍绿（`scripts/verify_examples_rtl_sim_coverage.sh`）；**ADR-077 D4′ 的 SoC 级根枚举同步增 `ChRiscvFullSocTop`**（与覆盖表**逐字一致** ⇒ 同一断言内比对）；**`ChRiscvFullSocTop` 进 `CH_TRACKED_EXAMPLE_TARGETS`**（不可依赖 emit 脚本的「二进制缺失即警告后 exit 0」兜底）；`.non-product-lines`（`examples/ch-riscv-full-soc`）/ emit smoke 护栏 / `runtime-budget-registry.tsv` / 根 `AGENTS.md` 计数锚点与 AUTO 块 / `verify_agents_size.sh` 同步且绿；`examples/ch-riscv-mini` / mini-soc 零回归；`verify_no_duplicate_rv32i_headers.sh` 通过。
+- [ ] **A6 示例登记与守恒（ADR-099 D7 ②③⑤⑫⑬⑭⑯）**：**覆盖表 `.rddf/checks/examples-rtl-sim-targets.tsv` 的 `kind=soc` 桶增 `ChRiscvFullSocTop` 一行（每产品恰好一行）⇒ `REGISTERED_SOC` **3 → 4**（起点 3 = mini 批已落地的现值）⇒ ⇒ **不进** `examples-rtl-sim-exclusions.tsv`（落选表）⇒ 守恒 `tracked == 覆盖 ∪ 落选` 仍绿（`scripts/verify_examples_rtl_sim_coverage.sh`）；**ADR-077 D4′ 的 SoC 级根枚举同步增 `ChRiscvFullSocTop`**（与覆盖表**逐字一致** ⇒ 同一断言内比对）；**`ChRiscvFullSocTop` 进 `CH_TRACKED_EXAMPLE_TARGETS`**（不可依赖 emit 脚本的「二进制缺失即警告后 exit 0」兜底）；`.non-product-lines`（`examples/ch-riscv-full-soc`）/ emit smoke 护栏 / `runtime-budget-registry.tsv` / 根 `AGENTS.md` 计数锚点与 AUTO 块 / `verify_agents_size.sh` 同步且绿；`examples/ch-riscv-mini` / mini-soc 零回归；`verify_no_duplicate_rv32i_headers.sh` 通过；**ADR-099 D7 ⑫ 的两项 RTL 产品面产物**：`examples/ch-riscv-full-soc/tb_ch_riscv_full_soc.sv`（**独立 `.sv` TB** · 手写 · 与 C++ 侧期望**各自手推**）+ `.rddf/checks/soc-rtl-expectations.md` 增 `{#ch-riscv-full-soc}` 节（顶层端口表 / 冻结的产物 module 期望集 / 地址映射表 / 事务序列 / 判别力自证）；**该两项是 `kind=soc` 覆盖行强制的产物** ⇒ 缺任一项 ⇒ 覆盖表登记即失实 ⇒ **本 A6 判红**。
 - [ ] **A7 双后端/残余风险**：SoC 端到端首期单后端（继承 ADR-096 D5 L5）并在 change 显式登记残余风险；
   根 `tests/test_ch_riscv_full_soc*.cpp` 结构/组件测试双后端 parity（如该测试为纯组件判据；interpreter + verilator，
   `verilator_e2e` 标签）；计数锚点按实增同步。
@@ -159,9 +158,38 @@ roadmap_ref:
   `verify_input_port_required_registry.sh`（主 + `--self-test`）/ `verify_rst_n_wiring.sh` 全绿；保护面
   （**源码/既有文档路径**，ADR-098 D6 清单）零 diff（`examples/CMakeLists.txt`、`.non-product-lines`、`.rddf/checks/*`、
   `include/AGENTS.md`、根 `AGENTS.md` 锚点属允许的登记/文档面）；
-  **本 change 落地 ADR-098 的 Amends ②③④⑤ 与 ADR-077 D4′ 的 dated 段落**（含实质变更者**不得**标「无决策变更」；**Amends ① 与 ⑦ 归 `ch-riscv-soc-product-shape-2026-12`**；Amends ⑥ 的同一枚举行与 mini-soc **同批**落地）；
+  **本 change 只追加 full 档位的增补性 dated 段**（mini 侧的 Amends ②③④⑤ dated 段**已存在于 `ADR-098:205-213`** ⇒ **不回改、不重写** mini 已有段落；本 change 只在其后**追加**说明 full 档位适用性）；**Amends ① 与 ⑦ 归 `ch-riscv-soc-product-shape-2026-12`**；Amends ⑥ 的 `ChRiscvFullSocTop` 部分由**本 change** 落地（`ChRiscvMiniSocTop` 部分已随 mini 批落地 ⇒ 不重复落）；含实质变更者**不得**标「无决策变更」；
   ADR-092..097 正文零 diff；全量构建 0 error
   （并发度取 `scripts/build-budget.sh` token，不写死 `-jN`；重构建 `nice -n 10`）。
+- [ ] **A9 撤销 ADR-099 的「首期仅 mini」限定（同批 · ADR-099 G-4 的撤销触发点）**：本 change 归档**同批**，
+  以 **dated addendum** 撤销 `docs/adr/ADR-099` 中由治理批 `adr-092-102-governance-alignment-2026-12` 引入的
+  「**首期仅 mini 档**」限定语 ⇒ **撤销不是「整条限定语无条件撤销」，而是逐项**：
+  ① **对本 change 内已闭合、且原触发条件已成就的清单项** ⇒ 逐项撤销该项的「首期仅 mini」限定并核销（每项给出「已闭合」+ 证据）；
+  ② **对本 change 归档后仍延后的子项** ⇒ **保留或重写**其「按子项具名」的延期限定（含承接方 + 触发条件）⇒
+  **不得一并撤销后裸奔成恒红判据**（否则等于把 SF-5 要消除的形态重新引入）；
+  ③ D7 ② / V6 的 `REGISTERED_SOC` 表述在本 change 落地后更新为**终态 `4`**（与届时 tsv `# REGISTERED_SOC: 4`
+  及 `kind=soc` 4 行一致）—— ⚠️ **不得**把增量记号 `3→4` 当终态表述。
+  ④ **本 A9 承接的 G-4 未闭合子项明细表（与 ADR-099 dated addendum（2026-12-28 · G-4）的清单**逐项 1:1 对齐** · 2026-12-28 补）**：
+
+  | V · 子项 | 当前缺口 | 承接方 | 撤销触发条件 | 本 change 的闭合证据落点 |
+  |---|---|---|---|---|
+  | **V1 · ⑤** 双产品顶层头比对 | `ChRiscvFullSocTop` 未落地 ⇒ 双顶层比对无对象 | **本 change**（`ch-riscv-full-soc-2026-12`） | 本 change 归档**同批**撤销 | A6（覆盖表 `kind=soc` 增 `ChRiscvFullSocTop` 一行）+ A8（ADR-099 dated 段的限定撤销）⇒ 届时 `scripts/verify_ch_riscv_soc_structure.sh` 的双顶层比对分支生效 |
+  | **V4 · ②③⑥** cache 接缝判据 | mini 档接缝为 `ChSocDirectPath` 直通 ⇒ cache 侧判据无对象 | **本 change** | full 档落地后**同批**撤销本限定 | **待本 change P0 时由 change AC 具名承接**（AC 编号待 P0 后回填）—— 本稿 A1–A10 **无现成 AC 覆盖 V4②③⑥** ⇒ **不得**在 G4-2 的「逐项一致」上宣称已具名 |
+  | **V6** 覆盖表 `soc` 桶 4 行 | 现 3 行 | **本 change** | full 档落地后**同批**撤销本限定 | A6（`REGISTERED_SOC` 3 → 4 · 终态） |
+  | **V6** `.non-product-lines` 增 3 行 | 实测仅 common + mini-soc 两行 ⇒ **full-soc 行尚缺** | **本 change** | full 档落地后**同批**撤销本限定 | A6（登记面） |
+  | **V6** `CH_TRACKED_EXAMPLE_TARGETS` 增 2 个 TB | 现仅 mini-soc 一个 | **本 change** | full 档落地后**同批**撤销本限定 | A6（登记面） |
+  | **V6** ADR-077 D4′ 枚举增 2 项 | 现仅 mini 一项 | **本 change** | full 档落地后**同批**撤销本限定 | A6（ADR-077 D4′ 枚举同步增 `ChRiscvFullSocTop`） |
+  | **D7 ②** 本体（覆盖表 `soc` 桶增 2 行 ⇒ `REGISTERED_SOC` 2 → 4） | 首期断言 `== 3` | **本 change** | full 档落地后**同批**撤销本限定 | A6（终态 4） |
+  | **D7 ⑫ / ⑬ / ⑯** | full 侧的期望源节 / 独立 `.sv` TB / emit smoke 登记未落地 | **本 change** | full 档落地后**同批**撤销本限定 | A6（两项 RTL 产品面产物 + emit smoke 护栏） |
+  | **Amends ⑥** · `ChRiscvFullSocTop` 枚举项 | ADR-077 D4′ 枚举只增了 mini | **本 change** | full 档落地后**同批**撤销本限定 | A6 + A8（dated 段同批增补） |
+
+  ⚠️ **本表 = ADR-099 dated addendum 的 10 行清单中属本 change 的 9 行**；**第 10 行（`V5 · 9 协议组件级面` · 承接方 = `ch-riscv-soc-multiprotocol-2026-12`）由 multiprotocol 稿承接**（其撤销 AC 见该稿 A9）⇒ ⇒ **撤销 owner 不是「唯一一家」**（full-soc 9 行 + multiprotocol 1 行）⇒ ⇒ **ADR-099 侧已于 2026-12-28 改为「撤销触发点（按行分账 · 非『唯一 owner』）」**（本批治理批 architect 已落 ⇒ 本稿**无需**再要求修正）。
+  ⇒ ⇒ **撤销触发条件的措辞与 ADR-099 侧逐行拉齐**：本表的「撤销触发条件」列 = ADR-099 G-4 清单同名列的**同一措辞**（`full 档落地后**同批**撤销本限定` / `full 档落地后` / `full 档落地后**同批**增补`）⇒ ⇒ **逐项语义一致**（G4-2 的口径 = 「逐项语义一致」+ 「未闭合子项的闭合证据落点**允许**写『待 P0 后回填』」⇒ **不要求逐字逐列相同**）。
+  ⇒ ⇒ **本 A9 是治理批 G-4 的撤销触发器落点** ⇒ 若本 change 归档时未同步撤销
+  ⇒ ⇒ ADR-099 将留下「限定期已过期但未撤销」的悬空 ⇒ ⇒ **A9 与本 change 的归档是同一原子动作**（同批提交）。
+- [ ] **A10 撤销动作的审稿**：A9 的 dated addendum 含**验收范围收窄的反向**（恢复原范围）⇒ 按
+  architect 的「实质变更 ⇒ oracle → critic 双审」路径复核 ⇒ 结论落 `.rddf/reviews/ADR-099-ch-riscv-soc-product-shape.md`
+  （**追加**，不回改既有行）。
 
 ## Capabilities
 

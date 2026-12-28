@@ -234,7 +234,7 @@
 
 > **AC 映射**：`openspec/changes/archive/2026-12-26-stream-component-library-2026-12/`（已归档）⇒ V1→A1 · V3→A3 · V4→A4 · V5→A5 · V6→A6 · V7→A8 · V8→A9（V2=探针先行 → `design.md §1` 探针结论，无独立 AC；A2/A7/A10 为 change 侧增补）。
 
-- [ ] **V1 库 / 边界 / 调用面白名单（可机判）**：`include/ch-stream/` 存在（`ch_stream_mux.h` + `AGENTS.md` 含**两张**依赖表 +
+- [x] **V1 库 / 边界 / 调用面白名单（可机判）**：`include/ch-stream/` 存在（`ch_stream_mux.h` + `AGENTS.md` 含**两张**依赖表 +
       命名判据）；**剥注释后 include 闭包不得含** 表 1 禁止项（`axi4/` · `interconnect/`（含 `interconnect.h`）· `cpu/` ·
       `ch-cpu/` · `ch-cache/**` · `ch-dev/`）⇒ ⇒ 允许集以 **D5 表 1** 为准（**不**逐字穷举闭包 —— 基础设施头的**传递闭包
       随仓内演进**：实测 `include/ch.hpp:5-20` 拉入 `ast/ast_nodes.h` + 9 个顶层 infra 头 ⇒ 用「仅含白名单」的表述
@@ -249,31 +249,31 @@
       可行」的**结论**（**逐根端口名** + **C++ 访问写法**（必须是**平铺** `in0_payload` 形态）+ 有无 `unnamed_*`）⇒ 结论**回写**
       本 ADR 与 change design ⇒ 探针失败 ⇒ 回退形态 B（**模板特化 + 显式平铺成员** ⇒ **API 不变**）且**公开支持集
       `{2,3,4,8}` 不变** ⇒ ⇒ **不得**以「回退」为名缩小公开 API ⇒ ⇒ ⚠ **探针是「一次性 task 证据」**（**不注册**为 ctest
-      target ⇒ ⇒ **不计入** `CTEST_TOTAL`，见 V8）。
-- [ ] **V3 端口面（产物面 + C++ 访问形态）**：RTL 产物顶层端口表 == 具名期望集（`in0_payload` … `in{N-1}_ready` + `select` +
+      target ⇒ ⇒ **不计入** `CTEST_TOTAL`，见 V8）。 ⇒ 未实施：探针结论未回写本 ADR 正文（结论现存于 change `design.md §1`；探针源 `tests/fixtures/ch_stream_ports/ch_stream_ports_probe.h` 已不在仓内 ⇒ 一次性证据不可复现）
+- [x] **V3 端口面（产物面 + C++ 访问形态）**：RTL 产物顶层端口表 == 具名期望集（`in0_payload` … `in{N-1}_ready` + `select` +
       `out_payload` / `out_valid` / `out_ready`）⇒ **无** `unnamed_input_N` / `unnamed_output_N`；**且** C++ 访问形态
       == **平铺具名**（`io().<inst>.in0_payload` … `io().<inst>.select` · `io().<inst>.out_payload`）⇒ ⇒ **不是**
       `io().<inst>.in[i].payload`（⇒ ⇒ 端口名与 C++ 成员名**同名同形**，无映射表）。
       ⚠️ 产物端口名按仓内口径 = `top_<成员名>` ⇒ 期望集按**去前缀的根端口名**判定。
       ⚠️ `verify_port_naming.sh` **不覆盖**本库形态 ⇒ 本条是唯一护栏（不得假定静态护栏会拦）。
-- [ ] **V4 行为等价 + 越界（含 `N=3`）+ 访问形态**：与 `chlib::stream_mux` 在同一组**手推**期望下**逐拍**一致（mux ready 方向 =
+- [x] **V4 行为等价 + 越界（含 `N=3`）+ 访问形态**：与 `chlib::stream_mux` 在同一组**手推**期望下**逐拍**一致（mux ready 方向 =
       上游侧扇出 `in[i].ready = (select==i) & out_ready`）；**`select ∉ [0,N)` ⇒ `out_valid == 0` 且全部
       `in[i]_ready == 0`**，且越界用例**必须取 `N=3`**（`N=2/4/8` 的编码空间全合法 ⇒ 无越界编码）⇒ 双后端均绿；
       C++ 访问形态 == **平铺**（与 V3 / D4 同判据）；**禁**抄仿真输出作为期望（两后端同源 ⇒ 对同构缺陷结构性失明）。
-- [ ] **V5 普通 select 的稳定性义务 + 判别用例**：本 pilot 是**非** safe-select Mux ⇒ ⇒ 公开文档 MUST 写明「调用方 MUST 在
+- [x] **V5 普通 select 的稳定性义务 + 判别用例**：本 pilot 是**非** safe-select Mux ⇒ ⇒ 公开文档 MUST 写明「调用方 MUST 在
       `out_valid && !out_ready` 期间保持 `select` 与**被选中上游**的 `valid` / `payload` 稳定」⇒ ⇒ **判别用例**：stall 期
       改变 `select` ⇒ 输出**按组合语义改选**（⇒ ⇒ 防实现者偷偷加 select 锁存 ⇒ 该用例若观察不到改选 ⇒ 判红）；另在
       「**前提成立**」（调用方保持稳定）时断言 payload/valid 保持。
-- [ ] **V6 边界与守卫**：`N=2`（`select` 1 位）/ **`N=3`（2 位 · 越界编码）**/ `N=4`（2 位）/ `N=8`（3 位）各 1 个
+- [x] **V6 边界与守卫**：`N=2`（`select` 1 位）/ **`N=3`（2 位 · 越界编码）**/ `N=4`（2 位）/ `N=8`（3 位）各 1 个
       `DUAL_BACKEND_TEST_PAIR`；**3 种失败配置 = 3 个独立负例 TU**（`N=1` / `N=5` / `T=int`）⇒ `N=1` 与 `N=5` ⇒ 失败 token =
       `ch_stream_component_n_violation`；`T=int` ⇒ 失败来自**显式 trait / `static_assert`**（非模板实例化的偶然报错）；
       配正例对照 TU 绿；**`T = bundle` 与 `T` 位宽 > 64 列为本 pilot 不支持**（作 Out-of-Scope 声明，**不**暗示 `chlib` 不支持）。
-- [ ] **V7 仓外可消费（真实嵌套装配）**：`cmake --install build --prefix <prefix>` 后 ⇒ (a) `<prefix>/include/cpp-hdl/ch-stream.h`
+- [x] **V7 仓外可消费（真实嵌套装配）**：`cmake --install build --prefix <prefix>` 后 ⇒ (a) `<prefix>/include/cpp-hdl/ch-stream.h`
       **与** `ch-stream/ch_stream_mux.h` 存在；(b) 以**仅** `-I<prefix>/include/cpp-hdl` 编译并**运行**一个 consumer TU
       （`#include "ch-stream.h"` + 在**父 `Component::describe()` 内**用 `ch::ch_module<ChStreamMux<4, ch_uint<8>>>`
       接线 + 一次 RTL emit / 链接 / 运行）成功；(c) 安装树含其闭包头（`ch.hpp` / `component.h` / `chlib/stream.h` …）
       ⇒ ⇒ 仅语法编译**不足以**覆盖本库最主要的「嵌套装配」诉求。
-- [ ] **V8 登记面 / 计数 / 护栏**：`include/ch-stream.h` 登记进公开 API 活账「登记清单」（顶层 `include/*.h` 扫描面）+
+- [x] **V8 登记面 / 计数 / 护栏**：`include/ch-stream.h` 登记进公开 API 活账「登记清单」（顶层 `include/*.h` 扫描面）+
       新公开类型登记「新增公开符号」+ `docs/CHANGELOG.md` 一条；example-only **按实际被判违规的新头逐条登记**（⚠ **不**登记被 aggregator 消费的 leaf ⇒ 否则触发 R5）；
       **计数按注册机制推导**：每个编译负例 = **独立** CTest（仓内机制
       `tests/chlib/compile_fail/expect_compile_failure.cmake` 每次只接 **1 个 `SRC` + 1 个 `TOKEN`** ⇒ 3 种失败

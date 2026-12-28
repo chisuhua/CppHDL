@@ -67,3 +67,11 @@
 - 与既有 ADR：不修改 ADR-092/093/094/095/096/097 正文；本 ADR 为 ADR-093 V8 跨族桥接延后的落实篇（仅 CPU-profile ↔ MemMapped 单拍桥，`InterconnectCrossFamilyGuard` 不变）。
 - 保护面：`include/cpu/**`、`include/axi4/**`、`include/interconnect/**`、`include/chlib/**`、`include/core/**`、`src/**`、既有 examples 零改动（本回合仅新增 ADR + 本报告）。
 - 后续：用户签批后由 planner 立项（可拆 change：ch-cache 库 / bridge / mini-soc / full-soc / 多协议 wrapper）；实施前回填 AC 映射与关联 change 指针。
+
+
+## 2026-12-28 治理对齐批复审（oracle 第 6 轮 + critic 第 1 轮）
+
+- **批次**：`adr-092-102-governance-alignment-2026-12`（主审账本 = `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7–§8）。
+- **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
+- **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
+- **本 ADR 本批落笔**：G-3 / G-3b 导航与路径修正 + 8 条 checkbox 收口（**V4 撤回勾选**）+ AC 映射字段行重写。

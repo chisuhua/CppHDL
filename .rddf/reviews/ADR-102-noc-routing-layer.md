@@ -145,3 +145,11 @@
 - **关联 change**：`backlog: noc-routing-layer`（待立项 · ADR-102 已签批 ⇒ 可立项）；`AC 映射` 待立项后回填。
 - **门控**：`noc/` 开工前置 = ADR-102 签批（ADR-101 V9 dated 修订）—— 已满足；`fabric V6 绿` + `legacy 移除` 仍为 noc 集成验收前置。
 - **提交**：`a5bd752f`（Proposed 态 + 审稿记录）；签批收口随本记录同批提交。
+
+
+## 2026-12-28 治理对齐批复审（oracle 第 6 轮 + critic 第 1 轮）
+
+- **批次**：`adr-092-102-governance-alignment-2026-12`（主审账本 = `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7–§8）。
+- **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
+- **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
+- **本 ADR 本批落笔**：14 条 checkbox 收口 + AC 映射字段行。

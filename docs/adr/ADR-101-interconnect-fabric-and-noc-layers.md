@@ -192,7 +192,7 @@
 | ⑤ 装配层只做「L1+L2 包装」**不含** crossbar 形态 | ❌ | legacy crossbar / EngineMS 的核心语义是**动态仲裁**（实测）⇒ ⇒ 缺了它 ⇒ ⇒ **无法替代 legacy** ⇒ ⇒ ADR-094 §7 矩阵的继任者落空 ⇒ ⇒ 用户风险 1 的倾向无法落地 |
 | ⑥ 不新增装配层，继续在 example 层手写 fabric 包装 | ❌ | 同一装配形态在 3 条产品线各写一份（`stream-full-core` / `stream-full-soc` / `stream-riscv-mini`）⇒ ⇒ 同一语义多个物理载体 ⇒ ⇒ 与 ZERO-DEBT + 活账机制正面冲突 |
 | ⑦ 把 `ch-stream` 并入装配层 | ❌ | 会要求 `ch-stream` 依赖 `interconnect/proto/**` ⇒ ⇒ **正面违反 ADR-100 D5**（已 Accepted）⇒ ⇒ 且把「协议无关局部件」与「canonical 事务装配」混为一谈 |
-| ⑧ 让 `fabric` 复用 `ch-stream`（修订 ADR-100 表 2 反向禁令） | ❌ | 违反已 Accepted 的 ADR-100 表 2（`include/interconnect/**` 禁 include `ch-stream/**`）⇒ 且删除该可选依赖的成本远低于重开 ADR-100 |
+| ⑧ 让 `fabric` 复用 `ch-stream`（修订 ADR-100 表 2 反向禁令 · `ADR-100:154-162`） | ❌ | 违反已 Accepted 的 ADR-100 表 2（`include/interconnect/**` 禁 include `ch-stream/**`）⇒ 且删除该可选依赖的成本远低于重开 ADR-100 |
 
 ---
 
@@ -220,36 +220,36 @@
 
 > **AC 映射**：V1→A1 · V2→A2 · V3→A3 · V5→A4 · V6→A5–A7 · V7→A8 · V9→A8 · V10→A9 · V4/V8→`noc-routing-layer`（A1–A14）。
 
-- [ ] **V1 目录与命名族**：落 `include/interconnect/fabric/**`（ns `ch::interconnect::fabric`）+ `include/noc/**`（ns `ch::noc`）；
+- [x] **V1 目录与命名族**：落 `include/interconnect/fabric/**`（ns `ch::interconnect::fabric`）+ `include/noc/**`（ns `ch::noc`）；
       库族分类表（§2.5）落 `include/AGENTS.md` + `docs/architecture/generic-interconnect-architecture.md` ⇒ 「`ch-*` 指什么」**可 grep**。
-- [ ] **V2 ADR-092 dated addendum**：D1:33 增「装配层 = Component」一档 · D1:36-38 增 `fabric/` 目录档 · D1:40「静态」措辞精度化
+- [x] **V2 ADR-092 dated addendum**：D1:33 增「装配层 = Component」一档 · D1:36-38 增 `fabric/` 目录档 · D1:40「静态」措辞精度化
       （**L1 含动态仲裁**）⇒ **决策内容零反转**（只增档 + 精度化）⇒ **除本 dated addendum 指定句外**，ADR-092 其余正文逐字未变。
-- [ ] **V3 `core/` 的 helper-only 纪律仍可机判**：`include/interconnect/core/**` 内 `__io(` / `public ch::Component` 命中 **0**
+- [x] **V3 `core/` 的 helper-only 纪律仍可机判**：`include/interconnect/core/**` 内 `__io(` / `public ch::Component` 命中 **0**
       ⇒ 装配层的 Component 只允许出现在 `fabric/**` ⇒ 护栏（新增或扩展既有协议隔离护栏）能判。
-- [ ] **V4 `noc/` 的协议无关性**：本 ADR 只定「`include/noc/**` 不得**直接** include `interconnect/proto/**`」；详细判据由 ADR-102 定
+- [x] **V4 `noc/` 的协议无关性**：本 ADR 只定「`include/noc/**` 不得**直接** include `interconnect/proto/**`」；详细判据由 ADR-102 定
       （复用 `scripts/lib/interconnect_protocol_isolation.py` 的「adapter 词表 − canonical 允许词」派生方式，**另建 noc 扫描 profile**）。
       ⚠️ 2026-12-26：具体扫描口径以 **ADR-102 V3** 为准（它明写**不**复用该扫描逻辑 —— 其词表含全三族豁免词 + `L1_FORBIDDEN`）。
-- [ ] **V5 依赖栈单向无环**：`ch-stream` ⇒ 禁依赖 `interconnect/**`（ADR-100 D5）· `fabric` ⇒ 依赖 `interconnect/{core,proto,canonical}` + `chlib`，
+- [x] **V5 依赖栈单向无环**：`ch-stream` ⇒ 禁依赖 `interconnect/**`（ADR-100 D5）· `fabric` ⇒ 依赖 `interconnect/{core,proto,canonical}` + `chlib`，
       **禁**依赖 `ch-stream`（ADR-100 表 2）· `noc` ⇒ 依赖 `interconnect/canonical/packet_channel.h` + `fields.h` 类型（+ `chlib`/`core`/`bundle`/`utils`）
       ⇒ 依赖图**无环**（护栏可判）⚠️ 2026-12-26 订正（见 D2 的 dated 修订）。
-- [ ] **V6 装配层的功能等价性（★ 核心 AC）**：按 §2.4.1/§2.4.2 **分层**判 —— ① **公共可等价子集**（单请求者 · 端口映射与
+- [x] **V6 装配层的功能等价性（★ 核心 AC）**：按 §2.4.1/§2.4.2 **分层**判 —— ① **公共可等价子集**（单请求者 · 端口映射与
       观测面/拍点已定义 · 不含非等价行）**逐拍 + 载荷精确**；② **多 master 争用** **契约判据**（同 slave 不并发 · 异 slave 可并发 ·
       请求最终被服务 · stall 期稳定 · 无 beat 丢失/串线 · **不比较 grant 序列**）；③ **非等价行**（`prot` / `wid` / W-before-AW /
       非法 size/burst）按 §2.4.2 各自的事务级 scoreboard / 迁移验证判，**不得**用逐拍差分判、**不得**仅凭登记放行；
       ④ 每格配**手推期望 + 判别变异**（全局 `any_act` 变异被「异 slave 并发」抓红 · 删 live-lock 被 stall 抓红 · 提前清 active /
       提前轮转 / 漏末 W 后 B / 错误 idle payload 各自转红）⇒ 观测矩阵按 ADR-088 D5 格式 ⇒ **该 AC 是 legacy 移除的硬前置**。
-- [ ] **V7 legacy 移除的前置链**：移除 change 的 AC MUST 引用 V6 证据 + ADR-094 §7 就绪矩阵的**逐行**填充 ⇒ 且「弃用登记」
+- [x] **V7 legacy 移除的前置链**：移除 change 的 AC MUST 引用 V6 证据 + ADR-094 §7 就绪矩阵的**逐行**填充 ⇒ 且「弃用登记」
       （B 的 R1 批次）**先行**（已批准 · 零物理移动）⇒ 三段式（登记 → 验证 → 移除）可机判 ⇒ **不得**把「本 ADR 三类继任者
       验证通过」写成「G5 四行全部就绪」（G5 只有 #4 对应本 ADR）。
-- [ ] **V8 `noc/` 的边界（定位级）**：`noc/` MUST NOT 提供 L1 已有的单跳交换（避免重复）⇒ MUST NOT 直接依赖任何协议适配器
+- [x] **V8 `noc/` 的边界（定位级）**：`noc/` MUST NOT 提供 L1 已有的单跳交换（避免重复）⇒ MUST NOT 直接依赖任何协议适配器
       ⇒ MUST 消费 fabric 的协议中立单跳接口 + `ch-stream` 的局部接线件 ⇒ **详细能力面（拓扑/路由/VC/死锁/公平性/单跳接口
       契约/PacketChannel 交换 owner）由 ADR-102 定** ⇒ 本 ADR **不声称**该边界已闭合。
       ⚠️ 2026-12-26 订正：接口按**类型契约**理解（`ch_stream<PacketChannelPayload>`）· **无 `ch-stream` 依赖**（见 D2 dated 修订 · 详细判据以 ADR-102 为准）。
-- [ ] **V9 顺序门控**：`ch-stream`（ADR-100 已签批）→ `fabric`（V6 绿）→ legacy 移除 change → `noc`（**ADR-102 签批后**）
+- [ ] **V9 顺序门控**：`ch-stream`（ADR-100 已签批）→ `fabric`（V6 绿）→ legacy 移除 change → `noc`（**ADR-102 签批后**） ⇒ ⛔ **未满足**（顺序门控未落 `.rddf/roadmap/objectives/`（实测该目录 4 个文件中 `fabric`/`legacy`/`V6` **0 命中**）⇒ 门控只留在 fabric 自身归档的 `design.md` ⇒ legacy 移除侧尚无对应 change 依赖声明）
       ⇒ **任一前序未满足 ⇒ 后序不得开工**（与 ADR-094 §7 G5 就绪矩阵一致）⇒ 门控落 `.rddf/roadmap/objectives/` 或 change 依赖声明。
       ⚠️ 2026-12-26 订正：`fabric V6 绿` + `legacy 移除` 是 **noc 集成验收**前置（本地口 ⇄ fabric 端到端），不是 router 单元实现前置
-      （ADR-102 签批即可开工 noc 实施 change；见 D2 dated 修订）。
-- [ ] **V10 架构全家族 / 实施分批**：D1 的 per-profile 抽象**必须**覆盖 MemMapped + PacketChannel 两家族（**架构完整** ⇒ 首批实施
+      （ADR-102 签批即可开工 noc 实施 change；见 D2 dated 修订）。 ⇒ 未实施：顺序门控未落 `.rddf/roadmap/objectives/`
+- [x] **V10 架构全家族 / 实施分批**：D1 的 per-profile 抽象**必须**覆盖 MemMapped + PacketChannel 两家族（**架构完整** ⇒ 首批实施
       **仅** MemMapped）⇒ PacketChannel 批次的前置 = MemMapped 批次的 **V6 绿** ⇒ 且首批**不得**简化 per-profile 抽象
       （**抽象先行**）；StreamLink 为纯流 profile，不属 fabric 全家族。
 

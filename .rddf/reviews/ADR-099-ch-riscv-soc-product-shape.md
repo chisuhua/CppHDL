@@ -92,3 +92,11 @@
 - **修订面（须由 planner 逐处回写，不得只改 D3 半句）**：ADR-098 的 **D2 / D3 / D6 / V4 / V5**（其中 D3 拓扑、D2 组装顺序、D3·V4 观察口、D6 允许清单、V4/V5 共 5 处**含实质变更**）+ ADR-077 **D4′** 的 SoC 级根枚举（无决策变更）。
 - **保护面**：本回合**只新增 1 个 ADR 文件 + 1 份审稿报告**；**未修改**任何既有代码 / 已签批 ADR 正文 / 登记面文件（ADR-098 / ADR-077 的 dated 修订是**本 ADR 声明的待执行动作**，由 planner 在立项时落地）。
 - **后续（交 planner）**：① 依本 ADR 立项 `ch-riscv-soc-product-shape-2026-12`；② 逐处回写 3 份既有 improvement（D7 ⑱ 的 7 项 AC 面）；③ 落地 Amends ①–⑦ 的 dated 段落；④ 实施顺序建议 = **`ch-dev` 组件级判据 → 共享 core → 两个 SoC 产品面**（**不要**先按 V4 改 cache —— V4 已改为「不改 cache 既有契约」）。
+
+
+## 2026-12-28 治理对齐批复审（oracle 第 6 轮 + critic 第 1 轮）
+
+- **批次**：`adr-092-102-governance-alignment-2026-12`（主审账本 = `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7–§8）。
+- **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
+- **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
+- **本 ADR 本批落笔**：G-4 / G-9 / G-10 dated 段（10 行未闭合子项清单 + 按行分账撤销触发点）+ 6 处决策行 `⚠️` 导航指针 + 8 条 checkbox 收口（**V4 / V5 / V6 撤回勾选**）+ AC 映射字段行重写。

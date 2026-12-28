@@ -6,9 +6,9 @@ source: ADR-098（Accepted · 2026-12-21）D3/D5/V5；ADR-099（Accepted · 2026
 phase: phase-6
 category: interconnect
 type: feature
-状态: approved（planner 2026-12-21 批准 · **2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮批量 4 份已处置 · 待 builder P0）
+状态: approved（planner 2026-12-21 批准 · **2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮批量 4 份已处置 · **2026-12-28 planner 补 A9（撤销 ADR-099 G-4 的 `V5 · 9 协议组件级面` 限定 · 逐项撤销 · 此前本稿全文 0 命中「撤销」⇒ V5 撤销义务空挂）** · 待 builder P0）
 状态依据: planner 2026-12-21 起草并批准（ADR-098 Accepted 后立项）；**2026-12-23 按 ADR-099（Accepted · 2026-12-23 用户签批）回写产品形态**（metis 第 2 轮批量 4 份已处置，见
-  `## metis 结论`）
+  `## metis 结论`）；**2026-12-28 补 A9（撤销 AC）· 依据 = 治理批 `adr-092-102-governance-alignment-2026-12` 的 G-4（ADR-099 dated addendum 2026-12-28 的 10 行未闭合子项清单）· 本稿只承接其中 1 行（`V5 · 9 协议组件级面`）· 其余 9 行归 `ch-riscv-full-soc-2026-12` 的 A9 ⇒ 两稿撤销范围互斥且并集 = 10 行**
 created_at: 2026-12-21
 evidence: unmeasured
 依赖: ADR-099, ADR-098, ADR-092, ADR-093, ADR-094, ADR-095
@@ -205,6 +205,13 @@ roadmap_ref:
   `.rddf/checks/*`/AGENTS 锚点属允许的登记/文档面）；ADR-092..098 正文零 diff；mini/full SoC 与
   `examples/ch-riscv-mini` 零回归；全量构建 0 error（并发度取 `scripts/build-budget.sh` token，不写死 `-jN`；
   重构建 `nice -n 10`）；测试计数锚点按实增显式同步。
+- [ ] **A9 撤销 ADR-099 G-4 的「首期仅 mini」限定中属本 change 的那 1 行（逐项撤销 · 2026-12-28 补 · 此前本稿全文 0 命中「撤销」⇒ V5 的撤销义务空挂）**：本 change 归档**同批**，以 **dated addendum** 撤销 `docs/adr/ADR-099`（dated addendum 2026-12-28 · G-4）引入的「**首期仅 mini 档**」限定中**属本 change 的那 1 行**：
+
+  | V · 子项 | 当前缺口 | 承接方 | 撤销触发条件 | 本 change 的闭合证据落点 |
+  |---|---|---|---|---|
+  | **V5 · 9 协议组件级面** | 8 个变体未实施（AXI4-Lite 已由 mini 批承接） | **本 change**（`ch-riscv-soc-multiprotocol-2026-12`） | 本 change 落地后**逐项**撤销 | A1（7 个薄 wrapper + per-protocol IDW）· A2（每协议装配/emit smoke + 单读写 smoke）· A3（每协议 SB/SH 判据）⇒ 逐协议给出「已闭合」+ 证据 |
+
+  ⇒ ⇒ **只撤本表这 1 行** ⇒ **不得**越权撤销其余 9 行（那 9 行由 `ch-riscv-full-soc-2026-12` 的 **A9** 承接 ⇒ 两稿的撤销范围**互斥且并集 = ADR-099 的 10 行清单**）⇒ ⇒ **逐项撤销**（8 个组件级协议变体逐个给「已闭合」+ 证据）⇒ **不得**整条「V5 一并撤销」而留下未核销子项 ⇒ ⇒ 撤销后 ADR-099 的 V5 判据恢复为**目标态**（「9 协议各有组件级装配 / emit smoke + 单读写 smoke + SB/SH 判据」）⇒ ⇒ **本 A9 与本 change 的归档是同一原子动作**（同批提交）⇒ 撤销动作含**验收范围收窄的反向**（恢复原范围）⇒ 按 architect 的「实质变更 ⇒ oracle → critic 双审」路径复核 ⇒ 结论落 `.rddf/reviews/ADR-099-ch-riscv-soc-product-shape.md`（**追加**，不回改既有行）。
 
 ## Capabilities
 

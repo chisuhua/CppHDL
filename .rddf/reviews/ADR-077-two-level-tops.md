@@ -92,3 +92,11 @@ grep -nE "root .*__io|产品端口|顶层端口数|== \*\*[0-9]+\*\*" \
 | proposal 的 AC3（7→**8**）· AC4（`≥1`→**==2** + ≥10 拍）· 组件名 `SocStoreCounter`→**`SocTraceCounter`** | **planner**（architect 写集不含 proposal） | 🔴 **未同步**（critic 复审已点名：proposal `:146-148` 仍写 7 / ≥1 / 旧名）⇒ ⇒ **权威数字以 ADR-077 的 V1/V2/V4 为准**，proposal 未同步前 S1 的 AC 与 ADR 不一致 |
 | `verify_no_duplicate_rv32i_headers.sh` 扫描面扩到 `examples/riscv-soc/src/` | builder | 待 S1（AC11） |
 | 子 module 端口表提取（V5 载体）· 登记面↔TB 期望集比对（V6 主语） | builder | 待 S1（AC6 / AC11） |
+
+
+## 2026-12-28 治理对齐批复审（oracle 第 6 轮 + critic 第 1 轮）
+
+- **批次**：`adr-092-102-governance-alignment-2026-12`（主审账本 = `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7–§8）。
+- **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
+- **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
+- **本 ADR 本批落笔**：G-4b dated 段（`ChRiscvFullSocTop` 未随 2026-12-24 mini 批纳入、随 full 档落地增补）+ `:393` 失效 change 路径修正。

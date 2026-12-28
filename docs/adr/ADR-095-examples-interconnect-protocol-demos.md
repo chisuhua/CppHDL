@@ -4,7 +4,7 @@
 - **Date**: 2026-12-18
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092 · ADR-093 · ADR-094（真实协议适配器范围）· ADR-087/088（既有 examples 先例）· ADR-074（RTL 验证单一真相）
-- **关联 change**: `openspec/changes/interconnect-real-protocol-adapters-and-examples/`（已立项）
+- **关联 change**: `openspec/changes/archive/2026-12-19-interconnect-real-protocol-adapters-and-examples/`（**已归档**）
 - **AC 映射**: V1→AC-8 · V2/V3→AC-9 · V4→AC-10 · V5/V6→AC-11
 - **审稿指针**: `.rddf/reviews/ADR-095-examples-interconnect-protocol-demos.md`
 - **与既有 ADR 关系**: 不修改 ADR-087/088；不改变 `examples/axi4/**`、`examples/stream/**` 的产品面登记与护栏。
@@ -130,22 +130,22 @@ examples；满足 `run_all_ported_tests.sh` 与 `verify_examples_rtl_sim_coverag
 
 ## 5. Verification（前瞻可勾选验收判据 · 映射 AC-8～AC-11）
 
-- [ ] **V1 目录/文件齐全**：ADR-094 D2 每个协议有 `<proto>_example_top.h`（无 `main`）+
+- [x] **V1 目录/文件齐全**：ADR-094 D2 每个协议有 `<proto>_example_top.h`（无 `main`）+
   `tb_<proto>_example.cpp`（有 `main`）；`examples/interconnect/AGENTS.md` 与 `CMakeLists.txt` 存在；
   `grep '^int main'` 只命中 tb；**无 `TEST_CASE`、无 `examples/interconnect/tests/`**。
-- [ ] **V2 可运行**：`./run_all_ported_tests.sh` 全绿（含新增示例）；每示例输出 `RESULT: checks=N fails=0`
+- [x] **V2 可运行**：`./run_all_ported_tests.sh` 全绿（含新增示例）；每示例输出 `RESULT: checks=N fails=0`
   （N>0，失败非零退出）；断言为手推期望；不使用旧 `include/axi4/**` 引擎。
-- [ ] **V3 登记/守恒**：每个示例在 `CH_TRACKED_EXAMPLE_TARGETS` 且逐行登记
+- [x] **V3 登记/守恒**：每个示例在 `CH_TRACKED_EXAMPLE_TARGETS` 且逐行登记
   `.rddf/checks/examples-rtl-sim-exclusions.tsv`（reason/return_condition 齐全）⇒
   `verify_examples_rtl_sim_coverage.sh` 绿；`examples/.non-product-lines` 已登记 `examples/interconnect`
   ⇒ `product_lines.py` 归属检查绿；`verify_example_test_wiring.sh` / `verify_example_assertion_quality.sh` 绿。
-- [ ] **V4 emit-only smoke（机器执行）**：单一载体 `scripts/verify_examples_interconnect_emit.sh` 遍历全部示例
+- [x] **V4 emit-only smoke（机器执行）**：单一载体 `scripts/verify_examples_interconnect_emit.sh` 遍历全部示例
   `--emit-rtl --out <dir>`（exit 0 + manifest/产物存在，复用 `rtl_emit/cli.h`；缺 `--out` exit 2）；
   `--self-test`「悬空输入/未具名端口投毒必红 → 还原复绿」；挂 `ci.yml` + `guard-reachability.md` 双向登记；
   不要求生成 `.sv` / targets tsv / 两形态等式。
-- [ ] **V5 既有面/簿记**：`examples/axi4/**`、`examples/stream/**`、`tests/**` 既有文件不变
+- [x] **V5 既有面/簿记**：`examples/axi4/**`、`examples/stream/**`、`tests/**` 既有文件不变
   （除 ADR-094 D3 / §6.2 的 `WSkid` 必填 `rst_n` 复位修正及其调用点）；
   根 AGENTS.md Test counts 快照与四个测试锚点、`examples/CMakeLists.txt` 头部计数注释、
   落选表头部计数注释同步；`verify_agents_size.sh` 通过（≤72 KiB）。
-- [ ] **V6 边界**：示例只演示 ADR-094 D3 cap 内行为；TL-C/CHI 示例为点对点独立通道链路并显式标注
+- [x] **V6 边界**：示例只演示 ADR-094 D3 cap 内行为；TL-C/CHI 示例为点对点独立通道链路并显式标注
   「仅协议层接口」；不含路由/仲裁/一致性引擎。

@@ -72,3 +72,11 @@
 - **NITS（记录，不阻断）**：① 修订块为单个 bullet 内连续长句（与既有 dated 修订形态一致）；② `include/interconnect/AGENTS.md` 边界段尚无 `fabric/**` 行 —— 属实施期文档同步项（ADR-101 V1 已列）。
 - **审稿轮次**：oracle 1 轮 + critic 1 轮（均 APPROVE）。
 - **验证建议（交 fabric change）**：`git diff -- docs/adr/ADR-092-*.md` 应纯插入；`grep -c '__io' include/interconnect/core/**` 应为 0；fabric 立项时明确 `fabric/**` 在 `verify_interconnect_protocol_isolation` 词表扫描中的归属（fabric 需实例化 L2 adapter 类型，不能按 core/canonical 禁词口径扫，否则假红）。
+
+
+## 2026-12-28 治理对齐批复审（oracle 第 6 轮 + critic 第 1 轮）
+
+- **批次**：`adr-092-102-governance-alignment-2026-12`（主审账本 = `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7–§8）。
+- **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
+- **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
+- **本 ADR 本批落笔**：R-3 状态标注 dated 段（D2 跨族桥接 · 原文保留）+ 7 条 checkbox 收口。

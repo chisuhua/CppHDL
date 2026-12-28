@@ -24,9 +24,8 @@
 
 > ⚠️ **14 条事实的完整表（编号 ①–⑭）已按「可枚举清单不进 ADR 正文」下沉**
 > ⇒ ⇒ **单一真相 = 本项 change `axi-address-map-single-truth-closure-2026-11` 的 `design.md` §2**
-> （**实施中** = `openspec/changes/axi-address-map-single-truth-closure-2026-11/design.md`；
-> **归档后** = `openspec/changes/archive/<归档日>-axi-address-map-single-truth-closure-2026-11/design.md`。
-> 归档目录名 = `<归档日>-<change 名>` ⇒ ⇒ 本篇**不预测**该日期，以归档后的实际路径为准）。
+> （**已归档** = `openspec/changes/archive/2026-11-30-axi-address-map-single-truth-closure-2026-11/design.md`；
+> 归档目录名 = `<归档日>-<change 名>`（**本篇已写死实际归档路径** · 上行）⇒ ⇒ **以该实际路径为准**）。
 > **编号与本文引用逐条同源**（本文的「事实 ⑦」= 该表第 ⑦ 行，含其证据列）。
 > 本文只留**结论摘要**：**生产路径的单一真相已在**（①②）· **8 个窗口手写 + 断言的真实判别力 = 「窗口值 ≠ 表值」**（③）·
 > **`AddressDecoder` 零生产消费者**（④⑤）· **剩余缺口 = 「新增下游无人拦」+「检测偶然」两条**（⑥）·
@@ -400,3 +399,42 @@ ADR-081 的「发现式覆盖面 + 反向面」必须作用在**最终形态**�
    `design.md` 头注与 `tasks.md` 的「≤250」承诺（含 T-A.2）· `.rddf/roadmap/soc-bus-changes-2026-11.md:115-116` 的同类措辞 ·
    `.rddf/improvements/axi-address-map-single-truth-closure-2026-11.md:39` 的「单一真相 = ADR-083 §1.1」（应为 `design.md §2`）
    —— 见 §1.1 末段的登记。
+
+
+---
+
+## dated addendum（2026-12-28 · G-8 · **契约扩展（实质变更）** · architect）
+
+> **触发**：ADR-099 D7 ⑩ 的地址常量登记需要把 `ch::ch_cpu::kToHostAddr`（tohost 槽地址）纳入机器登记表，
+> 而该常量位于**非 `riscv::` 命名空间**（`include/ch-cpu/riscv/rv32i_mem_map.h`）⇒ 现有 P2′ 扫描面**扫不到**
+> ⇒ ⇒ 本段**扩展** D1-a 的「P2′ 符号清单」与探针取值源范围。
+> **来源**：`.rddf/improvements/interconnect-address-map-sites-registration-2026-12.md`（分支 R1-a）· 裁定真源
+> `.rddf/reviews/adr-099-address-map-r1-adjudication-2026-12-28.md` §5 取代段 · 关联
+> `.rddf/improvements/adr-092-102-governance-alignment-2026-12.md` 的 G-8。
+
+### D1-a 的扩展内容（**枚举清单 + 探针取值源**）
+
+1. **P2′ 符号清单：4 组 → 5 组** —— 新增第 5 组：`ch::ch_cpu::kToHostAddr`（**显式枚举** · **MUST NOT 用 glob** ·
+   与 D1-a §1.3 的既有纪律一致）。
+2. **`normalize()` 的命名空间归一** —— 支持把 `ch::ch_cpu::kToHostAddr` 归一为符号相对形式 `kToHostAddr`
+   （与既有 `riscv::kClint.base → kClint.base` 同机制）。
+3. **探针取值源扩展 —— **仅限「库层内」**：探针新增 `include/ch-cpu/riscv/rv32i_mem_map.h` 的 `kToHostAddr` 取值
+   ⇒ **硬禁止**：① 探针 include 路径扩到 `examples/` 整体；② 探针成为**任意装配层取值源**；③ 以 glob 扩展符号集。
+4. **既有 `kind` 值域不变**（仍为 6 值）· **既有 P1 / P1-b / P3 判据语义不变** ⇒ 本段**不新增 kind、不改 `strip_code` 的既有行为**。
+
+### 与已归档 change 的关系
+
+- 原 D1-a 把「符号清单（4 组）」与「`kind` 6 值枚举 + schema 表」**外置**到本项 change 的 `design.md` §1.2 / §1.3
+  ⇒ ⇒ **历史记录不回改** ⇒ ⇒ 本段**声明**：上述两表**由本 dated addendum 扩展**（`kind` 值域**不变**；符号清单**新增第 5 组**）。
+- 本段同时**修正**本篇正文中对本项 change 路径的引用（原为「实施中 = 未归档路径」+ `<归档日>` 占位符 ⇒ 现指向**实际归档路径**）。
+
+### Verification（前瞻判据 · 目标态）
+
+- [ ] **G8-1** P2′ **命中集**（= `Analyzer.scan()` 的实际命中 · `address_map_single_truth.py` 的 `SCAN_PREFIXES` + `strip_code` 去注释/字符串 + `kind=definition`/`guard` 派生排除）中的 `ch::ch_cpu::kToHostAddr` 引用点，**每一处都有且仅有一条**对应登记行 ⇒ ⇒ **R-a 双向 1:1**（多登也红）⇒ **不写死行数**。 ⇒ 分期延后：interconnect-address-map-sites-registration-2026-12（R1-a 支 · P2′ 扫描面扩到 `ch::ch_cpu::kToHostAddr` 后才有对应命中集）
+      ⚠️ **不得**用 `git grep` 判定（它不按路径过滤 / 不去注释 / 会命中本 ADR 与 `.rddf/improvements/**` 自身 ⇒ 必造成 R-a②「已登记但不再命中」红）⇒ 判定 MUST 走护栏自身的 P2′ 命中集。
+      ⚠️ **口径收窄声明**：`_RX` 新增的是**限定名形式**（`ch::ch_cpu::kToHostAddr`）⇒ 命名空间 `ch::ch_cpu` 内的**裸** `kToHostAddr` 引用**既不被扫、也不在本条判定内** ⇒ 本条**不覆盖**该形态（如需覆盖 ⇒ 另立一次符号清单扩展）。
+- [ ] **G8-2** `.rddf/checks/address-map-sites.tsv` 中该符号的 `kind=derived` 登记行：第 3 列 = 归一锚 `kToHostAddr` · ⇒ 分期延后：interconnect-address-map-sites-registration-2026-12（R1-a 支 · tsv 的 `kind=derived` 行尚未新增）
+      第 4 列 = `0x80010000` · 第 5 列 = `ch::ch_cpu::kToHostAddr` ⇒ **P1 + P1-b 闭合**。
+- [ ] **G8-3** `scripts/verify_address_map_single_truth.sh` 主检查 + `--self-test` 绿（**含新符号的投毒夹具**： ⇒ 分期延后：interconnect-address-map-sites-registration-2026-12（R1-a 支 · 护栏主检查 + `--self-test` 的新符号投毒夹具尚未落地）
+      改定义值 ⇒ P1/P1-b 红；删引用 ⇒ R-a「已登记但不再命中」红；换未登记符号 ⇒ R-a 红）。
+- [x] **G8-4** 探针 include 路径**未扩到 `examples/`**（机械核对：探针源码的 include 列表不含 `examples/` 路径）。 ⇒ 证据（2026-12-28 实测）：探针源码 `scripts/fixtures/address_map_single_truth/table_values.cpp` 的 include 列表 = `cpu/riscv/rv32i_mem_map.h` + `<cstdio>`（**不含** `examples/` 路径）⇒ 满足；裁定真源 = `.rddf/reviews/adr-099-address-map-r1-adjudication-2026-12-28.md` §5.2（裁定：**不扩** `-I`）

@@ -171,3 +171,11 @@ oracle 已复核通过、无需改动的两项：`:383-388` 与主 spec 实际 S
 | 归档放行 | ✅ 可归档（**前置**：§7.3 的 builder 项在归档前完成，否则旧行号会被冻进归档件）|
 | 本 ADR 累计审稿 | oracle **3** 轮 + critic **3** 轮（本轮 1 + 1，0 BLOCKER）|
 | 机械证据 | `verify_arch_ledger_residuals.sh` PASS · `verify_docs_links.sh` 违规数不变（1 处既有 C3，非本 ADR）· diff 的 12 个 hunk 全部落在「表格下沉 / 指针 / 陈旧引用 / 元数据 / §6 第 7 条」|
+
+
+## 2026-12-28 治理对齐批复审（oracle 第 6 轮 + critic 第 1 轮）
+
+- **批次**：`adr-092-102-governance-alignment-2026-12`（主审账本 = `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7–§8）。
+- **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
+- **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
+- **本 ADR 本批落笔**：G-8 dated 段（P2′ 符号清单 4→5 组 + 探针取值源库层内扩展）+ `:27` 路径修正 + 4 条 `G8-x` 判据（G8-4 勾 / G8-1..3 未勾并带 `分期延后`）。

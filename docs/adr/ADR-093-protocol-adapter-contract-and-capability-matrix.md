@@ -4,7 +4,7 @@
 - **Date**: 2026-12-17
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092（分层与规范模型）· ADR-087（`FullAdapter`/`LiteAdapter` 先例）· ADR-042 D5 · ADR-008 D2 · ADR-054 形态 E · ADR-091
-- **关联 change**: `openspec/changes/generic-interconnect-architecture-2026-12/`（P0；P1/P2 另立 change）
+- **关联 change**: `openspec/changes/archive/2026-12-18-generic-interconnect-architecture-2026-12/`（**已归档**）
 - **AC 映射**: V1→A2a/A2b/A2c/A6 · V2→A3 · V3→A6 · V4→A6 · V5→A5 · V6→A2c/A7 · V7→A4/A2d/A7 · V8→A3
 - **审稿指针**: `.rddf/reviews/ADR-093-protocol-adapter-contract-and-capability-matrix.md`
 - **与既有 ADR 关系**: 不修订 ADR-087/088/091。
@@ -120,25 +120,25 @@ ADR-092 定了分层与三族规范模型，但未钉死：适配器统一契约
 
 ## 5. Verification（前瞻验收判据 · 目标态；均须在关联 change AC 落具体命令/基线）
 
-- [ ] **V1**（未来，可机判）**适配器交付完整性**：change 明确列出本期交付协议集合，**至少** MemMapped 一个 +
+- [x] **V1**（未来，可机判）**适配器交付完整性**：change 明确列出本期交付协议集合，**至少** MemMapped 一个 +
   StreamLink 一个 + PacketChannel 一个 pilot（不得以「推迟并登记」豁免）；每个已交付协议具备 Ports/Adapter +
   字段契约表（含排除项/丢弃字段/错误映射/缺失字段 tie）+ 手推期望双后端 parity + 映射变异必红。
-- [ ] **V2**（未来，可机判）**能力编译期拒收**：负例 TU（单拍协议请求 burst / 未实现 opcode / 超能力配置）编译失败且
+- [x] **V2**（未来，可机判）**能力编译期拒收**：负例 TU（单拍协议请求 burst / 未实现 opcode / 超能力配置）编译失败且
   diagnostic 含固定 `static_assert` 子串；正例 TU 编译通过对照。
-- [ ] **V3**（未来，可机判）**tie 契约可追溯**：`.rddf/checks/interconnect-adapter-field-contracts.md` 存在且条目合 schema；
+- [x] **V3**（未来，可机判）**tie 契约可追溯**：`.rddf/checks/interconnect-adapter-field-contracts.md` 存在且条目合 schema；
   `id`/`wstrb`/`corrupt` 等缺失字段 tie 逐项登记（含 `interconnect-canonical-fields.md` 分工）；
   **每条** tie 绑定捕获测试名，改错 tie 的变异测试必红（禁止抽样）。
-- [ ] **V4**（未来，可机判）**协议矩阵完整性**：主题文档 §4 每行含 profile/通道/状态/排除项/错误码；
+- [x] **V4**（未来，可机判）**协议矩阵完整性**：主题文档 §4 每行含 profile/通道/状态/排除项/错误码；
   TL UL/UH=A/D、TL-C=A–E；AXIS 注明 `TLAST` 显式 sideband、多拍/分帧必须带 `TLAST`、无 TLAST 连续流为排除项、
   `TID/TDEST` 可选；Wishbone classic / pipelined 分列；自定义 NoC 归三族；未实施项标「未实施」；
   `d_denied`/`d_corrupt`/`a_mask`（及 A 通道 `a_corrupt`）在 TL 行/字段契约表显式列出。
-- [ ] **V5**（未来，可机判）**一致性边界与预留**：文档声明 CHI/TL-C「只协议层包接口适配、合规与一致性不做」；
+- [x] **V5**（未来，可机判）**一致性边界与预留**：文档声明 CHI/TL-C「只协议层包接口适配、合规与一致性不做」；
   **`opcode` 字段存在且为 `ch_uint<N>`**（MemMapped 命令流 + PacketChannel payload），编码/保留位登记
   `interconnect-canonical-fields.md`；L1/Core 无一致性状态机；不预置无消费者空 Trait/空模板参数（评审 + 结构检查）。
-- [ ] **V6**（未来，可机判）**扩展头与 Core 稳定性**：自定义 NoC pilot 的 `ExtraHeader` 哨兵字段跨 Core 逐位保持
+- [x] **V6**（未来，可机判）**扩展头与 Core 稳定性**：自定义 NoC pilot 的 `ExtraHeader` 哨兵字段跨 Core 逐位保持
   （含反压/多拍）；**首个含 Core 的 pilot 落地 commit → 后续新增第 2 个 L2 协议的 commit，
   `include/interconnect/core/**` 目录 diff 为空**（同 change 多 pilot 时按 pilot 分批 commit 比对）；
   L1/L2 无路由算法（按 change AC 允许的静态译码白名单 + 禁止项清单）。
-- [ ] **V7**（未来，可机判）**边界保持**：既有 stream-bus / chlib 既有契约测试全绿且改动为空（基线+路径清单进 change AC）；
+- [x] **V7**（未来，可机判）**边界保持**：既有 stream-bus / chlib 既有契约测试全绿且改动为空（基线+路径清单进 change AC）；
   顶层端口平铺/单时钟域结构检查通过；**>64 位内部 payload 与顶层拆分的产物面用例必跑**（无条件）。
-- [ ] **V8**（未来）**跨族桥接**：明确不在首期验收；首期只保留「禁止隐式跨族连接」类型约束；待真实消费者另立 ADR/change。
+- [x] **V8**（未来）**跨族桥接**：明确不在首期验收；首期只保留「禁止隐式跨族连接」类型约束；待真实消费者另立 ADR/change。
