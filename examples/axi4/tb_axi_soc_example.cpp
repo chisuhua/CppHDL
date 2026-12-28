@@ -68,7 +68,7 @@ namespace {
 /// 后者会让「漏给某个 IP 加成层声明」同时改变期望 ⇒ 判据**恒绿**）。
 /// ⇒ 与 `.rddf/checks/soc-rtl-expectations.md` 登记的集合 MUST 一致（T4/T6 核对）。
 const std::vector<std::string> kExpectedModules = {
-    "AxiLiteTestMaster", "AxiLiteMatrix2x2_32_32_", "AxiLiteGpio_8_",
+    "AxiLiteTestMaster", "MemMappedFabric_2_2_32_1_32_4_", "AxiLiteGpio_8_",
     "AxiLiteUart_16_", "top",
 };
 

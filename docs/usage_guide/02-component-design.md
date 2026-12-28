@@ -1055,9 +1055,15 @@ cmake --build build --target tb_axi_soc_example -j$(nproc)
 build/examples/axi4/tb_axi_soc_example --emit-rtl --out build/rtl_products/soc
 ```
 
-⇒ 产出 **5 个 module**（`AxiLiteTestMaster` / `AxiLiteMatrix2x2_32_32_` / `AxiLiteGpio_8_` /
+⇒ 产出 **5 个 module**（`AxiLiteTestMaster` / `MemMappedFabric_2_2_32_1_32_4_` / `AxiLiteGpio_8_` /
 `AxiLiteUart_16_` / `top`）—— IP 边界**在产物里可见**（这是「SoC 层产物」与「单 IP 产物」的
 结构区别）。
+
+> ⚠️ **2026-12-28**：互连 IP 由 legacy `AxiLiteMatrix2x2<32,32>` 换成**通用互连装配层**
+> （`ch::interconnect::fabric::MemMappedFabric<2,2,32,1,32,4,FabricLite2x2Map,Axi4LiteAdapter<32,32,4>>`
+> · ADR-101 D4 指定的继任者）⇒ ⇒ module 名随之变为 `MemMappedFabric_2_2_32_1_32_4_`。
+> 端口面差异：`awsize`/`arsize` 是 fabric 侧**新增输入**（MUST 显式驱动）；`awprot`/`arprot`
+> 是 **3 bit**（legacy 2 bit ⇒ 从设备侧 MUST 显式 slice 3→2）。
 
 #### 端口怎么找
 

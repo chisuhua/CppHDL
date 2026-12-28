@@ -47,7 +47,10 @@ struct Axi4FullAdapter {
 
     // canonical 3-bit resp → AXI 2-bit（0..3 数值直通；4=Retry/5=Denied ⇒ SlaveErr=2）
     static ch_uint<2> to_axi_resp(ch_uint<canonical::kRespWidth> r) {
-        ch_uint<2> low = ch_uint<2>(r.impl());
+        // ⚠️ **3→2 MUST 显式截断**（同 Lite 适配器）：`ch_uint<2>(r.impl())` 命中的是
+        //   `explicit ch_uint(lnodeimpl *)`（**包节点**、**不截断**）⇒ mux 分支宽度不一致
+        //   ⇒ ⇒ 产物面 `WIDTHEXPAND` / `WIDTHTRUNC`（Verilator lint 红）。
+        ch_uint<2> low = ch::core::bits<1, 0>(r);
         return select(ch_uint<canonical::kRespWidth>(r.impl()) <
                           ch_uint<canonical::kRespWidth>(4_d),
                       low, ch_uint<2>(2_d));

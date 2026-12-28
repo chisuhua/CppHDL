@@ -312,7 +312,10 @@ include/axi4/
 
 ## EXAMPLES
 - `examples/axi4/tb_axi4_lite_example.cpp` — Lite slave 验证（**由 `.verif` 驱动** ⇒ 无手写激励/断言）
-- `examples/axi4/tb_axi_soc_example.cpp` — Matrix 2x2 + GPIO + UART + Timer SoC（激励 + 发射 + 自检）
+- `examples/axi4/tb_axi_soc_example.cpp` — 通用装配层（fabric MemMapped Lite 2×2）+ GPIO + UART SoC（激励 + 发射 + 自检）
+  ⇒ ⚠️ **2026-12-28**：该示例的互连已由 legacy `AxiLiteMatrix2x2` 换成
+  `ch::interconnect::fabric::MemMappedFabric`（ADR-101 D4 指定的继任者）⇒ ⇒
+  `axi4_lite_matrix.h` **不再有产品消费者**（仅剩库级单测 + fabric 的 golden 对照）。
 - `examples/axi4/phase3a_top.h` + `tb_phase3a_example.cpp` — 4x4 interconnect + converter + slave（设计定义 / 激励驱动分离）
 
 ## TESTS

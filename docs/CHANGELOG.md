@@ -1,3 +1,30 @@
+## 2026-12-28 — **AXI4-Lite SoC 示例的互连换成通用装配层（fabric）**（legacy `AxiLiteMatrix2x2` 的产品消费者迁移）
+
+- **产品消费者迁移**：`examples/axi4/axi_soc_example_top.h` 的互连 IP 由 legacy
+  `axi4::AxiLiteMatrix2x2<32,32>` 换成
+  `ch::interconnect::fabric::MemMappedFabric<2,2,32,1,32,4,FabricLite2x2Map,Axi4LiteAdapter<32,32,4>>`
+  （ADR-101 D4 指定的继任者 · 逐拍等价证据 = `tests/test_interconnect_fabric.cpp` 同 `TEST_CASE` 双跑）
+  ⇒ ⇒ 产物 module 名 `AxiLiteMatrix2x2_32_32_` → **`MemMappedFabric_2_2_32_1_32_4_`**
+  （顶层端口面 13 根**不变** · `RESULT: checks=15 fails=0` 不变 · 双形态逐拍等价仍绿）。
+- **端口面差异**（接线逐条对上）：`awsize` / `arsize` 是 fabric 侧**新增输入**（MUST 显式驱动 ·
+  32 bit 数据 + 4 字节访问 ⇒ SIZE = 2；SIZE ≠ log2(DW/8) ⇒ 适配器判 `SlaveErr`）·
+  `awprot` / `arprot` 是 **3 bit**（legacy 2 bit ⇒ 从设备侧 MUST **显式 slice 3→2**）·
+  fabric 从设备侧的 `awsize` / `arsize` 是**输出** ⇒ GPIO / UART 无对应端口 ⇒ 不接。
+- **顺带修掉 fabric 的一处位宽缺陷**（本次迁移暴露 · 此前 fabric 从未发射成 Verilog ⇒ 该缺陷不可观测）：
+  L2 AXI4 适配器的 `to_axi_resp` 用 `ch_uint<2>(r.impl())` 做 3→2 截断 —— 该写法命中
+  `explicit ch_uint(lnodeimpl *)`（**包节点**、**不截断**）⇒ mux 两个分支宽度不一致 ⇒
+  产物面 `WIDTHEXPAND` / `WIDTHTRUNC`（Verilator lint 红）⇒ ⇒ 改为 `bits<1,0>` 真截断
+  （`include/interconnect/proto/axi4_lite/axi4_lite_adapter.h` + `axi4_full_adapter.h`）
+  ⇒ ⇒ **行为等价**（canonical resp 恒 ≤ 3 ⇒ 截断为恒等）。
+- **零公开 API 移除**：legacy `AxiLiteMatrix2x2` **仍在**（弃用登记见活账「已弃用（尚未移除）」章）·
+  本次只迁移**产品消费者**。其**库级单元测试**（`tests/test_axi_lite_matrix_2x2.cpp`）受
+  `openspec/specs/axi-interconnect-routing/spec.md` 的「MUST 各有专门的单元测试文件」条款约束
+  ⇒ MUST 与**移除 change** 同批撤销；`tests/test_interconnect_fabric.cpp` 的 legacy 对照是
+  **等价证据本身** ⇒ 保留到移除 change。
+- 登记面同步：`.rddf/checks/soc-rtl-expectations.md`（module 期望集 + 窗口表来源 + `m1` tie-off 根数 11 → 13）·
+  `.rddf/checks/examples-rtl-sim-targets.tsv`（SoC 行 note）· `docs/usage_guide/02-component-design.md` ·
+  `include/axi4/AGENTS.md` · `examples/axi4/tb_axi_soc_example.cpp`（冻结的 module 期望集）。
+
 ## 2026-12-28 — **Verilator 子模块升版：v5.048 → v5.052**（工具链 · 无 API 变化）
 
 - **子模块 pin**：`third_party/verilator` `d0aa828c`（v5.048）→ **`ea338be9`**（上游 **v5.052** tag · 2026-09-05）⇒ CI 的 verilator 构建缓存 key（`verilator-build-<os>-<submodule sha>`，取自 `git rev-parse HEAD:third_party/verilator`）随之失效 ⇒ nightly-verilator job 首次跑会重建一次 verilator（10–30 min）· 之后恢复命中。

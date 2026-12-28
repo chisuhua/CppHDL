@@ -15,12 +15,14 @@
 
 #pragma once
 
-#include "axi4/axi4_lite_matrix.h"
 #include "axi4/axi4_lite_slave.h"
 #include "axi4/peripherals/axi_gpio.h"
 #include "axi4/peripherals/axi_uart.h"
 #include "ch.hpp"
 #include "component.h"
+#include "interconnect/fabric/mem_mapped_fabric.h"
+#include "interconnect/proto/axi4_lite/axi4_lite_adapter.h"
+#include "interconnect/proto/axi4_lite/axi4_lite_ports.h"
 
 #include <memory>
 #include <string>
@@ -29,6 +31,25 @@ namespace axi4 {
 namespace example {
 
 using namespace ch::core; // ch_uint / ch_bool / ch_reg / select / 0_d 等
+
+// ============================================================================
+// 通用互连装配层（fabric）—— AXI4-Lite 2×2 形态
+// ============================================================================
+//
+// ⚠️ **这是 legacy `axi4::AxiLiteMatrix2x2` 的继任者**（ADR-101 D4 指定的继任关系；
+//   逐拍等价证据 = `tests/test_interconnect_fabric.cpp` 内同 `TEST_CASE` 双跑
+//   legacy golden ⇒ ⇒ 本 SoC 示例**不再**实例化 `include/axi4/axi4_lite_matrix.h`）。
+//
+// ⚠️ **端口面差异**（legacy matrix → fabric · 接线 MUST 逐条对上）：
+//   · `awsize` / `arsize` 是 **fabric 侧新增的输入**（AXI4-Lite 传输大小）⇒ MUST 显式驱动
+//     ⇒ 32 bit 数据 + 4 字节访问 ⇒ SIZE = 2（SIZE ≠ log2(DW/8) ⇒ 适配器判 `SlaveErr`）。
+//   · `awprot` / `arprot` 是 **3 bit**（legacy 是 2 bit）⇒ 从设备侧 MUST 用**显式 slice**
+//     （3→2）⇒ 禁隐式截断。
+//   · fabric 的**从设备侧** `awsize` / `arsize` 是**输出** ⇒ GPIO / UART 无对应端口 ⇒ 不接
+//     （⇒ 接给 UART 的仍是 19 根）。
+using LiteFabric = ch::interconnect::fabric::MemMappedFabric<
+    2, 2, 32, 1, 32, 4, ch::interconnect::fabric::FabricLite2x2Map,
+    ch::interconnect::proto::Axi4LiteAdapter<32, 32, 4>>;
 
 // ============================================================================
 // 测试主设备 (简化版)
@@ -192,8 +213,10 @@ public:
         // ⇒ ⇒ 模块类型名**一次定死**（ADR-073 T1）⇒ ⇒ 改名会改结构判据（J-2 的期望 module 数）
         ch::ch_layer<AxiLiteTestMaster> master{"master", "AxiLiteTestMaster"};
 
-        // AXI4 矩阵
-        ch::ch_layer<AxiLiteMatrix2x2<32, 32>> matrix{"matrix", "AxiLiteMatrix2x2<32,32>"};
+        // AXI4 矩阵（通用互连装配层 · MemMapped 家族 Lite 2×2）
+        // ⚠️ **成层声明用档 ③**（实例处给模块类型名）⇒ ⇒ 模块类型名**一次定死**
+        //   （ADR-073 T1）⇒ ⇒ 改名会改结构判据（J-2 的期望 module 数）
+        ch::ch_layer<LiteFabric> matrix{"matrix", "MemMappedFabric<2,2,32,1,32,4>"};
 
         // 外设：GPIO (从设备 0)
         ch::ch_layer<AxiLiteGpio<8>> gpio{"gpio", "AxiLiteGpio<8>"};
@@ -201,98 +224,109 @@ public:
         // 外设：UART (从设备 1)
         ch::ch_layer<AxiLiteUart<16>> uart{"uart", "AxiLiteUart<16>"};
 
-        // 连接主设备到矩阵
-        matrix.io().m0_awaddr <<= master.io().awaddr;
-        matrix.io().m0_awprot <<= ch_uint<2>(0_d);
-        matrix.io().m0_awvalid <<= master.io().awvalid;
-        master.io().awready <<= matrix.io().m0_awready;
+        // ---- fabric 的端口面（结构体形态 · ADR-087 D3）----
+        // ⚠️ 真实路径是 `io().ports.master<0>()` / `io().ports.slave<0>()`，
+        //   而**注册的端口名**仍是平铺具名的 `m0_*` / `s0_*`（实例前缀 + 成员名）。
+        auto &m0 = matrix.io().ports.master<0>();
+        auto &m1 = matrix.io().ports.master<1>();
+        auto &s0 = matrix.io().ports.slave<0>();
+        auto &s1 = matrix.io().ports.slave<1>();
 
-        matrix.io().m0_wdata <<= master.io().wdata_axi;
-        matrix.io().m0_wstrb <<= ch_uint<4>(0xF_h);
-        matrix.io().m0_wvalid <<= master.io().wvalid;
-        master.io().wready <<= matrix.io().m0_wready;
+        // 连接主设备到矩阵（m0）
+        m0.awaddr <<= master.io().awaddr;
+        m0.awsize <<= ch_uint<3>(2_d);   // 32 bit 数据 · 4 字节访问 ⇒ AWSIZE = 2
+        m0.awprot <<= ch_uint<3>(0_d);   // prot 被 L2 适配器丢弃 ⇒ tie 0
+        m0.awvalid <<= master.io().awvalid;
+        master.io().awready <<= m0.awready;
 
-        master.io().bresp <<= matrix.io().m0_bresp;
-        master.io().bvalid <<= matrix.io().m0_bvalid;
-        matrix.io().m0_bready <<= master.io().bready;
+        m0.wdata <<= master.io().wdata_axi;
+        m0.wstrb <<= ch_uint<4>(0xF_h);
+        m0.wvalid <<= master.io().wvalid;
+        master.io().wready <<= m0.wready;
 
-        matrix.io().m0_araddr <<= master.io().araddr;
-        matrix.io().m0_arprot <<= ch_uint<2>(0_d);
-        matrix.io().m0_arvalid <<= master.io().arvalid;
-        master.io().arready <<= matrix.io().m0_arready;
+        master.io().bresp <<= m0.bresp;
+        master.io().bvalid <<= m0.bvalid;
+        m0.bready <<= master.io().bready;
 
-        master.io().rdata_axi <<= matrix.io().m0_rdata;
-        master.io().rresp <<= matrix.io().m0_rresp;
-        master.io().rvalid <<= matrix.io().m0_rvalid;
-        matrix.io().m0_rready <<= master.io().rready;
+        m0.araddr <<= master.io().araddr;
+        m0.arsize <<= ch_uint<3>(2_d);   // 4 字节访问 ⇒ ARSIZE = 2
+        m0.arprot <<= ch_uint<3>(0_d);   // prot 被 L2 适配器丢弃 ⇒ tie 0
+        m0.arvalid <<= master.io().arvalid;
+        master.io().arready <<= m0.arready;
+
+        master.io().rdata_axi <<= m0.rdata;
+        master.io().rresp <<= m0.rresp;
+        master.io().rvalid <<= m0.rvalid;
+        m0.rready <<= master.io().rready;
 
         // 连接矩阵到 GPIO (从设备 0)
-        gpio.io().awaddr <<= matrix.io().s0_awaddr;
-        gpio.io().awprot <<= matrix.io().s0_awprot;
-        gpio.io().awvalid <<= matrix.io().s0_awvalid;
-        matrix.io().s0_awready <<= gpio.io().awready;
+        gpio.io().awaddr <<= s0.awaddr;
+        gpio.io().awprot <<= ch::core::bits<1, 0>(s0.awprot);  // 3→2 显式 slice（禁隐式截断）
+        gpio.io().awvalid <<= s0.awvalid;
+        s0.awready <<= gpio.io().awready;
 
-        gpio.io().wdata <<= matrix.io().s0_wdata;
-        gpio.io().wstrb <<= matrix.io().s0_wstrb;
-        gpio.io().wvalid <<= matrix.io().s0_wvalid;
-        matrix.io().s0_wready <<= gpio.io().wready;
+        gpio.io().wdata <<= s0.wdata;
+        gpio.io().wstrb <<= s0.wstrb;
+        gpio.io().wvalid <<= s0.wvalid;
+        s0.wready <<= gpio.io().wready;
 
-        matrix.io().s0_bresp <<= gpio.io().bresp;
-        matrix.io().s0_bvalid <<= gpio.io().bvalid;
-        gpio.io().bready <<= matrix.io().s0_bready;
+        s0.bresp <<= gpio.io().bresp;
+        s0.bvalid <<= gpio.io().bvalid;
+        gpio.io().bready <<= s0.bready;
 
-        gpio.io().araddr <<= matrix.io().s0_araddr;
-        gpio.io().arprot <<= matrix.io().s0_arprot;
-        gpio.io().arvalid <<= matrix.io().s0_arvalid;
-        matrix.io().s0_arready <<= gpio.io().arready;
+        gpio.io().araddr <<= s0.araddr;
+        gpio.io().arprot <<= ch::core::bits<1, 0>(s0.arprot);
+        gpio.io().arvalid <<= s0.arvalid;
+        s0.arready <<= gpio.io().arready;
 
-        matrix.io().s0_rdata <<= gpio.io().rdata;
-        matrix.io().s0_rresp <<= gpio.io().rresp;
-        matrix.io().s0_rvalid <<= gpio.io().rvalid;
-        gpio.io().rready <<= matrix.io().s0_rready;
+        s0.rdata <<= gpio.io().rdata;
+        s0.rresp <<= gpio.io().rresp;
+        s0.rvalid <<= gpio.io().rvalid;
+        gpio.io().rready <<= s0.rready;
 
         // GPIO 物理接口
         io().gpio_out <<= gpio.io().gpio_out;
         gpio.io().gpio_in <<= io().gpio_in;
 
         // 连接矩阵从设备 1 口 (s1_*) 到 UART（AXI4-Lite 从设备）
-        // —— 此前 s1_* 零连线 ⇒ uart 不在总线上（不可达）；接通后 uart 可经矩阵访问。
-        // 请求侧 11 根（矩阵 ch_out → uart ch_in）
-        uart.io().awaddr <<= matrix.io().s1_awaddr;
-        uart.io().awprot <<= matrix.io().s1_awprot;
-        uart.io().awvalid <<= matrix.io().s1_awvalid;
-        uart.io().wdata <<= matrix.io().s1_wdata;
-        uart.io().wstrb <<= matrix.io().s1_wstrb;
-        uart.io().wvalid <<= matrix.io().s1_wvalid;
-        uart.io().bready <<= matrix.io().s1_bready;
-        uart.io().araddr <<= matrix.io().s1_araddr;
-        uart.io().arprot <<= matrix.io().s1_arprot;
-        uart.io().arvalid <<= matrix.io().s1_arvalid;
-        uart.io().rready <<= matrix.io().s1_rready;
+        // —— 请求侧 11 根（矩阵 ch_out → uart ch_in）
+        uart.io().awaddr <<= s1.awaddr;
+        uart.io().awprot <<= ch::core::bits<1, 0>(s1.awprot);
+        uart.io().awvalid <<= s1.awvalid;
+        uart.io().wdata <<= s1.wdata;
+        uart.io().wstrb <<= s1.wstrb;
+        uart.io().wvalid <<= s1.wvalid;
+        uart.io().bready <<= s1.bready;
+        uart.io().araddr <<= s1.araddr;
+        uart.io().arprot <<= ch::core::bits<1, 0>(s1.arprot);
+        uart.io().arvalid <<= s1.arvalid;
+        uart.io().rready <<= s1.rready;
         // 响应侧 8 根（uart ch_out → 矩阵 ch_in）
-        matrix.io().s1_awready <<= uart.io().awready;
-        matrix.io().s1_wready <<= uart.io().wready;
-        matrix.io().s1_bresp <<= uart.io().bresp;
-        matrix.io().s1_bvalid <<= uart.io().bvalid;
-        matrix.io().s1_arready <<= uart.io().arready;
-        matrix.io().s1_rdata <<= uart.io().rdata;
-        matrix.io().s1_rresp <<= uart.io().rresp;
-        matrix.io().s1_rvalid <<= uart.io().rvalid;
+        s1.awready <<= uart.io().awready;
+        s1.wready <<= uart.io().wready;
+        s1.bresp <<= uart.io().bresp;
+        s1.bvalid <<= uart.io().bvalid;
+        s1.arready <<= uart.io().arready;
+        s1.rdata <<= uart.io().rdata;
+        s1.rresp <<= uart.io().rresp;
+        s1.rvalid <<= uart.io().rvalid;
 
         // 主设备 1 接口未使用 —— tie-off
         // （惯用法照 `examples/axi4/phase3a_top.h` 的 `describe()`：握手信号接常量）
-        matrix.io().m1_awvalid <<= ch_bool(false);
-        matrix.io().m1_wvalid <<= ch_bool(false);
-        matrix.io().m1_bready <<= ch_bool(false);
-        matrix.io().m1_arvalid <<= ch_bool(false);
-        matrix.io().m1_rready <<= ch_bool(false);
+        m1.awvalid <<= ch_bool(false);
+        m1.wvalid <<= ch_bool(false);
+        m1.bready <<= ch_bool(false);
+        m1.arvalid <<= ch_bool(false);
+        m1.rready <<= ch_bool(false);
         // ⚠️ payload 也 MUST tie —— 否则它们仍是**未驱动的后代输入** ⇒ ⇒ 发射 fail-closed
-        matrix.io().m1_awaddr <<= ch_uint<32>(0_d);
-        matrix.io().m1_awprot <<= ch_uint<2>(0_d);
-        matrix.io().m1_wdata <<= ch_uint<32>(0_d);
-        matrix.io().m1_wstrb <<= ch_uint<4>(0_d);
-        matrix.io().m1_araddr <<= ch_uint<32>(0_d);
-        matrix.io().m1_arprot <<= ch_uint<2>(0_d);
+        m1.awaddr <<= ch_uint<32>(0_d);
+        m1.awsize <<= ch_uint<3>(2_d);
+        m1.awprot <<= ch_uint<3>(0_d);
+        m1.wdata <<= ch_uint<32>(0_d);
+        m1.wstrb <<= ch_uint<4>(0_d);
+        m1.araddr <<= ch_uint<32>(0_d);
+        m1.arsize <<= ch_uint<3>(2_d);
+        m1.arprot <<= ch_uint<3>(0_d);
 
         // UART 物理接口
         io().uart_tx <<= uart.io().uart_tx;

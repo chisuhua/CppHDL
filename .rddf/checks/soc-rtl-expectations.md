@@ -63,7 +63,7 @@ evidence: probe:scripts/verify_examples_rtl_sim.sh
 | # | module 名 | 来源 |
 |---|---|---|
 | 1 | `AxiLiteTestMaster` | 档③ 模块类型名逐字 |
-| 2 | `AxiLiteMatrix2x2_32_32_` | `"AxiLiteMatrix2x2<32,32>"` 经 `sanitize_verilog_name`（非字母数字 ⇒ `_`） |
+| 2 | `MemMappedFabric_2_2_32_1_32_4_` | `"MemMappedFabric<2,2,32,1,32,4>"` 经 `sanitize_verilog_name`（非字母数字 ⇒ `_`）· **2026-12-28**：互连换成通用装配层（fabric）的 MemMapped 家族 Lite 2×2 形态（ADR-101 D4 指定的 `AxiLiteMatrix2x2` 继任者）⇒ 原 `AxiLiteMatrix2x2_32_32_` 退役 |
 | 3 | `AxiLiteGpio_8_` | `"AxiLiteGpio<8>"` 同上 |
 | 4 | `AxiLiteUart_16_` | `"AxiLiteUart<16>"` 同上 |
 | 5 | `top` | 根 module 名（发射入口配置，默认 `top`） |
@@ -73,8 +73,8 @@ evidence: probe:scripts/verify_examples_rtl_sim.sh
 
 ### 3. 地址映射表（spec-derived）
 
-**matrix 的默认 2×2 窗口**（`include/axi4/interconnect_common.h:74-79` 的
-`AxiLiteDefaultMatrixMap`）：
+**互连的默认 2×2 窗口**（`include/interconnect/fabric/mem_mapped_fabric.h:32-37` 的
+`FabricLite2x2Map` · 与 legacy `AxiLiteDefaultMatrixMap` 逐位一致）：
 
 | 窗口 | base | size | 从设备口 | 挂在 |
 |---|---|---|---|---|
@@ -144,7 +144,7 @@ matrix 的 `m0 → s1` 路由 ⇒ ⇒ uart 才收得到。
 
 | 项 | 值 |
 |---|---|
-| 动作 | `rst_n = 0` ⇒ 透传给 gpio/matrix/uart（`axi_soc_example_top.h:293-300`） |
+| 动作 | `rst_n = 0` ⇒ 透传给 gpio/matrix/uart（`axi_soc_example_top.h:337-344`） |
 | 等待 | 2 拍（`data_out_reg->next = select(!rst_n, 0, ...)` ⇒ **下一个沿**即清零） |
 | **期望** | `gpio_out == 8'h00`（且 `uart_tx` 回**空闲高**） |
 
@@ -202,7 +202,7 @@ VERIF-CHECKS: 15
 | 变异 | 预期转红 |
 |---|---|
 | 把 `uart` 的 `ch_layer` 改回 `ch_module` | 场景③ 的帧**不出现**（uart 不在矩阵的 `s1` 路由上）⇒ 帧判据红 |
-| 拔掉 `matrix.m1_*` 的 11 根 tie-off 之一 | 发射 **fail-closed**（后代悬空 ⇒ 拒绝）⇒ 产物根本发不出来 |
+| 拔掉 `matrix.m1_*` 的 tie-off 之一（**13 根** · legacy 是 11 根 ⇒ fabric 多了 `awsize` / `arsize` 两个输入） | 发射 **fail-closed**（后代悬空 ⇒ 拒绝）⇒ 产物根本发不出来 |
 | 把 `wdata` 的期望值改错 | 场景① 的 `gpio_out` 判据红 |
 | 把 `gpio_in` 改成 0 | 场景② 的 `rdata` 判据红（`rdata` 会是 0 而非 0x5A） |
 
