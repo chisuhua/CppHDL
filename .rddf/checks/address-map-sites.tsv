@@ -51,9 +51,9 @@ literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80103000	0x80103000
 literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80104000	0x80104000	riscv::kI2c.base
 literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80105000	0x80105000	riscv::kPwm.base
 literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80106000	0x80106000	riscv::kDma.base
-literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80106FFF	0x80106FFF	riscv::kDma.base + 0xFFF
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80106FFF	0x80106fff	riscv::kDma.base + 0xFFF
 literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80107000	0x80107000	riscv::kTimer.base
-literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80107FFF	0x80107FFF	riscv::kTimer.base + 0xFFF
+literal	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	0x80107FFF	0x80107fff	riscv::kTimer.base + 0xFFF
 derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
 derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
 derived	examples/riscv-mini/tests/test_riscv_tests_soc.cpp	ADDR_CLINT_BASE	0x80100000	riscv::kClint.base
