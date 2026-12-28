@@ -245,11 +245,11 @@
       `stream_fork` / `stream_demux` / `stream_arbiter` / `stream_mux_with_select` / `mux<` 等**直接算法符号**与就地归约
       ⇒ ⇒ `--self-test` 的 fixture MUST 塞入 `stream_demux` + 手写 ready 归约 ⇒ 脚本**必红**；仅 `stream_mux` + 端口接线 ⇒
       **绿**（⇒ ⇒ 白名单是**机判**项，非仅评审项）。
-- [ ] **V2 探针先行**：change 的**第 1 个 task** 是可失败探针（`tests/fixtures/ch_stream_ports/`）⇒ 产出「形态 A 是否
+- [x] **V2 探针先行**：change 的**第 1 个 task** 是可失败探针（`tests/fixtures/ch_stream_ports/`）⇒ 产出「形态 A 是否
       可行」的**结论**（**逐根端口名** + **C++ 访问写法**（必须是**平铺** `in0_payload` 形态）+ 有无 `unnamed_*`）⇒ 结论**回写**
       本 ADR 与 change design ⇒ 探针失败 ⇒ 回退形态 B（**模板特化 + 显式平铺成员** ⇒ **API 不变**）且**公开支持集
       `{2,3,4,8}` 不变** ⇒ ⇒ **不得**以「回退」为名缩小公开 API ⇒ ⇒ ⚠ **探针是「一次性 task 证据」**（**不注册**为 ctest
-      target ⇒ ⇒ **不计入** `CTEST_TOTAL`，见 V8）。 ⇒ 未实施：探针结论未回写本 ADR 正文（结论现存于 change `design.md §1`；探针源 `tests/fixtures/ch_stream_ports/ch_stream_ports_probe.h` 已不在仓内 ⇒ 一次性证据不可复现）
+      target ⇒ ⇒ **不计入** `CTEST_TOTAL`，见 V8）。 ⇒ 2026-12-28 dated 回写：探针结论（**形态 A 不可行 ⇒ 采用形态 B**）已回写本 ADR（见 `## dated addendum（2026-12-28 · V2 回写 + V7 载体）`）；探针源已退役登记（一次性 task 证据，不在仓内）
 - [x] **V3 端口面（产物面 + C++ 访问形态）**：RTL 产物顶层端口表 == 具名期望集（`in0_payload` … `in{N-1}_ready` + `select` +
       `out_payload` / `out_valid` / `out_ready`）⇒ **无** `unnamed_input_N` / `unnamed_output_N`；**且** C++ 访问形态
       == **平铺具名**（`io().<inst>.in0_payload` … `io().<inst>.select` · `io().<inst>.out_payload`）⇒ ⇒ **不是**
@@ -273,6 +273,7 @@
       （`#include "ch-stream.h"` + 在**父 `Component::describe()` 内**用 `ch::ch_module<ChStreamMux<4, ch_uint<8>>>`
       接线 + 一次 RTL emit / 链接 / 运行）成功；(c) 安装树含其闭包头（`ch.hpp` / `component.h` / `chlib/stream.h` …）
       ⇒ ⇒ 仅语法编译**不足以**覆盖本库最主要的「嵌套装配」诉求。
+      ⇒ 2026-12-28：长期载体 = `tests/fixtures/ch_stream_ports/consumer_tu.cpp` + `scripts/verify_downstream_consumer.sh` R7（仅单一 `-I` + 链接 + 运行 ⇒ `RESULT: PASS`；见 `## dated addendum（2026-12-28 · V2 回写 + V7 载体）`）。
 - [x] **V8 登记面 / 计数 / 护栏**：`include/ch-stream.h` 登记进公开 API 活账「登记清单」（顶层 `include/*.h` 扫描面）+
       新公开类型登记「新增公开符号」+ `docs/CHANGELOG.md` 一条；example-only **按实际被判违规的新头逐条登记**（⚠ **不**登记被 aggregator 消费的 leaf ⇒ 否则触发 R5）；
       **计数按注册机制推导**：每个编译负例 = **独立** CTest（仓内机制
@@ -283,3 +284,31 @@
       护栏全绿：`verify_example_only_headers.sh` · `verify_header_self_contained.sh` · `verify_header_odr.sh` ·
       `verify_test_counts.sh` · `verify_hierarchical_p8.sh`（R4② 顶层头登记核对）· `verify_rst_n_wiring.sh`
       （组件清单**未改**）· `verify_public_api_visibility.sh`。
+
+---
+
+## dated addendum（2026-12-28 · V2 回写 + V7 载体 · architect）
+
+> **来源**：`.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7.4 P-2（V2 探针结论未回写）· §8.2（安装树长期载体）。
+> **性质**：**状态标注 / 结论回写**（不改 D1–D7 决策内容，不改 V3–V8 判据本体）。
+
+### V2 探针结论回写（形态 A 不可行 ⇒ 采用形态 B）
+
+- **结论**：**形态 A（`__io` 内 `std::array<StreamPorts<T>, N>`）不可行 ⇒ 采用形态 B（模板特化 + 显式平铺成员）**。
+- **实测**：`__io` 内 `std::array<StreamPorts<T>, N>` 的成员端口名全部是 `top.unnamed_input` /
+  `top.unnamed_output`（`ch_logic_in` / `ch_logic_out` 的默认构造名）⇒ 无 `in0_payload` … `in1_ready`
+  这类平铺具名端口 ⇒ 断言 `has_name(names, "top_in0_payload")` FAIL。
+- **原因**：端口名来自 `ch_logic_in/out(name)` 构造实参；`std::array` 默认构造元素 ⇒ 无法注入逐索引前缀名。
+- **回退形态 B（公开契约不变）**：`ChStreamMuxPorts<N, T>` 对 `N ∈ {2,3,4,8}` 做模板特化 + 显式平铺成员；
+  公开支持集 `{2,3,4,8}` 与平铺访问面（`io().ports.in0_payload` …）**不变**。
+- **结论来源（change 证据）**：`openspec/changes/archive/2026-12-26-stream-component-library-2026-12/design.md` §1（Task 1 探针）。
+- **探针源退役登记**：探针源 `tests/fixtures/ch_stream_ports/ch_stream_ports_probe.h` 为**一次性 task 证据**
+  （**不注册**为 ctest target ⇒ 不计入 `CTEST_TOTAL`，见 V8）⇒ 已不在仓内（git 历史亦无该路径记录）⇒
+  **不可复现**；本段即结论的权威回写载体。判别用例在 `tests/test_ch_stream_mux.cpp` 的 `[ch-stream][ports]`（端口面 / 行为判据）。
+
+### V7 安装树载体（consumer TU 长期化）
+
+- `tests/fixtures/ch_stream_ports/consumer_tu.cpp`（V7 的 consumer TU）现由 `scripts/verify_downstream_consumer.sh`
+  的 **R7** 调用：`cmake --install` 到临时 prefix 后，**仅** `-I<prefix>/include/cpp-hdl` 编译 + 链接 `libcpphdl.a`
+  （+ `LLVM-<major>`）+ 运行 ⇒ 断言 `RESULT: PASS`；`--self-test` M3a 投毒（删安装树 `ch-stream.h`）⇒ R7 必红。
+- 手工复现命令见该 fixture 文件头（`c++ -std=c++23 -O2 -I<prefix>/include/cpp-hdl consumer_tu.cpp -L<prefix>/lib -lcpphdl -lLLVM-<major> -o consumer_tu`）。

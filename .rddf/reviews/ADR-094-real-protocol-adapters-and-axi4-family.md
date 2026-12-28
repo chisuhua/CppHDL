@@ -111,3 +111,13 @@
 - **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
 - **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
 - **本 ADR 本批落笔**：11 条 checkbox 收口（含 V7 的 4 个缩进子项）+ N-2 术语统一 + AC 映射字段行 + V10 锚点取齐。
+
+---
+
+## 2026-12-28 治理后续批复审（oracle 第 1 轮 + critic 第 1 轮 · 本批）
+
+- **批次**：`governance_tasks` 落地批（同日 follow-up；台账 = `.rddf/reviews/adr-092-102-governance-followup-2026-12-28.md`）· 上承主审账本 `adr-092-102-governance-review-2026-12-28.md` §7.4 P-1 / §8.2。
+- **oracle（arch 档 · 本批第 1 轮）**：判定 **APPROVE**（7 条 SHOULD_FIX/NIT 已同批处置：AC 映射补 AC-3 · 护栏绿出处合并 · objective 订正映射锚定 · `LLVM_DIR` sed · noc TU emit 隔离 · `[ch-stream][ports]` 标签 · V11 行尾「原字面判据由 R-4 取代」）。
+- **critic（arch, plan, build 档 · 本批第 1 轮）**：**APPROVE**（`mergeable: yes` · `scope_exceeded: false` · 0 BLOCKER · 0 SHOULD_FIX · 1 NIT（`verify_downstream_consumer.sh:236` 报错路径指向已删 `$WORK` —— 记录，不阻断））。
+- **本 ADR 本批落笔**：`## dated addendum（2026-12-28 · R-4 · V11 口径修订：显式例外集）` + V11 `- [ ]` → `- [x]`（显式例外集 · 固定双端点 `15e39da6~1 → 15e39da6`）+ AC 映射行回填（AC-3 + AC-4 + AC-5 + AC-6）+ 护栏绿出处合并。
+- **关联 change / AC**：V11 → `axi4-legacy-retirement-2026-12` 的 AC-3 / AC-4 / AC-5 / AC-6（回填完成 ⇒ 「V11 的 AC 归属待补」已闭合）。

@@ -245,10 +245,10 @@
       ⇒ MUST 消费 fabric 的协议中立单跳接口 + `ch-stream` 的局部接线件 ⇒ **详细能力面（拓扑/路由/VC/死锁/公平性/单跳接口
       契约/PacketChannel 交换 owner）由 ADR-102 定** ⇒ 本 ADR **不声称**该边界已闭合。
       ⚠️ 2026-12-26 订正：接口按**类型契约**理解（`ch_stream<PacketChannelPayload>`）· **无 `ch-stream` 依赖**（见 D2 dated 修订 · 详细判据以 ADR-102 为准）。
-- [ ] **V9 顺序门控**：`ch-stream`（ADR-100 已签批）→ `fabric`（V6 绿）→ legacy 移除 change → `noc`（**ADR-102 签批后**） ⇒ ⛔ **未满足**（顺序门控未落 `.rddf/roadmap/objectives/`（实测该目录 4 个文件中 `fabric`/`legacy`/`V6` **0 命中**）⇒ 门控只留在 fabric 自身归档的 `design.md` ⇒ legacy 移除侧尚无对应 change 依赖声明）
+- [x] **V9 顺序门控**：`ch-stream`（ADR-100 已签批）→ `fabric`（V6 绿）→ legacy 移除 change → `noc`（**ADR-102 签批后**）
       ⇒ **任一前序未满足 ⇒ 后序不得开工**（与 ADR-094 §7 G5 就绪矩阵一致）⇒ 门控落 `.rddf/roadmap/objectives/` 或 change 依赖声明。
       ⚠️ 2026-12-26 订正：`fabric V6 绿` + `legacy 移除` 是 **noc 集成验收**前置（本地口 ⇄ fabric 端到端），不是 router 单元实现前置
-      （ADR-102 签批即可开工 noc 实施 change；见 D2 dated 修订）。 ⇒ 未实施：顺序门控未落 `.rddf/roadmap/objectives/`
+      （ADR-102 签批即可开工 noc 实施 change；见 D2 dated 修订）。 ⇒ 2026-12-28：门控载体已落 `.rddf/roadmap/objectives/objective-interconnect-sequence-gate.md`（门控链 + 逐环状态 + Go/No-Go）⇒ 满足
 - [x] **V10 架构全家族 / 实施分批**：D1 的 per-profile 抽象**必须**覆盖 MemMapped + PacketChannel 两家族（**架构完整** ⇒ 首批实施
       **仅** MemMapped）⇒ PacketChannel 批次的前置 = MemMapped 批次的 **V6 绿** ⇒ 且首批**不得**简化 per-profile 抽象
       （**抽象先行**）；StreamLink 为纯流 profile，不属 fabric 全家族。

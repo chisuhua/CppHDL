@@ -13,10 +13,10 @@
 #     - ADR-067 broke the downstream shape (`FsmBase : PluginBase` holding the
 #       FSM by value) and every upstream test stayed GREEN, because upstream
 #       never builds a downstream-shaped TU;
-#     - the installed prefix is NOT single-directory self-sufficient
-#       (`ast/ast_nodes.h` does `#include "lnodeimpl.h"`, which installs into
-#       `core/`) => the 5 include dirs below mirror the upstream
-#       `CH_INCLUDE_DIRS` contract (CMakeLists.txt:116-123).
+#     - the fixture project below still mirrors the upstream 5-dir
+#       `CH_INCLUDE_DIRS` contract (CMakeLists.txt:116-123) for the issue #28
+#       shape; the single include root (`-I<prefix>/include/cpp-hdl`) is
+#       checked separately by R7 / R8 (ADR-100 V7 / ADR-102 V1).
 #
 # Rules:
 #   R1  the fixture exists (`tests/downstream-consumer/{main.cpp,CMakeLists.txt}`)
@@ -29,12 +29,23 @@
 #   R5  the consumer binary RUNS (exit 0) — a link-only check is not enough
 #   R6  the fixture covers the three holding shapes
 #       (local variable / unique_ptr / by-value member of a virtual-dtor base)
+#   R7  ADR-100 V7: the ch-stream consumer TU (`tests/fixtures/ch_stream_ports/
+#       consumer_tu.cpp`) compiles + links + runs with ONLY `-I<prefix>/include/
+#       cpp-hdl` (single include root) and prints `RESULT: PASS`
+#   R8  ADR-102 V1: the noc emit TU (`tests/fixtures/noc_consumer/
+#       noc_consumer_tu.cpp`) compiles + links + runs with ONLY that single
+#       include root and prints `RESULT: PASS`
+#       (long-term carriers for the two install-tree criteria; their evidence
+#        used to live only in a temp dir => this is the durable replacement)
 #
 # Self-test (`--self-test`) proves discriminating power:
 #   M1 poison the INSTALLED copy (revert the composable destructor to
 #      `noexcept(false)`) => the consumer build MUST fail (this is exactly the
 #      issue #28 breakage, reproduced from the installed artifact)
 #   M2 an empty fixture directory => R1 MUST go red (fail-closed)
+#   M3 remove the installed `ch-stream.h` / `noc.h` from a prefix copy =>
+#      R7 / R8 MUST go red (proves they consume the INSTALLED tree, not the
+#      source tree)
 #
 # Exit codes: 0 = pass, 1 = violation, 2 = usage error.
 #
@@ -66,6 +77,19 @@ if [ -z "$CXX_BIN" ] && [ -f "$BUILD_DIR/CMakeCache.txt" ]; then
 fi
 CXX_BIN="${CXX_BIN:-c++}"
 
+# LLVM for the single-include-root TUs (R7/R8): libcpphdl.a's JIT objects
+# reference LLVM symbols, so the downstream link needs the same LLVM the
+# upstream build used. Prefer the LLVM_DIR recorded in the upstream
+# CMakeCache; otherwise let find_package search the default paths.
+LLVM_DIR_CACHE=""
+if [ -f "$BUILD_DIR/CMakeCache.txt" ]; then
+    LLVM_DIR_CACHE="$(sed -n 's/^LLVM_DIR:[^=]*=//p' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null | head -1)"
+fi
+
+SINGLE_I_FIXTURE_DIR="$REPO_ROOT/tests/fixtures/install_tree_consumer"
+CH_STREAM_TU="$REPO_ROOT/tests/fixtures/ch_stream_ports/consumer_tu.cpp"
+NOC_TU="$REPO_ROOT/tests/fixtures/noc_consumer/noc_consumer_tu.cpp"
+
 WORK="$(mktemp -d)"
 FAILURES=()
 
@@ -89,6 +113,30 @@ run_consumer() {
         return 1
     fi
     "$workdir/build/consumer" > "$workdir/run.log" 2>&1
+}
+
+# run_single_i <tu-src> <tu-name> <prefix> <workdir>
+#   => configures + builds + runs one consumer TU against the installed prefix
+#      with ONLY -I<prefix>/include/cpp-hdl; 0 on success (RESULT: PASS)
+run_single_i() {
+    local src="$1" name="$2" prefix="$3" workdir="$4"
+    local llvm_arg=()
+    [ -n "$LLVM_DIR_CACHE" ] && llvm_arg=(-DLLVM_DIR="$LLVM_DIR_CACHE")
+    rm -rf "$workdir"
+    mkdir -p "$workdir"
+    if ! cmake -S "$SINGLE_I_FIXTURE_DIR" -B "$workdir/build" \
+        -DCPPHDL_PREFIX="$prefix" \
+        -DCPPHDL_TU_SOURCE="$src" \
+        -DCPPHDL_TU_NAME="$name" \
+        ${llvm_arg[@]+"${llvm_arg[@]}"} \
+        -DCMAKE_CXX_COMPILER="$CXX_BIN" > "$workdir/configure.log" 2>&1; then
+        return 1
+    fi
+    if ! cmake --build "$workdir/build" -j 2 > "$workdir/build.log" 2>&1; then
+        return 1
+    fi
+    "$workdir/build/$name" > "$workdir/run.log" 2>&1 || return 1
+    grep -q '^RESULT: PASS$' "$workdir/run.log"
 }
 
 install_prefix() { # <prefix>
@@ -116,12 +164,24 @@ check_r6_shapes() {
     return $bad
 }
 
+check_single_i_fixtures() {
+    local bad=0 f
+    for f in "$SINGLE_I_FIXTURE_DIR/CMakeLists.txt" "$CH_STREAM_TU" "$NOC_TU"; do
+        if [ ! -f "$f" ]; then
+            fail "R7/R8 fixture 缺失：$f（fail-closed：缺 fixture 即失败，不跳过）"
+            bad=1
+        fi
+    done
+    return $bad
+}
+
 check_all() {
     local bad=0
     # re-resolve the fixture dir (the self-test overrides it per-invocation)
     FIXTURE_DIR="${DOWNSTREAM_FIXTURE_DIR:-$REPO_ROOT/tests/downstream-consumer}"
     check_r1_fixture || bad=1
     check_r6_shapes || bad=1
+    check_single_i_fixtures || bad=1
     [ "$bad" -eq 0 ] || return 1
 
     # R2: install into a temporary prefix
@@ -162,7 +222,28 @@ check_all() {
         done
         return 1
     fi
-    return 0
+
+    # R7 / R8: single include root (`-I<prefix>/include/cpp-hdl` only) consumer
+    # TUs — ADR-100 V7 (`ch-stream`) and ADR-102 V1 (`noc` emit).
+    local single_i_specs=(
+        "R7|$CH_STREAM_TU|consumer_tu|ADR-100 V7 ch-stream consumer TU|$WORK/itc_consumer"
+        "R8|$NOC_TU|noc_consumer_tu|ADR-102 V1 noc emit TU|$WORK/itc_noc"
+    )
+    local spec r_id r_src r_name r_label r_dir
+    for spec in "${single_i_specs[@]}"; do
+        IFS='|' read -r r_id r_src r_name r_label r_dir <<< "$spec"
+        if ! run_single_i "$r_src" "$r_name" "$WORK/prefix" "$r_dir"; then
+            fail "$r_id 单一 -I 安装树 TU 失败（$r_label；见 $r_dir/*.log）"
+            for lg in configure build run; do
+                if [ -f "$r_dir/$lg.log" ]; then
+                    printf '  ── %s/%s.log (tail 15) ──\n' "$r_id" "$lg" >&2
+                    tail -15 "$r_dir/$lg.log" | sed 's/^/    /' >&2
+                fi
+            done
+            bad=1
+        fi
+    done
+    return $bad
 }
 
 run_quietly() {
@@ -206,7 +287,23 @@ self_test() {
         return 1
     fi
 
-    echo "✅ self-test: M1/M2 each turned the guard RED (installed-artifact breakage reproduced; missing fixture fails closed)"
+    # M3: remove one installed header each from a prefix COPY => R7 / R8 MUST go
+    # red (proves the single-`-I` TUs consume the INSTALLED tree, not `include/`).
+    cp -a "$WORK/prefix" "$WORK/prefix_poison_single"
+    rm -f "$WORK/prefix_poison_single/include/cpp-hdl/ch-stream.h" \
+          "$WORK/prefix_poison_single/include/cpp-hdl/noc.h"
+    if run_single_i "$CH_STREAM_TU" "consumer_tu" \
+            "$WORK/prefix_poison_single" "$WORK/itc_consumer_poison"; then
+        echo "❌ self-test: M3a (installed ch-stream.h removed) MUST break R7" >&2
+        return 1
+    fi
+    if run_single_i "$NOC_TU" "noc_consumer_tu" \
+            "$WORK/prefix_poison_single" "$WORK/itc_noc_poison"; then
+        echo "❌ self-test: M3b (installed noc.h removed) MUST break R8" >&2
+        return 1
+    fi
+
+    echo "✅ self-test: M1/M2/M3 each turned the guard RED (installed-artifact breakage reproduced; missing fixture fails closed; single -I TUs depend on the installed tree)"
     return 0
 }
 
@@ -233,5 +330,5 @@ if [ "${#FAILURES[@]}" -gt 0 ]; then
     exit 1
 fi
 
-echo "✅ verify_downstream_consumer: PASS (R1 fixture · R2 install→临时 prefix · R3 产物齐备 · R4/R5 独立工程 build+run · R6 三种持有形态)"
+echo "✅ verify_downstream_consumer: PASS (R1 fixture · R2 install→临时 prefix · R3 产物齐备 · R4/R5 独立工程 build+run · R6 三种持有形态 · R7/R8 单一 include 根 TU)"
 exit 0

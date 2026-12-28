@@ -260,6 +260,8 @@ end-to-end 应答/重传 · 多本地口 · `W_total > 64` · 内部观测/debug
       `verify_header_self_contained` / `verify_header_odr`（⚠️ 只覆盖 `ch.hpp` 闭包 ⇒ 另加**两独立 TU 同 include `noc.h` 链接成功**）/
       安装树（仅 `-I<prefix>/include/cpp-hdl`）仓外消费编译 + 发射；`CHANGELOG.md`；
       实施 change 核对 `verify_port_naming` / `verify_component_naming` / `verify_hierarchical_port_naming` 词表。
+      ⇒ 2026-12-28：安装树仓外消费的长期载体 = `tests/fixtures/noc_consumer/noc_consumer_tu.cpp` +
+      `scripts/verify_downstream_consumer.sh` R8（仅单一 `-I` + 链接 + 运行 ⇒ `RESULT: PASS`；`--self-test` M3b 投毒删安装树 `noc.h` ⇒ R8 必红）。
 - [x] **V2 依赖边界（正反 + `.d` 闭包）**：`include/noc/**` **与 `include/noc.h`** 直接 include 与 `.d` 闭包 MUST NOT 含 `interconnect/proto/**` · `interconnect/fabric/**` ·
       `interconnect/core/**` · `canonical/{mem_mapped,stream_link}.h` · `bundle/axi*` · `cpu/**` · `ch-cpu/**` · `ch-cache/**` · `ch-dev/**` ·
       `ch-stream/**` · `axi4/**`；**反向**：既有库 MUST NOT include `noc/**`；护栏 + `--self-test`，登记 `ci.yml` / `guard-reachability.md` / 根 `AGENTS.md §护栏索引`。

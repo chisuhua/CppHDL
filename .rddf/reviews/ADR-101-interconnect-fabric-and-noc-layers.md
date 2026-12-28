@@ -95,3 +95,12 @@
 - **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
 - **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
 - **本 ADR 本批落笔**：10 条 checkbox 收口（V9 保持未勾）+ AC 映射字段行。
+
+---
+
+## 2026-12-28 治理后续批复审（oracle 第 1 轮 + critic 第 1 轮 · 本批）
+
+- **批次**：`governance_tasks` 落地批（同日 follow-up；台账 = `.rddf/reviews/adr-092-102-governance-followup-2026-12-28.md`）· 上承主审账本 `adr-092-102-governance-review-2026-12-28.md` §8.2。
+- **oracle（arch 档 · 本批第 1 轮）**：判定 **APPROVE**（objective 逐环事实核实为真 · 2026-12-26 订正映射一致 · V9 打勾合法（判的是门控落载体，不要求未来 legacy 移除已完成））。
+- **critic（arch, plan, build 档 · 本批第 1 轮）**：**APPROVE**（`mergeable: yes` · `scope_exceeded: false` · 0 BLOCKER · 0 SHOULD_FIX · 1 NIT（`verify_downstream_consumer.sh:236` 报错路径指向已删 `$WORK` —— 记录，不阻断））。
+- **本 ADR 本批落笔**：V9 `- [ ]` → `- [x]`（门控载体 = `.rddf/roadmap/objectives/objective-interconnect-sequence-gate.md`：门控链 + 逐环状态 + Go/No-Go + 订正映射锚定；判据正文的 2026-12-26 订正映射保留、判据本体零改动）。

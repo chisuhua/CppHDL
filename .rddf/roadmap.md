@@ -46,6 +46,7 @@
 
 ### Objectives
 - `objective-cache-stub-retired` — cache stub 物理删除（ADR-037 deadline 2027-04-17） (status: completed, priority: P0)
+- `objective-interconnect-sequence-gate` — ADR-101 V9 顺序门控载体：ch-stream → fabric V6 绿 → legacy 移除 change → noc 集成验收 (status: active, priority: P1)
 - `objective-riscv-mini-convergence` — 消除 riscv-mini 技术债 + 把 include/cpu 与 examples/riscv-mini 收敛成单一 RV32I 实现 (status: completed, priority: P0)
 - `objective-rv32i-e2e` — RV32I 完整 e2e 在 interpreter + verilator 双路 trace parity 通过（+ JIT 回落行为显式断言） (status: completed, priority: P0)
 - `objective-test-coverage-100pct` — 单元测试 100% 双后端（interpreter + verilator）覆盖 (status: completed, priority: P1)

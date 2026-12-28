@@ -153,3 +153,12 @@
 - **oracle（arch 档 · 第 6 轮 · 用户 2026-12-28 明确批准）**：判定 **REJECT**（6 BLOCKER B1–B6 + 6 SHOULD_FIX + 文档卫生项）⇒ 已同批处置（账本 §6.2）。
 - **critic（arch 档 · 第 1 轮）**：**APPROVE_WITH_CONDITIONS**（`mergeable: yes` · `scope_exceeded: true` · **0 BLOCKER** · 2 SHOULD_FIX（均范围外，登记 backlog）+ 2 NIT）⇒ 判定与处置见账本 §8。
 - **本 ADR 本批落笔**：14 条 checkbox 收口 + AC 映射字段行。
+
+---
+
+## 2026-12-28 治理后续批复审（oracle 第 1 轮 + critic 第 1 轮 · 本批）
+
+- **批次**：`governance_tasks` 落地批（同日 follow-up；台账 = `.rddf/reviews/adr-092-102-governance-followup-2026-12-28.md`）· 上承复跑报告 `adr-092-102-acceptance-recheck-2026-12-28.md` §6.2 / §8.2。
+- **oracle（arch 档 · 本批第 1 轮）**：判定 **APPROVE**（R8 的 noc 发射 TU 与 V1「安装树仓外消费编译 + 发射」一致 · 例外集与 AC 归属无矛盾）。
+- **critic（arch, plan, build 档 · 本批第 1 轮）**：**APPROVE**（`mergeable: yes` · `scope_exceeded: false` · 0 BLOCKER · 0 SHOULD_FIX · 1 NIT（`verify_downstream_consumer.sh:236` 报错路径指向已删 `$WORK` —— 记录，不阻断））。
+- **本 ADR 本批落笔**：V1 行尾补安装树长期载体指针（`tests/fixtures/noc_consumer/noc_consumer_tu.cpp` + `scripts/verify_downstream_consumer.sh` R8；`--self-test` M3b 投毒删安装树 `noc.h` ⇒ R8 必红）。

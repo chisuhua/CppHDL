@@ -5,7 +5,7 @@
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092 D1/D2/D3 · ADR-093 D1/D2/D3/D4 · ADR-087/088（stream-bus 保存不动）· ADR-042 D5 · ADR-008 D2 · 主题文档 `docs/architecture/generic-interconnect-architecture.md`
 - **关联 change**: `openspec/changes/archive/2026-12-19-interconnect-real-protocol-adapters-and-examples/`（**已归档**）· **`openspec/changes/archive/2026-12-26-axi4-legacy-retirement-2026-12/`**（§7 的关联 change · **已归档**）
-- **AC 映射**: V1→AC-1 · V2→AC-2 · V3→AC-3 · V4→AC-4 · V5→AC-5 · V6→AC-6 · V7→AC-7 · **V8–V11（§7）→ `2026-12-26-axi4-legacy-retirement-2026-12` 的 AC-1..AC-8**（§7 G5 弃用登记批 · **已归档**；⚠️ **V9** 已由 AC-8 + `docs/CHANGELOG.md` **直接核对覆盖**（逐字含 4 个符号名 + 「不建议新设计采用」+「暂无可执行替换路径」+「复审目标日 2027-06-30」）⇒ **不再列为待补**；⚠️ **V11** 因「弃用登记批与 `byte_lane` 中立化**同处一个提交** ⇒ 口径不可机判」**仍未被该 change 的任一 AC 覆盖** ⇒ 该项的 AC 归属**待补**（另见 `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7.4 旁项发现 P-1）⇒ **逐条证据表见 `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7**
+- **AC 映射**: V1→AC-1 · V2→AC-2 · V3→AC-3 · V4→AC-4 · V5→AC-5 · V6→AC-6 · V7→AC-7 · **V8–V11（§7）→ `2026-12-26-axi4-legacy-retirement-2026-12` 的 AC-1..AC-8**（§7 G5 弃用登记批 · **已归档**；⚠️ **V9** 已由 AC-8 + `docs/CHANGELOG.md` **直接核对覆盖**（逐字含 4 个符号名 + 「不建议新设计采用」+「暂无可执行替换路径」+「复审目标日 2027-06-30」）⇒ **不再列为待补**；⚠️ **V11** 经 2026-12-28 **R-4 口径修订**（显式例外集 · 固定双端点 `15e39da6~1 → 15e39da6`）后，由 **AC-3**（`include/cpu` 零 diff + `byte_lane` 行为等价）+ **AC-4**（`include/axi4` diff ⊆ `{include/axi4/AGENTS.md, include/axi4/byte_lane.h}`）+ **AC-5**（`openspec/specs` · `tests` 零 diff）+ **AC-6**（6 条护栏）核对覆盖 ⇒ 已满足（见本 ADR `## dated addendum（2026-12-28 · R-4）`）⇒ **逐条证据表见 `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7**
 - **审稿指针**: `.rddf/reviews/ADR-094-real-protocol-adapters-and-axi4-family.md`（§7 G5 的 oracle/critic 审稿记录追加于同文件）
 - **与既有 ADR 关系**: 部分取代 ADR-092 D1「既有 AXI4/Lite 接入新层非既定承诺（若做须另立 ADR/change）」一句（仅该句；其余不变）· 为 ADR-093 D3 封闭协议清单新增 **APB** 行并统一各协议首期能力边界（经 ADR-093 D3 dated addendum 回指本 ADR）· **§7 G5**：D1「新旧关系」条目**仅**对类 4 三头（`axi4_lite_slave.h` / `axi4_lite_matrix.h` / `axi_to_axilite.h`）追加「**公开弃用 + 就绪矩阵**」，**其余类逐字不变**；D1 `:33-34` 的 protected-diff 承诺是 **ADR-094 自身 change 实施期**的承诺（**有时效**）⇒ 不构成对后续 change 的永久禁令（§7.2 澄清）· **并承接 D1 末句「后续是否淘汰旧实现另立 ADR」**：该句对**类 4 三头**由本 §7 承接（退役路径 = 本 addendum + **独立移除 change**，**不再另立 ADR**）；对**其余类**（含 `include/axi4/**` 其余 **21** 头的目录级退役）该句**继续有效** · 不改 ADR-087/088/091。
 
@@ -403,7 +403,7 @@
       **注册为 ctest target**（`tests/CMakeLists.txt` ⇒ 机判口径唯一：`test_axi_lite_slave_conformance` ·
       `test_axi_lite_matrix_2x2`）⇒ ⇒ `#2` / `#3` 的「⚠ 零库级测试」在矩阵中
       **如实登记**（移除前须补）。
-- [ ] **V11 弃用登记批的零改动面（口径限定 · 不与 byte_lane 批次冲突）**：本 addendum **只**授权「弃用登记批」
+- [x] **V11 弃用登记批的零改动面（口径限定 · 不与 byte_lane 批次冲突）**：本 addendum **只**授权「弃用登记批」
       （活账 4 行 + 章标题后缀 + `docs/CHANGELOG.md` 公开条目 + 本 ADR 修订）⇒ ⇒ 以签批基线 commit 计，
       `include/axi4/**` · `include/cpu/**` · `openspec/specs/**` · `tests/**` diff **全为空**
       （⇒ **本 addendum 不授权任何头改动**）⇒ ⇒ 行为逐位不变；
@@ -412,4 +412,40 @@
       （后者扫 `include/axi4/axi4_lite_matrix.h` ⇒ 本批次**零改动**）。
       ⚠️ **口径归属**：`byte_lane` 的**协议无关工具清出**属 **improvement** `axi4-legacy-retirement-2026-12` 的
       **另一批次**（同仓、不同批次）⇒ ⇒ 其「`include/axi4/byte_lane.h` 转发改写 + `include/axi4/AGENTS.md` 注释行」
-      由**该 improvement 自带判据**承担（AC-3 / AC-4）⇒ ⇒ **本条不覆盖**它 ⇒ ⇒ 两者**不构成冲突**，各自判据独立成立。 ⇒ 未实施：V11 的「口径限定 · 不与 byte_lane 批次冲突」不可机判（弃用登记批与 byte_lane 中立化同处一个提交 `15e39da6` ⇒ 字面口径「`include/axi4/**` · `include/cpu/**` · `openspec/specs/**` · `tests/**` diff 全为空」不成立）
+      由**该 improvement 自带判据**承担（AC-3 / AC-4）⇒ ⇒ **本条不覆盖**它 ⇒ ⇒ 两者**不构成冲突**，各自判据独立成立。 ⇒ 2026-12-28 R-4 口径修订（**原字面「diff 全为空」判据由 R-4 显式例外集口径取代** · 固定双端点 `15e39da6~1 → 15e39da6`）：实测 `git diff --name-only 15e39da6~1 15e39da6 -- include/axi4 include/cpu openspec/specs tests` = `{include/axi4/AGENTS.md, include/axi4/byte_lane.h}` ⊆ 例外集，且 `include/cpu` / `openspec/specs` / `tests` 各 0 文件 ⇒ 满足（详见本 ADR `## dated addendum（2026-12-28 · R-4）`）
+
+---
+
+## dated addendum（2026-12-28 · R-4 · V11 口径修订：显式例外集 · architect）
+
+> **来源**：`.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7.4 P-1（V11 字面口径不可机判）。
+> **性质**：**判据本体修订**（只改 V11 的核验口径；**决策内容零改动** ⇒ 仍「本 addendum 不授权任何头改动」）。
+
+- **问题**：V11 字面要求「以签批基线 commit 计，`include/axi4/**` · `include/cpu/**` · `openspec/specs/**` · `tests/**`
+  diff 全为空」。实测该 change 的实施提交窗口 `git diff --name-only 15e39da6~1 15e39da6 -- include/axi4 include/cpu
+  openspec/specs tests` = `include/axi4/AGENTS.md` + `include/axi4/byte_lane.h`（非空）⇒ 根因 = 「弃用登记批」与
+  improvement `axi4-legacy-retirement-2026-12` 的 **`byte_lane` 中立化批**同处一个提交 `15e39da6`
+  ⇒ **按提交 / 区间粒度不可隔离** ⇒ 原字面口径在验收时**不可机判**。
+  ⚠️ 不能用 `5076d7f2..15e39da6` 作隔离区间 —— 该区间含同期 `stream-component-library-2026-12` 的合法改动
+  （`openspec/specs/**` · `tests/**`）⇒ 会把别的 change 的改动误算进本条。
+- **R-4 修订（V11 显式例外集口径 · 固定双端点）**：
+  - 核验区间 = **固定双端点** `git diff 15e39da6~1 15e39da6`（该 change 的实施提交窗口）；
+  - **显式例外集** = `{include/axi4/AGENTS.md, include/axi4/byte_lane.h}`（= `byte_lane` 中立化批的两个文件；
+    其内容由 `axi4-legacy-retirement-2026-12` 的 **AC-3 / AC-4** 判据承担 ⇒ **本条不覆盖**它们）；
+  - 可机判判据：`git diff --name-only 15e39da6~1 15e39da6 -- include/axi4 include/cpu openspec/specs tests`
+    MUST **⊆** 显式例外集；**且** `include/cpu` · `openspec/specs` · `tests` 三项 **各自为空**；
+  - **其余条款逐字不变**：本 addendum 不授权任何头改动（例外集内两个文件由上述两 AC 承担）· 行为逐位不变 ·
+    6 条护栏全绿（`verify_header_self_contained.sh` · `verify_header_odr.sh` · `verify_public_api_visibility.sh` ·
+    `verify_example_only_headers.sh` · `verify_test_counts.sh` · `verify_axi_window_overlap_guard.sh`）·
+    公开弃用 4 行 / 章标题等值 / 零物理移除授权。
+- **机制口径（与 ADR-096 R-1 同型）**：一次性历史判据一律**固定双端点**；**禁止**用浮动 HEAD 或 `git diff <base>`
+  （工作区）作对照。
+- **V11 实测（2026-12-28）**：`git diff --name-only 15e39da6~1 15e39da6 -- include/axi4 include/cpu openspec/specs tests`
+  = 恰好显式例外集两行 ⇒ ⊆ 例外集成立；`include/cpu` / `openspec/specs` / `tests` 各 0 文件 ⇒ 满足。
+- **AC 归属（回填）**：R-4 后 V11 由 `axi4-legacy-retirement-2026-12` 的 **AC-3**（`include/cpu` 零 diff · `byte_lane` 行为等价）+
+  **AC-4**（`include/axi4` diff ⊆ 两个例外文件）+ **AC-5**（`openspec/specs` · `tests` 零 diff）+
+  **AC-6**（6 条护栏全绿）核对覆盖。
+- **护栏绿出处（合并）**：ALR 的 AC-6 报告当时记「6 条护栏 exit 0；2 条基线红同 main」——其中
+  `verify_public_api_visibility.sh` 的基线红由治理账本 §9.1 修复（补两处归档 proposal 的 `## 用户可见变更`）后
+  复跑 **rc=0**（见 `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §9.1）；其余 5 条在 ALR AC-6 绿集内
+  ⇒ 「6 条护栏全绿」成立（**不是**把基线红当通过）。

@@ -201,3 +201,22 @@ g++ -std=c++23 -O2 -I/tmp/opencode/adr-audit/prefix2/include/cpp-hdl \
 - **A5 首跑 2 条 Not Run** 已按环境信号处置（§3.1）；补建二进制后 47/47 通过。
 - **宿主 verilator 与 pin 的 61 提交差**（§1）：`verilator_e2e` 的结论建立在宿主 `v5.052-61-g983a06a16` 上——与 pin `ea338be9` 非同一 commit；同为 5.052 线。需按 CI（子模块 pin 构建）口径复核时另跑一次。
 - 未触碰 `.rddf/reviews/ch-riscv-soc-arch-conflict-options-2026-12-23.md`（既有会话遗留未跟踪文件）与 `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md`（历史台账不重写）。
+
+---
+
+## 10. 后续治理批（dated 追加 · 2026-12-28 晚）
+
+> 本节追加于复跑报告落盘之后，不改 §1–§9 的历史记录。明细见 `.rddf/reviews/adr-092-102-governance-followup-2026-12-28.md`。
+
+§8.2 列出的 3 条「未实施」判据与本报告 §6.2 的安装树载体缺口已按 4 条 `governance_tasks` 逐项落地：
+
+| # | 判据 | 处置 |
+|---|---|---|
+| ADR-094 | V11 | **R-4 判据修订**（显式例外集 · 固定双端点 `15e39da6~1 → 15e39da6`）⇒ 改勾（AC-3 + AC-4 + AC-5 + AC-6） |
+| ADR-100 | V2 | **dated 回写**（形态 A 不可行 ⇒ 形态 B；探针源退役登记）⇒ 改勾 |
+| ADR-101 | V9 | **门控载体** = `.rddf/roadmap/objectives/objective-interconnect-sequence-gate.md` ⇒ 改勾 |
+| ADR-100 V7 / ADR-102 V1 | 安装树条款 | 长期载体 = `tests/fixtures/noc_consumer/noc_consumer_tu.cpp` + `tests/fixtures/install_tree_consumer/CMakeLists.txt` + `scripts/verify_downstream_consumer.sh` **R7/R8**（仅单一 `-I` 编译+链接+运行 ⇒ `RESULT: PASS`；`--self-test` M3a/M3b 投毒必红） |
+
+- 审稿：oracle（arch）**APPROVE** + critic（arch, plan, build）**APPROVE**（0 BLOCKER · 1 NIT）。
+- 11 篇顶格 checkbox 终态：99 = 已勾 **93** / 未勾 **6**（全部为分期延后）· 未实施 **0**。
+- **§9 的「未覆盖面」不变**：变异自证、4 条保护面固定双端点 diff 等仍未重跑（仍属归档报告证据）。

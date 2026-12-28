@@ -665,3 +665,17 @@ verify_ch_riscv_soc_structure           PASS
 - **commit-gate 10 条全绿**：`verify_docs_links` · `verify_guard_reachability` · `verify_openspec_delta` · `verify_openspec_purpose` · `verify_improvement_index` · `verify_improvement_status_truth` · `verify_arch_ledger_residuals` · `verify_product_lines` · `verify_roadmap_fragments` · `verify_test_counts`。
 - **保护面零 diff 4 条复跑**（固定双端点）= **0 文件**：`2fbc73e6..94effb0b`（GIA）· `68de7fe8..612187b7`（IRPA）· `83380118..86faeed3`（CCSN2）· `ddf2aea1..46be41dd`（CCIC）。
 - ⚠️ **未能复跑**：宿主**无 `build/` 树** ⇒ 依赖 ctest / 示例二进制的判据（约 35 条）**今日无法复跑** ⇒ 其证据仍落在 15 份归档验收报告上 ⇒ **属环境信号（非判据信号）** ⇒ **不得**读成「未满足」，亦**不得**宣称今日已复跑。
+
+---
+
+## 10. 治理后续批（dated 追加 · 2026-12-28 晚）
+
+> **性质**：本节是 dated 追加 ⇒ **不修改** §1–§9 的历史快照。明细见 `.rddf/reviews/adr-092-102-governance-followup-2026-12-28.md`。
+
+- **4 条 `governance_tasks` 已全部落地**：
+  - ADR-100 V7 / ADR-102 V1 安装树长期载体 = `tests/fixtures/noc_consumer/noc_consumer_tu.cpp` + `tests/fixtures/install_tree_consumer/CMakeLists.txt` + `scripts/verify_downstream_consumer.sh` **R7/R8**（+ `--self-test` M3a/M3b）⇒ 仅单一 `-I<prefix>/include/cpp-hdl` 编译 + 链接 + 运行 ⇒ `RESULT: PASS`。
+  - ADR-094 V11 判据修订 **R-4**（显式例外集 `{include/axi4/AGENTS.md, include/axi4/byte_lane.h}` · 固定双端点 `15e39da6~1 → 15e39da6`）⇒ V11 改勾 + AC 映射回填（AC-3 + AC-4 + AC-5 + AC-6）。
+  - ADR-100 V2 dated 回写（探针结论：形态 A 不可行 ⇒ 形态 B；探针源退役登记）⇒ V2 改勾。
+  - ADR-101 V9 门控载体 = `.rddf/roadmap/objectives/objective-interconnect-sequence-gate.md` ⇒ V9 改勾。
+- **审稿**：oracle（arch 档 · 本批第 1 轮）**APPROVE**；critic（arch, plan, build 档 · 本批第 1 轮）**APPROVE**（`mergeable: yes` · `scope_exceeded: false` · 0 BLOCKER · 0 SHOULD_FIX · 1 NIT）。
+- **终态计数（11 篇顶格 checkbox）**：99 行 = 已勾 **93** / 未勾 **6**（原 90 / 9；本批改勾 3）⇒ 剩余 6 条全部为分期延后（ADR-098 V4/V5 · ADR-099 V4/V5/V6 · G4-3）· **未实施 0 条**；ADR-083 `G8-x` 保持 4/0。

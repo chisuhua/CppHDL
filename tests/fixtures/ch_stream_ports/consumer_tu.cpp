@@ -2,10 +2,14 @@
 //
 // Task 8 / V7：仓外可消费（真实嵌套装配）—— 仅用安装树 include 编译并运行。
 //
-// 用法（见 plan Task 8 Step 4）：
-//   cmake --install build --prefix /tmp/opencode/cpphdl-install
-//   c++ -std=c++23 -I/tmp/opencode/cpphdl-install/include/cpp-hdl consumer_tu.cpp -o consumer_tu
+// 用法（<prefix> = `cmake --install build --prefix <prefix>` 的落点；
+//   <major> = 上游 build 的 LLVM 主版本，见 build/CMakeCache.txt 的 LLVM_DIR）：
+//   c++ -std=c++23 -O2 -I<prefix>/include/cpp-hdl consumer_tu.cpp \
+//       -L<prefix>/lib -lcpphdl -lLLVM-<major> -o consumer_tu
 //   ./consumer_tu
+//
+// 长期载体：`scripts/verify_downstream_consumer.sh` 的 R7（同一单一 -I 口径，
+//   链接 `libcpphdl.a` 并运行 ⇒ 断言 `RESULT: PASS`）。
 //
 // 判据：`#include "ch-stream.h"` + 在父 `Component::describe()` 内用
 //       `ch::ch_module<ChStreamMux<4, ch_uint<8>>>` 接线 + 一次 RTL emit / 运行。
