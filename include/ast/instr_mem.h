@@ -2,7 +2,7 @@
 #pragma once
 
 #include "instr_base.h"
-#include "types.h"
+#include "core/types.h"
 #include <cstdint>
 #include <vector>
 #include <unordered_map>

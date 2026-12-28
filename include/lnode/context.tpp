@@ -1,8 +1,8 @@
 #ifndef CH_LNODE_CONTEXT_H
 #define CH_LNODE_CONTEXT_H
 
-#include "context.h"
-#include "logger.h"
+#include "core/context.h"
+#include "utils/logger.h"
 
 namespace ch::core {
 // 统一的节点创建方法，添加错误检查

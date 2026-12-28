@@ -1,6 +1,6 @@
 #pragma once
 
-#include "logger.h"
+#include "utils/logger.h"
 #include <bit>
 #include <cstdint>
 #include <type_traits>

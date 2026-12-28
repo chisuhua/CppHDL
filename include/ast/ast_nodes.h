@@ -1,7 +1,7 @@
 #pragma once
 
-#include "lnodeimpl.h"
-#include "types.h"
+#include "core/lnodeimpl.h"
+#include "core/types.h"
 #include <memory>
 #include <source_location>
 #include <string>

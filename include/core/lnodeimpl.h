@@ -10,8 +10,8 @@
 #include <unordered_map>
 #include <vector>
 
-#include "instr_base.h"
-#include "logger.h"
+#include "ast/instr_base.h"
+#include "utils/logger.h"
 
 // Forward declarations to avoid circular dependencies
 namespace ch {

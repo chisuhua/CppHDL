@@ -1,7 +1,7 @@
 // include/device.h
 #pragma once
 #include "component.h"
-#include "context.h"
+#include "core/context.h"
 
 namespace ch {
 

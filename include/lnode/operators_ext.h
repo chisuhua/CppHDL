@@ -1,6 +1,6 @@
 #pragma once
 
-#include "lnodeimpl.h"
+#include "core/lnodeimpl.h"
 #include <algorithm>
 
 namespace ch::core {

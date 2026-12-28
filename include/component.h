@@ -1,8 +1,8 @@
 // include/component.h
 #pragma once
 
-#include "io.h"
-#include "logger.h"
+#include "core/io.h"
+#include "utils/logger.h"
 #include <cstddef>
 #include <functional>
 #include <string>

@@ -14,7 +14,7 @@
 #pragma once
 
 #include "instr_base.h"
-#include "logger.h"
+#include "utils/logger.h"
 #include <cstdint>
 #include <iostream> // for std::cerr
 #include <type_traits>

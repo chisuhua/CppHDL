@@ -4,7 +4,7 @@
 #pragma once
 
 #include "instr_base.h"
-#include "logger.h"
+#include "utils/logger.h"
 #include <cstdint>
 #include <iostream>
 #include <type_traits>

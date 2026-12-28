@@ -9,7 +9,7 @@
 #include "core/io.h"
 #include "core/reg.h"
 #include "core/types.h"
-#include "logger.h"
+#include "utils/logger.h"
 #include "utils/destruction_manager.h"
 #if __has_include("jit/jit_compiler.h")
 #include "jit/jit_compiler.h"

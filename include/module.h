@@ -3,7 +3,7 @@
 
 #include "component.h"
 #include "core/context.h"
-#include "logger.h"
+#include "utils/logger.h"
 #include <memory>
 #include <string>
 #include <type_traits>
