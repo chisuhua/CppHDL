@@ -11,7 +11,6 @@
 |---|---|---|---|
 | [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
 | [ch-riscv-soc-multiprotocol-2026-12](improvements/ch-riscv-soc-multiprotocol-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
-| [interconnect-address-map-sites-registration-2026-12](improvements/interconnect-address-map-sites-registration-2026-12.md) | P2 | 2026-12-28 | planner（metis 9 条 + oracle 第 1–2 轮处方已处置 · R1-a + R2 两支 · G-8/G-10 前置已随第一份落盘 · 待 builder P0） |
 
 > ℹ️ **2026-11-27 销账**：此前 2 条已批准提案**均已实施并归档** ⇒ 已迁入下方「## 已实施」段
 > （消除 `rddf dashboard` 的 divergence warning —— 「approved 计数在撒谎」，doctor 曾评 CRITICAL）。
@@ -32,6 +31,7 @@
 
 | 提案 | 优先级 | 完成时间 | 状态 |
 |---|---|---|---|
+| [interconnect-address-map-sites-registration-2026-12](improvements/interconnect-address-map-sites-registration-2026-12.md) | P2 | 2026-12-28 | 已实施 |
 | [adr-092-102-governance-alignment-2026-12](improvements/adr-092-102-governance-alignment-2026-12.md) | P2 | 2026-12-28 | 已实施 |
 | [noc-routing-layer](improvements/noc-routing-layer.md) | P1 | 2026-12-27 | 已实施 |
 | [fabric-assembly-layer](improvements/fabric-assembly-layer.md) | P1 | 2026-12-26 | 已实施 |
