@@ -236,11 +236,17 @@ open(p, "w").write("\n".join(rows))
 PY
   expect fail "M6 删除 kToHostAddr 引用"
 
-  # M7 —— 新符号：换成未登记符号（新增未登记下游）⇒ R-a① 红
+  # M7 —— 新符号：换成未登记符号 ⇒ R-a② 红（登记行不再命中）
+  reset_tree
+  sed -i 's/ch::ch_cpu::kToHostAddr/ch::ch_cpu::kNotRegistered/' \
+    "$repo/examples/soc/src/top.h"
+  expect fail "M7 换成未登记符号"
+
+  # M8 —— 新符号：新增未登记下游（同一符号）⇒ R-a① 红
   reset_tree
   printf '#include "ch-cpu/riscv/rv32i_mem_map.h"\nstatic constexpr uint64_t kExtraToHost = ch::ch_cpu::kToHostAddr;\n' \
     > "$repo/examples/soc/src/extra_tohost.h"
-  expect fail "M7 新符号未登记下游"
+  expect fail "M8 新符号未登记下游"
 
   # 还原 ⇒ MUST 复绿
   reset_tree
@@ -250,7 +256,7 @@ PY
     echo "❌ verify_address_map_single_truth --self-test: FAIL（$fails 项）"
     return 1
   fi
-  echo "✅ verify_address_map_single_truth --self-test: PASS（表 A 8 项投毒全红 + 基线/还原全绿）"
+  echo "✅ verify_address_map_single_truth --self-test: PASS（表 A 9 项投毒全红 + 基线/还原全绿）"
   return 0
 }
 
