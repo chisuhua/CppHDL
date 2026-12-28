@@ -1662,7 +1662,12 @@ add_catch_test(test_interconnect_tilelink_ul test_interconnect_tilelink_ul.cpp)
 add_catch_test(test_interconnect_tilelink_uh test_interconnect_tilelink_uh.cpp)
 add_catch_test(test_interconnect_tilelink_c test_interconnect_tilelink_c.cpp)
 add_catch_test(test_interconnect_chi test_interconnect_chi.cpp)
-add_dual_backend_test(test_interconnect_dual SOURCES test_interconnect_dual.cpp TIMEOUT 300)
+# ⚠️ **TIMEOUT 300 → 600**（2026-12-29）：实测该用例**单条串行** 65 s，但 CI 以
+#   `-j$(nproc)` 跑 ⇒ 4 核上与 3 个重用例并发时**实测 > 300 s ⇒ 超时**（本机实测
+#   2026-12-29 全量 `-j4` 跑：唯一失败项 = 本用例 Timeout 300.20 s ⇒ 单条复跑 64.98 s 绿）。
+#   ⇒ ⇒ 与**同族**的 `test_interconnect_fabric`（同 `add_dual_backend_test` · 600）对齐
+#   ⇒ 只放宽**墙钟预算**，**不动任何断言/判据**。
+add_dual_backend_test(test_interconnect_dual SOURCES test_interconnect_dual.cpp TIMEOUT 600)
 add_dual_backend_test(test_interconnect_fabric SOURCES test_interconnect_fabric.cpp TIMEOUT 600)
 
 # === NoC routing layer (ADR-102 / noc-routing-layer) ===

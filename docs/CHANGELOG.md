@@ -1,3 +1,30 @@
+## 2026-12-29 — **护栏 `verify_interconnect_fabric_boundary.sh` 的 C3 豁免落地**（CI 由红转绿）
+
+- **修复的既有缺陷**：C3（`.d` 依赖闭包）对 `test_interconnect_fabric` 目标的 `.d` **整段文本**做
+  denylist 正则搜索 ⇒ 无法按路径粒度豁免 ⇒ 而 V6 判据**必须**把 fabric 与 legacy golden
+  **同 `TEST_CASE` 双跑** ⇒ TU 直接 include `axi4/**` 两个 golden 头 ⇒ **全量构建后该护栏必红**
+  （guard 与 test 同一个 commit `14142e60` 引入 ⇒ **自始红**，CI `build-and-test` 亦红）。
+  与 change `fabric-assembly-layer` 归档 AC A4 记载的意图（「扫描面只含 `include/**`
+  （`tests/**` 双跑 include 豁免）」）矛盾 ⇒ 本次把该豁免**落地**。
+- **豁免口径**：豁免集 = 该 TU 自身（**非 `interconnect/` 层**）直接 include 的头的**传递闭包**
+  ⇒ ① 两个 golden 头及其传递闭包（`interconnect_common.h` / `axi_resp.h`）放行；
+  ② **`interconnect/` 层自身不在豁免内** ⇒ fabric 头若（直接/间接）拉入禁止路径 ⇒ **仍红**
+  ⇒ 判别力不缩水（⚠️ 变异自证抓到过「豁免过宽 ⇒ C3 失效」的中间形态 ⇒ 已按此收紧）。
+- **判别力自证（真实树变异 · 逐条）**：
+  ① 往 `include/interconnect/fabric/mem_mapped_fabric.h` 注入 `#include "axi4/peripherals/axi_gpio.h"`
+  ⇒ 护栏**转红**（C2 + C3 各报该路径；随该 include 进入闭包的 `axi4/byte_lane.h` 亦被 C3 抓到）
+  ⇒ 还原 + 重建 ⇒ **复绿**；
+  ② `--self-test` 新增两向自证：链外禁止路径（`include/noc/`）仍红、链内路径不误报。
+- **附带**：`test_interconnect_dual` 的 ctest `TIMEOUT` 300 → 600（见下一节）。
+
+## 2026-12-29 — **`test_interconnect_dual` 的 ctest 超时预算 300 → 600**（只放宽墙钟 · 不动断言）
+
+- 实测该用例**单条串行** 65 s（`ctest -R ^test_interconnect_dual$`），但 CI 以
+  `-j$(nproc)` 跑 ⇒ 4 核上与 3 个重用例并发时**实测 > 300 s ⇒ 超时**（本机 2026-12-29
+  全量 `-j4` 跑的唯一失败项 = 本用例 `Timeout 300.20 s` ⇒ 单条复跑 64.98 s 绿）。
+- ⇒ 与**同族**的 `test_interconnect_fabric`（同 `add_dual_backend_test` · 600）对齐 ⇒
+  **只放宽墙钟预算**，**不动任何断言 / 判据 / 覆盖口径**；`CTEST_TOTAL` 等计数锚点零变动。
+
 ## 2026-12-28 — **AXI4-Lite SoC 示例的互连换成通用装配层（fabric）**（legacy `AxiLiteMatrix2x2` 的产品消费者迁移）
 
 - **产品消费者迁移**：`examples/axi4/axi_soc_example_top.h` 的互连 IP 由 legacy

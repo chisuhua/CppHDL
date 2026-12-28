@@ -11,6 +11,10 @@
 #     `ch-stream/` · `axi4/` · `cpu/`（豁免 `ch-cpu/`）· `ch-cpu/` · `ch-cache/` · `ch-dev/` · `noc/`。
 #   **C3** 依赖闭包（`.d`）：test_interconnect_fabric 目标的 `.d` 闭包不得命中同 denylist
 #     （`-I` 间接包含 C2 看不全 ⇒ `.d` 兜底；`.d` 缺失 ⇒ 不判）。
+#     ⚠️ **豁免 = 该 TU 自身 include 链的传递闭包**（change `fabric-assembly-layer` 的 A4
+#     「扫描面只含 `include/**`（`tests/**` 双跑 include 豁免）」）：V6 判据必须把 fabric
+#     与 legacy golden **同 `TEST_CASE` 双跑** ⇒ TU 直接 include `axi4/**` 两个 golden 头
+#     是**设计决定** ⇒ 不得判红；⇒ 但**链外**的禁止路径仍红（判别力不缩水）。
 #   **C4** 反向同守：既有库（`include/**` 除 `include/interconnect/fabric/**` 外）不得
 #     `#include` `fabric/**`；`include/ch-stream/**` 不得依赖 `interconnect/**`
 #     （含 `interconnect.h`；ADR-100 D5）。
@@ -117,18 +121,81 @@ def scan_fabric_forward(base: pathlib.Path) -> list[str]:
                     break
     return violations
 
+def _tu_direct_includes(base: pathlib.Path) -> list[str]:
+    """该 TU **自身** 直接 include 的头（相对 `include/` 的路径）"""
+    tu = base / "tests" / "test_interconnect_fabric.cpp"
+    if not tu.is_file():
+        return []
+    code = strip_comments(tu.read_text(encoding="utf-8", errors="ignore"))
+    return re.findall(r'#\s*include\s+"([^"]+)"', code)
+
+
+def _include_closure(base: pathlib.Path, roots: list[str],
+                      skip_prefixes: tuple[str, ...] = ()) -> set[str]:
+    """roots 的**传递** include 闭包（相对 `include/` 的路径）。
+
+    ⚠️ `skip_prefixes` 下的头**不计入闭包、也不继续遍历** ⇒ 用于把某一层
+    （如 `interconnect/**`）整体排除在豁免之外。
+    """
+    inc = base / "include"
+    seen: set[str] = set()
+    stack = list(roots)
+    while stack:
+        rel = stack.pop()
+        if rel in seen or rel.startswith(skip_prefixes):
+            continue
+        seen.add(rel)
+        f = inc / rel
+        if not f.is_file():
+            continue
+        code = strip_comments(f.read_text(encoding="utf-8", errors="ignore"))
+        stack.extend(re.findall(r'#\s*include\s+"([^"]+)"', code))
+    return seen
+
+
+def _exempt_closure(base: pathlib.Path) -> set[str]:
+    """C3 的**豁免集** = 该 TU 自身（**非 interconnect 层**）直接 include 的头的传递闭包。
+
+    ⚠️ ** interconnect 层自己 NOT 豁免** —— 否则 fabric 头拉进来的禁止路径会
+    被一并豁免 ⇒ C3 对主要威胁模型失效（2026-12-29 变异自证抓到过这个形态）。
+    """
+    roots = [r for r in _tu_direct_includes(base)
+             if not r.startswith("interconnect/")]
+    return _include_closure(base, roots, skip_prefixes=("interconnect/",))
+
+
 def scan_closure(base: pathlib.Path) -> list[str]:
     violations: list[str] = []
     ddir = base / "build" / "tests" / "CMakeFiles" / "test_interconnect_fabric.dir"
     if not ddir.is_dir():
         return violations
+    # ⚠️ **豁免 = 该 TU 自身（非 interconnect 层）include 链的传递闭包**
+    #   （change `fabric-assembly-layer` 的 A4：「**扫描面只含 `include/**`
+    #   （`tests/**` 双跑 include 豁免）**」）：
+    #   V6 判据必须把 fabric 与 legacy golden **同 `TEST_CASE` 双跑** ⇒ TU 直接 include
+    #   `axi4/**` 两个 golden 头是**设计决定** ⇒ 不得判红。
+    #   ⇒ ⇒ **interconnect 层自身不在豁免内** ⇒ fabric 头若（直接/间接）拉入禁止路径
+    #   ⇒ **仍红** ⇒ 判别力不缩水。
+    exempt = _exempt_closure(base)
     for dep in sorted(ddir.rglob("*.d")):
         text = dep.read_text(encoding="utf-8", errors="ignore")
-        for name, rx in FABRIC_DENY:
-            if rx.search(text):
-                violations.append(
-                    f"C3 {dep.relative_to(base)} .d 闭包含禁止路径 {name}/**"
-                )
+        # ⚠️ **逐路径**判定（豁免必须按路径粒度 ⇒ 不能对整段文本做正则搜索）
+        rels: set[str] = set()
+        for path in re.findall(r'[^\s:\\]+\.(?:h|hpp|ipp|inl)', text):
+            rel = path
+            i = rel.find("include/")
+            if i >= 0:
+                rel = rel[i + len("include/"):]
+            rels.add(rel)
+        for rel in sorted(rels):
+            if rel in exempt:
+                continue
+            for name, rx in FABRIC_DENY:
+                if rx.search(rel):
+                    violations.append(
+                        f"C3 {dep.relative_to(base)} .d 闭包含禁止路径 {name}/**"
+                    )
+                    break
     return violations
 
 def scan_reverse(base: pathlib.Path) -> list[str]:
@@ -212,6 +279,32 @@ if self_test:
             print("SELF-TEST FAIL: 负例 C3（.d 闭包含 include/noc/）未被抓到", file=sys.stderr)
             ok = False
         (dd / "test_interconnect_fabric.cpp.o.d").unlink()
+        # 负例 3b：C3 的**豁免不得放行 TU 自身 include 链之外**的禁止路径
+        #   （豁免只覆盖 TU 直接 include 的头的传递闭包 ⇒ 链外的禁止路径仍红）
+        (tmp / "tests").mkdir(parents=True, exist_ok=True)
+        (tmp / "include" / "axi4").mkdir(parents=True, exist_ok=True)
+        (tmp / "include" / "axi4" / "byte_lane.h").write_text(
+            '#include "chlib/byte_lane_mask.h"\n')
+        (tmp / "tests" / "test_interconnect_fabric.cpp").write_text(
+            '#include "axi4/byte_lane.h"\n')
+        (dd / "test_interconnect_fabric.cpp.o.d").write_text(
+            "test.o: src.cpp /repo/include/axi4/byte_lane.h "
+            "/repo/include/noc/route.h\n")
+        if not scan_closure(tmp):
+            print("SELF-TEST FAIL: 负例 C3b（豁免链外的 include/noc/ 未被抓到）", file=sys.stderr)
+            ok = False
+        # 正例 3c：`.d` 里只有**豁免闭包内**的禁止路径 ⇒ MUST 绿（豁免生效）
+        (dd / "test_interconnect_fabric.cpp.o.d").write_text(
+            "test.o: src.cpp /repo/include/axi4/byte_lane.h\n")
+        if scan_closure(tmp):
+            print("SELF-TEST FAIL: 正例 C3c（豁免闭包内的路径被误报）:", scan_closure(tmp),
+                  file=sys.stderr)
+            ok = False
+        (dd / "test_interconnect_fabric.cpp.o.d").unlink()
+        (tmp / "tests" / "test_interconnect_fabric.cpp").unlink()
+        (tmp / "include" / "axi4" / "byte_lane.h").unlink()
+        (tmp / "include" / "axi4").rmdir()
+        (tmp / "tests").rmdir()
         # 负例 4：chlib include fabric/** ⇒ C4 红
         (tmp / "include" / "chlib").mkdir(parents=True)
         (tmp / "include" / "chlib" / "bad.h").write_text(
