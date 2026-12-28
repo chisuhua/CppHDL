@@ -72,6 +72,8 @@
 - **MUST NOT**：修改 `include/chlib/**` 的既有公开符号或行为语义 · **MUST NOT** 用 bundle 作顶层 IO · **MUST NOT** 缩小公开支持集或改访问形态。
 - **SHOULD**：判据走双后端 parity（`DUAL_BACKEND_TEST_PAIR`）+ **手推**期望（禁抄仿真输出 —— 同源双后端对同构缺陷结构性失明）。
 
+<!-- touched-components: -->
+
 ## Capabilities
 
 - **新增**：`ch-stream-component-contract` —— `include/ch-stream` 的 Component 形态 stream 视图层契约（薄适配器 · 零算法三层证据 + **行为调用白名单** · **平铺具名**端口与**同名**C++ 访问面 · 路数支持集 `{2,3,4,8}` + 守卫 token · `select` 宽度公式 + 越界语义 + **普通 select 调用方义务** · `T` 支持包络与显式 trait/static_assert · 无 `rst_n` · 依赖 denylist-primary + 反向禁止（含 `chlib/**`））。经 change spec delta（ADDED）新增。

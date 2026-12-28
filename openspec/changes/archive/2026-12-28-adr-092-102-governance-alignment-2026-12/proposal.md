@@ -124,6 +124,16 @@
   - ⚠️ **延后目标的判据口径**：「具名」= **文本具名**（`另案（backlog：<slug>）` 形态可 grep）⇒ **不要求**同名 improvement 文件已存在；`rddf doctor --category deferral-registration` 的命中数是**已知警告类别**（基线 57 条）⇒ 本稿判据 = 「**不新增**计数」（**已实测：doctor 11 → 4，纯基线**）。
   - ⚠️ **`另案（已登记：…）` 只表示 improvement 文件存在，**不代表已 approved**（两份 improvement 可并行 attach，但批准状态须分别核对）。
 
+## 用户可见变更
+
+- **13 篇已签批 ADR 的元数据与 Verification 段收口**（载体 = `docs/adr/**` · `ADR-077` · `ADR-083` · `ADR-092`~`ADR-102`）⇒ **决策内容零变更**（Option 结论 / 取舍理由 / Status 行逐字不动）：
+  - **溯源**：8 篇 / 9 处 `- **关联 change**:` 指针改指**实际存在**的 `openspec/changes/archive/<date>-<name>/` 路径（失效路径 6 串清零）⇒ ADR-092 / 093 / 094 / 095 / 096 / 097 / 098 / 099。
+  - **AC 映射回填**：ADR-094 / ADR-098 / ADR-099 的 `- **AC 映射**:` 字段行按**子项级三态**重写（已被归档 change 的 AC 覆盖 ⇒ 精简指针 + 指向逐条证据表；仅 approved improvement 覆盖 ⇒ 引用其 `## Acceptance` 条目 + 「change AC 待 P0 后回填」；无承接 ⇒ 形态③ 标注）。
+  - **判据可执行性**：ADR-092~ADR-102 的 Verification 段 **94 条既有判据 + 5 条 dated 判据**逐条收口 ⇒ 终态 **已勾 89 / 未勾 10**；每条未勾行均带**三态之一**的真实原因（`分期延后：<slug>` / `未实施：<缺口>`）⇒ **不把未实现写成已实现**。
+  - **dated 段**：ADR-099 文末新增 `dated addendum（2026-12-28 · G-4 / G-9 / G-10）`（full 档分期限定 + 窗口几何归属澄清 + 地址常量登记口径澄清）+ ADR-077 / ADR-083 侧**对称 dated 补充**；ADR-092 新增 `dated addendum（2026-12-28 · 状态标注）`（跨族桥接「延后」已由 ADR-098 承接落地）；ADR-098 §5 V4/V5 行内加**读者导航**指针、Amends ②/③ 标签统一。
+- **新增验收台账**：`.rddf/reviews/adr-092-102-governance-review-2026-12-28.md`（94 条判据的**逐条证据表** + 覆盖闭环表 + 审稿判定行）⇒ 回答「这批 ADR 的判据到底做完了没有」时可逐条复核，而非只看 change 是否归档。
+- **零公开 API 变化**（无新增 / 移除 / 改名的公开符号）· **零 capability spec delta**（`openspec/specs/**` 零改动）· **零实现改动**（`include/**` · `src/**` · `tests/**` 零 diff）。
+
 ## Acceptance
 
 > **执行前置**：本批由 **architect session** 落笔（见「执行机制」）。**基线 SHA 由派发/执行前记录**（`<BASE>` 占位，执行时填入实测值并写入验收报告）⇒ **所有 diff 判据 MUST 以 `<BASE>` 为左端点**，**不得**用浮动 HEAD。

@@ -409,13 +409,14 @@ verify_ch_riscv_soc_structure           PASS
 | G4-2 | 上表 **10** 行未闭合子项逐行在 ADR-099 与**对应承接方** improvement 中一致登记 | `grep -n 'A9' .rddf/improvements/ch-riscv-full-soc-2026-12.md .rddf/improvements/ch-riscv-soc-multiprotocol-2026-12.md` | **【新】** full-soc A9 = **9 行**明细表 + multiprotocol A9 = **1 行**明细表 ⇒ 两边行集**互斥且并集 = ADR-099 的 10 行**（逐行逐列一致：V·子项 / 当前缺口 / 承接方 / 撤销触发条件） | ✅ 满足 |
 | G4-3 | 本表每一行在其对应承接方的 A9 落地时**同批**撤销该行限定 | — | **【新】** 两家承接方（A9）**尚未落地**（RFS / RMP 均 `approved（待 builder P0）`）⇒ 撤销动作**未发生** ⇒ 按子项具名的延期限定**继续生效**（这是 G-4 的**设计意图**，不是缺陷） | ⚠️ **未满足** — 分期延后：`ch-riscv-full-soc-2026-12` / `ch-riscv-soc-multiprotocol-2026-12` |
 | G9-1 | SoC s0/s1/s2 窗口三元组在 `ch_riscv_soc_win_map.h` 内**唯一定义**；`include/ch-dev/**` 与 `include/cpu/**` 内不得新增/定义该三元组表或引用 `ChRiscvSocWinMap` | `grep -rn "0x8000\|0x1000\|0x4000" examples/ch-riscv-soc-common/ch_riscv_soc_win_map.h`；`grep -rn "ChRiscvSocWinMap\|kSocWindow" include/ch-dev/ include/cpu/` | **【新】** 三元组唯一定义于 `ch_riscv_soc_win_map.h:14-16`（s0/s1/s2 各一行）+ `include/ch-dev/**` 与 `include/cpu/**` 内 **0 命中** ⇒ 旧线 TCM 常量（`kItcm`/`kDtcm`）语义域不同，**不在本条断言内**（口径已在 dated 段写明） | ✅ 满足 |
-| G10-1 | `address-map-sites.tsv` 头部盲区台账含 3 个窗口 base 的具名条目；tohost 以 `kind=derived` **进数据行**且 P1 + P1-b 闭合 | `grep -n "0x8000\|0x1000\|0x4000" .rddf/checks/address-map-sites.tsv`；`grep -n "kToHostAddr" .rddf/checks/address-map-sites.tsv` | **【新】** tsv **无** 3 个窗口 base 的头部台账条目、**无** tohost 的 `kind=derived` 行 ⇒ 本条**尚未履行** ⇒ 正是第二份 improvement `interconnect-address-map-sites-registration-2026-12`（R1-a 落数据行 + R2 头部台账）的落地面 | ⚠️ **未满足** — 分期延后：`interconnect-address-map-sites-registration-2026-12` |
+| G10-1 | `address-map-sites.tsv` 头部盲区台账含 3 个窗口 base 的具名条目；tohost 以 `kind=derived` **进数据行**且 P1 + P1-b 闭合 | `grep -n "0x8000\|0x1000\|0x4000" .rddf/checks/address-map-sites.tsv`；`grep -n "kToHostAddr" .rddf/checks/address-map-sites.tsv`；`bash scripts/verify_address_map_single_truth.sh --self-test` | **【新（收尾复核批 · 2026-12-28）】** 承接方 `interconnect-address-map-sites-registration-2026-12` **已归档**（`4776312d` / `72ea08c4`）· 验收报告 A1–A10 **全 pass** ⇒ tsv 头部台账 **3 条具名条目**（`ch_riscv_soc_win_map.h:14/15/16` = `0x8000_0000` / `0x1000_0000` / `0x4000_0000` + 取值依据 + 守护来源）· tohost 数据行 = `derived | examples/ch-riscv-soc-common/ch_riscv_soc_core.h | kToHostAddr | 0x80010000 | ch::ch_cpu::kToHostAddr`（按 tab 切分逐列核对）⇒ P1 + P1-b 闭合（M5 改定义值 ⇒ 双红） | ✅ **满足**（**收尾复核批改判**：原「尚未落地」的理由已过期 ⇒ ADR 侧同步改勾，见 §9） |
 
-**ADR 文件内 checkbox 终态（复核用）**：**99** 行（11 篇顶格）= 已勾 **89** · 未勾 **10**
-⇒ 已勾 89 = 94 条既有判据中的 **86** + 本批新增 5 条中的 **3**
-⇒ 未勾 10 = 94 条既有判据中的 **8** + 本批新增 5 条中的 **2**
+**ADR 文件内 checkbox 终态（复核用）**：**99** 行（11 篇顶格）= 已勾 **90** · 未勾 **9**
+⇒ 已勾 90 = 94 条既有判据中的 **86** + 本批新增 5 条中的 **4**
+⇒ 未勾 9 = 94 条既有判据中的 **8** + 本批新增 5 条中的 **1**
 ⇒ **每条未勾行都带三态之一的行尾原因**（见上表 + §7.4）
-⇒ ⚠️ **统计口径**：本计数**只统计 11 篇的顶格 checkbox**（94 + 5）⇒ **不含** `ADR-094` V7 的 4 个**缩进子项**（本批已一并勾上，见 §7.4）与 `ADR-083` 的 4 条 `G8-x`（不在 11 篇内 ⇒ 单独计：已勾 1 · 未勾 3，见 §7.7）。
+⇒ ⚠️ **统计口径**：本计数**只统计 11 篇的顶格 checkbox**（94 + 5）⇒ **不含** `ADR-094` V7 的 4 个**缩进子项**（本批已一并勾上，见 §7.4）与 `ADR-083` 的 4 条 `G8-x`（不在 11 篇内 ⇒ 单独计：已勾 4 · 未勾 0，见 §7.7）。
+⇒ ⚠️ **终态较 §7.4 的 94 条分母口径有 1 条漂移**：G10-1 在**收尾复核批**（§9）由未满足改为满足 ⇒ 故 99 行口径 = 90 / 9（**不是** §7.4 的 86 / 8 口径的延伸）。
 
 ### 7.6 AC 标题与 proposal 行号索引（**15 个承接方 · 142 条 AC** · 2026-12-28 机器提取）
 
@@ -573,12 +574,12 @@ verify_ch_riscv_soc_structure           PASS
 
 | # | 判据 | 复现命令 | 输出摘要 | 结论 |
 |---|---|---|---|---|
-| G8-1 | P2′ **命中集**（`Analyzer.scan()` 的实际命中 · 含 `ch::ch_cpu::kToHostAddr`） | — | **【新】** `bash scripts/verify_address_map_single_truth.sh` ⇒ rc=0 `✅ verify_address_map_single_truth: PASS（登记 250 行 · P2′ 命中 143 个 (文件, 表达式) 对）` —— 但该命中集**尚不含** `kToHostAddr`（`ADDRESS_SYMBOLS` / `_RX` / `normalize()` 的扩展属 R1-a 支，**未落地**） | ⚠️ **未满足** — 分期延后：`interconnect-address-map-sites-registration-2026-12`（R1-a 支 · P2′ 扫描面扩到 `ch::ch_cpu::kToHostAddr` 后才有对应命中集） |
-| G8-2 | tsv 中该符号的 `kind=derived` 登记行（第 3 列 = 归一锚 `kToHostAddr` · 第 4 列 = `0x80010000` · 第 5 列 = `ch::ch_cpu::kToHostAddr`） | `grep -n "kToHostAddr" .rddf/checks/address-map-sites.tsv` | **【新】** **0 命中** ⇒ 该行尚未新增 | ⚠️ **未满足** — 分期延后：`interconnect-address-map-sites-registration-2026-12`（R1-a 支 · tsv 的 `kind=derived` 行尚未新增） |
-| G8-3 | 护栏主检查 + `--self-test` 绿（**含新符号的投毒夹具**） | `bash scripts/verify_address_map_single_truth.sh` | **【新】** 主检查 rc=0 PASS（既有检查未回归）⇒ **新符号的投毒夹具尚未存在** | ⚠️ **未满足** — 分期延后：`interconnect-address-map-sites-registration-2026-12`（R1-a 支 · 护栏主检查 + `--self-test` 的新符号投毒夹具尚未落地） |
+| G8-1 | P2′ **命中集**（`Analyzer.scan()` 的实际命中 · 含 `ch::ch_cpu::kToHostAddr`） | `python3 scripts/lib/address_map_single_truth.py --repo . --list-sites`；`bash scripts/verify_address_map_single_truth.sh` | **【新（收尾复核批 · 2026-12-28）】** P2′ 命中集**已含** `kToHostAddr` ⇒ 命中 **1 对**（`examples/ch-riscv-soc-common/ch_riscv_soc_core.h` · `kToHostAddr`）· 对应登记行 **1 条** ⇒ **R-a 双向 1:1 成立**；主检查 rc=0 `✅ PASS（登记 251 行 · P2′ 命中 144 个 (文件, 表达式) 对）` | ✅ **满足**（**收尾复核批改判** · 见 §9） |
+| G8-2 | tsv 中该符号的 `kind=derived` 登记行（第 3 列 = 归一锚 `kToHostAddr` · 第 4 列 = `0x80010000` · 第 5 列 = `ch::ch_cpu::kToHostAddr`） | `awk -F'\t' '$1=="derived" && $3=="kToHostAddr"' .rddf/checks/address-map-sites.tsv` | **【新（收尾复核批）】** 按 tab 切分逐列核对 = `derived \| examples/ch-riscv-soc-common/ch_riscv_soc_core.h \| kToHostAddr \| 0x80010000 \| ch::ch_cpu::kToHostAddr`；同文件 `kind=definition include/ch-cpu/riscv/rv32i_mem_map.h` 行**恰 1 条** | ✅ **满足**（**收尾复核批改判** · 见 §9） |
+| G8-3 | 护栏主检查 + `--self-test` 绿（**含新符号的投毒夹具**） | `bash scripts/verify_address_map_single_truth.sh --self-test` | **【新（收尾复核批）】** 主检查 rc=0 PASS；`--self-test` rc=0 `✅ PASS（表 A 9 项投毒全红 + 基线/还原全绿）`；**新符号 4 项夹具逐条转红**：M5 改 `kToHostAddr` 定义值 ⇒ P1/P1-b 红 · M6 删引用 ⇒ R-a② 红 · M7 换未登记符号 ⇒ R-a② 红 · M8 新符号未登记下游 ⇒ R-a① 红 | ✅ **满足**（**收尾复核批改判** · 见 §9） |
 | G8-4 | 探针 include 路径**未扩到 `examples/`** | `grep -n "#include" scripts/fixtures/address_map_single_truth/table_values.cpp` | **【新】** include 列表 = `cpu/riscv/rv32i_mem_map.h` + `<cstdio>` ⇒ **不含** `examples/` 路径 ⇒ 满足（裁定真源 = `.rddf/reviews/adr-099-address-map-r1-adjudication-2026-12-28.md` §5.2 · 裁定「**不扩** `-I`」） | ✅ 满足 |
 
-**`ADR-083` 终态**：4 条 = 已勾 **1**（G8-4）· 未勾 **3**（G8-1..G8-3 · 全部带 `分期延后：interconnect-address-map-sites-registration-2026-12` 行尾原因）。
+**`ADR-083` 终态**：4 条 = 已勾 **4**（G8-1..G8-4）· 未勾 **0**（**收尾复核批 · 2026-12-28** 改判：G8-1..G8-3 的承接方 `interconnect-address-map-sites-registration-2026-12` 已归档且 A1–A10 全 pass ⇒ 原「分期延后」行尾理由过期 ⇒ ADR 侧同步改勾，见 §9）。
 
 ---
 
@@ -602,7 +603,7 @@ verify_ch_riscv_soc_structure           PASS
   2. 未勾原因属实：✅ —— 10 条未勾逐一核到仓内事实。
   3. 修订不偷换实质：✅ —— R-1 只动 `ADR-096` V1 行尾 + dated 段（D1 未动）；R-2 判据本体改写仅 `V1⑤`/`V6` 两个 checkbox；六处决策行原句保留 + 仅 `⚠️` 导航指针；全批无第 3 处判据本体改写 ⇒「只保留 2 条判据修订」成立。
   4. dated 段 × 元数据三方一致：✅ —— G-4 10 行 × RFS A9（9 行）× RMP A9（1 行）逐行核对：行集互斥、并集 = 10、四列逐项语义一致；RMP A9 引用的 A1/A2/A3 实际存在（`:175/:180/:183`）。
-  5. 没有把未实现写成已实现：✅ —— 独立复算 11 篇顶格 checkbox = 99（92:7 / 93:8 / 94:11 / 95:6 / 96:8 / 97:6 / 98:8 / 99:8+5 / 100:8 / 101:10 / 102:14）= 已勾 89 / 未勾 10；ADR-083 `G8-x` 4 条单列（1 勾 / 3 未勾）与 §7.7 一致；§7.6 索引抽核 1 条命中。
+  5. 没有把未实现写成已实现：✅ —— 独立复算 11 篇顶格 checkbox = 99（92:7 / 93:8 / 94:11 / 95:6 / 96:8 / 97:6 / 98:8 / 99:8+5 / 100:8 / 101:10 / 102:14）= 已勾 89 / 未勾 10；ADR-083 `G8-x` 4 条单列（1 勾 / 3 未勾）与 §7.7 一致；§7.6 索引抽核 1 条命中。 ⇒ ⚠️ **（2026-12-28 收尾复核批补注）此处计数为**本轮 critic 审稿时点**的快照**（89 / 10 · ADR-083 1 / 3）⇒ 收尾复核批后终态 = **90 / 9 · ADR-083 4 / 0**（见 §9.2）⇒ **未勾构成不变**（9 条仍全部带三态原因）⇒ 本轮「没有把未实现写成已实现」的结论**不受影响**。
 - **SHOULD_FIX（2 条 · 均 critic 标注范围外 ⇒ 按预算规则不进入返工队列，登记 backlog）**：
   - **SF-1（范围外 · 既有遗留）**：`docs/adr/ADR-083` V1–V10 与 `docs/adr/ADR-077` V1–V12 主判据段仍为未收口态（`- [ ]` 无三态注记）；分母 94 刻意排除它们是已声明的范围决策 ⇒ 建议下一批按 P-1/P-2 同款模式登记（含勾选/三态收口）。**登记：不本批返工，交下一批治理。**
   - **SF-2（范围外 · 历史稿注记缺失）**：`.rddf/improvements/ch-riscv-mini-soc-2026-12.md:215`（A6）仍写 `REGISTERED_SOC 2 → 4`，与首期断言 `== 3` 冲突；历史稿不回改正确 ⇒ **已在本节 §7.3 `99-6` 行补注记**（消解记录留在可查处）。
@@ -615,3 +616,52 @@ verify_ch_riscv_soc_structure           PASS
   - 提交门复核（`commit-gate.json` 全量验证命令）：首跑发现 2 份新 improvement frontmatter YAML 非法 / 状态词无法提取（`source:` 含 `: ` 未加引号 · `上游依赖:` 以 `**` 开头 · `状态:` 以 `"📝 **draft**` 开头）⇒ 由用户口令切 `planner` 仅修 frontmatter 形态（整值加双引号 + `状态: draft（…）`，契约内容零改动）后复跑转绿；再切回 `architect` 提交。
 - **审稿预算**：oracle 第 6 轮（用户批准）1 轮 + critic 第 1 轮（本批首次）；**0 BLOCKER ⇒ 不触发复审**。`scope_exceeded: true` 的条目（SF-1/SF-2）不进返工队列，已登记 backlog。
 - **审稿记录落点**：13 篇 ADR 既有 `.rddf/reviews/ADR-*.md` 末尾已追加本批结论（既有行零删改 · 见提交 diff）。
+
+---
+
+## 9. 收尾复核批（**2026-12-28 · 独立复审后**）
+
+> **触发**：本台账落盘（14:24）之后，仓内又发生 **2 次归档提交**（`3252397c` 14:58 · `4776312d` 15:18 / `72ea08c4` 15:21）⇒ ⇒ 台账 §1/§7.3 记录的部分【新】证据**已过期**。
+> **本节是 dated 追加** ⇒ 不修改上方 §1–§8 的历史快照（其记录的是「本台账落盘时」的终态）。
+
+### 9.1 两处 CI 回归（台账未收录 · 本批修复）
+
+| 护栏（CI 门） | 台账落盘时 | 本批复核时 | 引入提交 | 根因 | 本批处置 |
+|---|---|---|---|---|---|
+| `verify_public_api_visibility.sh`（`ci.yml:972/979`） | rc=0（§7.3 `94-8` / `100-8` 引为证据） | **rc=1**（2 处 R1 违规） | `3252397c` + `4776312d`/`72ea08c4` | 两个 **2026-12-28** 归档 change 的 proposal **缺 `## 用户可见变更` 段** ⇒ R1「归档 change MUST 携带非空用户可见变更段」红 | **补该段**（2 个 proposal · 位置与体例照 `2026-12-26-axi4-legacy-retirement-2026-12` 样板）⇒ rc=0 复绿；`--self-test` rc=0（M1–M5 判别力在） |
+| `verify_chlib_naming_honesty.sh`（`ci.yml:1388/1396`） | 未收录 | **rc=1**（R3 红） | `2026-12-26-stream-component-library-2026-12` 归档起（`fabric-assembly-layer` / `noc-routing-layer` 同缺） | R3「**最近的**、proposal 提到 `include/chlib/` 的归档 change MUST 带 `<!-- touched-components: ... -->` 标记」⇒ 这 3 个 change 的 proposal 提到 `include/chlib/**` 却**未带标记** | **补空标记**（3 个 proposal · `<!-- touched-components: -->`）⇒ rc=0 复绿；`--self-test` rc=0（3 种投毒全被抓住）⇒ R3 现报「18 个归档 change 声明的组件全部已登记」 |
+
+- ⚠️ **空标记的如实性**：补标记前已核实 —— `git log --since=2026-12-19 -- include/chlib/` 在该区间**只有** `15e39da6`（ALR 批 · 其 proposal **本就带标记**）⇒ 这 3 个 change 对 `include/chlib/**` **零 diff** ⇒ **空标记**（`<!-- touched-components: -->`）是**如实声明**，非「以空标记掩盖改动」。
+- ⚠️ **R3 的机械义务只在「最近的那个」** ⇒ 必须**连着补到上一个已带标记的 change 为止**（本批 = 3 个：`stream-component-library` → `fabric-assembly-layer` → `noc-routing-layer`）⇒ 只补 1 个仍红。
+
+### 9.2 4 条 checkbox 改勾（承接方已落地 ⇒ 原「分期延后」理由过期）
+
+| ADR | 判据 | 原行尾理由 | 现判定 | 依据 |
+|---|---|---|---|---|
+| ADR-099 | **G10-1** | `分期延后：interconnect-address-map-sites-registration-2026-12（… · 尚未落地）` | ✅ **满足** | 该 change **已归档**（`4776312d` / `72ea08c4`）+ 验收报告 A1–A10 **全 pass**；tsv 头部台账 3 条窗口 base 具名条目 + tohost `kind=derived` 数据行（按 tab 切分逐列核对）⇒ P1 + P1-b 闭合 |
+| ADR-083 | **G8-1** | `分期延后：…（R1-a 支 · P2′ 扫描面扩到 … 后才有对应命中集）` | ✅ **满足** | P2′ 命中集已含 `kToHostAddr`（**1 对**）· 对应登记行 **1 条** ⇒ R-a 双向 1:1 |
+| ADR-083 | **G8-2** | `分期延后：…（R1-a 支 · tsv 的 kind=derived 行尚未新增）` | ✅ **满足** | 数据行已存在且 5 列逐字核对通过 |
+| ADR-083 | **G8-3** | `分期延后：…（护栏主检查 + --self-test 的新符号投毒夹具尚未落地）` | ✅ **满足** | 主检查绿 + `--self-test` 表 A 9 项投毒全红（含新符号 4 项 M5/M6/M7/M8） |
+
+- ⇒ **终态变化**：11 篇顶格 checkbox **99** 行 = 已勾 **90** · 未勾 **9**（原 89 / 10）⇒ §7.5 的终态计数行**已同步**；`ADR-083` 的 4 条 `G8-x` = 已勾 **4** · 未勾 **0** ⇒ §7.7 终态行**已同步**。
+- ⇒ **未勾的 9 条构成不变**（分期延后 6：ADR-098 V4/V5 · ADR-099 V4/V5/V6 · G4-3；未实施 3：ADR-094 V11 · ADR-100 V2 · ADR-101 V9）⇒ **无「把未实现写成已实现」**。
+
+### 9.3 本批改动清单（7 个文件）
+
+| 文件 | 改动 | 性质 |
+|---|---|---|
+| `openspec/changes/archive/2026-12-28-adr-092-102-governance-alignment-2026-12/proposal.md` | 补 `## 用户可见变更` 段 | 归档载体补全（护栏 R1 要求） |
+| `openspec/changes/archive/2026-12-28-interconnect-address-map-sites-registration-2026-12/proposal.md` | 补 `## 用户可见变更` 段 | 同上 |
+| `openspec/changes/archive/2026-12-26-stream-component-library-2026-12/proposal.md` | 补 `<!-- touched-components: -->` | 护栏 R3 要求（如实空标记） |
+| `openspec/changes/archive/2026-12-27-fabric-assembly-layer/proposal.md` | 同上 | 同上 |
+| `openspec/changes/archive/2026-12-27-noc-routing-layer/proposal.md` | 同上 | 同上 |
+| `docs/adr/ADR-099-ch-riscv-soc-product-shape-and-onchip-devices.md` | G10-1 `- [ ]` → `- [x]` + 证据行 | **勾选状态变更**（判据本体零改动） |
+| `docs/adr/ADR-083-axi-address-map-single-truth-closure.md` | G8-1/G8-2/G8-3 `- [ ]` → `- [x]` + 证据行 | 同上 |
+| `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` | §7.5 / §7.7 终态同步 + 本节 §9 | 台账如实化 |
+
+### 9.4 本批复核的复跑结果（机器证据）
+
+- **护栏 24 个全绿**（本次收尾复核实跑）：`verify_interconnect_protocol_isolation` · `verify_interconnect_field_contracts` · `verify_interconnect_fabric_boundary` · `verify_interconnect_window_guard` · `verify_ch_cpu_no_cpu_dep` · `verify_ch_cache_no_cpu_dep` · `verify_ch_dev_no_forbidden_dep` · `verify_ch_stream_no_forbidden_dep` · `verify_noc_boundary` · `verify_noc_protocol_neutral` · `verify_noc_single_hop_guard` · `verify_noc_ready_ownership` · `verify_ch_riscv_soc_structure` · `verify_examples_rtl_sim_coverage` · `verify_header_self_contained` · `verify_docs_links` · `verify_guard_reachability` · `verify_agents_size` · `verify_address_map_single_truth` · `verify_input_port_required_registry` · `verify_rst_n_wiring` · `verify_no_duplicate_rv32i_headers` · `verify_example_only_headers` · `verify_public_api_visibility` · `verify_chlib_naming_honesty` ⇒ **全部 rc=0**。
+- **commit-gate 10 条全绿**：`verify_docs_links` · `verify_guard_reachability` · `verify_openspec_delta` · `verify_openspec_purpose` · `verify_improvement_index` · `verify_improvement_status_truth` · `verify_arch_ledger_residuals` · `verify_product_lines` · `verify_roadmap_fragments` · `verify_test_counts`。
+- **保护面零 diff 4 条复跑**（固定双端点）= **0 文件**：`2fbc73e6..94effb0b`（GIA）· `68de7fe8..612187b7`（IRPA）· `83380118..86faeed3`（CCSN2）· `ddf2aea1..46be41dd`（CCIC）。
+- ⚠️ **未能复跑**：宿主**无 `build/` 树** ⇒ 依赖 ctest / 示例二进制的判据（约 35 条）**今日无法复跑** ⇒ 其证据仍落在 15 份归档验收报告上 ⇒ **属环境信号（非判据信号）** ⇒ **不得**读成「未满足」，亦**不得**宣称今日已复跑。

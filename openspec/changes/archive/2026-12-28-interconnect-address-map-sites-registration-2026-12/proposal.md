@@ -76,6 +76,15 @@ ADR-099 D7 ⑩ 明文要求本轮新增的地址常量**逐条登记**到 `.rddf
   - ⚠️ **延后目标的判据口径**：「具名」= **文本具名**（`另案（backlog：<slug>）` 形态可 grep）⇒ **不要求**同名 improvement 文件已存在；doctor 判据 = 「**不新增**计数」。
   - ⚠️ **`另案（已登记：…）` 只表示 improvement 文件存在，**不代表已 approved**。
 
+## 用户可见变更
+
+- **地址映射登记面补账**（`.rddf/checks/address-map-sites.tsv` · 数值零变化）：
+  - **新增 1 条 `kind=derived` 数据行**：tohost（`examples/ch-riscv-soc-common/ch_riscv_soc_core.h` · 归一锚 `kToHostAddr` · 期望值 `0x80010000` · 库层表达式 `ch::ch_cpu::kToHostAddr`）⇒ 该常量**首次进入登记表并受 P1 / P1-b 保护**。
+  - **头部盲区台账新增 3 条具名条目**：`examples/ch-riscv-soc-common/ch_riscv_soc_win_map.h:14/15/16` 的三个 SoC 窗口 base（`0x8000_0000` s0 片上 RAM / `0x1000_0000` s1 片上 MMIO / `0x4000_0000` s2 对外扩展窗口）⇒ 含**取值依据**（ADR-099 D1 三窗口表）与**守护来源**（既有 SoC 端到端 / 窗口几何判据）⇒ ⚠️ 如实登记「**已登记 ≠ 已被机器守住**」（P2′ 不覆盖裸字面量）。
+- **护栏能力扩展**（`scripts/verify_address_map_single_truth.sh` + `scripts/lib/address_map_single_truth.py`）：P2′ 支持**命名空间限定符号**（`_RX` / `normalize()` 归一，**禁 glob**）⇒ 后续「库层常量位于非 `riscv::` 命名空间」的场景可进登记表；`--self-test` 补齐**新符号投毒夹具**（改定义值 / 删引用 / 换未登记符号 / 新符号未登记下游 ⇒ 4 种变异必红 ⇒ 还原复绿）。
+- **装配层去双份真相**（`examples/ch-riscv-soc-common/ch_riscv_soc_core.h`）：tohost 槽判定改引用 `ch::ch_cpu::kToHostAddr` ⇒ 该文件内不再出现同值裸字面量；**`kToHostAddr` 的定义值未改**（`0x80010000`）⇒ 数值零变化。
+- **零公开 API 变化**（无新增 / 移除 / 改名的公开符号）· **零 capability spec delta**（`openspec/specs/**` 零改动）· **`include/ch-cpu/**` · `include/ch-cache/**` · `include/ch-dev/**` · `src/**` · `tests/**`（除护栏夹具）零改动**。
+
 ## Acceptance
 
 > **执行前置**：architect 的 **G-8**（ADR-083 dated：符号清单 4→5 组 + 探针取值源范围 + 边界）与 **G-10**（ADR-099 D7 ⑩ 口径）MUST 先于本 change 的 P0（**均归第一份执行**）。**基线 SHA 由执行前记录**（`<BASE>` / `<END>` 双端点，避免工作区未提交噪声）。

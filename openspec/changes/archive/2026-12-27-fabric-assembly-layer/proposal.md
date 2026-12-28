@@ -91,6 +91,8 @@
 - ❌ 迁移产品线（`examples/stream-*` / `examples/riscv-*`）改用 fabric（另立 change）· 修改 ADR-092/093/094/100 的决策内容。
 - ❌ 新增空 Trait / 空模板参数 / 占位文件（ADR-093 D4）。
 
+<!-- touched-components: -->
+
 ## Capabilities
 
 - **新增**：`interconnect-fabric-assembly` —— `include/interconnect/fabric/` 装配层契约（per-profile 抽象 +

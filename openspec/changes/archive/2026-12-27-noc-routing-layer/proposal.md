@@ -83,6 +83,8 @@
 - ❌ 修改 ADR-102 / ADR-101 / ADR-092 / ADR-093 / ADR-100 **决策内容**（ADR-101 的 dated 修订已由 ADR-102 带入并签批）；
   仅允许回填 ADR-101/102 的 **AC 映射行**（见 In Scope 白名单）。
 
+<!-- touched-components: -->
+
 ## Capabilities
 
 - **新增**：`noc-routing-contract` —— `include/noc/` 多跳路由层契约（协议中立单跳接口 + 通用 `Route` 双模型/绑定接口 +
