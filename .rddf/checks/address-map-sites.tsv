@@ -19,9 +19,23 @@
 #    ⇒ ⇒ 与 mini 线既有登记行（同一张库层表）**逐字一致**。
 #    ⚠️ 站点枚举用 `scripts/lib/address_map_single_truth.py --list-sites`（**只列站点**、
 #    **不产期望值** ⇒ ⇒ 本表仍 MUST 手写）；行数 MUST == 该文件内的 occurrence 数。
+# ── 2026-12-28（change `interconnect-address-map-sites-registration-2026-12` · R1-a + R2）──
+#    R1-a（tohost 槽 · `kind=derived` 数据行）：
+#      · 期望值 `0x80010000` 手推依据 = ADR-099 D5 的 tohost 判定（`ADR-099:144` 的 `0x8001_0000`）。
+#      · 算式盲区（如实登记）：`kind=derived` 的 P1 验「站点引用的符号表值 == 登记期望值」，
+#        **不验**任意站点算式；故站点写成 `kToHostAddr + 0x1000` 之类**不被现有机制抓红**。
+#    R2（三个窗口 base · 仅存在于装配层 ⇒ 无库层表 ⇒ 不进数据行；按 ADR-099 D7 ⑩ G-10 dated 口径
+#        以「头部台账具名登记」视为已登记）：
+#      · `examples/ch-riscv-soc-common/ch_riscv_soc_win_map.h:14` = `0x8000_0000`（s0 片上 RAM）
+#        — P2′ 不覆盖裸字面量（P2″ 仅 advisory）· 守护 = 既有 SoC 端到端 / 窗口几何判据 · 依据 ADR-099 D1（`ADR-099:76`）
+#      · `examples/ch-riscv-soc-common/ch_riscv_soc_win_map.h:15` = `0x1000_0000`（s1 片上 MMIO 寄存器块）
+#        — 同上 · 依据 ADR-099 D1（`ADR-099:77`）
+#      · `examples/ch-riscv-soc-common/ch_riscv_soc_win_map.h:16` = `0x4000_0000`（s2 对外扩展窗口 · size `0x1000_0000`）
+#        — 同上 · 依据 ADR-099 D1（`ADR-099:78`）
 kind	文件	站点锚	期望值	对应库层表表达式
 definition	include/cpu/riscv/rv32i_mem_map.h			
 definition	include/ch-cpu/riscv/rv32i_mem_map.h			
+derived	examples/ch-riscv-soc-common/ch_riscv_soc_core.h	kToHostAddr	0x80010000	ch::ch_cpu::kToHostAddr
 guard	scripts/fixtures/address_map_single_truth/table_values.cpp			
 derived	examples/riscv-mini/src/rv32i_core_top.h	kMmioBase	0x80100000	riscv::kMmioBase
 derived	examples/riscv-mini/src/rv32i_core_top.h	kMmioBase	0x80100000	riscv::kMmioBase

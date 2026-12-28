@@ -126,9 +126,11 @@ selftest() {
     rm -rf "$repo"
     mkdir -p "$repo"
     cp -a "$syn/." "$repo/"
-    mkdir -p "$repo/include/cpu/riscv"
+    mkdir -p "$repo/include/cpu/riscv" "$repo/include/ch-cpu/riscv"
     cp "$REPO_ROOT/include/cpu/riscv/rv32i_mem_map.h" \
        "$repo/include/cpu/riscv/rv32i_mem_map.h"
+    cp "$REPO_ROOT/include/ch-cpu/riscv/rv32i_mem_map.h" \
+       "$repo/include/ch-cpu/riscv/rv32i_mem_map.h"
   }
 
   expect() {
@@ -218,6 +220,28 @@ open(p, "w").write("\n".join(rows))
 PY
   expect fail "S2 literal 行第 5 列缺失"
 
+  # M5 —— 新符号：改 `kToHostAddr` 定义值 ⇒ P1 / P1-b 双红
+  reset_tree
+  sed -i 's/kToHostAddr = 0x80010000u;/kToHostAddr = 0x80010001u;/' \
+    "$repo/include/ch-cpu/riscv/rv32i_mem_map.h"
+  expect fail "M5 改 kToHostAddr 定义值"
+
+  # M6 —— 新符号：删除引用 ⇒ R-a②（已登记但不再命中）红
+  reset_tree
+  python3 - "$repo/examples/soc/src/top.h" <<'PY'
+import sys
+p = sys.argv[1]
+rows = [l for l in open(p).read().split("\n") if "kToHostAddrRef" not in l]
+open(p, "w").write("\n".join(rows))
+PY
+  expect fail "M6 删除 kToHostAddr 引用"
+
+  # M7 —— 新符号：换成未登记符号（新增未登记下游）⇒ R-a① 红
+  reset_tree
+  printf '#include "ch-cpu/riscv/rv32i_mem_map.h"\nstatic constexpr uint64_t kExtraToHost = ch::ch_cpu::kToHostAddr;\n' \
+    > "$repo/examples/soc/src/extra_tohost.h"
+  expect fail "M7 新符号未登记下游"
+
   # 还原 ⇒ MUST 复绿
   reset_tree
   expect pass "还原后复跑"
@@ -226,7 +250,7 @@ PY
     echo "❌ verify_address_map_single_truth --self-test: FAIL（$fails 项）"
     return 1
   fi
-  echo "✅ verify_address_map_single_truth --self-test: PASS（表 A 5 项投毒全红 + 基线/还原全绿）"
+  echo "✅ verify_address_map_single_truth --self-test: PASS（表 A 8 项投毒全红 + 基线/还原全绿）"
   return 0
 }
 

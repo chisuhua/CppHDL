@@ -10,6 +10,7 @@
 #include "core/reg.h"
 #include "core/uint.h"
 #include "ch-cpu/core/pipeline_core.h"
+#include "ch-cpu/riscv/rv32i_mem_map.h"
 #include "ch-dev/ch_mem_mapped_ram_slave.h"
 #include "ch-dev/ch_mem_mapped_reg_block.h"
 #include "interconnect/core/mem_mapped_core.h"
@@ -135,7 +136,7 @@ public:
         const ch_uint<kAW> obs_addr = ch_uint<kAW>(ram.io().wr_obs_addr.impl());
         const ch_uint<kDW> obs_data = ch_uint<kDW>(ram.io().wr_obs_data.impl());
         const ch_bool tohost_hit =
-            obs_v & (obs_addr == ch_uint<kAW>(0x8001'0000ull));
+            obs_v & (obs_addr == ch_uint<kAW>(ch::ch_cpu::kToHostAddr));
         io().obs_tohost_valid <<= tohost_hit;
         io().obs_tohost_addr <<= select(tohost_hit, obs_addr, ch_uint<kAW>(0_d));
         io().obs_tohost_data <<= select(tohost_hit, obs_data, ch_uint<kDW>(0_d));

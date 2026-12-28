@@ -7,6 +7,7 @@
 // ⚠️ 本文件落在 `scripts/fixtures/**` ⇒ ⇒ **不在** P2′ 的扫描路径集内
 //     （`include/**` + `src/**` + `examples/**` + `tests/**`）⇒ ⇒ 不需要手写排除。
 
+#include "ch-cpu/riscv/rv32i_mem_map.h"
 #include "cpu/riscv/rv32i_mem_map.h"
 
 #include <cstdio>
@@ -35,6 +36,9 @@ int main() {
     CH_PRINT("kDma.size", riscv::kDma.size);
     CH_PRINT("kTimer.base", riscv::kTimer.base);
     CH_PRINT("kTimer.size", riscv::kTimer.size);
+
+    // ch::ch_cpu 命名空间：归一后键（不带 `ch::ch_cpu::` 前缀）
+    CH_PRINT("kToHostAddr", ch::ch_cpu::kToHostAddr);
 
 #undef CH_PRINT
     return 0;

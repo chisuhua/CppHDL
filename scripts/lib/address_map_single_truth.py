@@ -30,6 +30,9 @@ import sys
 SEGMENTS = ("kClint", "kUart", "kGpio", "kSpi", "kI2c", "kPwm", "kDma", "kTimer")
 CONSTANTS = ("kMmioBase", "kMmioBytes", "kMmioSegmentBytes")
 PREDICATES = ("in_mmio",)
+# ADR-099 D7 ⑩ / ADR-083 G-8 dated：`ch::ch_cpu::` 命名空间下的地址常量（**显式枚举** ·
+# 归一后键**不带** `ch::ch_cpu::` 前缀 —— 与 `anchor`/`table_values` 的键同口径）。
+CH_CPU_CONSTANTS = ("kToHostAddr",)
 # 别名 = `address_decoder.h` 里**由 MMIO 段派生**的那些（**显式枚举** · 不是 glob）
 ALIAS_BASE = ("ADDR_CLINT_BASE", "ADDR_UART_BASE", "ADDR_GPIO_BASE", "ADDR_SPI_BASE",
               "ADDR_I2C_BASE", "ADDR_PWM_BASE", "ADDR_DMA_BASE", "ADDR_TIMER_BASE")
@@ -44,7 +47,8 @@ NON_MMIO_ALIASES = ("ADDR_NULL_BASE", "ADDR_ITCM_BASE", "ADDR_DTCM_BASE",
 # 符号宇宙（按语义分三类 —— 决定 `kind` 的合法取值域）
 ADDRESS_SYMBOLS = frozenset({"kMmioBase"} |
                              {f"{s}.base" for s in SEGMENTS} |
-                             set(ALIAS_BASE))
+                             set(ALIAS_BASE) |
+                             set(CH_CPU_CONSTANTS))
 SIZE_SYMBOLS = frozenset({"kMmioBytes", "kMmioSegmentBytes"} |
                           {f"{s}.size" for s in SEGMENTS} |
                           set(ALIAS_SIZE))
@@ -75,6 +79,7 @@ _SEG_ALT = "|".join(SEGMENTS)
 _CONST_ALT = "|".join(CONSTANTS)
 _PRED_ALT = "|".join(PREDICATES)
 _ALIAS_ALT = "|".join(ALIASES)
+_CH_CPU_ALT = "|".join(CH_CPU_CONSTANTS)
 
 # 表达式扫描（**归一化到符号相对形式**：`riscv::kClint.base` → `kClint.base`）
 # ⚠️ 不限定的形式 MUST 带 `(?<!:)` 前视 ⇒ 否则 `riscv::kClint.base` 里的
@@ -87,6 +92,8 @@ _RX = (
     re.compile(r"(?<!:)\b(?P<sym>" + _CONST_ALT + r")\b"),
     re.compile(r"(?<!:)\b(?P<sym>" + _PRED_ALT + r")\b"),
     re.compile(r"\b(?P<sym>" + _ALIAS_ALT + r")\b"),
+    # `ch::ch_cpu::` 命名空间限定名（显式枚举 · 保留 `(?<!:)` 约定 ⇒ 不吞非限定子串）
+    re.compile(r"(?<!:)\bch::ch_cpu::(?P<sym>" + _CH_CPU_ALT + r")\b"),
 )
 
 _ALIAS_DEF_RE = re.compile(
@@ -139,9 +146,18 @@ def strip_code(text: str) -> str:
     return "\n".join(out)
 
 
+_NAMESPACE_PREFIXES = ("riscv::", "ch::ch_cpu::")
+
+
 def normalize(expr: str) -> str:
-    """`riscv::kClint.base` → `kClint.base`（归一化到符号相对形式）。"""
-    return expr[len("riscv::"):] if expr.startswith("riscv::") else expr
+    """`riscv::kClint.base` / `ch::ch_cpu::kToHostAddr` → 符号相对形式。
+
+    ⚠️ 前缀集是**显式枚举**（禁 glob）⇒ 不把任意限定名都当地址符号（防误命中）。
+    """
+    for prefix in _NAMESPACE_PREFIXES:
+        if expr.startswith(prefix):
+            return expr[len(prefix):]
+    return expr
 
 
 class Analyzer:
