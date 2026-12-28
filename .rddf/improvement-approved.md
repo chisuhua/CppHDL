@@ -11,6 +11,8 @@
 |---|---|---|---|
 | [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
 | [ch-riscv-soc-multiprotocol-2026-12](improvements/ch-riscv-soc-multiprotocol-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
+| [adr-092-102-governance-alignment-2026-12](improvements/adr-092-102-governance-alignment-2026-12.md) | P2 | 2026-12-28 | planner（metis 第 1 轮 22 条已处置 · architect 落笔 + oracle 第 6 轮处置 + critic 第 1 轮 APPROVE_WITH_CONDITIONS（0 BLOCKER）已闭合 · 交付提交 34f223ad · 待 builder P0） |
+| [interconnect-address-map-sites-registration-2026-12](improvements/interconnect-address-map-sites-registration-2026-12.md) | P2 | 2026-12-28 | planner（metis 9 条 + oracle 第 1–2 轮处方已处置 · R1-a + R2 两支 · G-8/G-10 前置已随第一份落盘 · 待 builder P0） |
 
 > ℹ️ **2026-11-27 销账**：此前 2 条已批准提案**均已实施并归档** ⇒ 已迁入下方「## 已实施」段
 > （消除 `rddf dashboard` 的 divergence warning —— 「approved 计数在撒谎」，doctor 曾评 CRITICAL）。
@@ -25,6 +27,7 @@
 > 2026-12-25：新增 2 条待实施（`stream-component-library-2026-12` · P1 · **ADR-100 Accepted**（用户签批 · oracle 2 轮 + critic 3 轮）· metis 第 1 轮 14 条已处置 · 待 builder P0；`axi4-legacy-retirement-2026-12` · P1 · **ADR-094 §7 G5 已决生效** · metis 第 1 轮 18 条已处置 · B1 形态经用户裁决改为 R1 · 待 builder P0）。
 > 2026-12-26：新增 2 条待实施（`fabric-assembly-layer` · P1 · **ADR-101 Accepted** · `include/interconnect/fabric/` 装配层首批 MemMapped · metis 第 1 轮批量已处置 · 待 builder P0；`noc-routing-layer` · P1 · **ADR-102 Accepted** · `include/noc/` 多跳路由层 · metis 第 1 轮批量已处置 · 待 builder P0）。
 > 2026-12-23：新增 1 条待实施（`ch-riscv-soc-product-shape-2026-12` · P1 · **ADR-099 Accepted** · 新 `include/ch-dev/**` 片上从端设备库 · metis 第 2 轮已处置 · 待 builder P0）；同日按 ADR-099 回写 `ch-riscv-mini-soc-2026-12` / `ch-riscv-full-soc-2026-12` / `ch-riscv-soc-multiprotocol-2026-12`（D7 ⑱ AC 面 + P0-2 展开规格 + Amends ②-⑥ 责任指派）· metis 第 2 轮批量 4 份已处置。
+> 2026-12-28：新增 2 条待实施（`adr-092-102-governance-alignment-2026-12` · P2 · ADR-092~102 治理对齐批（architect 已落笔并提交 34f223ad；oracle 第 6 轮 + critic 第 1 轮已闭合 · metis 第 1 轮 22 条已处置 · 待 builder P0）；`interconnect-address-map-sites-registration-2026-12` · P2 · 地址常量登记补账（R1-a + R2 两支同批 · G-8/G-10 前置已落 · metis 9 条 + oracle 第 1–2 轮已处置 · 待 builder P0））。
 
 ## 已实施
 

@@ -5,8 +5,8 @@ source: ADR-092 ~ ADR-102 治理审查（2026-12-28 · build agent 主会话机�
 phase: phase-6
 category: interconnect
 type: chore
-状态: draft（planner 2026-12-28 起草 · metis 9 条已处置 · oracle 第 1 轮 REJECT + 第 2 轮复审 REJECT（4 组必修项已落地）· **R1 经第 2 轮复审修正为「R1-a（tohost · 护栏能力扩展）+ R2（三个窗口 base）」两支**（architect 裁定 R1-b 移出本稿）· 第 3 轮复审待批准 · 待 builder P0）
-状态依据: planner 2026-12-28 起草（原始 finding 账本见 .rddf/reviews/adr-092-102-governance-review-2026-12-28.md §2 SF-2）；metis 第 1 轮已处置；oracle 第 2 轮复审判 REJECT 并指出 4 组必修项（BLK-1 A11/A12/A13④ · BLK-3 跨稿归属 + A6 域过滤 · BLK-4 R1 实现路线名实不符 · BLK-5 承接方撤销闭环）⇒ 已逐条落地；R1-b（三个窗口 base）经 architect 裁定移出本稿（见 §分支裁定记录）
+状态: approved（planner 2026-12-28 批准 · metis 9 条已处置 · oracle 第 1–2 轮 REJECT 的 4 组必修项已落地 · R1-a + R2 两支（裁定真源 = 裁定记录 §5 取代段）· G-8 / G-10 前置已随第一份落盘（提交 34f223ad）· 待 builder P0）
+状态依据: planner 2026-12-28 起草（原始 finding 账本见 .rddf/reviews/adr-092-102-governance-review-2026-12-28.md §2 SF-2）；metis 第 1 轮已处置；oracle 第 2 轮复审判 REJECT 并指出 4 组必修项（BLK-1 A11/A12/A13④ · BLK-3 跨稿归属 + A6 域过滤 · BLK-4 R1 实现路线名实不符 · BLK-5 承接方撤销闭环）⇒ 已逐条落地；R1-b（三个窗口 base）经 architect 裁定移出本稿（见 §分支裁定记录） · planner 2026-12-28 批准（approve）：前置 G-8/G-10 已落盘（第一份 · 提交 34f223ad）；A1/A10 已并入 oracle 第 3 轮修正口径；待 builder P0
 created_at: 2026-12-28
 evidence: unmeasured
 依赖: ADR-099, ADR-098, ADR-083
