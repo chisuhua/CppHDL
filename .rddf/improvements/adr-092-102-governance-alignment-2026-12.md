@@ -5,7 +5,7 @@ source: "ADR-092 ~ ADR-102 治理审查（2026-12-28 · build agent 主会话机
 phase: phase-6
 category: interconnect
 type: chore
-状态: approved（planner 2026-12-28 批准 · metis 第 1 轮 22 条已处置 · architect 落笔 + oracle 第 6 轮 REJECT 的 6 条 BLOCKER 已同批处置 + critic 第 1 轮 APPROVE_WITH_CONDITIONS（0 BLOCKER）已闭合 · 交付提交 34f223ad · 待 builder P0）
+状态: "✅ **已完成并归档**（2026-12-28 归档） · 原记录：approved（planner 2026-12-28 批准 · metis 第 1 轮 22 条已处置 · architect 落笔 + oracle 第 6 轮 REJECT 的 6 条 BLOCKER 已同批处置 + critic 第 1 轮 APPROVE_WITH_CONDITIONS（0 BLOCKER）已闭合 · 交付提交 34f223ad · 待 builder P0）"
 状态依据: planner 2026-12-28 起草（原始 finding 账本落 `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md`；载体在 `docs/adr/**` 的 5 SF + 4 NIT 归本稿；载体在 `.rddf/checks/` 的 1 SF 归 `interconnect-address-map-sites-registration-2026-12`）；metis 第 1 轮 P0 6 / P1 7 / P2 5 + 边界 3 已处置；oracle 第 1 轮 REJECT 的 7 条阻断项 + 5 条高影响项已处置；oracle 第 4 轮 REJECT 的 2 项未落地口径项（G-4 落点形态 / 主审账本 §3 表）已于 2026-12-28 同批解决；**oracle 第 6 轮（arch 档 · 用户批准）REJECT 的 6 条 BLOCKER：B1（撤回 `ADR-099` V6 勾选）/ B2（撤回 `ADR-098` V4 勾选）/ B3（G-4 落点口径改为「原决策文字逐字保留 + 只加 `⚠️` 导航指针」）/ B4（§3 闭环表去悬空与重复）/ B5（AC 映射字段行 + §7 证据表 + 承接方覆盖缺口对齐）/ B6（R-1 定性改为「文本核验口径澄清 · 非范围收窄」）已于同批处置** · planner 2026-12-28 批准：architect 落笔（13 篇 ADR 收口 + 账本 §7/§8 + 审稿记录追加 + 护栏实跑）已提交 34f223ad；critic 第 1 轮 APPROVE_WITH_CONDITIONS（mergeable=yes · 0 BLOCKER）⇒ 无阻塞 ⇒ 待 builder P0
 created_at: 2026-12-28
 evidence: unmeasured
