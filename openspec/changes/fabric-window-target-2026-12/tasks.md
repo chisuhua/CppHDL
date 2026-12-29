@@ -8,4 +8,4 @@
 - [x] ### Task 6 (V4 存量迁移): 26 文件 / 28 map 迁 `RoutedWindowDesc`（identity target）
 - [x] ### Task 7 (V6 文档/公开面/锚点): 登记、翻转与锚点同步
 - [x] ### Task 8 (V1–V6 校验): 全量构建 + 测试 + 护栏 + 变异自证
-- [ ] ### Task 9 (V6/V7 归档收口): P2.5 审查 + P3 归档 + 归档后复核 + ADR-103 AC 回填
+- [x] ### Task 9 (V6/V7 归档收口): P2.5 审查 + P3 归档 + 归档后复核 + ADR-103 AC 回填
