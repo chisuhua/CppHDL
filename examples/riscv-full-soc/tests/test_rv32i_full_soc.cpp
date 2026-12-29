@@ -231,7 +231,6 @@ struct LegacyIo {
     ch::Simulator *sim = nullptr;
     LegacyInterconnect::io_type *io = nullptr;
 
-    void set_rst_n(std::uint64_t v) { sim->set_input_value(io->rst_n, v); }
     void eval() { sim->eval_combinational(); }
     void tick() { sim->tick(); }
 
@@ -300,7 +299,6 @@ struct FabricIo {
     auto &m1() { return io->ports.master<1>(); }
     auto &s6() { return io->ports.slave<6>(); }
 
-    void set_rst_n(std::uint64_t v) { sim->set_input_value(io->rst_n, v); }
     void eval() { sim->eval_combinational(); }
     void tick() { sim->tick(); }
 
@@ -413,14 +411,20 @@ TEST_CASE("full-soc: fabric 互连的 legacy 等价 + 窗口语义", "[full-soc]
     leg.io = &leg_dev->instance().io();
 
     // ── 复位（两侧同样波形）──
-    leg.set_rst_n(0);
-    fab.set_rst_n(0);
+    // ⚠️ **复位 MUST 直连驱动**（set_input_value(...rst_n...)）：护栏
+    //   verify_rst_n_wiring.sh 按**文本**判定「该 TEST_CASE 驱动了 rst_n」⇒
+    //   经 helper 间接调用**不被识别** ⇒ ⇒ 这里必须直写。
+    // ⚠️ **m1 必须 tie**（DMA 预留面）：fabric 的 L2 拦截门按 size != log2(SW) 判非法，
+    //   而该判据是**电平** ⇒ 未 tie ⇒ m1 的 awready/arready 恒 1（假 ready）。
+    fab.drive_m1_idle();
+    leg.sim->set_input_value(leg.io->rst_n, 0);
+    fab.sim->set_input_value(fab.io->rst_n, 0);
     leg.eval();
     fab.eval();
     leg.tick();
     fab.tick();
-    leg.set_rst_n(1);
-    fab.set_rst_n(1);
+    leg.sim->set_input_value(leg.io->rst_n, 1);
+    fab.sim->set_input_value(fab.io->rst_n, 1);
     leg.eval();
     fab.eval();
     compare_snap(leg.observe(), fab.observe(), 0, "reset");
@@ -522,6 +526,67 @@ TEST_CASE("full-soc: fabric 互连的 legacy 等价 + 窗口语义", "[full-soc]
         REQUIRE(seen_wstrb == kWriteStrb);
         // ⚠️ **手推期望**：写响应 resp = OKAY（0b00）—— 从口回 OKAY
         REQUIRE(seen_bresp == 0u);
+    }
+
+    // ══════════════════════════════════════════════════════════════════
+    // 序列 ①'：**从口反压**（映射从口 s6 的 awready/wready 延迟 2 拍才就绪）
+    // ⇒ ⇒ 差分覆盖「从口反压下的握手与载荷保持」（critic 第 1 轮 SHOULD_FIX ②）
+    // ⚠️ 两侧施加**同一波形**（延迟拍数相同）⇒ ⇒ 差分只反映实现差异。
+    // ══════════════════════════════════════════════════════════════════
+    {
+        bool awv = true, wv = true;
+        bool s_aw_seen = false, s_w_seen = false, s_bvalid = false, done = false;
+        int delay = 2;
+
+        leg.sim->set_input_value(leg.io->m0_awaddr, kMappedAddr);
+        leg.sim->set_input_value(leg.io->m0_wdata, kWriteData);
+        leg.sim->set_input_value(leg.io->m0_wstrb, kWriteStrb);
+        leg.sim->set_input_value(leg.io->m0_bready, 1);
+        fab.sim->set_input_value(fab.m0().awaddr, kMappedAddr);
+        fab.sim->set_input_value(fab.m0().wdata, kWriteData);
+        fab.sim->set_input_value(fab.m0().wstrb, kWriteStrb);
+        fab.sim->set_input_value(fab.m0().bready, 1);
+
+        for (int guard = 0; guard < 30 && !done; ++guard, ++cyc) {
+            leg.sim->set_input_value(leg.io->m0_awvalid, awv ? 1 : 0);
+            leg.sim->set_input_value(leg.io->m0_wvalid, wv ? 1 : 0);
+            fab.sim->set_input_value(fab.m0().awvalid, awv ? 1 : 0);
+            fab.sim->set_input_value(fab.m0().wvalid, wv ? 1 : 0);
+
+            for (int j = 0; j < 7; ++j) leg.drive_slave_inputs(j);
+            fab.drive_slave_inputs();
+            // ⚠️ **反压**：映射从口 s6 的 awready/wready 延迟 2 拍才就绪（两侧同波形）
+            if (delay > 0) {
+                --delay;
+                leg.sim->set_input_value(leg.io->s6_awready, 0);
+                leg.sim->set_input_value(leg.io->s6_wready, 0);
+                fab.sim->set_input_value(fab.s6().awready, 0);
+                fab.sim->set_input_value(fab.s6().wready, 0);
+            }
+            leg.sim->set_input_value(leg.io->s6_bvalid, s_bvalid ? 1 : 0);
+            leg.sim->set_input_value(leg.io->s6_bresp, 0);
+            fab.sim->set_input_value(fab.s6().bvalid, s_bvalid ? 1 : 0);
+            fab.sim->set_input_value(fab.s6().bresp, 0);
+
+            leg.eval();
+            fab.eval();
+            compare_snap(leg.observe(), fab.observe(), cyc, "write_mapped_backpressure");
+
+            const bool aw_hs = awv && pv(*leg.sim, leg.io->m0_awready) != 0;
+            const bool w_hs = wv && pv(*leg.sim, leg.io->m0_wready) != 0;
+            const bool b_hs = pv(*leg.sim, leg.io->m0_bvalid) != 0;
+            if (pv(*leg.sim, leg.io->s6_awvalid) != 0) s_aw_seen = true;
+            if (pv(*leg.sim, leg.io->s6_wvalid) != 0) s_w_seen = true;
+            if (b_hs) done = true;
+
+            leg.tick();
+            fab.tick();
+            if ((s_aw_seen && s_w_seen) && !done) s_bvalid = true;
+            if (s_bvalid && b_hs) s_bvalid = false;
+            if (aw_hs) awv = false;
+            if (w_hs) wv = false;
+        }
+        REQUIRE(done);
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -721,10 +786,10 @@ TEST_CASE("full-soc: fabric 互连的 legacy 等价 + 窗口语义", "[full-soc]
         f2.sim = &fab2_sim;
         f2.io = &fab2_dev->instance().io();
 
-        f2.set_rst_n(0);
+        f2.sim->set_input_value(f2.io->rst_n, 0);
         f2.eval();
         f2.tick();
-        f2.set_rst_n(1);
+        f2.sim->set_input_value(f2.io->rst_n, 1);
         f2.eval();
 
         // 两个 master 同时向 s6（映射段）发写

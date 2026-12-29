@@ -24,7 +24,7 @@ namespace riscv_soc {
 /// **冻结的产物 module 期望集**（ADR-077 V2 · **手推**）
 ///
 /// = 根 1（`top`）+ SoC 级 8 个 `ch_layer`（`Rv32iCoreTop` / `SocTraceCounter` +
-/// S4b 的 7 个：**2×**6** Lite 互联**（C-B4 起 · 2026-12-29 迁 fabric 装配层）+ **6 个** MMIO 外设）+
+/// S4b 的 7 个：**2×6 Lite 互联**（C-B4 起 · 2026-12-29 迁 fabric 装配层）+ **6 个** MMIO 外设）+
 /// 核复合体内部 7 个 `ch_layer`
 /// （`rv32i_pipeline.h` 的七个 stage / HMU / 前推 mux）⇒ ⇒ **17**。
 ///

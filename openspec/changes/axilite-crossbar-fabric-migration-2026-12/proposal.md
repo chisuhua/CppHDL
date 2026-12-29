@@ -68,7 +68,7 @@
   **tie-off 真实位宽清单**：full-soc s0..s5 响应侧 8 类 `ch_in`（`awready/wready/bresp/bvalid/arready/rdata/rresp/rvalid`）按真实位宽 tie-off；`m1` 全部输入（含 3-bit `awsize/arsize/awprot/arprot`）tie-off；
   层次化发射 fail-closed（ADR-072 D1-f：任何未驱动后代 `ch_in` 必红）+ Verilator lint 无 `WIDTHEXPAND`。
 - [ ] **A4（等价判据 · 最小判别集）**：落 `test_rv32i_full_soc.cpp` 新增 TEST_CASE（不新增 ctest target/源）：公共可等价子集 legacy-DUT vs fabric-DUT 逐拍 + 载荷精确（手推期望，禁抄仿真）；legacy `AxiLiteMapWindow` 镜像逐窗 `static_assert` 绑定；
-  多 master 只做契约判据（同从口串行 / 异从口并发，不逐拍、不比 grant 序列）；**`prot` 0→0 保值 scoreboard 落点**（手推字面量 + 变异非 0 ⇒ 必红）；判别变异清单齐（落 `design.md` / verify 报告）。
+  多 master 只做契约判据（**同从口串行**；**异从口并发 = 未覆盖**（full 线只有 1 个映射从口 ⇒ 结构性不可达 · 见 `design.md` §7.2），不逐拍、不比 grant 序列）；**`prot` 0→0 保值 scoreboard 落点**（手推字面量 + 变异非 0 ⇒ 必红）；判别变异清单齐（落 `design.md` / verify 报告）。
 - [ ] **A5（期望同步与 RTL 判据）**：`soc_product_face.h`（`"MemMappedFabric_2_6_32_1_32_4_"` + `:26-32` 注释）、`soc-rtl-expectations.md:279`、`examples-rtl-expectations.md:1922`（`"MemMappedFabric_2_7_32_1_32_4_"`）、`examples-rtl-sim-targets.tsv` 对应行、两份 README、
   `docs/CHANGELOG.md` 同批同步（并修正 tsv `:82` 17 vs expectations 18 旧漂移至实际值）；`tb_riscv_soc --check-products` 绿；`verify_examples_rtl_sim.sh` 全表绿；
   两份期望 module 名集 == 实际发射 module 集（`riscv-full-soc` 无 `--check-products` ⇒ 以 `grep '^module '` 产物核对并写 verify 报告）；`verify_docs_links.sh` 绿。

@@ -93,7 +93,8 @@
 
 ### 3.3 比较集（**逐拍 + 载荷精确** · 沿用 `tests/test_interconnect_fabric.cpp` 的 golden 纪律）
 
-- **比较**：从口侧 `s{j}_awaddr/awvalid/wdata/wstrb/wvalid/bready/araddr/arvalid/rready`（j = 0..6）· 主设备侧 `m0_awready/bvalid/bresp/arready/rvalid/rdata/rresp`。
+- **比较**（**握手事件**口径 · 见 §3.3 的「ready 电平」排除项）：主设备侧 `m0_aw_hs/b_hs/bresp/ar_hs/r_hs/rdata/rresp`（7 项）+ **唯一映射从口 s6** 的 `s6_aw_hs/awaddr/w_hs/wdata/wstrb/ar_hs/araddr`（7 项）；
+  **其余 6 个从口** 逐拍观测「事务活动三信号（awvalid / wvalid / arvalid）MUST 恒 0」（**比逐拍比对更强** ⇒ 误路由到任何其它从口必红）⇒ ⇒ 合计 16 项/拍。
 - **不比较**（**非等价行** · ADR-101 §2.4.2 · 逐条登记）：① 主设备侧 **`wready`**（fabric 的 W skid 提前一拍吸收 W ⇒ legacy `wready@cycle+1` vs fabric `wready@cycle`）；
   ② `W-before-AW` 相位（legacy 的 W 必须等 AW 握手后才被接受，fabric 的 skid 可提前收）；
   ③ 窄传 / 非法 size（`size != log2(SW)` ⇒ fabric 侧 `SlaveErr`，legacy 无此概念）；
