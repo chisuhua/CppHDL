@@ -6,8 +6,8 @@
 - **Parent / 关联**: ADR-092 D3 ⑧（**部分取代**：「`N==S` 守卫」一句 —— **已签批 2026-12-29；自实施 change 合并落地之日起生效**；
   落地前现行代码与主 spec 仍为 `N==S`，不得据本 ADR 提前实例化 `N≠S` map）· ADR-101 D4（fabric 的 MemMapped crossbar 形态）·
   ADR-094（AXI4 新层与 legacy 并行）· ADR-081（窗口重叠 guard 口径 A）· 主题文档 `docs/architecture/generic-interconnect-architecture.md`
-- **关联 change**: 待立项（`backlog: fabric-window-target-2026-12`；≠ 片 2 消费端迁移 change `backlog: axilite-crossbar-fabric-migration-2026-12`，后者见 ADR-101 §7）· AC 编号暂缺（立项后回填）
-- **AC 映射**: AC 编号暂缺（立项后回填；本 ADR 的 V1–V6 → 立项后回填）
+- **关联 change**: `openspec/changes/fabric-window-target-2026-12/`（归档后路径 `openspec/changes/archive/2026-12-29-fabric-window-target-2026-12/`）· 片 2 消费端迁移 change `backlog: axilite-crossbar-fabric-migration-2026-12` 另见 ADR-101 §7
+- **AC 映射**: V1→AC-1 · V2→AC-2 · V3→AC-3 · V4→AC-4 · V5→AC-5 · V6→AC-6（本 change `proposal.md` 的 Acceptance）；V7（回填动作本身）→ AC-7
 - **审稿指针**: `.rddf/reviews/ADR-103-window-routing-target-and-kerr.md`
 - **来源请求单**: `.rddf/checks/decision-request-fabric-window-target-2026-12.md`（builder 起草 · 2026-12-29）
 
