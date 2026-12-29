@@ -203,7 +203,7 @@
 
 ## 5. Verification（前瞻可勾选验收判据）
 
-> **AC 映射**：change 尚未立项 ⇒ AC 编号暂缺（立项后回填）。
+> **AC 映射**：V1→AC-1 · V2→AC-2 · V3→AC-3 · V4→AC-4 · V5→AC-5 · V6→AC-6（change `fabric-window-target-2026-12` 的 Acceptance；已回填）。
 
 - [ ] **V1 路由语义（含运行期判别）**：`WindowTable` 接受 N≠S 的合法 map；`scaffold`（target `test_interconnect_scaffold`）非恒等 + `kErr` map 手推断言
   （命中窗 0⇒`1`、命中窗 1(`kErr`)⇒`2`=`S`、命中窗 2⇒`0`、未命中⇒`2`）全绿；带 `kErr` 窗口的 MemMappedCore/Fabric 行为用例：
