@@ -9,7 +9,6 @@
 
 | 提案 | 优先级 | 批准时间 | 批准者 |
 |---|---|---|---|
-| [fabric-window-target-2026-12](improvements/fabric-window-target-2026-12.md) | P1 | 2026-12-29 | planner 批准（ADR-103 Accepted · metis 第 1 轮批量已处置 · 待 builder P0） |
 | [axilite-matrix-removal-2026-12](improvements/axilite-matrix-removal-2026-12.md) | P1 | 2026-12-29 | planner 批准（ADR-094 §8 G6 Accepted · metis 第 1 轮批量已处置 · 待 builder P0） |
 | [axilite-crossbar-fabric-migration-2026-12](improvements/axilite-crossbar-fabric-migration-2026-12.md) | P1 | 2026-12-29 | planner 批准（ADR-101 §7 Accepted · 硬前置 = fabric-window-target-2026-12 · metis 第 1 轮批量已处置 · 待 builder P0） |
 | [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
@@ -36,6 +35,7 @@
 
 | 提案 | 优先级 | 完成时间 | 状态 |
 |---|---|---|---|
+| [fabric-window-target-2026-12](improvements/fabric-window-target-2026-12.md) | P1 | 2026-12-29 | 已实施 |
 | [interconnect-address-map-sites-registration-2026-12](improvements/interconnect-address-map-sites-registration-2026-12.md) | P2 | 2026-12-28 | 已实施 |
 | [adr-092-102-governance-alignment-2026-12](improvements/adr-092-102-governance-alignment-2026-12.md) | P2 | 2026-12-28 | 已实施 |
 | [noc-routing-layer](improvements/noc-routing-layer.md) | P1 | 2026-12-27 | 已实施 |
