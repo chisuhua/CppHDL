@@ -16,7 +16,7 @@
 | **V4 存量消费者零回归** | ✅ pass | 全量重建 `nice -n 10 cmake --build build -j"$(build-budget)"` → `BUILD_RC=0`（改动文件 0 error / 0 warning）· `ctest --test-dir build -LE perf --output-on-failure` → **396/396 Passed**（0 failed，总耗时 4375.71 s；含 `verilator_e2e` 100 条）· grep 点检：`grep -rn 'WindowDesc windows\[' include src tests examples` 剔除 `RoutedWindowDesc` 后仅剩 `tests/compile_fail/` 夹具与 `include/ch-cache/ch_cache_config.h:115` 注释；26 文件 / 28 map 已迁 `RoutedWindowDesc`（identity target）· `ch_cache_config.h` diff 仅 `:115` 注释 + `:123` `const auto &fw` 两处；`ch_cache_positive_control.cpp` 新增 `RoutedFabric` 夹具断言通过；`MemMappedCore` / `include/axi4` / `include/cpu` / `examples/riscv-mini` `git diff --stat` 为空 |
 | **V5 判据面与锚点同步** | ✅ pass | `tests/compile_fail/interconnect_n_ne_s.cpp` 已删（用户确认后）；`interconnect_window_target_invalid.cpp`（S=2，target=2）新建；`tests/CMakeLists.txt:1750-1757` 4 处 1 换 1（NAME/SRC/TOKEN/set_tests_properties）；`interconnect_window_overlap.cpp` 几何 `{0x2000,0x2000,0}`/`{0x3000,0x1000,1}`（均对齐且重叠，S=2）；`verify_test_counts.sh` → `CTEST_TOTAL (lib=391, riscv-mini=3, riscv-full=13 = 407)` matches ctest -N；`verify_dual_backend_parity.sh` → `PAIRS=445` 与 `AGENTS.md` 锚点 `riscv-mini=445` 一致，`PARITY_COUNT=86` / `DUAL_BACKEND_PARITY_TOTAL=86` 不变 |
 | **V6 spec / 公开面 / 文档 / 护栏** | ✅ pass | `openspec validate fabric-window-target-2026-12` → valid；`scripts/verify_openspec_delta.sh fabric-window-target-2026-12`（**archive 之前 · active 时**）→ R1–R4 全绿；spec delta 两条 MODIFIED（Req1 3 Scenario + Req2 4 Scenario = 7，标题逐字一致，仅替换指定句，不含 change 名）；`public-api-surface.md` 新增公开符号行 + 行为变更（契约）行；`docs/CHANGELOG.md` 2026-12-29 条目；`include/interconnect/AGENTS.md` 窗口条款；主题文档 `:97` 正文替换且 `:98-101` 预告块已删；ADR-092 `:141` ⑧ 替换且 `:142-146` dated 注记已删；护栏全绿：`verify_docs_links.sh`（main + `--self-test`）· `verify_interconnect_window_guard.sh`（main + `--self-test`）· `verify_interconnect_protocol_isolation.sh` · `verify_interconnect_fabric_boundary.sh`（main + `--self-test`）· `verify_dual_backend_parity.sh`（main + `--self-test`）· `verify_examples_interconnect_emit.sh` · `verify_public_api_visibility.sh`（main + `--self-test`）· `verify_header_self_contained.sh` · `verify_test_counts.sh` |
-| **V7 回填 ADR-103 `AC 映射`** | ⏳ 待归档后执行（Task 9） | 归档后回填 ADR-103 元数据 `AC 映射`（V1–V6 → 本 change AC 编号）与 `关联 change` 指针（见 Task 9） |
+| **V7 回填 ADR-103 `AC 映射`** | ✅ pass | ADR-103 元数据已回填：`关联 change` → `openspec/changes/fabric-window-target-2026-12/`（归档后路径 `openspec/changes/archive/2026-12-29-fabric-window-target-2026-12/`）· `AC 映射` V1→AC-1 · V2→AC-2 · V3→AC-3 · V4→AC-4 · V5→AC-5 · V6→AC-6 · V7（回填动作）→ AC-7（占位「待立项/立项后回填」已消除） |
 
 ## 变异自证（判别力）
 
@@ -31,6 +31,14 @@
 - 本次新增/修改行 `grep -inE 'TODO|FIXME|XXX|/tmp|CHWARN|printf|skip\('`：**0 命中**（`git diff -U0 | grep '^+'` 扫描）。
 - 无注释掉的代码、无临时调试日志、无未替换 mock、无被 skip 的测试；临时构建日志落 `/tmp/opencode/`，不在仓库内。
 - 范围外历史遗留未清理（保持不动）；无关未跟踪文件 `.rddf/reviews/ch-riscv-soc-arch-conflict-options-2026-12-23.md` 未纳入。
+
+## 归档后复核（V6 后半 / V7）
+
+- 归档目录：`openspec/changes/archive/2026-12-29-fabric-window-target-2026-12/`（`openspec archive` 已执行：`generic-interconnect-contract: update ~ 2 modified`）。
+- 主 spec `openspec/specs/generic-interconnect-contract/spec.md`：两条 MODIFIED Requirement 各 1 命中；其 Scenario 数为 3 + 4 = 7（标题：写事务保持至写响应握手 / 未映射地址或运行期未支持 opcode 走显式 DECERR / 窗口守卫共享夹具双跑且单侧变异必红 / 能力不足的配置编译失败 / 缺失字段 tie 可追溯且变异必红 / ExtraHeader 哨兵逐位透传 / 运行期非法请求显式应答且不发总线事务）。
+- 该文件内 `N==S` = 0 命中 · `N!=S` = 0 命中 · `interconnect-window-n-ne-s` = 0 命中（scope 限该文件）。
+- `openspec/specs/ch-riscv-soc-mini/spec.md` 与 `stream-bus-product-line/spec.md` 相对基线 `49d885f8` 零 diff（专属 `N==S` 未触碰）。
+- ADR-103 元数据回填见 V7 行。
 
 ## Critic 评审（第 1 轮 · `review_profile: build, plan, archive`）
 

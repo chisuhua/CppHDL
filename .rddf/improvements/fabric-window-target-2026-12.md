@@ -5,7 +5,7 @@ source: ADR-103（Accepted · 2026-12-29 用户签批）D1–D4 / V1–V6 · 用
 phase: phase-6
 category: interconnect
 type: feature
-状态: approved（planner 2026-12-29 批准 · metis 第 1 轮批量已逐条处置 · 待 builder P0）
+状态: "✅ **已完成并归档**（2026-12-29 归档） · 原记录：approved（planner 2026-12-29 批准 · metis 第 1 轮批量已逐条处置 · 待 builder P0）"
 状态依据: "ADR-103 Accepted（2026-12-29 用户签批；oracle 5 轮 → APPROVE · critic 第 1 轮 APPROVE_WITH_CONDITIONS · 0 BLOCKER）· 关联 change `backlog: fabric-window-target-2026-12`（ADR-103 头部）· metis 第 1 轮已处置（见 `## metis 结论`）"
 created_at: 2026-12-29
 evidence: unmeasured
