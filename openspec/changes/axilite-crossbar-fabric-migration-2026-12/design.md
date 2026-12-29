@@ -121,19 +121,21 @@
 - **异从口并发**：m0 → s6、m1 → s0（full 线下 m1 无窗口 ⇒ 改用**直接驱动 fabric/legacy 的 m1 口**打**已映射**地址；full 的 map 只有 `kDma` 映射到 s6 ⇒ 异从口并发用 **mini 语义不可得** ⇒ **本判据只在 legacy/fabric 组件级做「两 master 各自打各自地址」的存在性检查**，不作为强判据）。
   ⇒ ⇒ **诚实收窄**：多 master 判据**只做「同从口串行」一条**（组件级 · 可判）⇒ 异从口并发**登记为未覆盖**（full 线无第二个映射从口 ⇒ **结构性不可达**）⇒ 写入验收报告的「未覆盖项」。
 
-## 4. 判别变异清单（A4 的「判别变异清单齐」）
+## 4. 判别变异清单（**实测结果** · 2026-12-29）
 
-| # | 变异 | 期望红点 |
-|---|---|---|
-| M1 | `FullSocCrossbarMap` 的窗 6 target 由 `6` 改成 `5` | 逐窗 `static_assert` 绑定（legacy 镜像 vs 产品 map）**编译红** |
-| M2 | master 侧 `awprot` tie 由 `0` 改成 `1` | `prot` scoreboard **红**（且 master 侧 prot 恒 0 的断言红） |
-| M3 | master 侧 `awsize` tie 由 `2` 改成 `1` | 适配器 `bad_wr` ⇒ 写路径 **SLVERR** ⇒ 写握手/响应判据 **红** |
-| M4 | slave 侧 `awprot` 由 `bits<1,0>(s6.awprot)` 改成直连（3 bit → 2 bit 隐式截断） | 编译期宽度/lint 判据 **红**（或 Verilator `WIDTHEXPAND`） |
-| M5 | `kErr` 段（窗 0）target 由 `kErr` 改成 `0` | `kErr` 段判据 **红**（DECERR ⇒ 落到 s0 ⇒ 从口 `arvalid=1`） |
-| M6 | fabric 的 `S` 由 7 改成 6（full 线） | 编译红（`interconnect-window-target-invalid`：target 6 ≥ S） |
-| M7 | `s0_awready`（full 线 tie 0）改成 tie 1 | `kErr` 段「所有从口无事务」判据 **红**（若有从口被误驱动） |
+> ⚠️ **诚实登记**：恒绿的变异 = **无效变异**（不改变可观测行为 ⇒ **不是**判别力缺口）⇒ ⇒ 按仓内纪律**如实登记**，不得当作「已验证」。
 
-> ⚠️ 每条变异 MUST **先确认仍能编译**（编译失败 ⇒ 跑的是旧二进制 ⇒ 假绿）⇒ 还原源码后 MUST **重建**再复绿。
+| # | 变异 | 实测 | 结论 |
+|---|---|---|---|
+| M1 | full 线窗 6 target `6` → `5` | **编译红**：`rv32i_full_soc_top.h:90`（「DMA 段 MUST 指向 s6」）+ 判据 `:197`（逐窗绑定） | ✅ **有判别力**（编译期） |
+| M2 | 产品 master `awprot` tie `0` → `1` | **恒绿** | ❌ **无效变异**：fabric 的 L2 适配器**丢弃** master 侧 prot ⇒ ⇒ 该 tie 的值**运行期不可观测** ⇒ ⇒ 「0→0 保值」是**源码级**结论；其**可判部分**（「fabric 丢弃 master prot」）由 S6.4 的专项判据承担（驱动 prot=1 ⇒ 从口侧恒 0，而 legacy 转发为 1） |
+| M3 | 产品 master `awsize` tie `2` → `1` | **full 线恒绿**（`tb_riscv_full_soc` 的 8 条判据不观测 MMIO 写的成败 ⇒ **既存覆盖缺口**，非本 change 引入）· **mini 线红**（`tb_riscv_soc` ⇒ A9–A15 **8 条**失败） | ✅ **有判别力**（**mini 线**产品判据）⇒ ⇒ 该 tie 由 mini 线的 MMIO 写路径判据承重 |
+| M4 | slave 侧 `awprot` 由 `bits<1,0>` 改成直连 | **lint 仍绿** | ❌ **无效变异**：框架的隐式截断在产物面 lint 也干净 ⇒ ⇒ 显式 slice 是**源码级纪律**（禁隐式截断），**非** lint 强制 |
+| M5 | `kErr` 段（窗 0）target `kErr` → `0` | **编译红**：判据 `:197`（逐窗绑定） | ✅ **有判别力**（编译期） |
+| M6 | fabric 的 `S` 由 `7` 改 `6` | **编译红**：`include/interconnect/fabric/mem_mapped_ports.h:67`（`std::get<6>` 越界 ⇒ tuple index 断言） | ✅ **有判别力**（编译期） |
+| M7 | 产品 `s0_awready` tie `0` → `1` | **恒绿** | ❌ **无效变异**：该从口在产品里本就无事务 ⇒ ⇒ 「`kErr` 段不落任何从口」由 DUT 差分测试的**全从口活动恒 0**逐拍断言覆盖（其判别力由 M5 间接证明） |
+
+> 每条变异都遵守纪律：**先确认仍能编译**（编译失败 ⇒ 跑的是旧二进制 ⇒ 假绿）⇒ ⇒ 还原源码后 MUST **重建**再复绿（全部 7 条均记录「还原后复绿」✓）。
 
 ## 5. 期望 / 台账同步面（A5）
 

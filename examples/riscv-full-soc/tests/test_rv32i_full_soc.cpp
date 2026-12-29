@@ -756,21 +756,52 @@ TEST_CASE("full-soc: fabric 互连的 legacy 等价 + 窗口语义", "[full-soc]
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // S6.4：`prot` 0→0 保值 scoreboard（**专项** · 非等价行的唯一判据）
+    // S6.4：`prot` 差异表第 1 行（**专项** · 非等价行的唯一判据）
     // ══════════════════════════════════════════════════════════════════
     // ⚠️ 核侧 `axil_awprot/arprot` **恒 0**（`axil_mmio_master.h` 的 `= ch_uint<2>(0_d)`）
-    //   ⇒ fabric master 侧 tie 0 ⇒ **0→0**；fabric slave 侧 prot 恒 0 ⇒ `bits<1,0>` slice
-    //   后仍是 0 ⇒ 外设看到的 prot 与 legacy（转发核的 prot = 0）**同值**。
+    //   ⇒ 产品把 fabric master 侧 prot **tie 0** ⇒ ⇒ **0→0 保值**。
+    //
+    // ⚠️ **判别力构造**：把两侧 master 的 prot **驱动成 1**（非零）⇒
+    //   · legacy：**转发** ⇒ 从口侧 prot == 1（**这正是差异表第 1 行** ⇒ 故它**不可逐拍比较**）；
+    //   · fabric：**丢弃**（L2 适配器 `slave_out` 恒 tie 0）⇒ 从口侧 prot **恒 0**。
+    //   ⇒ ⇒ 「fabric 丢弃 master 侧 prot」得证 ⇒ ⇒ 产品的 tie 0 ⇒ 从口侧恒 0
+    //        ⇒ **与 legacy 的转发值（核侧恒 0 ⇒ 转发 0）同值** ⇒ 「0→0 保值」成立。
     {
-        // fabric 从口侧的 prot 恒 0（3 bit）⇒ slice 后仍 0
+        // ⚠️ **判别力构造**：把两侧 master 的 prot **驱动成 1**（非零）并**发起一笔
+        //   指向映射从口 s6 的 AW** ⇒ ⇒ 在 AW 在途的那一拍观察**从口侧**的 prot：
+        //   · legacy：**转发** ⇒ s6 的 prot == 1（**这正是差异表第 1 行** ⇒ 故它**不可逐拍比较**）；
+        //   · fabric：**丢弃**（L2 适配器 `slave_out` 恒 tie 0）⇒ s6 的 prot **恒 0**。
+        // ⇒ ⇒ 「fabric 丢弃 master 侧 prot」得证 ⇒ ⇒ 产品的 tie 0 ⇒ 从口侧恒 0
+        //        ⇒ **与 legacy 的转发值（核侧恒 0 ⇒ 转发 0）同值** ⇒ 「0→0 保值」成立。
+        for (int j = 0; j < 7; ++j) leg.drive_slave_inputs(j);
+        fab.drive_slave_inputs();
+
+        leg.sim->set_input_value(leg.io->m0_awaddr, kMappedAddr);
+        leg.sim->set_input_value(leg.io->m0_awprot, 1);
+        leg.sim->set_input_value(leg.io->m0_awvalid, 1);
+        fab.sim->set_input_value(fab.m0().awaddr, kMappedAddr);
+        fab.sim->set_input_value(fab.m0().awprot, 1);
+        fab.sim->set_input_value(fab.m0().awvalid, 1);
+
+        leg.eval();
+        fab.eval();
+
+        // legacy：**转发** ⇒ 从口侧 prot == master 侧的值（差异表第 1 行的另一半）
+        INFO("legacy 从口侧 awprot MUST 等于 master 侧（legacy 转发 prot ⇒ 差异表第 1 行）");
+        REQUIRE(pv(*leg.sim, leg.io->s6_awvalid) == 1u);
+        REQUIRE(pv(*leg.sim, leg.io->s6_awprot) == 1u);
+        // fabric：**丢弃** ⇒ 从口侧 prot 恒 0（3 bit 输出）
+        INFO("fabric 从口侧 awprot MUST 恒 0（L2 适配器丢弃 master 侧 prot）");
+        REQUIRE(pv(*fab.sim, fab.s6().awvalid) == 1u);
         REQUIRE(pv(*fab.sim, fab.s6().awprot) == 0u);
-        REQUIRE(pv(*fab.sim, fab.s6().arprot) == 0u);
-        // legacy 转发的 prot（= 核的恒 0 值）
-        REQUIRE(pv(*leg.sim, leg.io->s6_awprot) == 0u);
-        REQUIRE(pv(*leg.sim, leg.io->s6_arprot) == 0u);
-        // fabric master 侧 tie 0（3 bit）
-        REQUIRE(pv(*fab.sim, fab.m0().awprot) == 0u);
-        REQUIRE(pv(*fab.sim, fab.m0().arprot) == 0u);
+
+        // 收尾：撤掉 AW + 复位 master 侧 prot（后续判据不再依赖它）
+        leg.sim->set_input_value(leg.io->m0_awvalid, 0);
+        leg.sim->set_input_value(leg.io->m0_awprot, 0);
+        leg.sim->set_input_value(leg.io->m0_arprot, 0);
+        fab.sim->set_input_value(fab.m0().awvalid, 0);
+        fab.sim->set_input_value(fab.m0().awprot, 0);
+        fab.sim->set_input_value(fab.m0().arprot, 0);
     }
 
     // ══════════════════════════════════════════════════════════════════
