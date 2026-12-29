@@ -86,8 +86,9 @@ roadmap_ref:
      （`examples/riscv-soc/AGENTS.md:60` 为 S4b 历史叙事，保留不改）· `docs/CHANGELOG.md` 条目；
   5. 判据：`tb_riscv_soc --check-products` 绿；`verify_examples_rtl_sim.sh` **全表**绿（覆盖 `tb_riscv_soc` `kind=soc` · `tb_riscv_full_soc` `kind=target` · `riscv-full-rv32i-soc-hier` `kind=hier`，`examples-rtl-sim-targets.tsv:80-82`）+
      核对两份期望文件的 module 名集 == 实际发射 module 集；`verify_docs_links.sh` 绿。
-- **Out of Scope**：`AxiLiteCrossbar` 物理移除 / 弃用登记（类 3 须先另立 ADR）· `include/axi4/**` 改动 · `include/interconnect/fabric/**` 改动 · **不新增 wrapper/薄壳组件** ·
-  `AxiInterconnect4x4` / 其它 SoC · `ch-riscv-soc-mini` 产品线 · 其它 crossbar 实例（`tests/test_axi_lite_crossbar.cpp` / fixtures 保留）。
+- **Out of Scope**：
+  - `AxiLiteCrossbar` 物理移除 / 弃用登记（类 3 须先另立 ADR）· `include/axi4/**` 改动 · `include/interconnect/fabric/**` 改动 · **不新增 wrapper/薄壳组件**
+  - `AxiInterconnect4x4` / 其它 SoC · `ch-riscv-soc-mini` 产品线 · 其它 crossbar 实例（`tests/test_axi_lite_crossbar.cpp` / fixtures 保留）
 
 ## 关键场景
 
