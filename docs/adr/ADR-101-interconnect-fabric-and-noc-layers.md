@@ -10,8 +10,8 @@
 - **关联 change**: `openspec/changes/archive/2026-12-26-stream-component-library-2026-12/`（已归档）· `openspec/changes/archive/2026-12-26-axi4-legacy-retirement-2026-12/`（已归档）·
   **fabric 装配层 change** = `openspec/changes/archive/2026-12-27-fabric-assembly-layer/`（已归档）·
   **noc 路由层 change** = `openspec/changes/archive/2026-12-27-noc-routing-layer/`（已归档）·
-  §7 的片 2 迁移 change 待立项（`backlog: axilite-crossbar-fabric-migration-2026-12`）
-- **AC 映射**: V1→A1 · V2→A2 · V3→A3 · V5→A4 · V6→A5–A7 · V7→A8（本 change 交 V6 固定证据载体；legacy 移除 change 承接）· V9→A8 · V10→A9 · V4/V8→`noc-routing-layer`（ADR-102 V3/V4）· §7 的 AC 编号待立项后回填
+  §7 的片 2 迁移 change = `openspec/changes/axilite-crossbar-fabric-migration-2026-12/`（立项实施中 · 归档后改指归档路径）
+- **AC 映射**: V1→A1 · V2→A2 · V3→A3 · V5→A4 · V6→A5–A7 · V7→A8（本 change 交 V6 固定证据载体；legacy 移除 change 承接）· V9→A8 · V10→A9 · V4/V8→`noc-routing-layer`（ADR-102 V3/V4）· **§7 的 V13（片 2 前置）→ `axilite-crossbar-fabric-migration-2026-12` 的 A1–A6**（V11/V12 = 继任登记与 G5 零扰动 ⇒ 随 §7 的 D4 行落盘，不另派 change）
 - **审稿指针**: `.rddf/reviews/ADR-101-interconnect-fabric-and-noc-layers.md`
 
 ---
