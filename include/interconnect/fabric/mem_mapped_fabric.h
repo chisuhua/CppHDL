@@ -30,18 +30,18 @@ namespace ch::interconnect::fabric {
 
 // 窗口表（与 legacy `AxiLiteDefaultMatrixMap` / `AxiDefaultInterconnectMap` 逐位一致）
 struct FabricLite2x2Map {
-    static constexpr WindowDesc windows[2] = {
-        {0x0000'0000ull, 0x8000'0000ull},
-        {0x8000'0000ull, 0x8000'0000ull},
+    static constexpr RoutedWindowDesc windows[2] = {
+        {0x0000'0000ull, 0x8000'0000ull, 0u},
+        {0x8000'0000ull, 0x8000'0000ull, 1u},
     };
 };
 
 struct FabricFull4x4Map {
-    static constexpr WindowDesc windows[4] = {
-        {0x0000'0000ull, 0x4000'0000ull},
-        {0x4000'0000ull, 0x4000'0000ull},
-        {0x8000'0000ull, 0x4000'0000ull},
-        {0xC000'0000ull, 0x4000'0000ull},
+    static constexpr RoutedWindowDesc windows[4] = {
+        {0x0000'0000ull, 0x4000'0000ull, 0u},
+        {0x4000'0000ull, 0x4000'0000ull, 1u},
+        {0x8000'0000ull, 0x4000'0000ull, 2u},
+        {0xC000'0000ull, 0x4000'0000ull, 3u},
     };
 };
 

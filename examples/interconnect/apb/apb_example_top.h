@@ -24,7 +24,7 @@ using namespace ch::interconnect::proto;
 inline constexpr const char *kApbRootName = "top";
 
 struct ApbWinMap {
-    static constexpr WindowDesc windows[1] = {{0x0000'1000ull, 0x1000ull}};
+    static constexpr RoutedWindowDesc windows[1] = {{0x0000'1000ull, 0x1000ull, 0u}};
 };
 
 using AMP = ApbMasterPorts<32, 32, 4>;

@@ -21,6 +21,12 @@ struct SmallFabric {
         {0x8000'0000ull, 0x800},
     };
 };
+struct RoutedFabric {
+    // 路由窗口 map（RoutedWindowDesc）⇒ 子集助手 MUST 同样接受
+    static constexpr ch::interconnect::RoutedWindowDesc windows[1] = {
+        {0x8000'0000ull, 0x4000, 0u},
+    };
+};
 } // namespace
 
 using Ok = ch::ch_cache::ChCacheConfig<32, 4, 32, 4>;
@@ -35,4 +41,6 @@ static_assert(ch::ch_cache::ch_cache_window_subset_of_fabric<GoodWindow, GoodFab
               "cache window must be a subset of the fabric window");
 static_assert(!ch::ch_cache::ch_cache_window_subset_of_fabric<GoodWindow, SmallFabric>(),
               "cache window larger than fabric window must be rejected");
+static_assert(ch::ch_cache::ch_cache_window_subset_of_fabric<GoodWindow, RoutedFabric>(),
+              "RoutedWindowDesc map must be accepted by the subset helper");
 static_assert(sizeof(Ok) > 0, "ok");

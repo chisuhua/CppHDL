@@ -58,6 +58,39 @@ static_assert(!window_is_valid(n_zero[0]));
 static_assert(windows_non_overlapping(n_adj));
 static_assert(!windows_non_overlapping(n_ovl));
 static_assert(window_fits(n_adj[0], 32));
+
+// ADR-103：路由窗口向量组（RoutedWindowDesc ↔ AxiLiteMapWindow）双跑 + kErr 等值断言
+static constexpr RoutedWindowDesc r_multi[3] = {
+    {0x0000'1000ull, 0x1000ull, 1u},
+    {0x0000'2000ull, 0x1000ull, kErr},
+    {0x0000'3000ull, 0x1000ull, 0u},
+};
+static constexpr axi4::AxiLiteMapWindow al_multi[3] = {
+    {0x0000'1000ull, 0x1000ull, 1u},
+    {0x0000'2000ull, 0x1000ull, axi4::kErr},
+    {0x0000'3000ull, 0x1000ull, 0u},
+};
+static_assert(windows_non_overlapping(r_multi) ==
+              axi4::axi_windows_non_overlapping(al_multi));
+static_assert(windows_non_overlapping(r_multi));
+static_assert(window_overlap(r_multi[0], r_multi[1]) ==
+              axi4::axi_window_overlap(al_multi[0], al_multi[1]));
+static_assert(!window_overlap(r_multi[0], r_multi[1]));
+static_assert(kErr == axi4::kErr);
+static_assert(r_multi[1].target == axi4::kErr);
+
+// 不同合法 target 但几何重叠（对齐）
+static constexpr RoutedWindowDesc r_ovl[2] = {
+    {0x0000'2000ull, 0x2000ull, 0u},
+    {0x0000'3000ull, 0x1000ull, 1u},
+};
+static constexpr axi4::AxiLiteMapWindow al_ovl[2] = {
+    {0x0000'2000ull, 0x2000ull, 0u},
+    {0x0000'3000ull, 0x1000ull, 1u},
+};
+static_assert(windows_non_overlapping(r_ovl) ==
+              axi4::axi_windows_non_overlapping(al_ovl));
+static_assert(!windows_non_overlapping(r_ovl));
 CPP
 
 check() {

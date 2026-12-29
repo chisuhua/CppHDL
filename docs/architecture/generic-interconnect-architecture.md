@@ -94,11 +94,10 @@ L0  ch_stream<T> 链路原语（`include/chlib/stream*.h`，不改语义）
 - 提供：规范流承载、M×S 交换、**静态**地址/ID/端口译码表、per-port 仲裁、缓冲、错误应答、锁至 `last` 的多拍路由/仲裁包装；
 - 继承 ADR-087 D2/D4 互连不变量（穷举见 ADR-092 D3 ①–⑨）：命令面 live-until-locked · per-slave 串行门控（非 `any_act`）·
   写完成 = `wr_resp` 握手 / 读 = `rd_beat.last` 后释放 · W 平面锁至 `wr_beat.last` · 错误应答拍数与保持型 ·
-  无在途响应载荷清 0 · 同窗口复位 · 窗口不重叠 + `N==S` · 指针指向无请求 master 时让位（防饿死）；
-  ⚠️ **目标态预告（ADR-103 · 已签批 2026-12-29 · 未实施）**：ADR-103 将把 `N==S` 改为路由窗口描述符
-  `RoutedWindowDesc{base,size,target}` + `kErr` + `N≠S`（几何 `WindowDesc{base,size}` 保留供单窗口消费者），
-  `decode` 把 `kErr`/未命中统一映射到错误档 `S`（`MemMappedCore` 不变），**全表两两不重叠（跨 target 也判）**保持不变；
-  **实施 change 落地前，现行契约仍以 `N==S` / `WindowDesc` 为准**（见 `ADR-103`）；
+  无在途响应载荷清 0 · 同窗口复位 · 几何 `WindowDesc{base,size}` 保留为纯几何窗口；路由窗口表使用
+  `RoutedWindowDesc{base,size,target}` + `kErr`（`0xFFFF'FFFFu`），`WindowTable<Map,S,ADDR_W>` 允许 `N` ≠ `S`，
+  每窗 `target < S` 或 `target == kErr`，保留全表两两不重叠（跨 target 也判）；`decode` 将 `kErr` 与未命中地址
+  统一映射到既有错误档 `S`（`MemMappedCore` 不变） · 指针指向无请求 master 时让位（防饿死）；
 - 复用 `chlib` 既有组合子；不提供路由算法（路径计算/自适应/VC 分配）；首期不做多 outstanding/乱序。
 
 ## 7. 一致性协议引擎的预留方式（本期不实现）

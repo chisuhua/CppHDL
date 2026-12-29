@@ -22,7 +22,7 @@ using namespace ch::interconnect::proto;
 inline constexpr const char *kWishboneClassicRootName = "top";
 
 struct WishboneClassicWinMap {
-    static constexpr WindowDesc windows[1] = {{0x0000'1000ull, 0x1000ull}};
+    static constexpr RoutedWindowDesc windows[1] = {{0x0000'1000ull, 0x1000ull, 0u}};
 };
 
 using EXMP = WishboneClassicMasterPorts<32, 32, 4>;

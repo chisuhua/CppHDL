@@ -56,7 +56,7 @@ using namespace ch::interconnect::proto;
 namespace {
 
 struct DualMapOne {
-    static constexpr WindowDesc windows[1] = {{0x0000'1000ull, 0x1000ull}};
+    static constexpr RoutedWindowDesc windows[1] = {{0x0000'1000ull, 0x1000ull, 0u}};
 };
 
 class PilotMemDualDut : public ch::Component {

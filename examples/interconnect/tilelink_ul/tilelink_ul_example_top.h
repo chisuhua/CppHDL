@@ -22,7 +22,7 @@ using namespace ch::interconnect::proto;
 inline constexpr const char *kTileLinkUlRootName = "top";
 
 struct TileLinkUlWinMap {
-    static constexpr WindowDesc windows[1] = {{0x0000'1000ull, 0x1000ull}};
+    static constexpr RoutedWindowDesc windows[1] = {{0x0000'1000ull, 0x1000ull, 0u}};
 };
 
 using EXMP = TileLinkUlMasterPorts<32, 4, 32, 4>;

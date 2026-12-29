@@ -1,3 +1,19 @@
+## 2026-12-29 — **窗口路由描述符 `RoutedWindowDesc` + `kErr` + `N≠S`**（ADR-103 · change `fabric-window-target-2026-12`）
+
+- **新增公开 API**（`include/interconnect/window_desc.h`）：非聚合三参 `constexpr` `RoutedWindowDesc{base,size,target}` ·
+  `inline constexpr uint32_t kErr = 0xFFFF'FFFFu` · `is_routed_window_map<Map>` ·
+  helper 泛型化（`window_overlap` 同/异型 · `window_is_valid` / `window_fits` 任意 `W` · `windows_non_overlapping` 保留 C 数组 / `std::array` 双重重载）。
+- **`WindowTable<Map,S,ADDR_W>` 契约变更**：移除 `N==S`（token `interconnect-window-n-ne-s` 退役）；`Map::windows` 元素类型 MUST 为 `RoutedWindowDesc`
+  （`interconnect-window-desc-invalid`）；每窗 `target < S || target == kErr`（`interconnect-window-target-invalid`）；
+  保留全表两两不重叠（`interconnect-window-overlap`，跨 target 也判）；`decode` 返回命中窗 target，`kErr` 与未命中统一映射到既有错误档 `S`
+  （`MemMappedCore` 零改动）。几何 `WindowDesc{base,size}` 保留为纯几何窗口（`ch-cache` / `ch-dev` API 不变；仅 `ch_cache_config.h` 改为 `const auto &fw` + 注释泛化）。
+- **迁移指引**：每个路由 map 元素改用 `RoutedWindowDesc{base,size,target}` 并显式补 `target = 原窗口下标 i`（identity ⇒ 行为逐位不变）；
+  多窗同 target / `kErr` 窗显式声明；`ch-riscv-soc-mini` / `stream-bus-product-line` 的专属 `N==S` 约束不变。
+- **判据面**：新增 `interconnect_window_target_invalid.cpp` 负例（1 换 1 替换 `interconnect_n_ne_s.cpp`，`CTEST_TOTAL` Δ=0）·
+  `interconnect_window_overlap.cpp` 改对齐重叠几何 · 正例对照补非聚合/禁两参/异型 overlap/`kErr == axi4::kErr` ·
+  `test_interconnect_scaffold` / `test_interconnect_fabric`（+1 `DUAL_BACKEND_TEST_PAIR`）· `verify_interconnect_window_guard.sh` 新增 `RoutedWindowDesc` ↔ `AxiLiteMapWindow` 向量组；
+  26 文件 / 28 map 全量迁移。spec delta：`generic-interconnect-contract` 两条 MODIFIED Requirement（7 Scenario 保留）。
+
 ## 2026-12-29 — **护栏 `verify_interconnect_fabric_boundary.sh` 的 C3 豁免落地**（CI 由红转绿）
 
 - **修复的既有缺陷**：C3（`.d` 依赖闭包）对 `test_interconnect_fabric` 目标的 `.d` **整段文本**做

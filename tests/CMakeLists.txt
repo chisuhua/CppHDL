@@ -1747,14 +1747,14 @@ add_test(NAME test_interconnect_window_overlap_compile_fail
         "-DTOKEN=interconnect-window-overlap"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
 set_tests_properties(test_interconnect_window_overlap_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
-add_test(NAME test_interconnect_n_ne_s_compile_fail
+add_test(NAME test_interconnect_window_target_invalid_compile_fail
     COMMAND ${CMAKE_COMMAND}
         -DCXX=${CMAKE_CXX_COMPILER}
         "-DINC_DIRS=${_stream_gap_inc}"
-        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_n_ne_s.cpp
-        "-DTOKEN=interconnect-window-n-ne-s"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/interconnect_window_target_invalid.cpp
+        "-DTOKEN=interconnect-window-target-invalid"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
-set_tests_properties(test_interconnect_n_ne_s_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+set_tests_properties(test_interconnect_window_target_invalid_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
 add_test(NAME test_interconnect_extra_header_too_wide_compile_fail
     COMMAND ${CMAKE_COMMAND}
         -DCXX=${CMAKE_CXX_COMPILER}

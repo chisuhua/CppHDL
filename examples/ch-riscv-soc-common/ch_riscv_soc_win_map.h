@@ -10,10 +10,10 @@ namespace ch::ch_riscv_soc {
 
 /// mini SoC 的三窗口（ADR-099 D1）。
 struct ChRiscvSocWinMap {
-    static constexpr ch::interconnect::WindowDesc windows[3] = {
-        {0x8000'0000ull, 0x0002'0000ull},  // s0 片上 RAM
-        {0x1000'0000ull, 0x0000'1000ull},  // s1 片上 MMIO 寄存器块
-        {0x4000'0000ull, 0x1000'0000ull},  // s2 对外扩展窗口
+    static constexpr ch::interconnect::RoutedWindowDesc windows[3] = {
+        {0x8000'0000ull, 0x0002'0000ull, 0u},  // s0 片上 RAM
+        {0x1000'0000ull, 0x0000'1000ull, 1u},  // s1 片上 MMIO 寄存器块
+        {0x4000'0000ull, 0x1000'0000ull, 2u},  // s2 对外扩展窗口
     };
 };
 

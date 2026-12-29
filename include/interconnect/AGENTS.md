@@ -7,7 +7,10 @@
 - L2 = `proto/<proto>/**`（协议适配器：Ports + Adapter + 可选 Traits）；
 - 装配层 = `fabric/**`（`ch::interconnect::fabric` · `ch::Component` 子类 · per-profile 装配骨架 + 首批 MemMapped；
   **只有 `fabric/**` 允许 `__io` / `public ch::Component`**，`core/**` 保持 helper-only · ADR-101 D6）；
-- 中立窗口描述符 = `window_desc.h`（不得反向依赖 `include/axi4/**`）。
+- 中立窗口描述符 = `window_desc.h`（不得反向依赖 `include/axi4/**`）：几何 `WindowDesc{base,size}` 保留（`ch-cache` / `ch-dev` 零改动）；
+  路由窗口表 = `RoutedWindowDesc{base,size,target}`（非聚合三参 `constexpr` ctor）+ `kErr`（`0xFFFF'FFFFu`）；
+  `WindowTable<Map,S,ADDR_W>` 允许 `N≠S`、每窗 `target < S || target == kErr`、保留全表两两不重叠（跨 target 也判），
+  `decode` 把 `kErr`/未命中统一映射错误档 `S`（`MemMappedCore` 不变；ADR-103）。
 
 ## 铁律
 

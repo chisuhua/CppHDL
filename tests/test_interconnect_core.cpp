@@ -26,12 +26,12 @@ using namespace ch::interconnect::canonical;
 namespace {
 
 struct MapOne {
-    static constexpr WindowDesc windows[1] = {{0x0000'1000ull, 0x1000ull}};
+    static constexpr RoutedWindowDesc windows[1] = {{0x0000'1000ull, 0x1000ull, 0u}};
 };
 struct MapTwo {
-    static constexpr WindowDesc windows[2] = {
-        {0x0000'1000ull, 0x1000ull},
-        {0x0000'4000ull, 0x1000ull},
+    static constexpr RoutedWindowDesc windows[2] = {
+        {0x0000'1000ull, 0x1000ull, 0u},
+        {0x0000'4000ull, 0x1000ull, 1u},
     };
 };
 

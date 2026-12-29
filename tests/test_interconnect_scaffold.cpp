@@ -43,30 +43,62 @@ constexpr std::array<axi4::AxiAddrWindow, N> to_axi(const RawWindow (&raw)[N]) {
     return out;
 }
 
-// 稀疏窗口表（非默认；DECERR/未命中可触发）
+// 稀疏窗口表（非默认；DECERR/未命中可触发；identity target）
 struct SparseMap {
-    static constexpr WindowDesc windows[2] = {
-        {0x0000'1000ull, 0x1000ull},
-        {0x0000'4000ull, 0x1000ull},
+    static constexpr RoutedWindowDesc windows[2] = {
+        {0x0000'1000ull, 0x1000ull, 0u},
+        {0x0000'4000ull, 0x1000ull, 1u},
     };
 };
 using SparseTable = WindowTable<SparseMap, 2>;
 
-class WindowDecodeDut : public ch::Component {
+// 非恒等 + kErr（N=3, S=2）：w[0]→1 · w[1]→kErr · w[2]→0
+struct NonIdentityErrMap {
+    static constexpr RoutedWindowDesc windows[3] = {
+        {0x0000'1000ull, 0x1000ull, 1u},
+        {0x0000'2000ull, 0x1000ull, kErr},
+        {0x0000'3000ull, 0x1000ull, 0u},
+    };
+};
+using NonIdentityErrTable = WindowTable<NonIdentityErrMap, 2>;
+
+// N < S（N=2, S=3）：未命中 MUST 返回 S=3（≠ N=2）
+struct LessWindowThanSlaveMap {
+    static constexpr RoutedWindowDesc windows[2] = {
+        {0x0000'1000ull, 0x1000ull, 0u},
+        {0x0000'2000ull, 0x1000ull, 2u},
+    };
+};
+using LessWindowThanSlaveTable = WindowTable<LessWindowThanSlaveMap, 3>;
+
+// 多窗口同 target（两不重叠窗都指向从口 1）
+struct SharedTargetMap {
+    static constexpr RoutedWindowDesc windows[3] = {
+        {0x0000'1000ull, 0x1000ull, 1u},
+        {0x0000'2000ull, 0x1000ull, 1u},
+        {0x0000'3000ull, 0x1000ull, 0u},
+    };
+};
+using SharedTargetTable = WindowTable<SharedTargetMap, 2>;
+
+template <typename TableT>
+class WindowDecodeDutT : public ch::Component {
 public:
     __io(ch_in<ch_uint<32>> addr;
          ch_out<ch_uint<32>> hit;)
 
-    WindowDecodeDut(ch::Component *parent = nullptr,
-                    const std::string &name = "window_decode_dut")
+    WindowDecodeDutT(ch::Component *parent = nullptr,
+                     const std::string &name = "window_decode_dut_t")
         : ch::Component(parent, name) {}
     void create_ports() override { new (io_storage_) io_type; }
 
     void describe() override {
-        SparseTable tbl;
+        TableT tbl;
         io().hit = tbl.decode(ch_uint<32>(io().addr.impl()));
     }
 };
+
+using WindowDecodeDut = WindowDecodeDutT<SparseTable>;
 
 } // namespace
 
@@ -128,6 +160,81 @@ TEST_CASE("Interconnect scaffold - WindowTable static guard + decode", "[interco
     REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.hit)) == 2u);
 
     sim.set_input_value(io.addr, 0x0000'0000u);
+    sim.tick();
+    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.hit)) == 2u);
+}
+
+TEST_CASE("Interconnect scaffold - non-identity target + kErr decode (ADR-103)",
+          "[interconnect][window]") {
+    STATIC_REQUIRE(NonIdentityErrTable::N == 3);
+    ch::ch_device<WindowDecodeDutT<NonIdentityErrTable>> dev;
+    ch::Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+
+    // 手推：w[0]→1 · w[1]→kErr⇒S=2 · w[2]→0 · 未命中⇒S=2
+    sim.set_input_value(io.addr, 0x0000'1000u);
+    sim.tick();
+    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.hit)) == 1u);
+
+    sim.set_input_value(io.addr, 0x0000'2ABCu);
+    sim.tick();
+    const uint64_t err_hit = static_cast<uint64_t>(sim.get_port_value(io.hit));
+    REQUIRE(err_hit == 2u);
+    REQUIRE(err_hit != 0xFFFF'FFFFu);
+
+    sim.set_input_value(io.addr, 0x0000'3000u);
+    sim.tick();
+    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.hit)) == 0u);
+
+    sim.set_input_value(io.addr, 0x0000'0000u);
+    sim.tick();
+    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.hit)) == 2u);
+}
+
+TEST_CASE("Interconnect scaffold - N < S miss returns S (not N)",
+          "[interconnect][window]") {
+    STATIC_REQUIRE(LessWindowThanSlaveTable::N == 2);
+    ch::ch_device<WindowDecodeDutT<LessWindowThanSlaveTable>> dev;
+    ch::Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+
+    // 手推：0x1000⇒0 · 0x2000⇒2 · 未命中⇒3（=S，≠ N=2）
+    sim.set_input_value(io.addr, 0x0000'1000u);
+    sim.tick();
+    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.hit)) == 0u);
+
+    sim.set_input_value(io.addr, 0x0000'2000u);
+    sim.tick();
+    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.hit)) == 2u);
+
+    sim.set_input_value(io.addr, 0x0000'5000u);
+    sim.tick();
+    const uint64_t miss = static_cast<uint64_t>(sim.get_port_value(io.hit));
+    REQUIRE(miss == 3u);
+    REQUIRE(miss != 2u);
+}
+
+TEST_CASE("Interconnect scaffold - multiple windows map to same target",
+          "[interconnect][window]") {
+    STATIC_REQUIRE(SharedTargetTable::N == 3);
+    ch::ch_device<WindowDecodeDutT<SharedTargetTable>> dev;
+    ch::Simulator sim(dev.context());
+    auto &io = dev.instance().io();
+
+    // 手推：0x1000⇒1 · 0x2000⇒1（两窗同 target）· 0x3000⇒0 · 未命中⇒2
+    sim.set_input_value(io.addr, 0x0000'1000u);
+    sim.tick();
+    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.hit)) == 1u);
+
+    sim.set_input_value(io.addr, 0x0000'2000u);
+    sim.tick();
+    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.hit)) == 1u);
+
+    sim.set_input_value(io.addr, 0x0000'3000u);
+    sim.tick();
+    REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.hit)) == 0u);
+
+    sim.set_input_value(io.addr, 0x0000'4000u);
     sim.tick();
     REQUIRE(static_cast<uint64_t>(sim.get_port_value(io.hit)) == 2u);
 }

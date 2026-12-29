@@ -573,8 +573,12 @@ bash scripts/rv32i_rtl_sim_env.sh
      `examples/ch-riscv-soc-common/tests/test_ch_riscv_soc_protocols.cpp` 新增 1 对
      （AXI4-Lite 薄 wrapper tag 回绕连发三读两写 · 应答 id 恒 0 无串扰）·
      `tests/test_ch_dev.cpp` 新增 1 对（未对齐总线写 → SlaveErr 且无 wr_obs 无提交）
-     ⇒ ⇒ **文件数不变**（两个文件均已有 macro ⇒ `DUAL_BACKEND_PARITY_TOTAL` 不变）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=444, riscv-full=0
+     ⇒ ⇒ **文件数不变**（两个文件均已有 macro ⇒ `DUAL_BACKEND_PARITY_TOTAL` 不变）。
+     ⚠️ 2026-12-29（change `fabric-window-target-2026-12`）444 → **445**（+1）：
+     `tests/test_interconnect_fabric.cpp` 新增 1 个 `DUAL_BACKEND_TEST_PAIR`
+     （带 `kErr` 窗口的 fabric 运行期行为用例：读/写均 `DecErr` 且全从口 `req_valid=0`）；
+     **文件数不变**（该文件已有 macro）⇒ `DUAL_BACKEND_PARITY_TOTAL` 不变。 -->
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=445, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`

@@ -224,7 +224,7 @@ void direct_write(ch::Simulator &sim, IoT &io, uint64_t addr, uint64_t data) {
 // ── Core + RAM slave 装配 harness（A2 错误分层：不支持 opcode ⇒ Core DecErr）──
 
 struct RamMap {
-    static constexpr WindowDesc windows[1] = {{kRamBase, kRamSize}};
+    static constexpr RoutedWindowDesc windows[1] = {{kRamBase, kRamSize, 0u}};
 };
 
 class RamCoreHarness : public ch::Component {

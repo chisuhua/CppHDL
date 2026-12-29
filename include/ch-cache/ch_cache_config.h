@@ -112,15 +112,15 @@ constexpr bool ch_cache_window_ok() {
 }
 
 /// cache 窗口 MUST 是 fabric 窗口的**子集或相等**。
-/// `FabricMapT` MUST 提供 `static constexpr WindowDesc windows[N];`（与 `interconnect::WindowTable`
-/// 的约定同形）。
+/// `FabricMapT` MUST 提供 `static constexpr windows[N]`，元素类型含 `base`/`size`
+/// （`WindowDesc` 或 `RoutedWindowDesc`；与 `interconnect::WindowTable` 约定同形）。
 template <typename WindowT, typename FabricMapT>
 constexpr bool ch_cache_window_subset_of_fabric() {
     constexpr WindowDesc cw = WindowT::window;
     constexpr unsigned N = sizeof(FabricMapT::windows) / sizeof(FabricMapT::windows[0]);
     bool subset = false;
     for (unsigned i = 0; i < N; ++i) {
-        const WindowDesc fw = FabricMapT::windows[i];
+        const auto &fw = FabricMapT::windows[i];
         // 子集：cache 的 [base, base+size) 落在 fabric 窗口内
         const bool inside = (fw.size >= cw.size) && (cw.base >= fw.base) &&
                             (cw.base - fw.base <= fw.size - cw.size);

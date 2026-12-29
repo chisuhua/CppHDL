@@ -2,7 +2,9 @@
 
 ## 开工基线
 
-- 基线 commit：`dd3b572ef8d75082ae211d3e2b8f839c4d687564`（`git rev-parse HEAD` · 2026-12-29）
+- 基线 commit（P1 起始）：`dd3b572ef8d75082ae211d3e2b8f839c4d687564`
+- 执行分支基线（P2 建树）：`49d885f8`（`git rev-parse HEAD` · `openspec/fabric-window-target-2026-12` 起点）
+- P2 worktree：`.rddf/wt/fabric-window-target-2026-12`（2026-12-29）
 - 工作树基线：本 change 的 `openspec/changes/fabric-window-target-2026-12/` 与 `.rddf/improvements/fabric-window-target-2026-12.md`（P0 载体格式修复）；另有无关未跟踪文件 `.rddf/reviews/ch-riscv-soc-arch-conflict-options-2026-12-23.md`（保持不动）
 - 保护面（开工应零改动）：`include/interconnect/core/mem_mapped_core.h`、`include/axi4/**`、`include/cpu/**`、`examples/riscv-mini/**`
 

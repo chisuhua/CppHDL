@@ -104,3 +104,16 @@ ADR-103 已就上述问题完成架构裁决并签批；本稿是它的**实施�
   `verify_header_self_contained.sh` · `verify_test_counts.sh` 全绿（含各自 `--self-test` 相关档）。
 - [ ] **V7 回填 ADR-103 `AC 映射`**：归档后回填 ADR-103 元数据的 `AC 映射`（V1–V6 → 本 change 的 AC 编号）与 `关联 change` 指针（消除「立项后回填」占位）。
 
+## 用户可见变更
+
+- **新增公开符号**（`include/interconnect/window_desc.h`）：`ch::interconnect::RoutedWindowDesc{base,size,target}`（非聚合三参 `constexpr` ctor）·
+  `ch::interconnect::kErr = 0xFFFF'FFFFu` · `is_routed_window_map<Map>` · 泛型 `window_overlap` / `window_is_valid` / `window_fits` /
+  `windows_non_overlapping`（保留 C 数组 + `std::array` 双重重载）。
+- **契约变更**：`WindowTable<Map,S,ADDR_W>` 移除 `N==S`（token `interconnect-window-n-ne-s` 退役）；`Map::windows` 元素类型 MUST 为
+  `RoutedWindowDesc`（`interconnect-window-desc-invalid`）；每窗 `target < S || target == kErr`（`interconnect-window-target-invalid`）；
+  保留全表两两不重叠（跨 target 也判）；`decode` 将 `kErr`/未命中统一映射到既有错误档 `S`（`MemMappedCore` 零改动）。
+- **迁移指引**：每个路由 map 元素改用 `RoutedWindowDesc{base,size,target}` 并显式补 `target = 原窗口下标 i`（identity ⇒ 行为逐位不变）；
+  多窗同 target / `kErr` 窗显式声明；几何单窗口 `WindowDesc`（`ch-cache` / `ch-dev`）API 不变。
+- **无其它行为变化**：`MemMappedCore` / `AxiLiteCrossbar` / `ch-riscv-soc-mini` / `stream-bus-product-line` 零改动；
+  `FabricLite2x2Map` / `FabricFull4x4Map` 及 26 文件 / 28 map identity 迁移后行为逐位不变。
+

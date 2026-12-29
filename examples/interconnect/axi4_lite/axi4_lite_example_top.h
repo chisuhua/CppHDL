@@ -23,7 +23,7 @@ using namespace ch::interconnect::proto;
 inline constexpr const char *kAxi4LiteRootName = "top";
 
 struct Axi4LiteWinMap {
-    static constexpr WindowDesc windows[1] = {{0x0000'1000ull, 0x1000ull}};
+    static constexpr RoutedWindowDesc windows[1] = {{0x0000'1000ull, 0x1000ull, 0u}};
 };
 
 using LMP = Axi4LiteMasterPorts<32, 32, 4>;

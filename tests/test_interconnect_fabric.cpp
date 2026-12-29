@@ -819,13 +819,24 @@ uint64_t gv(SimT &sim, const PortT &p) {
 
 // 部分窗口 map（只用于未映射边界判据）
 struct FabricLitePartialMap {
-    static constexpr WindowDesc windows[2] = {
-        {0x0000'0000ull, 0x1000ull},
-        {0x8000'0000ull, 0x1000ull},
+    static constexpr RoutedWindowDesc windows[2] = {
+        {0x0000'0000ull, 0x1000ull, 0u},
+        {0x8000'0000ull, 0x1000ull, 1u},
     };
 };
 using PartialLiteFabric =
     MemMappedFabric<2, 2, 32, 1, 32, 4, FabricLitePartialMap, Axi4LiteAdapter<32, 32, 4>>;
+
+// 带 kErr 窗口的 map（N=3, S=2；ADR-103）：0x2000 → kErr
+struct FabricLiteKErrMap {
+    static constexpr RoutedWindowDesc windows[3] = {
+        {0x0000'0000ull, 0x1000ull, 0u},
+        {0x0000'1000ull, 0x1000ull, 1u},
+        {0x0000'2000ull, 0x1000ull, kErr},
+    };
+};
+using KErrLiteFabric =
+    MemMappedFabric<2, 2, 32, 1, 32, 4, FabricLiteKErrMap, Axi4LiteAdapter<32, 32, 4>>;
 
 template <typename P>
 concept HasWid = requires(P p) { p.wid; };
@@ -1230,6 +1241,95 @@ DUAL_BACKEND_TEST_PAIR(
         REQUIRE(gv(sim, m0.rdata) == 0);
         sim.tick();
         sim.set_input_value(m0.rready, 0);
+        sim.eval_combinational();
+    });
+
+DUAL_BACKEND_TEST_PAIR(
+    KErrLiteFabric, "fabric lite kErr window: read/write => DecErr, no slave request (ADR-103)",
+    "[interconnect][fabric][boundary]", [&]() {
+        auto &io = dev.instance().io();
+        auto &m0 = io.ports.master<0>();
+        auto &s0 = io.ports.slave<0>();
+        auto &s1 = io.ports.slave<1>();
+        fabric_lite_idle(sim, io);
+        sim.tick();
+        sim.set_input_value(io.rst_n, 1);
+        sim.eval_combinational();
+
+        // 读 kErr 窗口 0x2000 ⇒ DecErr 自应答，且所有从口 req_valid=0
+        sim.set_input_value(m0.araddr, 0x0000'2000ull);
+        sim.set_input_value(m0.arsize, 2);
+        sim.set_input_value(m0.arvalid, 1);
+        sim.set_input_value(m0.rready, 1);
+        sim.eval_combinational();
+        REQUIRE(gv(sim, m0.arready) == 1);
+        REQUIRE(gv(sim, s0.arvalid) == 0);
+        REQUIRE(gv(sim, s1.arvalid) == 0);
+        REQUIRE(gv(sim, s0.awvalid) == 0);
+        REQUIRE(gv(sim, s1.awvalid) == 0);
+        REQUIRE(gv(sim, s0.wvalid) == 0);
+        REQUIRE(gv(sim, s1.wvalid) == 0);
+        sim.tick();
+        sim.set_input_value(m0.arvalid, 0);
+        sim.eval_combinational();
+        REQUIRE(gv(sim, m0.rvalid) == 1);
+        REQUIRE(gv(sim, m0.rresp) == 3); // DecErr
+        REQUIRE(gv(sim, m0.rdata) == 0);
+        REQUIRE(gv(sim, s0.arvalid) == 0);
+        REQUIRE(gv(sim, s1.arvalid) == 0);
+        sim.tick();
+        sim.set_input_value(m0.rready, 0);
+        sim.eval_combinational();
+
+        // 写 kErr 窗口 0x2000 ⇒ 收完 W 后 DecErr，且所有从口 req_valid=0
+        sim.set_input_value(m0.awaddr, 0x0000'2000ull);
+        sim.set_input_value(m0.awsize, 2);
+        sim.set_input_value(m0.awvalid, 1);
+        sim.eval_combinational();
+        REQUIRE(gv(sim, m0.awready) == 1);
+        REQUIRE(gv(sim, s0.awvalid) == 0);
+        REQUIRE(gv(sim, s1.awvalid) == 0);
+        sim.tick();
+        sim.set_input_value(m0.awvalid, 0);
+        sim.set_input_value(m0.wdata, 0xABCD);
+        sim.set_input_value(m0.wstrb, 0xF);
+        sim.set_input_value(m0.wvalid, 1);
+        sim.set_input_value(m0.bready, 1);
+        bool w_sent = false;
+        for (int i = 0; i < 12 && !w_sent; ++i) {
+            sim.eval_combinational();
+            REQUIRE(gv(sim, s0.wvalid) == 0);
+            REQUIRE(gv(sim, s1.wvalid) == 0);
+            REQUIRE(gv(sim, s0.awvalid) == 0);
+            REQUIRE(gv(sim, s1.awvalid) == 0);
+            if (gv(sim, m0.wready) == 1) {
+                sim.tick();
+                w_sent = true;
+            } else {
+                sim.tick();
+            }
+        }
+        REQUIRE(w_sent);
+        sim.set_input_value(m0.wvalid, 0);
+        bool b_seen = false;
+        for (int i = 0; i < 16 && !b_seen; ++i) {
+            sim.eval_combinational();
+            REQUIRE(gv(sim, s0.arvalid) == 0);
+            REQUIRE(gv(sim, s1.arvalid) == 0);
+            REQUIRE(gv(sim, s0.awvalid) == 0);
+            REQUIRE(gv(sim, s1.awvalid) == 0);
+            REQUIRE(gv(sim, s0.wvalid) == 0);
+            REQUIRE(gv(sim, s1.wvalid) == 0);
+            if (gv(sim, m0.bvalid) == 1) {
+                REQUIRE(gv(sim, m0.bresp) == 3); // DecErr
+                b_seen = true;
+            } else {
+                sim.tick();
+            }
+        }
+        REQUIRE(b_seen);
+        sim.tick();
+        sim.set_input_value(m0.bready, 0);
         sim.eval_combinational();
     });
 
