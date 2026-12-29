@@ -9,6 +9,9 @@
 
 | 提案 | 优先级 | 批准时间 | 批准者 |
 |---|---|---|---|
+| [fabric-window-target-2026-12](improvements/fabric-window-target-2026-12.md) | P1 | 2026-12-29 | planner 批准（ADR-103 Accepted · metis 第 1 轮批量已处置 · 待 builder P0） |
+| [axilite-matrix-removal-2026-12](improvements/axilite-matrix-removal-2026-12.md) | P1 | 2026-12-29 | planner 批准（ADR-094 §8 G6 Accepted · metis 第 1 轮批量已处置 · 待 builder P0） |
+| [axilite-crossbar-fabric-migration-2026-12](improvements/axilite-crossbar-fabric-migration-2026-12.md) | P1 | 2026-12-29 | planner 批准（ADR-101 §7 Accepted · 硬前置 = fabric-window-target-2026-12 · metis 第 1 轮批量已处置 · 待 builder P0） |
 | [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
 | [ch-riscv-soc-multiprotocol-2026-12](improvements/ch-riscv-soc-multiprotocol-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
 
@@ -26,6 +29,8 @@
 > 2026-12-26：新增 2 条待实施（`fabric-assembly-layer` · P1 · **ADR-101 Accepted** · `include/interconnect/fabric/` 装配层首批 MemMapped · metis 第 1 轮批量已处置 · 待 builder P0；`noc-routing-layer` · P1 · **ADR-102 Accepted** · `include/noc/` 多跳路由层 · metis 第 1 轮批量已处置 · 待 builder P0）。
 > 2026-12-23：新增 1 条待实施（`ch-riscv-soc-product-shape-2026-12` · P1 · **ADR-099 Accepted** · 新 `include/ch-dev/**` 片上从端设备库 · metis 第 2 轮已处置 · 待 builder P0）；同日按 ADR-099 回写 `ch-riscv-mini-soc-2026-12` / `ch-riscv-full-soc-2026-12` / `ch-riscv-soc-multiprotocol-2026-12`（D7 ⑱ AC 面 + P0-2 展开规格 + Amends ②-⑥ 责任指派）· metis 第 2 轮批量 4 份已处置。
 > 2026-12-28：新增 2 条待实施（`adr-092-102-governance-alignment-2026-12` · P2 · ADR-092~102 治理对齐批（architect 已落笔并提交 34f223ad；oracle 第 6 轮 + critic 第 1 轮已闭合 · metis 第 1 轮 22 条已处置 · 待 builder P0）；`interconnect-address-map-sites-registration-2026-12` · P2 · 地址常量登记补账（R1-a + R2 两支同批 · G-8/G-10 前置已落 · metis 9 条 + oracle 第 1–2 轮已处置 · 待 builder P0））。
+
+> 2026-12-29：新增 3 条待实施（`fabric-window-target-2026-12` · P1 · ADR-103 Accepted · `RoutedWindowDesc`/`kErr`/`N≠S`；`axilite-matrix-removal-2026-12` · P1 · ADR-094 §8 G6 Accepted · matrix 独立移除；`axilite-crossbar-fabric-migration-2026-12` · P1 · ADR-101 §7 Accepted · 片 2 crossbar 迁移 · 硬前置 = 第一份；metis 第 1 轮批量已处置 · 待 builder P0）。
 
 ## 已实施
 
