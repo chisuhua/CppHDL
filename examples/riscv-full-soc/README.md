@@ -27,7 +27,7 @@
   │    w3 (0xF001_0000 主存) → s3 = L2 (FullSocL2) → DRAM (ch_mem)                         │
   │    d 侧 bready tie 1（D-L1 write-through 无 B 通道）                                   │
   │                                                                                        │
-  │  axil_* → AxiLiteCrossbar 2×7 → s6 = AxiDmaLiteRegs；其余段 → DECERR / 外设            │
+  │  axil_* → MemMappedFabric 2×7（fabric 装配层）→ s6 = AxiDmaLiteRegs；其余段 → DECERR / 外设  │
   │  AxiDma 读源 = SoC 内源记忆体；写经 core.dma_* → mux m1 → i_* → s0 = I-TCM（boot 闭环）│
   │                                                                                        │
   │  Rv32iFullCoreTop ─ obs_data_write_en / dbg_wb_write_en ─► SocTraceCounter             │

@@ -1,3 +1,27 @@
+## 2026-12-29 — **两处 SoC 的互连迁到通用互连装配层 fabric**（ADR-101 §7 · change `axilite-crossbar-fabric-migration-2026-12`）
+
+- **产品面迁移（用户可见）**：`examples/riscv-soc`（mini 线 SoC 根）与 `examples/riscv-full-soc`（full 线 SoC 根）
+  的互连由 legacy `axi4::AxiLiteCrossbar` 换成 **通用互连装配层**的
+  `ch::interconnect::fabric::MemMappedFabric`（ADR-101 D4 指定的继任者）：
+  mini 线 **2×6**（`MemMappedFabric_2_6_32_1_32_4_`）· full 线 **2×7**（`MemMappedFabric_2_7_32_1_32_4_`）。
+  ⇒ ⇒ 两处 SoC 的**顶层端口面不变**（mini 10 根 / full 9 根）· **产品行为契约不变**。
+  ⇒ ⇒ 产物 module 名单**逐字同步**（`soc_product_face.h` · `soc-rtl-expectations.md` ·
+  `examples-rtl-expectations.md` · `examples-rtl-sim-targets.tsv`）⇒ **1 换 1 ⇒ module 数不变**。
+- **窗口表迁移**：两处 `Map::windows` 的元素类型由 `axi4::AxiLiteMapWindow` 换成
+  **`ch::interconnect::RoutedWindowDesc{base,size,target}`**（ADR-103 · 非聚合 ⇒ **漏写 target 即编译红**）；
+  `kErr` 常量来源换血为 `ch::interconnect::kErr`（同值 `0xFFFF'FFFFu`）；
+  **N=8 窗口 ≠ S=6/7 从口**（N≠S 形态）⇒ `kErr` 段与未命中地址统一映射到错误档 `S` ⇒ 互连自应答 DECERR。
+- **端口面差异（按侧）**：fabric 侧 master 新增 **`awsize` / `arsize`**（3 bit）⇒ 显式 tie `2`（= `log2(DW/8)`）；
+  fabric 侧 master 的 **`awprot` / `arprot`**（3 bit）由 L2 适配器**丢弃** ⇒ 显式 tie `0`（核侧 prot 恒 0 ⇒ 0→0 保值）；
+  fabric 侧 slave 的 **`awprot` / `arprot`**（3 bit 输出）经 `ch::core::bits<1,0>` **显式 slice** 到 2-bit 外设口；
+  fabric 侧 slave 的 `awsize` / `arsize`（输出）**不接**（legacy 外设无此口 ⇒ 接了会 `WIDTHEXPAND`）。
+- **判据面**：`examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp` 新增 1 个 TEST_CASE
+  （legacy-DUT vs fabric-DUT **逐拍 + 载荷精确**差分 + 逐窗 `static_assert` 绑定 + `prot` 0→0 scoreboard +
+  多 master 同从口串行契约）⇒ **不新增 ctest target / 测试源** ⇒ `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` /
+  `DUAL_BACKEND_PARITY_*` / `EXAMPLES_TEST_SOURCES` **Δ=0**。
+- **不授权**：`AxiLiteCrossbar` **仍未退役**（物理移除属类 3 ⇒ 须先另立 ADR）· `include/axi4/**` 与
+  `include/interconnect/fabric/**` **零改动** · 不造 wrapper / 薄壳组件。
+
 ## 2026-12-29 — **窗口路由描述符 `RoutedWindowDesc` + `kErr` + `N≠S`**（ADR-103 · change `fabric-window-target-2026-12`）
 
 - **新增公开 API**（`include/interconnect/window_desc.h`）：非聚合三参 `constexpr` `RoutedWindowDesc{base,size,target}` ·

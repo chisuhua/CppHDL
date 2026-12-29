@@ -8,7 +8,7 @@
 ## 这是什么
 
 把 **核复合体**（`Rv32iCoreTop` · 53 端口）+ **观测 IP**（`SocTraceCounter`）+
-**2×7 AXI4-Lite 互联**（`AxiLiteCrossbar`）+ **6 个 MMIO 外设**（GPIO/UART/TIMER/SPI/I2C/PWM）
+**2×6 AXI4-Lite 互联**（**通用互连装配层 fabric** 的 `MemMappedFabric` · ADR-101 D4 继任者 · 2026-12-29 由 legacy `AxiLiteCrossbar` 迁入）+ **6 个 MMIO 外设**（GPIO/UART/TIMER/SPI/I2C/PWM）
 装配成 **SoC 根** `Rv32iSocTop`。
 
 > ⚠️ 本目录 **MUST NOT 复制任何微架构实现**（`ADR-077 D1`）—— 只做实例化与连线。
@@ -24,8 +24,8 @@
   │   Rv32iCoreTop "core"  (IP 级 · 含 I/D-TCM + MMIO 主口)                      │
   │        │ axil_* (19 根 MMIO 主口)                                            │
   │        ▼                                                                    │
-  │   AxiLiteCrossbar  2×7  (m0 = 核 MMIO · m1 = DMA 预留 tie 0)                 │
-  │     s0     s1     s2      s3     s4     s5     s6(DMA 预留 tie 0)           │
+  │   MemMappedFabric  2×6  (m0 = 核 MMIO · m1 = DMA 预留 tie 0)               │
+  │     s0     s1     s2      s3     s4     s5                                     │
   │      │      │      │       │      │      │                                  │
   │    GPIO   UART   TIMER    SPI    I2C    PWM                                 │
   │      │                                                                      │

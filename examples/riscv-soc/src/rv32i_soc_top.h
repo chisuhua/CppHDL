@@ -22,7 +22,11 @@
 #include "component.h"
 #include "soc_trace_counter.h"
 #include "cpu/riscv/rv32i_mem_map.h"      // MMIO 段基址（单一真相 · G-6）
-#include "axi4/axi_lite_crossbar.h"      // 2×**7** Lite 互联（S4b 的 2×6 + C-B4 的 s6 扩口）
+// 通用互连装配层（fabric · ADR-101 D4 指定的 `AxiLiteCrossbar` 继任者）
+// ⇒ 2×**6** MemMapped 形态（s0..s5 = 6 个 MMIO 外设；s6 = full 线的 DMA 面，mini 线无窗口命中）
+#include "interconnect/fabric/mem_mapped_fabric.h"
+#include "interconnect/proto/axi4_lite/axi4_lite_adapter.h"
+#include "interconnect/window_desc.h"     // RoutedWindowDesc + kErr（ADR-103）
 #include "axi4/peripherals/axi_gpio.h"    // MMIO 外设（6 个 · S4b 全接）
 #include "axi4/peripherals/axi_uart.h"
 #include "axi4/peripherals/axi_timer.h"
@@ -47,23 +51,35 @@ using namespace ch::core;
 /// ⚠️ **8 个窗口 = 库层表的 8 段**（`kClint`/`kUart`/`kGpio`/`kSpi`/`kI2c`/`kPwm`/
 ///   `kDma`/`kTimer`）⇒ ⇒ **禁手写基地址字面量**（禁手写 ⇒ 由下面的 `static_assert` 钉住）。
 ///
-/// · `target` = **从口索引**（0..5）或 `axi4::kErr`（⇒ 互连层自应答 DECERR）
+/// · `target` = **从口索引**（0..5）或 `ch::interconnect::kErr`（⇒ 互连层自应答 DECERR）
 /// · 从口编号（G-6 的 SoC 装配口径）：
 ///   `s0` = GPIO · `s1` = UART · `s2` = TIMER · `s3` = SPI · `s4` = I2C · `s5` = PWM
 /// · **CLINT 段**（设备在 S5）与 **DMA 段**（设备在 S4c）⇒ ⇒ 映射到 `kErr`
 ///   ⇒ ⇒ **不留死从口**（不留「有窗口无设备」的洞 ⇒ 访问得到 DECERR 而非挂死）
+/// · ⚠️ **窗口数 N=8 ≠ 从口数 S=6**（ADR-103 的 N≠S 形态 ⇒ fabric 侧合法）
 struct SocCrossbarMap {
-    static constexpr axi4::AxiLiteMapWindow windows[8] = {
-        {riscv::kClint.base, riscv::kClint.size, axi4::kErr},
+    static constexpr ch::interconnect::RoutedWindowDesc windows[8] = {
+        {riscv::kClint.base, riscv::kClint.size, ch::interconnect::kErr},
         {riscv::kUart.base, riscv::kUart.size, 1u},
         {riscv::kGpio.base, riscv::kGpio.size, 0u},
         {riscv::kSpi.base, riscv::kSpi.size, 3u},
         {riscv::kI2c.base, riscv::kI2c.size, 4u},
         {riscv::kPwm.base, riscv::kPwm.size, 5u},
-        {riscv::kDma.base, riscv::kDma.size, axi4::kErr},
+        {riscv::kDma.base, riscv::kDma.size, ch::interconnect::kErr},
         {riscv::kTimer.base, riscv::kTimer.size, 2u},
     };
 };
+
+/// **本 SoC 的互连类型**（**命名空间级** ⇒ 判据侧可直接引用 ⇒ 类型漂移 ⇒ 编译红）
+///
+/// ⚠️ 互连 = **通用互连装配层**（fabric · ADR-101 D4 指定的 `AxiLiteCrossbar` 继任者）
+///   ⇒ 2×**6** MemMapped 形态（s0..s5 = 6 个 MMIO 外设；s6 = full 线的 DMA 面，
+///   mini 线无窗口命中 ⇒ 本层不设 s6）
+///   ⇒ 产物 module 名 = `sanitize_verilog_name("MemMappedFabric<2,6,32,1,32,4>")`
+///   = `MemMappedFabric_2_6_32_1_32_4_`
+using SocFabric = ch::interconnect::fabric::MemMappedFabric<
+    2, 6, 32, 1, 32, 4, SocCrossbarMap,
+    ch::interconnect::proto::Axi4LiteAdapter<32, 32, 4>>;
 
 // ⚠️ **8 条 `static_assert` 逐段钉住「窗口 == 库层表」**（G-6 的**单一真相**护栏）
 //   ⇒ ⇒ 若有人把上面的派生基址换成**手写字面量**（例如 `0x80102000`）⇒ ⇒ **编译失败**
@@ -94,9 +110,9 @@ static_assert(SocCrossbarMap::windows[7].base == riscv::kTimer.base &&
               "窗口 7 MUST 等于库层表 kTimer");
 
 // ⚠️ **target 映射的意图钉死**（编译期 ⇒ ⇒ 段序写错 / 从口错位必红）
-static_assert(SocCrossbarMap::windows[0].target == axi4::kErr,
+static_assert(SocCrossbarMap::windows[0].target == ch::interconnect::kErr,
               "CLINT 段（设备在 S5）MUST 指向 kErr（互连自应答 DECERR）");
-static_assert(SocCrossbarMap::windows[6].target == axi4::kErr,
+static_assert(SocCrossbarMap::windows[6].target == ch::interconnect::kErr,
               "DMA 段（设备在 S4c）MUST 指向 kErr（互连自应答 DECERR）");
 static_assert(SocCrossbarMap::windows[2].target == 0u, "GPIO MUST 落 s0");
 static_assert(SocCrossbarMap::windows[1].target == 1u, "UART MUST 落 s1");
@@ -156,10 +172,12 @@ public:
         ch::ch_layer<SocTraceCounter> trace{"trace", "SocTraceCounter"};
         // ── S4b（G-9）：MMIO 通道的 SoC 侧 = **2×6 Lite 互联** + **6 个外设**──
         // ⚠️ 成层 IP ⇒ 实例处给**模块类型名**（层次化产物里可辨识）
-        // ⚠️ 互联的数据面 = `chlib` 的 stream 组合子（`stream_mux` / `stream_demux`）
+        // ⚠️ 互连 = **通用互连装配层**（fabric · ADR-101 D4 指定的 `AxiLiteCrossbar` 继任者）
+        //    ⇒ 数据面 = `MemMappedCore`（canonical 流）+ L2 AXI4-Lite 适配器
         //    ⇒ ⇒ SoC 侧**只做装配**，不碰反压转发。
-        ch::ch_layer<axi4::AxiLiteCrossbar<SocCrossbarMap>>
-            lite{"lite", "AxiLiteCrossbar"};
+        // ⚠️ **成层声明用档 ③**（实例处给模块类型名）⇒ ⇒ 产物 module 名 =
+        //    `sanitize_verilog_name("MemMappedFabric<2,6,32,1,32,4>")` = `MemMappedFabric_2_6_32_1_32_4_`
+        ch::ch_layer<SocFabric> lite{"lite", "MemMappedFabric<2,6,32,1,32,4>"};
         ch::ch_layer<axi4::AxiLiteGpio<8>> gpio{"gpio", "AxiLiteGpio"};
         ch::ch_layer<axi4::AxiLiteUart<>> uart{"uart", "AxiLiteUart"};
         ch::ch_layer<axi4::AxiLiteTimer<>> timer{"timer", "AxiLiteTimer"};
@@ -176,26 +194,45 @@ public:
         i2c.io().rst_n <<= !io().ext_rst;
         pwm.io().rst_n <<= !io().ext_rst;
 
-        // ── 核的 AXI4-Lite 主口 → 互联的 m0 面（**19 根直连，无适配层**）──
-        lite.io().m0_awaddr  <<= core.io().axil_awaddr;
-        lite.io().m0_awprot  <<= core.io().axil_awprot;
-        lite.io().m0_awvalid <<= core.io().axil_awvalid;
-        core.io().axil_awready <<= lite.io().m0_awready;
-        lite.io().m0_wdata   <<= core.io().axil_wdata;
-        lite.io().m0_wstrb   <<= core.io().axil_wstrb;
-        lite.io().m0_wvalid  <<= core.io().axil_wvalid;
-        core.io().axil_wready <<= lite.io().m0_wready;
-        core.io().axil_bresp  <<= lite.io().m0_bresp;
-        core.io().axil_bvalid <<= lite.io().m0_bvalid;
-        lite.io().m0_bready  <<= core.io().axil_bready;
-        lite.io().m0_araddr  <<= core.io().axil_araddr;
-        lite.io().m0_arprot  <<= core.io().axil_arprot;
-        lite.io().m0_arvalid <<= core.io().axil_arvalid;
-        core.io().axil_arready <<= lite.io().m0_arready;
-        core.io().axil_rdata  <<= lite.io().m0_rdata;
-        core.io().axil_rresp  <<= lite.io().m0_rresp;
-        core.io().axil_rvalid <<= lite.io().m0_rvalid;
-        lite.io().m0_rready  <<= core.io().axil_rready;
+        // ---- fabric 的端口面（结构体形态 · ADR-087 D3）----
+        // ⚠️ 真实路径是 `io().ports.master<0>()` / `io().ports.slave<j>()`，
+        //   而**注册的端口名**仍是平铺具名的 `m0_*` / `s0_*`（实例前缀 + 成员名）。
+        auto &m0 = lite.io().ports.master<0>();
+        auto &m1 = lite.io().ports.master<1>();
+        auto &s0 = lite.io().ports.slave<0>();
+        auto &s1 = lite.io().ports.slave<1>();
+        auto &s2 = lite.io().ports.slave<2>();
+        auto &s3 = lite.io().ports.slave<3>();
+        auto &s4 = lite.io().ports.slave<4>();
+        auto &s5 = lite.io().ports.slave<5>();
+
+        // ── 核的 AXI4-Lite 主口 → 互连的 m0 面 ──
+        // ⚠️ **端口面差异**（legacy crossbar → fabric · 按侧钉死）：
+        //   · `awsize` / `arsize` 是 **fabric 侧新增的输入**（3 bit）⇒ MUST 显式驱动
+        //     ⇒ 32 bit 数据 · 4 字节访问 ⇒ SIZE = 2（= log2(DW/8) ⇒ 适配器不判非法）
+        //   · `awprot` / `arprot` 是 **3 bit**（legacy 是 2 bit）⇒ L2 适配器**丢弃** master 侧 prot
+        //     ⇒ ⇒ 核侧 prot **恒 0**（`axil_mmio_master.h` 的 `= ch_uint<2>(0_d)`）⇒ tie 0 即 0→0 保值
+        m0.awaddr <<= core.io().axil_awaddr;
+        m0.awsize <<= ch_uint<3>(2_d);
+        m0.awprot <<= ch_uint<3>(0_d);
+        m0.awvalid <<= core.io().axil_awvalid;
+        core.io().axil_awready <<= m0.awready;
+        m0.wdata <<= core.io().axil_wdata;
+        m0.wstrb <<= core.io().axil_wstrb;
+        m0.wvalid <<= core.io().axil_wvalid;
+        core.io().axil_wready <<= m0.wready;
+        core.io().axil_bresp <<= m0.bresp;
+        core.io().axil_bvalid <<= m0.bvalid;
+        m0.bready <<= core.io().axil_bready;
+        m0.araddr <<= core.io().axil_araddr;
+        m0.arsize <<= ch_uint<3>(2_d);
+        m0.arprot <<= ch_uint<3>(0_d);
+        m0.arvalid <<= core.io().axil_arvalid;
+        core.io().axil_arready <<= m0.arready;
+        core.io().axil_rdata <<= m0.rdata;
+        core.io().axil_rresp <<= m0.rresp;
+        core.io().axil_rvalid <<= m0.rvalid;
+        m0.rready <<= core.io().axil_rready;
 
         // ── s0 面 ↔ GPIO（**19 根** · 从口编号见 `SocCrossbarMap`）──
         // ⚠️ **方向 MUST 按 AXI4-Lite 的角色**（本批踩过一次 ⇒ 写进注释）：
@@ -203,150 +240,150 @@ public:
         //     **bready** · araddr/arprot/arvalid · **rready**
         //   · **从 → 主**（从设备驱动）：**awready** · **wready** · **bresp/bvalid** ·
         //     **arready** · **rdata/rresp/rvalid**
-        gpio.io().awaddr  <<= lite.io().s0_awaddr;
-        gpio.io().awprot  <<= lite.io().s0_awprot;
-        gpio.io().awvalid <<= lite.io().s0_awvalid;
-        lite.io().s0_awready <<= gpio.io().awready;
-        gpio.io().wdata   <<= lite.io().s0_wdata;
-        gpio.io().wstrb   <<= lite.io().s0_wstrb;
-        gpio.io().wvalid  <<= lite.io().s0_wvalid;
-        lite.io().s0_wready <<= gpio.io().wready;
-        lite.io().s0_bresp  <<= gpio.io().bresp;
-        lite.io().s0_bvalid <<= gpio.io().bvalid;
-        gpio.io().bready  <<= lite.io().s0_bready;
-        gpio.io().araddr  <<= lite.io().s0_araddr;
-        gpio.io().arprot  <<= lite.io().s0_arprot;
-        gpio.io().arvalid <<= lite.io().s0_arvalid;
-        lite.io().s0_arready <<= gpio.io().arready;
-        lite.io().s0_rdata   <<= gpio.io().rdata;
-        lite.io().s0_rresp   <<= gpio.io().rresp;
-        lite.io().s0_rvalid  <<= gpio.io().rvalid;
-        gpio.io().rready  <<= lite.io().s0_rready;
+        gpio.io().awaddr  <<= s0.awaddr;
+        gpio.io().awprot  <<= ch::core::bits<1, 0>(s0.awprot);  // 3→2 显式 slice（禁隐式截断）
+        gpio.io().awvalid <<= s0.awvalid;
+        s0.awready <<= gpio.io().awready;
+        gpio.io().wdata   <<= s0.wdata;
+        gpio.io().wstrb   <<= s0.wstrb;
+        gpio.io().wvalid  <<= s0.wvalid;
+        s0.wready <<= gpio.io().wready;
+        s0.bresp  <<= gpio.io().bresp;
+        s0.bvalid <<= gpio.io().bvalid;
+        gpio.io().bready  <<= s0.bready;
+        gpio.io().araddr  <<= s0.araddr;
+        gpio.io().arprot  <<= ch::core::bits<1, 0>(s0.arprot);  // 3→2 显式 slice（禁隐式截断）
+        gpio.io().arvalid <<= s0.arvalid;
+        s0.arready <<= gpio.io().arready;
+        s0.rdata   <<= gpio.io().rdata;
+        s0.rresp   <<= gpio.io().rresp;
+        s0.rvalid  <<= gpio.io().rvalid;
+        gpio.io().rready  <<= s0.rready;
         // ── s1 面 ↔ UART（**19 根** · 从口编号见 `SocCrossbarMap`）──
         // ⚠️ **方向 MUST 按 AXI4-Lite 的角色**（本批踩过一次 ⇒ 写进注释）：
         //   · **主 → 从**（互联驱动）：awaddr/awprot/awvalid · wdata/wstrb/wvalid ·
         //     **bready** · araddr/arprot/arvalid · **rready**
         //   · **从 → 主**（从设备驱动）：**awready** · **wready** · **bresp/bvalid** ·
         //     **arready** · **rdata/rresp/rvalid**
-        uart.io().awaddr  <<= lite.io().s1_awaddr;
-        uart.io().awprot  <<= lite.io().s1_awprot;
-        uart.io().awvalid <<= lite.io().s1_awvalid;
-        lite.io().s1_awready <<= uart.io().awready;
-        uart.io().wdata   <<= lite.io().s1_wdata;
-        uart.io().wstrb   <<= lite.io().s1_wstrb;
-        uart.io().wvalid  <<= lite.io().s1_wvalid;
-        lite.io().s1_wready <<= uart.io().wready;
-        lite.io().s1_bresp  <<= uart.io().bresp;
-        lite.io().s1_bvalid <<= uart.io().bvalid;
-        uart.io().bready  <<= lite.io().s1_bready;
-        uart.io().araddr  <<= lite.io().s1_araddr;
-        uart.io().arprot  <<= lite.io().s1_arprot;
-        uart.io().arvalid <<= lite.io().s1_arvalid;
-        lite.io().s1_arready <<= uart.io().arready;
-        lite.io().s1_rdata   <<= uart.io().rdata;
-        lite.io().s1_rresp   <<= uart.io().rresp;
-        lite.io().s1_rvalid  <<= uart.io().rvalid;
-        uart.io().rready  <<= lite.io().s1_rready;
+        uart.io().awaddr  <<= s1.awaddr;
+        uart.io().awprot  <<= ch::core::bits<1, 0>(s1.awprot);  // 3→2 显式 slice（禁隐式截断）
+        uart.io().awvalid <<= s1.awvalid;
+        s1.awready <<= uart.io().awready;
+        uart.io().wdata   <<= s1.wdata;
+        uart.io().wstrb   <<= s1.wstrb;
+        uart.io().wvalid  <<= s1.wvalid;
+        s1.wready <<= uart.io().wready;
+        s1.bresp  <<= uart.io().bresp;
+        s1.bvalid <<= uart.io().bvalid;
+        uart.io().bready  <<= s1.bready;
+        uart.io().araddr  <<= s1.araddr;
+        uart.io().arprot  <<= ch::core::bits<1, 0>(s1.arprot);  // 3→2 显式 slice（禁隐式截断）
+        uart.io().arvalid <<= s1.arvalid;
+        s1.arready <<= uart.io().arready;
+        s1.rdata   <<= uart.io().rdata;
+        s1.rresp   <<= uart.io().rresp;
+        s1.rvalid  <<= uart.io().rvalid;
+        uart.io().rready  <<= s1.rready;
         // ── s2 面 ↔ TIMER（**19 根** · 从口编号见 `SocCrossbarMap`）──
         // ⚠️ **方向 MUST 按 AXI4-Lite 的角色**（本批踩过一次 ⇒ 写进注释）：
         //   · **主 → 从**（互联驱动）：awaddr/awprot/awvalid · wdata/wstrb/wvalid ·
         //     **bready** · araddr/arprot/arvalid · **rready**
         //   · **从 → 主**（从设备驱动）：**awready** · **wready** · **bresp/bvalid** ·
         //     **arready** · **rdata/rresp/rvalid**
-        timer.io().awaddr  <<= lite.io().s2_awaddr;
-        timer.io().awprot  <<= lite.io().s2_awprot;
-        timer.io().awvalid <<= lite.io().s2_awvalid;
-        lite.io().s2_awready <<= timer.io().awready;
-        timer.io().wdata   <<= lite.io().s2_wdata;
-        timer.io().wstrb   <<= lite.io().s2_wstrb;
-        timer.io().wvalid  <<= lite.io().s2_wvalid;
-        lite.io().s2_wready <<= timer.io().wready;
-        lite.io().s2_bresp  <<= timer.io().bresp;
-        lite.io().s2_bvalid <<= timer.io().bvalid;
-        timer.io().bready  <<= lite.io().s2_bready;
-        timer.io().araddr  <<= lite.io().s2_araddr;
-        timer.io().arprot  <<= lite.io().s2_arprot;
-        timer.io().arvalid <<= lite.io().s2_arvalid;
-        lite.io().s2_arready <<= timer.io().arready;
-        lite.io().s2_rdata   <<= timer.io().rdata;
-        lite.io().s2_rresp   <<= timer.io().rresp;
-        lite.io().s2_rvalid  <<= timer.io().rvalid;
-        timer.io().rready  <<= lite.io().s2_rready;
+        timer.io().awaddr  <<= s2.awaddr;
+        timer.io().awprot  <<= ch::core::bits<1, 0>(s2.awprot);  // 3→2 显式 slice（禁隐式截断）
+        timer.io().awvalid <<= s2.awvalid;
+        s2.awready <<= timer.io().awready;
+        timer.io().wdata   <<= s2.wdata;
+        timer.io().wstrb   <<= s2.wstrb;
+        timer.io().wvalid  <<= s2.wvalid;
+        s2.wready <<= timer.io().wready;
+        s2.bresp  <<= timer.io().bresp;
+        s2.bvalid <<= timer.io().bvalid;
+        timer.io().bready  <<= s2.bready;
+        timer.io().araddr  <<= s2.araddr;
+        timer.io().arprot  <<= ch::core::bits<1, 0>(s2.arprot);  // 3→2 显式 slice（禁隐式截断）
+        timer.io().arvalid <<= s2.arvalid;
+        s2.arready <<= timer.io().arready;
+        s2.rdata   <<= timer.io().rdata;
+        s2.rresp   <<= timer.io().rresp;
+        s2.rvalid  <<= timer.io().rvalid;
+        timer.io().rready  <<= s2.rready;
         // ── s3 面 ↔ SPI（**19 根** · 从口编号见 `SocCrossbarMap`）──
         // ⚠️ **方向 MUST 按 AXI4-Lite 的角色**（本批踩过一次 ⇒ 写进注释）：
         //   · **主 → 从**（互联驱动）：awaddr/awprot/awvalid · wdata/wstrb/wvalid ·
         //     **bready** · araddr/arprot/arvalid · **rready**
         //   · **从 → 主**（从设备驱动）：**awready** · **wready** · **bresp/bvalid** ·
         //     **arready** · **rdata/rresp/rvalid**
-        spi.io().awaddr  <<= lite.io().s3_awaddr;
-        spi.io().awprot  <<= lite.io().s3_awprot;
-        spi.io().awvalid <<= lite.io().s3_awvalid;
-        lite.io().s3_awready <<= spi.io().awready;
-        spi.io().wdata   <<= lite.io().s3_wdata;
-        spi.io().wstrb   <<= lite.io().s3_wstrb;
-        spi.io().wvalid  <<= lite.io().s3_wvalid;
-        lite.io().s3_wready <<= spi.io().wready;
-        lite.io().s3_bresp  <<= spi.io().bresp;
-        lite.io().s3_bvalid <<= spi.io().bvalid;
-        spi.io().bready  <<= lite.io().s3_bready;
-        spi.io().araddr  <<= lite.io().s3_araddr;
-        spi.io().arprot  <<= lite.io().s3_arprot;
-        spi.io().arvalid <<= lite.io().s3_arvalid;
-        lite.io().s3_arready <<= spi.io().arready;
-        lite.io().s3_rdata   <<= spi.io().rdata;
-        lite.io().s3_rresp   <<= spi.io().rresp;
-        lite.io().s3_rvalid  <<= spi.io().rvalid;
-        spi.io().rready  <<= lite.io().s3_rready;
+        spi.io().awaddr  <<= s3.awaddr;
+        spi.io().awprot  <<= ch::core::bits<1, 0>(s3.awprot);  // 3→2 显式 slice（禁隐式截断）
+        spi.io().awvalid <<= s3.awvalid;
+        s3.awready <<= spi.io().awready;
+        spi.io().wdata   <<= s3.wdata;
+        spi.io().wstrb   <<= s3.wstrb;
+        spi.io().wvalid  <<= s3.wvalid;
+        s3.wready <<= spi.io().wready;
+        s3.bresp  <<= spi.io().bresp;
+        s3.bvalid <<= spi.io().bvalid;
+        spi.io().bready  <<= s3.bready;
+        spi.io().araddr  <<= s3.araddr;
+        spi.io().arprot  <<= ch::core::bits<1, 0>(s3.arprot);  // 3→2 显式 slice（禁隐式截断）
+        spi.io().arvalid <<= s3.arvalid;
+        s3.arready <<= spi.io().arready;
+        s3.rdata   <<= spi.io().rdata;
+        s3.rresp   <<= spi.io().rresp;
+        s3.rvalid  <<= spi.io().rvalid;
+        spi.io().rready  <<= s3.rready;
         // ── s4 面 ↔ I2C（**19 根** · 从口编号见 `SocCrossbarMap`）──
         // ⚠️ **方向 MUST 按 AXI4-Lite 的角色**（本批踩过一次 ⇒ 写进注释）：
         //   · **主 → 从**（互联驱动）：awaddr/awprot/awvalid · wdata/wstrb/wvalid ·
         //     **bready** · araddr/arprot/arvalid · **rready**
         //   · **从 → 主**（从设备驱动）：**awready** · **wready** · **bresp/bvalid** ·
         //     **arready** · **rdata/rresp/rvalid**
-        i2c.io().awaddr  <<= lite.io().s4_awaddr;
-        i2c.io().awprot  <<= lite.io().s4_awprot;
-        i2c.io().awvalid <<= lite.io().s4_awvalid;
-        lite.io().s4_awready <<= i2c.io().awready;
-        i2c.io().wdata   <<= lite.io().s4_wdata;
-        i2c.io().wstrb   <<= lite.io().s4_wstrb;
-        i2c.io().wvalid  <<= lite.io().s4_wvalid;
-        lite.io().s4_wready <<= i2c.io().wready;
-        lite.io().s4_bresp  <<= i2c.io().bresp;
-        lite.io().s4_bvalid <<= i2c.io().bvalid;
-        i2c.io().bready  <<= lite.io().s4_bready;
-        i2c.io().araddr  <<= lite.io().s4_araddr;
-        i2c.io().arprot  <<= lite.io().s4_arprot;
-        i2c.io().arvalid <<= lite.io().s4_arvalid;
-        lite.io().s4_arready <<= i2c.io().arready;
-        lite.io().s4_rdata   <<= i2c.io().rdata;
-        lite.io().s4_rresp   <<= i2c.io().rresp;
-        lite.io().s4_rvalid  <<= i2c.io().rvalid;
-        i2c.io().rready  <<= lite.io().s4_rready;
+        i2c.io().awaddr  <<= s4.awaddr;
+        i2c.io().awprot  <<= ch::core::bits<1, 0>(s4.awprot);  // 3→2 显式 slice（禁隐式截断）
+        i2c.io().awvalid <<= s4.awvalid;
+        s4.awready <<= i2c.io().awready;
+        i2c.io().wdata   <<= s4.wdata;
+        i2c.io().wstrb   <<= s4.wstrb;
+        i2c.io().wvalid  <<= s4.wvalid;
+        s4.wready <<= i2c.io().wready;
+        s4.bresp  <<= i2c.io().bresp;
+        s4.bvalid <<= i2c.io().bvalid;
+        i2c.io().bready  <<= s4.bready;
+        i2c.io().araddr  <<= s4.araddr;
+        i2c.io().arprot  <<= ch::core::bits<1, 0>(s4.arprot);  // 3→2 显式 slice（禁隐式截断）
+        i2c.io().arvalid <<= s4.arvalid;
+        s4.arready <<= i2c.io().arready;
+        s4.rdata   <<= i2c.io().rdata;
+        s4.rresp   <<= i2c.io().rresp;
+        s4.rvalid  <<= i2c.io().rvalid;
+        i2c.io().rready  <<= s4.rready;
         // ── s5 面 ↔ PWM（**19 根** · 从口编号见 `SocCrossbarMap`）──
         // ⚠️ **方向 MUST 按 AXI4-Lite 的角色**（本批踩过一次 ⇒ 写进注释）：
         //   · **主 → 从**（互联驱动）：awaddr/awprot/awvalid · wdata/wstrb/wvalid ·
         //     **bready** · araddr/arprot/arvalid · **rready**
         //   · **从 → 主**（从设备驱动）：**awready** · **wready** · **bresp/bvalid** ·
         //     **arready** · **rdata/rresp/rvalid**
-        pwm.io().awaddr  <<= lite.io().s5_awaddr;
-        pwm.io().awprot  <<= lite.io().s5_awprot;
-        pwm.io().awvalid <<= lite.io().s5_awvalid;
-        lite.io().s5_awready <<= pwm.io().awready;
-        pwm.io().wdata   <<= lite.io().s5_wdata;
-        pwm.io().wstrb   <<= lite.io().s5_wstrb;
-        pwm.io().wvalid  <<= lite.io().s5_wvalid;
-        lite.io().s5_wready <<= pwm.io().wready;
-        lite.io().s5_bresp  <<= pwm.io().bresp;
-        lite.io().s5_bvalid <<= pwm.io().bvalid;
-        pwm.io().bready  <<= lite.io().s5_bready;
-        pwm.io().araddr  <<= lite.io().s5_araddr;
-        pwm.io().arprot  <<= lite.io().s5_arprot;
-        pwm.io().arvalid <<= lite.io().s5_arvalid;
-        lite.io().s5_arready <<= pwm.io().arready;
-        lite.io().s5_rdata   <<= pwm.io().rdata;
-        lite.io().s5_rresp   <<= pwm.io().rresp;
-        lite.io().s5_rvalid  <<= pwm.io().rvalid;
-        pwm.io().rready  <<= lite.io().s5_rready;
+        pwm.io().awaddr  <<= s5.awaddr;
+        pwm.io().awprot  <<= ch::core::bits<1, 0>(s5.awprot);  // 3→2 显式 slice（禁隐式截断）
+        pwm.io().awvalid <<= s5.awvalid;
+        s5.awready <<= pwm.io().awready;
+        pwm.io().wdata   <<= s5.wdata;
+        pwm.io().wstrb   <<= s5.wstrb;
+        pwm.io().wvalid  <<= s5.wvalid;
+        s5.wready <<= pwm.io().wready;
+        s5.bresp  <<= pwm.io().bresp;
+        s5.bvalid <<= pwm.io().bvalid;
+        pwm.io().bready  <<= s5.bready;
+        pwm.io().araddr  <<= s5.araddr;
+        pwm.io().arprot  <<= ch::core::bits<1, 0>(s5.arprot);  // 3→2 显式 slice（禁隐式截断）
+        pwm.io().arvalid <<= s5.arvalid;
+        s5.arready <<= pwm.io().arready;
+        s5.rdata   <<= pwm.io().rdata;
+        s5.rresp   <<= pwm.io().rresp;
+        s5.rvalid  <<= pwm.io().rvalid;
+        pwm.io().rready  <<= s5.rready;
         // ── 物理面（D-3 · 2026-11-27 用户裁决 = **本批不引**）──
         //
         // ⚠️ **GPIO 的两根引脚是 S4a 已有的根端口** ⇒ ⇒ **保持不动**
@@ -364,36 +401,31 @@ public:
         i2c.io().i2c_scl_in <<= ch_bool(false);
         // （`gpio_dir` / 各外设 `irq` 本批**不引出** · G-5 归 S5）
 
-        // ── **零未驱动**：m1 面（DMA 预留 · 11 根）**显式 tie 0** ──
+        // ── **零未驱动**：m1 面（DMA 预留 · **13 根**）**显式 tie 0** ──
         //   m1 是 **DMA 预留**（设备在 S4c 接入）⇒ ⇒ 本批根只有一个 master（核）
         //   ⇒ ⇒ m1 永不发请求 ⇒ ⇒ tie 0 是**可证明的**死接线。
-        lite.io().m1_awaddr  <<= ch_uint<32>(0_d);
-        lite.io().m1_awprot  <<= ch_uint<2>(0_d);
-        lite.io().m1_awvalid <<= ch_bool(false);
-        lite.io().m1_wdata   <<= ch_uint<32>(0_d);
-        lite.io().m1_wstrb   <<= ch_uint<4>(0_d);
-        lite.io().m1_wvalid  <<= ch_bool(false);
-        lite.io().m1_bready  <<= ch_bool(false);
-        lite.io().m1_araddr  <<= ch_uint<32>(0_d);
-        lite.io().m1_arprot  <<= ch_uint<2>(0_d);
-        lite.io().m1_arvalid <<= ch_bool(false);
-        lite.io().m1_rready  <<= ch_bool(false);
+        // ⚠️ **tie-off MUST 用该口的真实位宽**（fabric 侧 `awsize/arsize/awprot/arprot`
+        //   是 **3 bit** ⇒ 写 `ch_uint<2>` 会触发产物面 `WIDTHEXPAND` ⇒ Verilator lint 红）。
+        m1.awaddr  <<= ch_uint<32>(0_d);
+        m1.awsize  <<= ch_uint<3>(2_d);
+        m1.awprot  <<= ch_uint<3>(0_d);
+        m1.awvalid <<= ch_bool(false);
+        m1.wdata   <<= ch_uint<32>(0_d);
+        m1.wstrb   <<= ch_uint<4>(0_d);
+        m1.wvalid  <<= ch_bool(false);
+        m1.bready  <<= ch_bool(false);
+        m1.araddr  <<= ch_uint<32>(0_d);
+        m1.arsize  <<= ch_uint<3>(2_d);
+        m1.arprot  <<= ch_uint<3>(0_d);
+        m1.arvalid <<= ch_bool(false);
+        m1.rready  <<= ch_bool(false);
 
-        // ── **零未驱动**：s6 面（2026-12-02 · ADR-078 **D10** 的 2×7 扩口）──
-        //   ⚠️ **s6 面是 full-soc 的 DMA 寄存器面**（`AxiDmaLiteRegs`），**mini 线没有 DMA 设备**
-        //   ⇒ ⇒ `SocCrossbarMap` 里 `kDma` 窗口仍指向 `kErr`（见该头的 `static_assert`）
-        //   ⇒ ⇒ s6 **永不收到事务** ⇒ ⇒ 下面 8 根输入 tie 0 是**可证明的**死接线。
-        //   ⚠️ 另外 **11 根输出**（`s6_awaddr/awprot/awvalid/wdata/wstrb/wvalid/bready/
-        //   araddr/arprot/arvalid/rready`）在实例化点**无消费者** ⇒ ⇒ 按 ADR-078 D10 的
-        //   成本清单 ④「11 输出无消费者」**不接**（不引成根端口 · 不造死端口）。
-        lite.io().s6_awready <<= ch_bool(false);
-        lite.io().s6_wready  <<= ch_bool(false);
-        lite.io().s6_bresp   <<= ch_uint<2>(0_d);
-        lite.io().s6_bvalid  <<= ch_bool(false);
-        lite.io().s6_arready <<= ch_bool(false);
-        lite.io().s6_rdata   <<= ch_uint<32>(0_d);
-        lite.io().s6_rresp   <<= ch_uint<2>(0_d);
-        lite.io().s6_rvalid  <<= ch_bool(false);
+        // ── **s6 面已消失**（2026-12-29 · change `axilite-crossbar-fabric-migration-2026-12`）──
+        //   ⚠️ legacy 的 2×7 形态里 s6 是 **DMA 预留面**（mini 线无窗口命中 ⇒ 响应侧 8 根 tie 0），
+        //   而 fabric 侧本 SoC 是 **2×6**（s0..s5 = 6 个 MMIO 外设）⇒ ⇒ **s6 面不再存在**
+        //   ⇒ ⇒ 旧的 8 根 tie 全部删除（**删掉的是死接线，不是行为**）。
+        //   ⚠️ **窗口数 N=8 ≠ 从口数 S=6**（ADR-103 的 N≠S 形态）⇒ `kErr` 段与未命中地址
+        //   统一映射到错误档 `S` ⇒ 互连层自应答 DECERR ⇒ **不留死从口**（访问得到 DECERR 而非挂死）。
 
         // ── 核的 4 个输入全由根驱动（ADR-073 D2：零未驱动后代输入）──
         core.io().ext_rst <<= io().ext_rst;

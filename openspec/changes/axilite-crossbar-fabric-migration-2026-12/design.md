@@ -164,3 +164,14 @@
    mini 侧的覆盖 = ① 逐窗 `static_assert`（编译期）② mini SoC **产品级端到端判据**（`soc-rtl-expectations.md` 的 PWM `0xFF` 地址特征判据等 ⇒ **穿过真实 fabric** 证明「窗口 → 从口」路由正确）③ 几何迁移论证（S=6 vs S=7 只改错误档下标与从口数，二者在比较集内**不可观测**）。
 2. **异从口并发**：full 线只有 1 个映射从口（s6）⇒ 第二 master 无异从口可打 ⇒ **结构性不可达** ⇒ 只做「同从口串行」一条契约判据。
 3. **W-before-AW / 窄传 / 非法 size / grant 序列**：按 ADR-101 §2.4.2 归入**非等价行** ⇒ 不做逐拍对比（登记于 §3.3）。
+
+## 8. 实施期发现（开工复核的补充 · 2026-12-29）
+
+| # | 发现 | 处置 |
+|---|---|---|
+| F1 | **互连类型别名 MUST 放命名空间级**：原先写在 `describe()` 内（局部别名）⇒ 判据侧（`examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp`）**引用不到** ⇒ ⇒ `using FullSocFabric = ...` / `using SocFabric = ...` 上提到**命名空间级**（紧跟各自 map 定义）⇒ ⇒ 判据用的 fabric DUT **就是产品真正实例化的那个类型**（类型漂移 ⇒ 编译红） | 已改（两个 SoC 顶层各一处） |
+| F2 | **`m1` 的 size/prot tie-off 是「行为必需」而非「整洁」**：fabric 的 L2 拦截门（`include/interconnect/l2_err_gate.h:139-140`）里 `rd_bad_` / `wr_bad_` 是**电平**（**不与请求 valid 相与**）⇒ ⇒ 若 `m1.awsize/arsize` 未 tie（读到 0 ⇒ `size != log2(SW)`）⇒ ⇒ `m1` 的 `awready` / `arready` **恒 1**（假 ready）⇒ ⇒ 产品侧 MUST tie `awsize/arsize = 2`（不只是 prot） | 已改（产品两处 + 判据的 DUT 侧 `drive_m1_idle()`） |
+| F3 | **fabric 的 W skid 让主设备侧 `wready` 早一拍**：FIFO（`chlib::stream_fifo` · `push_ready = !full`）**满时禁止 push**（无「同拍 push+pop」）⇒ ⇒ 映射写路径下 fabric 的 `wready` 在 cycle 0 = 1、cycle 1 = 0，而 legacy 是 0 → 1 ⇒ ⇒ **主设备侧 `wready` 不可逐拍比较**（已在 §3.3 登记为非等价行）；从口侧 W 的到达拍（cycle 1）**两侧一致** ⇒ ⇒ 比较集选「从口侧」而非「主设备侧」 | 已按 §3.3 落地 |
+| F4 | **`kErr` 段的写路径**：legacy 的 B 由**互连自己**产生（`err_b_pend`，消费到 W 才置位 ⇒ B 在 cycle 2）；fabric 的 B 由 `ew_bpend` 产生（W skid 在 cycle 1 弹出 ⇒ B 同在 cycle 2）⇒ ⇒ **两侧 B 的拍点与 resp 逐位一致**（已由判据逐拍比对覆盖） | 判据已覆盖 |
+| F5 | **`RoutedWindowDesc` 是非聚合类型** ⇒ map 里每个窗口**必须显式写 target** ⇒ ⇒ 迁移时漏写即编译红（**自带护栏**）⇒ ⇒ 8 个窗口的 target 全部逐条核对（mini：2 个 `kErr` + s0..s5；full：1 个 `kDma`→s6 + 7 个 `kErr`） | 已改 |
+

@@ -39,7 +39,9 @@
 #include "rv32i_full_core_top.h"
 // 通用 SoC 观测基建（见文件头「跨线复用」）
 #include "../../riscv-soc/src/soc_trace_counter.h"
-#include "axi4/axi_lite_crossbar.h"      // 2×7 Lite 互联（C-B4 C5 批 · ADR-078 D10）
+#include "interconnect/fabric/mem_mapped_fabric.h"   // 2×**7** MemMapped 装配层（fabric · ADR-101 D4 继任者）
+#include "interconnect/proto/axi4_lite/axi4_lite_adapter.h"
+#include "interconnect/window_desc.h"     // RoutedWindowDesc + kErr（ADR-103）
 #include "axi4/peripherals/axi_dma.h"     // AXI4 full master（D11 · 数据面）
 #include "axi4/peripherals/axi_dma_lite_regs.h"  // DMA 的 AXI4-Lite 寄存器面（D6）
 #include "axi4/tcm_axi_slave.h"            // 源内存 / I-TCM / D-TCM 的 AXI4 从口
@@ -57,18 +59,29 @@ using namespace ch::core;
 /// 8 个窗口 = **库层地址表的 8 个 MMIO 段**（单一真相 ⇒ 不手写基址）⇒ 本批只有
 /// **`kDma` 段**指向 **s6**（= `AxiDmaLiteRegs` 的寄存器面）；其余 7 段指向 `kErr`
 /// （**互连自应答 DECERR**）—— 本批 SoC 里**只有 DMA 一个外设**。
+///
+/// ⚠️ **窗口数 N=8 ≠ 从口数 S=7**（ADR-103 的 N≠S 形态 ⇒ fabric 侧合法）
 struct FullSocCrossbarMap {
-    static constexpr axi4::AxiLiteMapWindow windows[8] = {
-        {riscv::kClint.base, riscv::kClint.size, axi4::kErr},
-        {riscv::kUart.base, riscv::kUart.size, axi4::kErr},
-        {riscv::kGpio.base, riscv::kGpio.size, axi4::kErr},
-        {riscv::kSpi.base, riscv::kSpi.size, axi4::kErr},
-        {riscv::kI2c.base, riscv::kI2c.size, axi4::kErr},
-        {riscv::kPwm.base, riscv::kPwm.size, axi4::kErr},
+    static constexpr ch::interconnect::RoutedWindowDesc windows[8] = {
+        {riscv::kClint.base, riscv::kClint.size, ch::interconnect::kErr},
+        {riscv::kUart.base, riscv::kUart.size, ch::interconnect::kErr},
+        {riscv::kGpio.base, riscv::kGpio.size, ch::interconnect::kErr},
+        {riscv::kSpi.base, riscv::kSpi.size, ch::interconnect::kErr},
+        {riscv::kI2c.base, riscv::kI2c.size, ch::interconnect::kErr},
+        {riscv::kPwm.base, riscv::kPwm.size, ch::interconnect::kErr},
         {riscv::kDma.base, riscv::kDma.size, 6u},
-        {riscv::kTimer.base, riscv::kTimer.size, axi4::kErr},
+        {riscv::kTimer.base, riscv::kTimer.size, ch::interconnect::kErr},
     };
 };
+
+/// **本 SoC 的互连类型**（**命名空间级** ⇒ 判据侧可直接引用 ⇒ 类型漂移 ⇒ 编译红）
+///
+/// ⚠️ 互连 = **通用互连装配层**（fabric · ADR-101 D4 指定的 `AxiLiteCrossbar` 继任者）
+///   ⇒ 产物 module 名 = `sanitize_verilog_name("MemMappedFabric<2,7,32,1,32,4>")`
+///   = `MemMappedFabric_2_7_32_1_32_4_`
+using FullSocFabric = ch::interconnect::fabric::MemMappedFabric<
+    2, 7, 32, 1, 32, 4, FullSocCrossbarMap,
+    ch::interconnect::proto::Axi4LiteAdapter<32, 32, 4>>;
 
 // 逐段钉死「窗口 == 库层表」（**编译期** ⇒ 换基址即编译失败）
 static_assert(FullSocCrossbarMap::windows[6].base == riscv::kDma.base &&
@@ -149,12 +162,12 @@ public:
             core{"core", "Rv32iFullCoreTop"};
         ch::ch_layer<riscv_soc::SocTraceCounter> trace{"trace", "SocTraceCounter"};
         // ── C-B4 C5 批：DMA boot 的三件套 + 源内存 ──
-        //   · `lite`   = 2×7 Lite 互联（**s6** = DMA 寄存器面）
+        //   · `lite`   = 2×7 MemMapped 互连（**s6** = DMA 寄存器面）
         //   · `dma_regs`= DMA 的 AXI4-Lite 寄存器窗口（D6）
         //   · `dma`    = AXI4 **full** master（数据面写 I-TCM · D11）
         //   · `srcslave` + `srcmem` = **DMA 的读源**（源在 I-TCM 之外 · ADR-084 Q0）
-        ch::ch_layer<axi4::AxiLiteCrossbar<FullSocCrossbarMap>>
-            lite{"lite", "AxiLiteCrossbar"};
+        // ⚠️ 互连类型别名 `FullSocFabric` 在**命名空间级**（见上）⇒ 判据侧可直接引用。
+        ch::ch_layer<FullSocFabric> lite{"lite", "MemMappedFabric<2,7,32,1,32,4>"};
         ch::ch_layer<axi4::AxiDmaLiteRegs> dma_regs{"dma_regs", "AxiDmaLiteRegs"};
         ch::ch_layer<axi4::AxiDma<32, 32, 4, 16>> dma{"dma", "AxiDma"};
         // ── C-B5a a1 批：**SoC 级 full 互连** + **SoC 级 I/D-TCM**（核零 TCM 的落点）──
@@ -200,86 +213,109 @@ public:
         srcslave.io().rst_n  <<= !io().ext_rst;
 
         // ── 核的 AXI4-Lite 主口 → 互联的 m0 面（**19 根直连 · 无适配层**）──
-        lite.io().m0_awaddr  <<= core.io().axil_awaddr;
-        lite.io().m0_awprot  <<= core.io().axil_awprot;
-        lite.io().m0_awvalid <<= core.io().axil_awvalid;
-        core.io().axil_awready <<= lite.io().m0_awready;
-        lite.io().m0_wdata   <<= core.io().axil_wdata;
-        lite.io().m0_wstrb   <<= core.io().axil_wstrb;
-        lite.io().m0_wvalid  <<= core.io().axil_wvalid;
-        core.io().axil_wready <<= lite.io().m0_wready;
-        core.io().axil_bresp  <<= lite.io().m0_bresp;
-        core.io().axil_bvalid <<= lite.io().m0_bvalid;
-        lite.io().m0_bready  <<= core.io().axil_bready;
-        lite.io().m0_araddr  <<= core.io().axil_araddr;
-        lite.io().m0_arprot  <<= core.io().axil_arprot;
-        lite.io().m0_arvalid <<= core.io().axil_arvalid;
-        core.io().axil_arready <<= lite.io().m0_arready;
-        core.io().axil_rdata  <<= lite.io().m0_rdata;
-        core.io().axil_rresp  <<= lite.io().m0_rresp;
-        core.io().axil_rvalid <<= lite.io().m0_rvalid;
-        lite.io().m0_rready  <<= core.io().axil_rready;
+        // ---- fabric 的端口面（结构体形态 · ADR-087 D3）----
+        // ⚠️ 真实路径是 `io().ports.master<0>()` / `io().ports.slave<j>()`，
+        //   而**注册的端口名**仍是平铺具名的 `m0_*` / `s0_*`（实例前缀 + 成员名）。
+        auto &m0 = lite.io().ports.master<0>();
+        auto &m1 = lite.io().ports.master<1>();
+        auto &s0 = lite.io().ports.slave<0>();
+        auto &s1 = lite.io().ports.slave<1>();
+        auto &s2 = lite.io().ports.slave<2>();
+        auto &s3 = lite.io().ports.slave<3>();
+        auto &s4 = lite.io().ports.slave<4>();
+        auto &s5 = lite.io().ports.slave<5>();
+        auto &s6 = lite.io().ports.slave<6>();
+
+        // ── 核的 AXI4-Lite 主口 → 互连的 m0 面 ──
+        // ⚠️ **端口面差异**（legacy crossbar → fabric · 按侧钉死）：
+        //   · `awsize` / `arsize` 是 **fabric 侧新增的输入**（3 bit）⇒ MUST 显式驱动
+        //     ⇒ 32 bit 数据 · 4 字节访问 ⇒ SIZE = 2（= log2(DW/8) ⇒ 适配器不判非法）
+        //   · `awprot` / `arprot` 是 **3 bit**（legacy 是 2 bit）⇒ L2 适配器**丢弃** master 侧 prot
+        //     ⇒ ⇒ 核侧 prot **恒 0**（`axil_mmio_master.h` 的 `= ch_uint<2>(0_d)`）⇒ tie 0 即 0→0 保值
+        m0.awaddr  <<= core.io().axil_awaddr;
+        m0.awsize  <<= ch_uint<3>(2_d);
+        m0.awprot  <<= ch_uint<3>(0_d);
+        m0.awvalid <<= core.io().axil_awvalid;
+        core.io().axil_awready <<= m0.awready;
+        m0.wdata   <<= core.io().axil_wdata;
+        m0.wstrb   <<= core.io().axil_wstrb;
+        m0.wvalid  <<= core.io().axil_wvalid;
+        core.io().axil_wready <<= m0.wready;
+        core.io().axil_bresp  <<= m0.bresp;
+        core.io().axil_bvalid <<= m0.bvalid;
+        m0.bready  <<= core.io().axil_bready;
+        m0.araddr  <<= core.io().axil_araddr;
+        m0.arsize  <<= ch_uint<3>(2_d);
+        m0.arprot  <<= ch_uint<3>(0_d);
+        m0.arvalid <<= core.io().axil_arvalid;
+        core.io().axil_arready <<= m0.arready;
+        core.io().axil_rdata  <<= m0.rdata;
+        core.io().axil_rresp  <<= m0.rresp;
+        core.io().axil_rvalid <<= m0.rvalid;
+        m0.rready  <<= core.io().axil_rready;
 
         // ── **零未驱动**：m1 面（本批无第二个 master）显式 tie 0 ──
-        lite.io().m1_awaddr  <<= ch_uint<32>(0_d);
-        lite.io().m1_awprot  <<= ch_uint<2>(0_d);
-        lite.io().m1_awvalid <<= ch_bool(false);
-        lite.io().m1_wdata   <<= ch_uint<32>(0_d);
-        lite.io().m1_wstrb   <<= ch_uint<4>(0_d);
-        lite.io().m1_wvalid  <<= ch_bool(false);
-        lite.io().m1_bready  <<= ch_bool(false);
-        lite.io().m1_araddr  <<= ch_uint<32>(0_d);
-        lite.io().m1_arprot  <<= ch_uint<2>(0_d);
-        lite.io().m1_arvalid <<= ch_bool(false);
-        lite.io().m1_rready  <<= ch_bool(false);
+        m1.awaddr  <<= ch_uint<32>(0_d);
+        m1.awsize  <<= ch_uint<3>(2_d);
+        m1.awprot  <<= ch_uint<3>(0_d);
+        m1.awvalid <<= ch_bool(false);
+        m1.wdata   <<= ch_uint<32>(0_d);
+        m1.wstrb   <<= ch_uint<4>(0_d);
+        m1.wvalid  <<= ch_bool(false);
+        m1.bready  <<= ch_bool(false);
+        m1.araddr  <<= ch_uint<32>(0_d);
+        m1.arsize  <<= ch_uint<3>(2_d);
+        m1.arprot  <<= ch_uint<3>(0_d);
+        m1.arvalid <<= ch_bool(false);
+        m1.rready  <<= ch_bool(false);
 
         // ── s0..s5 面（**本批无外设**）显式 tie 0（8 根输入；11 根输出无消费者 ⇒ 不接）──
         //   ⚠️ **s6 面**才是 DMA 寄存器面（下面接 `dma_regs`）⇒ ⇒ 这 6 个面永远无事务。
-        lite.io().s0_awready <<= ch_bool(false); lite.io().s0_wready <<= ch_bool(false);
-        lite.io().s0_bresp   <<= ch_uint<2>(0_d); lite.io().s0_bvalid  <<= ch_bool(false);
-        lite.io().s0_arready <<= ch_bool(false); lite.io().s0_rdata   <<= ch_uint<32>(0_d);
-        lite.io().s0_rresp   <<= ch_uint<2>(0_d); lite.io().s0_rvalid  <<= ch_bool(false);
-        lite.io().s1_awready <<= ch_bool(false); lite.io().s1_wready <<= ch_bool(false);
-        lite.io().s1_bresp   <<= ch_uint<2>(0_d); lite.io().s1_bvalid  <<= ch_bool(false);
-        lite.io().s1_arready <<= ch_bool(false); lite.io().s1_rdata   <<= ch_uint<32>(0_d);
-        lite.io().s1_rresp   <<= ch_uint<2>(0_d); lite.io().s1_rvalid  <<= ch_bool(false);
-        lite.io().s2_awready <<= ch_bool(false); lite.io().s2_wready <<= ch_bool(false);
-        lite.io().s2_bresp   <<= ch_uint<2>(0_d); lite.io().s2_bvalid  <<= ch_bool(false);
-        lite.io().s2_arready <<= ch_bool(false); lite.io().s2_rdata   <<= ch_uint<32>(0_d);
-        lite.io().s2_rresp   <<= ch_uint<2>(0_d); lite.io().s2_rvalid  <<= ch_bool(false);
-        lite.io().s3_awready <<= ch_bool(false); lite.io().s3_wready <<= ch_bool(false);
-        lite.io().s3_bresp   <<= ch_uint<2>(0_d); lite.io().s3_bvalid  <<= ch_bool(false);
-        lite.io().s3_arready <<= ch_bool(false); lite.io().s3_rdata   <<= ch_uint<32>(0_d);
-        lite.io().s3_rresp   <<= ch_uint<2>(0_d); lite.io().s3_rvalid  <<= ch_bool(false);
-        lite.io().s4_awready <<= ch_bool(false); lite.io().s4_wready <<= ch_bool(false);
-        lite.io().s4_bresp   <<= ch_uint<2>(0_d); lite.io().s4_bvalid  <<= ch_bool(false);
-        lite.io().s4_arready <<= ch_bool(false); lite.io().s4_rdata   <<= ch_uint<32>(0_d);
-        lite.io().s4_rresp   <<= ch_uint<2>(0_d); lite.io().s4_rvalid  <<= ch_bool(false);
-        lite.io().s5_awready <<= ch_bool(false); lite.io().s5_wready <<= ch_bool(false);
-        lite.io().s5_bresp   <<= ch_uint<2>(0_d); lite.io().s5_bvalid  <<= ch_bool(false);
-        lite.io().s5_arready <<= ch_bool(false); lite.io().s5_rdata   <<= ch_uint<32>(0_d);
-        lite.io().s5_rresp   <<= ch_uint<2>(0_d); lite.io().s5_rvalid  <<= ch_bool(false);
+        s0.awready <<= ch_bool(false); s0.wready <<= ch_bool(false);
+        s0.bresp   <<= ch_uint<2>(0_d); s0.bvalid  <<= ch_bool(false);
+        s0.arready <<= ch_bool(false); s0.rdata   <<= ch_uint<32>(0_d);
+        s0.rresp   <<= ch_uint<2>(0_d); s0.rvalid  <<= ch_bool(false);
+        s1.awready <<= ch_bool(false); s1.wready <<= ch_bool(false);
+        s1.bresp   <<= ch_uint<2>(0_d); s1.bvalid  <<= ch_bool(false);
+        s1.arready <<= ch_bool(false); s1.rdata   <<= ch_uint<32>(0_d);
+        s1.rresp   <<= ch_uint<2>(0_d); s1.rvalid  <<= ch_bool(false);
+        s2.awready <<= ch_bool(false); s2.wready <<= ch_bool(false);
+        s2.bresp   <<= ch_uint<2>(0_d); s2.bvalid  <<= ch_bool(false);
+        s2.arready <<= ch_bool(false); s2.rdata   <<= ch_uint<32>(0_d);
+        s2.rresp   <<= ch_uint<2>(0_d); s2.rvalid  <<= ch_bool(false);
+        s3.awready <<= ch_bool(false); s3.wready <<= ch_bool(false);
+        s3.bresp   <<= ch_uint<2>(0_d); s3.bvalid  <<= ch_bool(false);
+        s3.arready <<= ch_bool(false); s3.rdata   <<= ch_uint<32>(0_d);
+        s3.rresp   <<= ch_uint<2>(0_d); s3.rvalid  <<= ch_bool(false);
+        s4.awready <<= ch_bool(false); s4.wready <<= ch_bool(false);
+        s4.bresp   <<= ch_uint<2>(0_d); s4.bvalid  <<= ch_bool(false);
+        s4.arready <<= ch_bool(false); s4.rdata   <<= ch_uint<32>(0_d);
+        s4.rresp   <<= ch_uint<2>(0_d); s4.rvalid  <<= ch_bool(false);
+        s5.awready <<= ch_bool(false); s5.wready <<= ch_bool(false);
+        s5.bresp   <<= ch_uint<2>(0_d); s5.bvalid  <<= ch_bool(false);
+        s5.arready <<= ch_bool(false); s5.rdata   <<= ch_uint<32>(0_d);
+        s5.rresp   <<= ch_uint<2>(0_d); s5.rvalid  <<= ch_bool(false);
 
         // ── s6 面 ↔ `AxiDmaLiteRegs`（**19 根直连**）──
-        dma_regs.io().awaddr  <<= lite.io().s6_awaddr;
-        dma_regs.io().awprot  <<= lite.io().s6_awprot;
-        dma_regs.io().awvalid <<= lite.io().s6_awvalid;
-        lite.io().s6_awready <<= dma_regs.io().awready;
-        dma_regs.io().wdata   <<= lite.io().s6_wdata;
-        dma_regs.io().wstrb   <<= lite.io().s6_wstrb;
-        dma_regs.io().wvalid  <<= lite.io().s6_wvalid;
-        lite.io().s6_wready  <<= dma_regs.io().wready;
-        lite.io().s6_bresp   <<= dma_regs.io().bresp;
-        lite.io().s6_bvalid  <<= dma_regs.io().bvalid;
-        dma_regs.io().bready  <<= lite.io().s6_bready;
-        dma_regs.io().araddr  <<= lite.io().s6_araddr;
-        dma_regs.io().arprot  <<= lite.io().s6_arprot;
-        dma_regs.io().arvalid <<= lite.io().s6_arvalid;
-        lite.io().s6_arready <<= dma_regs.io().arready;
-        lite.io().s6_rdata   <<= dma_regs.io().rdata;
-        lite.io().s6_rresp   <<= dma_regs.io().rresp;
-        lite.io().s6_rvalid  <<= dma_regs.io().rvalid;
-        dma_regs.io().rready  <<= lite.io().s6_rready;
+        dma_regs.io().awaddr  <<= s6.awaddr;
+        dma_regs.io().awprot  <<= ch::core::bits<1, 0>(s6.awprot);  // 3→2 显式 slice（禁隐式截断）
+        dma_regs.io().awvalid <<= s6.awvalid;
+        s6.awready <<= dma_regs.io().awready;
+        dma_regs.io().wdata   <<= s6.wdata;
+        dma_regs.io().wstrb   <<= s6.wstrb;
+        dma_regs.io().wvalid  <<= s6.wvalid;
+        s6.wready  <<= dma_regs.io().wready;
+        s6.bresp   <<= dma_regs.io().bresp;
+        s6.bvalid  <<= dma_regs.io().bvalid;
+        dma_regs.io().bready  <<= s6.bready;
+        dma_regs.io().araddr  <<= s6.araddr;
+        dma_regs.io().arprot  <<= ch::core::bits<1, 0>(s6.arprot);  // 3→2 显式 slice（禁隐式截断）
+        dma_regs.io().arvalid <<= s6.arvalid;
+        s6.arready <<= dma_regs.io().arready;
+        s6.rdata   <<= dma_regs.io().rdata;
+        s6.rresp   <<= dma_regs.io().rresp;
+        s6.rvalid  <<= dma_regs.io().rvalid;
+        dma_regs.io().rready  <<= s6.rready;
 
         // ── `AxiDmaLiteRegs` ↔ `AxiDma` 的控制面（**9 根**）──
         dma.io().reg_start    <<= dma_regs.io().reg_start;

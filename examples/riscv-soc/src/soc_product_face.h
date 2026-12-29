@@ -24,12 +24,18 @@ namespace riscv_soc {
 /// **冻结的产物 module 期望集**（ADR-077 V2 · **手推**）
 ///
 /// = 根 1（`top`）+ SoC 级 8 个 `ch_layer`（`Rv32iCoreTop` / `SocTraceCounter` +
-/// S4b 的 7 个：2×**7** Lite 互联（C-B4 起 · 原 2×6）+ **6 个** MMIO 外设）+ 核复合体内部 7 个 `ch_layer`
+/// S4b 的 7 个：**2×**6** Lite 互联**（C-B4 起 · 2026-12-29 迁 fabric 装配层）+ **6 个** MMIO 外设）+
+/// 核复合体内部 7 个 `ch_layer`
 /// （`rv32i_pipeline.h` 的七个 stage / HMU / 前推 mux）⇒ ⇒ **17**。
 ///
 /// ⚠️ **S4b 的口径订正**：S4a 的 12 个里含 `AxiLiteMatrix2x2` ⇒ ⇒ S4b 把它**换成**
 ///   `AxiLiteCrossbar`（**1 换 1**）**并新增 5 个外设**（UART/TIMER/SPI/I2C/PWM）
 ///   ⇒ ⇒ **12 − 1 + 1 + 5 = 17**（不是「12 + 6 = 18」—— 那把「替换」当成了「新增」）。
+///
+/// ⚠️ **2026-12-29 订正**（change `axilite-crossbar-fabric-migration-2026-12`）：
+///   互连由 `AxiLiteCrossbar`（legacy · 2×7）换成**通用互连装配层**的
+///   `MemMappedFabric`（**2×6** · `s6` 是 full 线的 DMA 面 ⇒ mini 线无窗口命中 ⇒ 从口数缩为 6）
+///   ⇒ ⇒ **仍是 1 换 1** ⇒ **module 数仍为 17**（只是名字变了）。
 ///
 /// ⚠️ 名字 MUST 与 `ch_layer<T>` 的**显式类型名实参**逐字一致（那是产物 module 名）。
 /// ⚠️ **禁**从产物输出抄（抄了 = 判据自证 ⇒ 恒绿）。
@@ -46,7 +52,7 @@ inline const std::vector<std::string> &product_modules() {
         "HazardUnit",
         "ForwardingMux_32_",
         // ── S4b（ADR-077 V2 的 12 → **17**）──
-        "AxiLiteCrossbar",    // 2×7 Lite 互联（SoC 级 ch_layer · 替掉 S4a 的 2×2 矩阵 · C-B4 扩 s6）
+        "MemMappedFabric_2_6_32_1_32_4_",  // 2×6 Lite 互联（SoC 级 ch_layer · 2026-12-29 由 `AxiLiteCrossbar` 迁 fabric 装配层 · ADR-101 D4 继任者）
         "AxiLiteGpio",        // MMIO 外设（SoC 级 ch_layer）
         "AxiLiteUart",
         "AxiLiteTimer",
