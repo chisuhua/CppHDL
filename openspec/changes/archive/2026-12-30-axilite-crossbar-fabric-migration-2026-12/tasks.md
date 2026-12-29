@@ -7,4 +7,4 @@
 - [x] ### Task 5 (A4 · Green): 等价判据跑通（逐拍 + 手推期望 + prot scoreboard + 多 master 契约）
 - [x] ### Task 6 (A5): module 集 / 期望文件 / README / CHANGELOG 同步
 - [x] ### Task 7 (A1–A6 校验): 全量构建 + 测试 + 护栏 + 变异自证 + 遗留清扫
-- [ ] ### Task 8 (A7 归档收口): P2.5 审查 + P3 归档 + 归档后复核 + ADR-101 AC 回填
+- [x] ### Task 8 (A7 归档收口): P2.5 审查 + P3 归档 + 归档后复核 + ADR-101 AC 回填

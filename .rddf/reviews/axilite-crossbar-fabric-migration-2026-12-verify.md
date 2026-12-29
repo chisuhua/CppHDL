@@ -85,9 +85,9 @@
 | 其它 crossbar 实例保留 | `tests/test_axi_lite_crossbar.cpp` 未改 |
 | `ctest -LE perf` 零回归 | **396/396 Passed**（0 failed） |
 
-### A7（回填 ADR-101 §7 `AC 映射`）—— **PASS（归档后）**
+### A7（回填 ADR-101 §7 `AC 映射`）—— **PASS**
 
-`docs/adr/ADR-101-interconnect-fabric-and-noc-layers.md`：§7.4 的 **V13**（片 2 前置）由本 change 承接 ⇒ 归档后回填 `AC 映射`（V13 → A1–A6）+ `关联 change` 指针 ⇒ 消除「§7 的 AC 编号待立项后回填」占位（**见 §5 归档后复核**）。
+`docs/adr/ADR-101-interconnect-fabric-and-noc-layers.md`：§7.4 的 **V13**（片 2 前置）由本 change 承接 ⇒ 已回填 `AC 映射`（V13 → A1–A6）+ `关联 change` 指针（归档路径 `openspec/changes/archive/2026-12-30-axilite-crossbar-fabric-migration-2026-12/`）⇒ **「§7 的 AC 编号待立项后回填」占位已消除**（回填提交 `ecc6a456`（指针）+ 归档后提交（改指归档路径））。
 
 ---
 
@@ -149,6 +149,18 @@
 3. **非等价行族**（ADR-101 §2.4.2）：主设备侧 `wready`（fabric 的 W skid 早一拍）· 主设备侧 `awready/arready` 的**空闲电平**（legacy 热 / fabric 冷）· `W-before-AW` 相位 · 窄传 / 非法 size · 多 master grant 序列 · prot 载荷（走**专项 scoreboard**）⇒ 不做逐拍对比，**逐条登记**在 `design.md` §3.3。
 
 ---
+
+## 4.1 归档后复核（2026-12-30）
+
+| 项 | 结果 |
+|---|---|
+| 归档目录 | `openspec/changes/archive/2026-12-30-axilite-crossbar-fabric-migration-2026-12/`（`proposal.md` · `design.md` · `tasks.md` 8/8 勾选） |
+| 归档提交 | `a924e768`（`archive(axilite-crossbar-fabric-migration-2026-12): archive completed`）· 实现分支 `openspec/axilite-crossbar-fabric-migration-2026-12` 已合入 `main` 并删除 |
+| `iteration.json` | 该 change 已标记 `archived`（`tasks_done` 7→8） |
+| improvement 终态 | `.rddf/improvements/axilite-crossbar-fabric-migration-2026-12.md` 状态已写回终态（2026-12-30 归档） |
+| ADR-101 §7 | `关联 change` 指针已改指归档路径 · `AC 映射`（V13 → A1–A6）已回填 |
+| plan 文件 | `.rddf/plans/axilite-crossbar-fabric-migration-2026-12.md` 已按归档流程移除 |
+| spec delta | 本 change **无 spec delta**（`Capabilities: delta=none`）⇒ 主 spec 零改动 |
 
 ## 5. 遗留清扫
 
