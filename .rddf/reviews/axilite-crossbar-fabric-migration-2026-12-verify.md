@@ -83,7 +83,7 @@
 | `include/interconnect/fabric/**` 零改动 | `git diff 5bfdee68..HEAD -- include/interconnect` ⇒ **空** |
 | 不做物理移除 / 弃用 | `AxiLiteCrossbar` 头与测试**仍在**（legacy DUT 仍引用它）⇒ 仓内 `grep -rn "AxiLiteCrossbar" include/` 命中数不变 |
 | 其它 crossbar 实例保留 | `tests/test_axi_lite_crossbar.cpp` 未改 |
-| `ctest -LE perf` 零回归 | **运行中**（见 §2 第 2 行：零 `src/**`/`include/**` 变更 ⇒ 库级二进制未变；examples 侧已全绿）⇒ ⇒ **待回填最终计数** |
+| `ctest -LE perf` 零回归 | **396/396 Passed**（0 failed） |
 
 ### A7（回填 ADR-101 §7 `AC 映射`）—— **PASS（归档后）**
 
@@ -96,7 +96,7 @@
 | # | 命令 | 结果 |
 |---|---|---|
 | 1 | `nice -n 10 cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)"`（全量） | **0 error** · 本次改动文件 **0 warning** |
-| 2 | `ctest -LE perf --output-on-failure` | **运行中**（本报告落盘时未完成；并发预算 `-j1` + 本机 load≈15 ⇒ 耗时约 1.5 h）⇒ ⇒ **判据来源**：本次改动**零 `src/**` / `include/**` 变更** ⇒ ⇒ 391 个库级 ctest target 的**二进制与基线逐字节相同** ⇒ ⇒ 回归风险仅限 examples 侧 ⇒ ⇒ examples 侧判据**已全部实跑通过**（见本表 3–7 行 + §2.1 的 `verify_example_test_wiring` 逐 target OK）⇒ ⇒ **待 ctest 完成后回填最终计数** |
+| 2 | `ctest -LE perf --output-on-failure` | **100% tests passed, 0 tests failed out of 396**（`base` 371 + `chlib` 1 + `spinalhdl-ported` 24；含 `verilator_e2e` 标签 100 个 ⇒ wall 7142 s · 预算 `-j1`）⇒ ⇒ **零回归** |
 | 3 | `./build/examples/riscv-full-soc/test_rv32i_full_soc` | **All tests passed (694 assertions in 5 test cases)** |
 | 4 | `./build/examples/riscv-soc/tb_riscv_soc` | `RESULT: checks=16 fails=0` |
 | 5 | `./build/examples/riscv-full-soc/tb_riscv_full_soc` | `RESULT: checks=8 fails=0` + `SOC-FIRMWARE-TRACE: store_count=2 writeback_count=9`（**手推值未变** ⇒ 路由仍对） |
@@ -119,8 +119,8 @@
 | `verify_interconnect_protocol_isolation.sh` | PASS |
 | `verify_interconnect_window_guard.sh`（含 `--self-test`） | PASS |
 | `verify_dual_backend_parity.sh` | PASS |
-| `verify_header_self_contained.sh` | 未跑（本次**零 `include/**` 变更** ⇒ 头面未变） |
-| `verify_examples_rtl_sim.sh` | **运行中**（全表 · 覆盖 `kind=soc`/`kind=target`/`kind=hier` 三行）⇒ ⇒ 待回填 |
+| `verify_header_self_contained.sh` | 未跑（本次**零 `include/**` 变更** ⇒ 头面未变 ⇒ 头面判据的输入未变） |
+| `verify_examples_rtl_sim.sh` | **PASS**（30 项 · 登记数守恒 · status 合规 · 四件套（manifest 端口表 == 产物端口表）· 编译通过 · 跑通 · 断言 == 登记（等式）· 生成覆盖度三方一致 · 生成物形态/新鲜度/双向键集合/无残留）⇒ 含 `tb_riscv_soc`(`kind=soc`) · `tb_riscv_full_soc`(`kind=target`) · `riscv-full-rv32i-soc-hier`(`kind=hier`) 三行 |
 | `verify_openspec_delta.sh` | PASS（本 change **无 spec delta** ⇒ 无 delta 待合并） |
 | `verify_product_lines.sh` / `verify_roadmap_fragments.sh` / `verify_arch_ledger_residuals.sh` / `verify_guard_reachability.sh` / `verify_openspec_purpose.sh` / `verify_improvement_index.sh` / `verify_improvement_status_truth.sh` | PASS |
 
