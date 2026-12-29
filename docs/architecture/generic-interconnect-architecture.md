@@ -2,7 +2,7 @@
 
 - **Status**: **当前态**（2026-12-17 起生效；ADR-092 / ADR-093 已 Accepted；实现按 planner/change 分期回填）
 - **性质**: 架构主题文档 —— **组合叙事 + 目标态架构快照**；**无规范力**，决策正本在 Primary ADRs
-- **Primary ADRs**: [ADR-092](../adr/ADR-092-generic-interconnect-layering-and-canonical-model.md)（Accepted）· [ADR-093](../adr/ADR-093-protocol-adapter-contract-and-capability-matrix.md)（Accepted）· [ADR-094](../adr/ADR-094-real-protocol-adapters-and-axi4-family.md)（Accepted）· [ADR-095](../adr/ADR-095-examples-interconnect-protocol-demos.md)（Accepted）· [ADR-099](../adr/ADR-099-ch-riscv-soc-product-shape-and-onchip-devices.md)（Accepted）· [ADR-101](../adr/ADR-101-interconnect-fabric-and-noc-layers.md)（Accepted 2026-12-26 · 装配层 `fabric/` + `noc/` 定位）
+- **Primary ADRs**: [ADR-092](../adr/ADR-092-generic-interconnect-layering-and-canonical-model.md)（Accepted）· [ADR-093](../adr/ADR-093-protocol-adapter-contract-and-capability-matrix.md)（Accepted）· [ADR-094](../adr/ADR-094-real-protocol-adapters-and-axi4-family.md)（Accepted）· [ADR-095](../adr/ADR-095-examples-interconnect-protocol-demos.md)（Accepted）· [ADR-099](../adr/ADR-099-ch-riscv-soc-product-shape-and-onchip-devices.md)（Accepted）· [ADR-101](../adr/ADR-101-interconnect-fabric-and-noc-layers.md)（Accepted 2026-12-26 · 装配层 `fabric/` + `noc/` 定位）· [ADR-103](../adr/ADR-103-window-routing-target-and-kerr.md)（Accepted 2026-12-29 · 窗口路由描述符 `RoutedWindowDesc` + `kErr` + `N≠S`；实施待立项）
 - **关联**: ADR-042 D5 · ADR-008 D2 · ADR-054/056 · ADR-087/088/091
 - **关联 change**: `openspec/changes/archive/2026-12-18-generic-interconnect-architecture-2026-12/`（P0 已交付；P1/P2 分期见 ADR-092/093）· `backlog: interconnect-real-protocol-adapters-and-examples`（ADR-094/095 规划，待立项）
 
@@ -95,6 +95,10 @@ L0  ch_stream<T> 链路原语（`include/chlib/stream*.h`，不改语义）
 - 继承 ADR-087 D2/D4 互连不变量（穷举见 ADR-092 D3 ①–⑨）：命令面 live-until-locked · per-slave 串行门控（非 `any_act`）·
   写完成 = `wr_resp` 握手 / 读 = `rd_beat.last` 后释放 · W 平面锁至 `wr_beat.last` · 错误应答拍数与保持型 ·
   无在途响应载荷清 0 · 同窗口复位 · 窗口不重叠 + `N==S` · 指针指向无请求 master 时让位（防饿死）；
+  ⚠️ **目标态预告（ADR-103 · 已签批 2026-12-29 · 未实施）**：ADR-103 将把 `N==S` 改为路由窗口描述符
+  `RoutedWindowDesc{base,size,target}` + `kErr` + `N≠S`（几何 `WindowDesc{base,size}` 保留供单窗口消费者），
+  `decode` 把 `kErr`/未命中统一映射到错误档 `S`（`MemMappedCore` 不变），**全表两两不重叠（跨 target 也判）**保持不变；
+  **实施 change 落地前，现行契约仍以 `N==S` / `WindowDesc` 为准**（见 `ADR-103`）；
 - 复用 `chlib` 既有组合子；不提供路由算法（路径计算/自适应/VC 分配）；首期不做多 outstanding/乱序。
 
 ## 7. 一致性协议引擎的预留方式（本期不实现）

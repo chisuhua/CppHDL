@@ -1,13 +1,13 @@
 # ADR-094 —— 通用互连层真实协议适配器范围与 AXI4 Full/Lite 新层重实现
 
-- **Status**: **Accepted**（2026-12-18 用户签批 · 起草同日至 Proposed；oracle 首轮 REJECT（F-01～F-11）→ 修订 → 增量复核 **APPROVE** · critic 第 1 轮 REJECT（1 BLOCKER + 4 SF）→ 已逐条修订 → 闭合复审因模型不可用降级为内置自检代替，见审稿指针）· **2026-12-18 dated addenda（G1–G4，见 §6）**：oracle 首轮 REJECT（AF-01～AF-07）→ 修订 → 增量复核 APPROVE；critic 审稿因模型不可用按降级路径以内置自检代替（见审稿指针）· ✅ **2026-12-25 dated addendum（§7 G5「类 4 三头的退役路径」）= 已决并生效**：oracle 第 1 轮 REJECT（8 条）→ 增量复审 7/8 闭合 → #4 最小修补；critic 第 1 轮 REJECT（2 BLOCKER + 2 SHOULD_FIX + 1 NIT）→ 复审 **APPROVE · mergeable: yes**（5/5 闭合 · 预算用尽 · 无返工项）⇒ **§7 G5 生效**（D1 对类 1/2/3/5 的既有决策**不受影响、继续有效**）
-- **Date**: 2026-12-18（rev 2026-12-25 · §7 dated addendum 起草）
+- **Status**: **Accepted**（2026-12-18 用户签批 · 起草同日至 Proposed；oracle 首轮 REJECT（F-01～F-11）→ 修订 → 增量复核 **APPROVE** · critic 第 1 轮 REJECT（1 BLOCKER + 4 SF）→ 已逐条修订 → 闭合复审因模型不可用降级为内置自检代替，见审稿指针）· **2026-12-18 dated addenda（G1–G4，见 §6）**：oracle 首轮 REJECT（AF-01～AF-07）→ 修订 → 增量复核 APPROVE；critic 审稿因模型不可用按降级路径以内置自检代替（见审稿指针）· ✅ **2026-12-25 dated addendum（§7 G5「类 4 三头的退役路径」）= 已决并生效**：oracle 第 1 轮 REJECT（8 条）→ 增量复审 7/8 闭合 → #4 最小修补；critic 第 1 轮 REJECT（2 BLOCKER + 2 SHOULD_FIX + 1 NIT）→ 复审 **APPROVE · mergeable: yes**（5/5 闭合 · 预算用尽 · 无返工项）⇒ **§7 G5 生效**（D1 对类 1/2/3/5 的既有决策**不受影响、继续有效**）· ✅ **2026-12-29 dated addendum（§8 G6「`AxiLiteMatrix2x2` 可单独退役：拆分原子单元」）= 已决并生效（用户签批 2026-12-29）**：oracle 5 轮（第 5 轮 APPROVE）→ critic 第 1 轮 **APPROVE_WITH_CONDITIONS**（`mergeable: yes` · 0 BLOCKER）⇒ **§8 G6 生效**（含两个子决策：逐符号就绪 + 仅 #4 下游窗口等待期明示豁免）
+- **Date**: 2026-12-18（rev 2026-12-25 · §7 dated addendum 起草；rev 2026-12-29 · §8 dated addendum 起草）
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092 D1/D2/D3 · ADR-093 D1/D2/D3/D4 · ADR-087/088（stream-bus 保存不动）· ADR-042 D5 · ADR-008 D2 · 主题文档 `docs/architecture/generic-interconnect-architecture.md`
-- **关联 change**: `openspec/changes/archive/2026-12-19-interconnect-real-protocol-adapters-and-examples/`（**已归档**）· **`openspec/changes/archive/2026-12-26-axi4-legacy-retirement-2026-12/`**（§7 的关联 change · **已归档**）
-- **AC 映射**: V1→AC-1 · V2→AC-2 · V3→AC-3 · V4→AC-4 · V5→AC-5 · V6→AC-6 · V7→AC-7 · **V8–V11（§7）→ `2026-12-26-axi4-legacy-retirement-2026-12` 的 AC-1..AC-8**（§7 G5 弃用登记批 · **已归档**；⚠️ **V9** 已由 AC-8 + `docs/CHANGELOG.md` **直接核对覆盖**（逐字含 4 个符号名 + 「不建议新设计采用」+「暂无可执行替换路径」+「复审目标日 2027-06-30」）⇒ **不再列为待补**；⚠️ **V11** 经 2026-12-28 **R-4 口径修订**（显式例外集 · 固定双端点 `15e39da6~1 → 15e39da6`）后，由 **AC-3**（`include/cpu` 零 diff + `byte_lane` 行为等价）+ **AC-4**（`include/axi4` diff ⊆ `{include/axi4/AGENTS.md, include/axi4/byte_lane.h}`）+ **AC-5**（`openspec/specs` · `tests` 零 diff）+ **AC-6**（6 条护栏）核对覆盖 ⇒ 已满足（见本 ADR `## dated addendum（2026-12-28 · R-4）`）⇒ **逐条证据表见 `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7**
-- **审稿指针**: `.rddf/reviews/ADR-094-real-protocol-adapters-and-axi4-family.md`（§7 G5 的 oracle/critic 审稿记录追加于同文件）
-- **与既有 ADR 关系**: 部分取代 ADR-092 D1「既有 AXI4/Lite 接入新层非既定承诺（若做须另立 ADR/change）」一句（仅该句；其余不变）· 为 ADR-093 D3 封闭协议清单新增 **APB** 行并统一各协议首期能力边界（经 ADR-093 D3 dated addendum 回指本 ADR）· **§7 G5**：D1「新旧关系」条目**仅**对类 4 三头（`axi4_lite_slave.h` / `axi4_lite_matrix.h` / `axi_to_axilite.h`）追加「**公开弃用 + 就绪矩阵**」，**其余类逐字不变**；D1 `:33-34` 的 protected-diff 承诺是 **ADR-094 自身 change 实施期**的承诺（**有时效**）⇒ 不构成对后续 change 的永久禁令（§7.2 澄清）· **并承接 D1 末句「后续是否淘汰旧实现另立 ADR」**：该句对**类 4 三头**由本 §7 承接（退役路径 = 本 addendum + **独立移除 change**，**不再另立 ADR**）；对**其余类**（含 `include/axi4/**` 其余 **21** 头的目录级退役）该句**继续有效** · 不改 ADR-087/088/091。
+- **关联 change**: `openspec/changes/archive/2026-12-19-interconnect-real-protocol-adapters-and-examples/`（**已归档**）· **`openspec/changes/archive/2026-12-26-axi4-legacy-retirement-2026-12/`**（§7 的关联 change · **已归档**）· §8 的独立移除 change 待立项（`backlog: axilite-matrix-removal-2026-12`）
+- **AC 映射**: V1→AC-1 · V2→AC-2 · V3→AC-3 · V4→AC-4 · V5→AC-5 · V6→AC-6 · V7→AC-7 · **V8–V11（§7）→ `2026-12-26-axi4-legacy-retirement-2026-12` 的 AC-1..AC-8**（§7 G5 弃用登记批 · **已归档**；⚠️ **V9** 已由 AC-8 + `docs/CHANGELOG.md` **直接核对覆盖**（逐字含 4 个符号名 + 「不建议新设计采用」+「暂无可执行替换路径」+「复审目标日 2027-06-30」）⇒ **不再列为待补**；⚠️ **V11** 经 2026-12-28 **R-4 口径修订**（显式例外集 · 固定双端点 `15e39da6~1 → 15e39da6`）后，由 **AC-3**（`include/cpu` 零 diff + `byte_lane` 行为等价）+ **AC-4**（`include/axi4` diff ⊆ `{include/axi4/AGENTS.md, include/axi4/byte_lane.h}`）+ **AC-5**（`openspec/specs` · `tests` 零 diff）+ **AC-6**（6 条护栏）核对覆盖 ⇒ 已满足（见本 ADR `## dated addendum（2026-12-28 · R-4）`）⇒ **逐条证据表见 `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §7** · **V12–V17（§8）→ 独立移除 change 的 AC（待立项后回填）**
+- **审稿指针**: `.rddf/reviews/ADR-094-real-protocol-adapters-and-axi4-family.md`（§7 G5 的 oracle/critic 审稿记录追加于同文件；§8 G6 的审稿记录亦追加于同文件）
+- **与既有 ADR 关系**: 部分取代 ADR-092 D1「既有 AXI4/Lite 接入新层非既定承诺（若做须另立 ADR/change）」一句（仅该句；其余不变）· 为 ADR-093 D3 封闭协议清单新增 **APB** 行并统一各协议首期能力边界（经 ADR-093 D3 dated addendum 回指本 ADR）· **§7 G5**：D1「新旧关系」条目**仅**对类 4 三头（`axi4_lite_slave.h` / `axi4_lite_matrix.h` / `axi_to_axilite.h`）追加「**公开弃用 + 就绪矩阵**」，**其余类逐字不变**；D1 `:33-34` 的 protected-diff 承诺是 **ADR-094 自身 change 实施期**的承诺（**有时效**）⇒ 不构成对后续 change 的永久禁令（§7.2 澄清）· **并承接 D1 末句「后续是否淘汰旧实现另立 ADR」**：该句对**类 4 三头**由本 §7 承接（退役路径 = 本 addendum + **独立移除 change**，**不再另立 ADR**）；对**其余类**（含 `include/axi4/**` 其余 **21** 头的目录级退役）该句**继续有效** · 不改 ADR-087/088/091 · **§8 G6**：将 §7.1「4 个符号同生共死」原子性改为**逐符号就绪**（其余不变；#1–#3 的弃用/缺口与 D1 对类 1/2/3/5 的冻结逐字不变）。
 
 ---
 
@@ -303,9 +303,13 @@
 
 ### 7.1 **G5-D1** —— 类 4 三头的 4 个公开符号：**作为一个原子退役单元**公开弃用
 
+> ⚠️ **2026-12-29 dated 修订（architect · 见 §8；§8 已签批生效 · 2026-12-29）**：本节标题与下段的「原子单元 /
+> 同生共死」语义按 §8 改为**逐符号就绪**（§8.1）+#4 下游窗口明示豁免（§8.2.2）；**4 行就绪矩阵表体内容逐字不变**。
+
 **决策**：D1「新旧关系」条目中，类 4 三头（`include/axi4/axi4_lite_slave.h` ·
 `include/axi4/axi4_lite_matrix.h` · `include/axi4/axi_to_axilite.h`）的 **4 个**公开符号**作为一个原子单元**
-**公开弃用**（4 个符号**同生共死**：任一未就绪 ⇒ 全部不可移除 ⇒ 避免「crossbar 未就位长期阻塞其余符号」）：
+**公开弃用**（4 个符号**同生共死**：任一未就绪 ⇒ 全部不可移除 ⇒ 避免「crossbar 未就位长期阻塞其余符号」）
+⚠️ **2026-12-29 §8（已签批生效 · 2026-12-29）**：此「同生共死」语义由 §8.1 逐符号就绪取代：
 
 | # | 符号 | 位置 | 继任者 / 缺口（**如实**） | 管辖 capability | 行为测试证据 | 下游公告证据 |
 |---|---|---|---|---|---|---|
@@ -326,9 +330,17 @@
 | **下游窗口** | 起点 = **首个包含公开弃用公告的 CHANGELOG 日期条目**（登记公告链接 + 起止日期 + 已知下游跟踪项；⚠️ 仓内 `docs/CHANGELOG.md` 为**日期分节**、**无版本号/release 机制** ⇒ 故以日期条目为锚；**若未来**引入版本号机制则以版本为准）⇒ 「届满」**≠**「所有未知下游均已迁移」 | 发布流程 |
 | **复审目标日** | **2027-06-30** —— ⚠️ 是**目标日**，**不是**硬期限、**不**产生到期红色信号、**不**自动触发 | ⚠️ **无机械兜底** ⇒ 真实触发点 = **流程事件**：① 新层 AXI4-Lite 从端能力立项/就位时；② 任何触及 `include/axi4/**` 的 change 启动时 |
 
+> ⚠️ **2026-12-29 §8（已签批生效 · 2026-12-29）**：上表「就绪矩阵」行的「上表 **4 行全部**满足」按 §8 改为**逐符号就绪**；
+> **#4 `AxiLiteMatrix2x2` 的下游窗口**按 §8.2.2 由用户**明示豁免**（不冒称已自然届满）；
+> §7.1 的 4 行就绪矩阵表体与 #1–#3 的行内容逐字不变。
+
 ⇒ ⇒ **移除 change 内的原子迁移清单**（**不在**本节授权，但必须在那一个 change 内完成 ⇒ 避免「旧 spec 尚在、旧覆盖已撤」
 的中间态）：6 处库级测试（实际覆盖 2 个头：5 + 1）· 3 个 examples 顶层 · **2 份 capability spec**（含
 `axi-interconnect-routing` spec:318-322 的「专门单元测试文件」义务）· 相关护栏 · 4 个计数锚点。
+
+> ⚠️ **2026-12-29 §8（已签批生效 · 2026-12-29）**：本段「原子迁移清单」按 §8.1 第 3 条**逐符号**解释；
+> 上句集体口径的旧数字（「6 处库级测试 · 3 个 examples 顶层」）自 §8 生效起由 **§8.2 的 matrix 实测清单**（G1–G12）取代
+> （片 1 后 matrix 的 3 个 example 顶层已清零）；#1–#3 的迁移清单另由各自未来移除 ADR/change 给出。
 
 **选项对比**：
 
@@ -380,6 +392,8 @@
 ### 7.3 Verification（前瞻可勾选验收判据）
 
 > **AC 映射**：change `axi4-legacy-retirement-2026-12` **未立项** ⇒ AC 编号**暂缺**（立项后回填）。
+> ⚠️ **2026-12-29 §8（已签批生效 · 2026-12-29）时点注记**：V8–V10 是 **2026-12-25 弃用登记批**的固定时点验收（锚定该批 commit），
+> 其 `[x]` 记录不回改；#4 `AxiLiteMatrix2x2` 在本 §8 生效后的状态以 **V13–V16** 为准（V10 的「测试文件存在且注册为 ctest target」对 #4 由 V14 取代）。
 
 - [x] **V8 弃用登记（按符号断言 · 可机判）**：活账「已弃用（尚未移除）」章**新增且仅新增** 4 行，分别对应
       `AxiLiteSlave` · `AxiToAxiLiteConverter` · `AxiLiteToAxiAdapter` · `AxiLiteMatrix2x2`
@@ -449,3 +463,193 @@
   `verify_public_api_visibility.sh` 的基线红由治理账本 §9.1 修复（补两处归档 proposal 的 `## 用户可见变更`）后
   复跑 **rc=0**（见 `.rddf/reviews/adr-092-102-governance-review-2026-12-28.md` §9.1）；其余 5 条在 ALR AC-6 绿集内
   ⇒ 「6 条护栏全绿」成立（**不是**把基线红当通过）。
+
+---
+
+## 8. 2026-12-29 Dated addendum（G6 —— `AxiLiteMatrix2x2` 可单独退役：拆分 §7.1 原子单元）
+
+> **状态**: **Accepted**（2026-12-29 用户签批生效 · oracle 5 轮至 APPROVE · critic 第 1 轮 APPROVE_WITH_CONDITIONS · 0 BLOCKER；含两个子决策：逐符号就绪 + 仅 #4 下游窗口等待期明示豁免）
+> **触发**: 用户 2026-12-29 同意裁决方向 · builder 请求单 `.rddf/checks/decision-request-axilite-matrix-removal-2026-12.md`
+> **范围边界**: 本节承载**两个关联决策**：(a) 把 §7.1「4 个符号同生共死」的**原子性**改为**逐符号就绪**（§8.1）；
+> (b) 对 #4 `AxiLiteMatrix2x2` 的**下游窗口等待期**由用户签批**明示豁免**（§8.2.2 · 不冒称「已自然届满」）。
+> §7.1 的 **4 行就绪矩阵表体内容**、#1–#3 的弃用状态与「无继任者/零测试/无 capability」缺口、
+> D1 对类 1/2/3/5 的冻结表述**逐字不变**；本节**不**执行物理移除（仍属独立移除 change）。
+
+**取代范围（逐项 · 均仅在本节签批后生效）**：
+- §7.1 标题「作为一个原子退役单元」；表前段「作为一个原子单元公开弃用」及「4 个符号**同生共死**：任一未就绪 ⇒ 全部不可移除 …」；
+  退役窗口表「就绪矩阵」行的「上表 **4 行全部**满足」以及「下游窗口」对 #4 的适用（由 §8.2.2 明示豁免取代）；
+  原 §7.1 末段「移除 change 内的原子迁移清单」按逐符号解释（下方 §8.1 第 3 条）。
+- **§7.1 的 4 行就绪矩阵表体内容**（`AxiLiteSlave` / `AxiToAxiLiteConverter` / `AxiLiteToAxiAdapter` / `AxiLiteMatrix2x2` 四行）**逐字不动**；
+  §7.1 其余条款（选项表 / 后果）与 §7.3 V8–V11 正文、§7.2 授权面不改（仅 §7.3 V8–V10 上方加一条 Draft 时点注记）。
+
+### 8.1 **G6-D1** —— 拆分原子单元：4 个符号**逐符号就绪 / 互不阻塞**（取代 §7.1 的「同生共死」语义）
+
+**决策**：把 §7.1 表前段「4 个符号**同生共死**：任一未就绪 ⇒ 全部不可移除」的语义替换为：
+
+- 4 个符号（`AxiLiteSlave` / `AxiToAxiLiteConverter` / `AxiLiteToAxiAdapter` / `AxiLiteMatrix2x2`）**仍全部保持公开弃用**（4 行活账登记与弃用日 2026-12-25 不变）；
+- **就绪判定改为逐符号**：**任一符号**满足自身四项必要条件（继任者 + 功能等价性已证 + 等价测试 target 在位 + capability 覆盖无缺口）
+  **+ 该符号适用的下游窗口规则**（§7.1 原文「下游窗口」；#4 的处置见 §8.2.2）⇒ 即可由**独立移除 change** 移除该符号；
+  **不再要求 4 行同时就绪**；各符号互不阻塞；
+- 原 §7.1 末段「移除 change 内的原子迁移清单」按**逐符号**解释：某符号的移除 change 必须在该 change 内一并完成
+  **该符号**的迁移清单（spec delta / 测试 / 夹具 / 锚点 / 文档），不得留下「旧 spec 尚在、旧覆盖已撤」的中间态；
+- §7.2 的 protected-diff / 零 spec delta 授权面**只属于**弃用登记批（不变）；移除 change 自带其判据与 spec delta。
+
+**逐符号状态表**（就绪判定由 architect 按 §7.1「判定主体 = architect」作出）：
+
+| # | 符号 | 就绪状态 | 说明 |
+|---|---|---|---|
+| 1 | `AxiLiteSlave` | 未就绪 | 无功能等价继任者（`axi-slave-conformance` 有测试）⇒ 继续「已弃用（无继任者）」· 不动 |
+| 2 | `AxiToAxiLiteConverter` | 未就绪 | 无协议等价继任者 · 零库级测试 ⇒ 继续「已弃用」· 不动 |
+| 3 | `AxiLiteToAxiAdapter` | 未就绪 | 无继任者 · 无 capability 管辖 · 零测试 ⇒ 继续「已弃用」· 不动 |
+| 4 | **`AxiLiteMatrix2x2`** | **已就绪** | 见 8.2；由独立移除 change 承接 |
+
+### 8.2 **G6-D2** —— `AxiLiteMatrix2x2` 的就绪判定、下游窗口豁免与遗留子项处置
+
+**8.2.1 就绪逐项**（§7.1「就绪矩阵」四项必要条件，全部有仓内证据）：
+1. **继任者** = ADR-101 D4 指定的 fabric MemMapped 家族 crossbar 形态；已实现 `MemMappedFabric<2,2,32,1,32,4,FabricLite2x2Map,Axi4LiteAdapter<32,32,4>>`
+   （change `fabric-assembly-layer` 已归档）；
+2. **功能等价性已证** = ADR-101 V6（归档 change 的等价判据，载体 `tests/test_interconnect_fabric.cpp`：common equivalent subset 逐拍 + non-equivalent scoreboard + 多 master 契约）；
+3. **等价测试 target 在位** = `test_interconnect_fabric`（双后端；含 legacy golden 对照）；
+4. **capability 覆盖** = `axi-interconnect-routing` 的 matrix 条款由移除 change 同批做 spec delta 撤销（「无缺口遗留」指 delta 合入主 spec 后无缺口；
+   物理移除改动开始前 delta 文件须已备好在 change 的 `specs/` 下 —— 通道见 G6-D2b）；
+5. **产品消费端已清零** = 片 1 已迁（commit `b01dbff2`：`examples/axi4/axi_soc_example_top.h` → `MemMappedFabric`；示例 TB `RESULT: checks=15 fails=0`）。
+
+**8.2.2 下游窗口（独立子决策 · 随本节签批生效）**：§7.1「退役窗口」原文要求「就绪矩阵满足 **且下游窗口届满**」；
+其下游窗口起点 = CHANGELOG 2026-12-25 公告条目，但**正文未定义届满时长/止期**，2027-06-30 原文只作「复审目标日（非硬期限、不自动触发）」。
+本 addendum **明示请求并（经用户签批后）决定：对 #4 `AxiLiteMatrix2x2` 豁免下游窗口等待期**——理由：公开弃用公告已在
+`docs/CHANGELOG.md` 2026-12-25 条目（风险告知 + 当时「继任能力尚未确立」）、继任者已上线且等价证据在仓内、仓内产品消费者已清零（片 1）。
+⚠️ **该豁免仅适用 #4**；#1–#3 仍受 §7.1 原「下游窗口」规则约束（其届满定义由各自未来移除 ADR/change 补齐）。
+⚠️ **不冒称「窗口已自然届满」**（那是 §7.1 的另一条件，不能由「目标日非硬期限」推出）；
+2027-06-30 仍为「复审目标日 · 非硬期限 · 不自动触发」（原文不变）。
+⚠️ 若用户不批准此豁免 ⇒ 本 addendum 的两个决策均不生效（需按 §7.1 原等待期另行定义 #4 的窗口止期）。
+✅ **2026-12-29 用户签批**：本豁免与 §8.1 逐符号就绪**均已批准生效**（仅 #4；#1–#3 仍受原规则）。
+
+**8.2.3 移除前置公开公告（G6-D2c · 硬前置）**：在**任何物理移除改动开始前**（同一 change 的第 0 个独立文档批/commit，或先行独立文档批）完成：
+1. `.rddf/checks/public-api-surface.md` 的 **#4 `AxiLiteMatrix2x2` 行**「迁移指引」更新为指向具体继任者
+   `MemMappedFabric<2,2,32,1,32,4,FabricLite2x2Map,Axi4LiteAdapter<32,32,4>>` 及 `size`/`prot` 迁移注意
+   （**仅改 #4 行**；#1–#3 三行与 §7.1 表逐字不动；不碰「已弃用（尚未移除）」章标题/行数；
+   ⚠️ 该行不得写入粗体 `**移除**` / `**改名**` / `**物理删除**` —— 否则 `verify_public_api_visibility.sh` 的行数正则误计）；
+2. `docs/CHANGELOG.md` **新增一条当日 dated 条目**公告「matrix 继任者已就位 + 移除预告」（**不回改 2026-12-25 历史段**）。
+⇒ 消除「活账仍写『暂无可执行替换路径』而 §8 宣布已就绪」的矛盾（下游先收到迁移路径，再移除）。
+⚠️ 移除阶段新增的登记行首格须同时写出符号名 `AxiLiteMatrix2x2` 与完整路径 `include/axi4/axi4_lite_matrix.h`，
+保证 `verify_public_api_visibility.sh` 的两个探针 id 皆可在登记表 grep 到。
+
+**V6 golden 处置（G6-D2a）**：`tests/test_interconnect_fabric.cpp` 的 `LegacyLite = axi4::AxiLiteMatrix2x2<32,32>` golden 对照
+**不得静默消失** ⇒ 由移除 change 新建 `tests/support/` 目录，把该 legacy golden **原样冻结**为
+`tests/support/legacy_axi_lite_matrix_golden.h`（**保留 `axi4::AxiLiteMatrix2x2` 原名与类体逐字不变**；文件头注明 test-only frozen golden）；
+`tests/test_interconnect_fabric.cpp:16` 的 include 改为 `#include "support/legacy_axi_lite_matrix_golden.h"`（其余对照代码零改动）；
+**非公开 API · 不进 `include/` · 不登记公开符号表**；不得放回 `include/**` 或再导出公开头。
+**防漂移判据**：移除 change 验收时以 `git show <移除前基线 SHA>:include/axi4/axi4_lite_matrix.h` 与副本**两侧做同一规则处理**
+（统一截取从 `#pragma once` 起的全部字节，或两侧同剥文件头注释块）后 diff 为空；基线 SHA 在 verify 报告钉死为具体 commit
+（禁浮动 ref），diff 证据归档（无需新增永久护栏）。
+
+**spec delta（G6-D2b）**：由移除 change 修订（保留 `AxiInterconnect4x4` 的对应条款；不得留悬空符号引用）。
+⚠️ 通道分两类：**Requirement delta 走 `openspec delta` 正常合并**（须按 `openspec-specs-guide.md:92` **完整重述且保留全部非 matrix Scenario**，
+标题逐字一致；`verify_openspec_delta.sh` 的 R3 只核对标题、抓不到丢 Scenario）；**`## Purpose` 段不被 delta 合并**（脚本也不检查），
+只能走归档后手工写通道（`openspec-specs-guide.md:163-169`）。
+
+**A. `## Requirements` 内（delta 正常合并）**：
+1. `openspec/specs/axi-interconnect-routing/spec.md` 3 条 Requirement：
+   - `AXI 互连层 MUST 对全部 (master, slave) 对提供完整路由`（`:54-84`）：去掉 matrix 的「全部 4 对」义务（**整句 `:70-71` 两行一起删**，避免留孤立残句），保留其余 Scenario；
+   - `AXI 互连层 MUST 提供低有效复位`（`:255-316`）：去掉 matrix 合称（`:257`）并**整条删除「理由第 3 条现状句」**（`:281-289`；其 `:283` 前半句
+     `phase3a_top.h` 现状亦已被 `examples/axi4/phase3a_top.h:65-68` 证伪）⇒ 干净删除并重排编号，**不在主 spec 写过程批注**；
+   - `AXI 互连层 MUST 有单元测试覆盖`（`:318-337`）：去掉 matrix 专门测试文件义务（`:318-322` 与 Scenario `:331`），保留 `AxiInterconnect4x4` 指针与其余 Scenario；
+   - delta 正文不写 change 名（守 `verify_openspec_delta.sh` R1）。
+2. `openspec/specs/rv32i-mmio-channel/spec.md` Requirement（`:14-44`）：`「与 AxiLiteMatrix2x2 的 m0_* 同型」`句（`:18`）→ 改为端口契约描述
+   （不引用将消失的符号）；完整重述并保留全部 Scenario（`:30-44`）。
+⇒ 验收：`scripts/verify_openspec_delta.sh` 绿 **且**归档后人工/grep 复核：主 spec 不再含 `AxiLiteMatrix2x2` 义务、且非 matrix Scenario 标题仍在。
+
+**B. `## Purpose` 段修改（不走 delta 合并 · 归档后手工写）**：
+- `axi-interconnect-routing/spec.md` 的 `## Purpose`（`:3-51`；`## Requirements` 在 `:52`）：
+  对象清单（`:15`）去 matrix · **维护者 MUST**（`:48-50`）删去已删测试文件 `tests/test_axi_lite_matrix_2x2.cpp` 引用（保留
+  `tests/test_axi_interconnect_4x4.cpp` 指针）· `:37` 属「由来」历史叙事可保留；
+- 时点：**先** `openspec archive` 正常合并 A 的 Requirement delta（**严禁**对本 change 用 `--skip-specs`），**随后同批**按指南 `:163-169`
+  执行上述 Purpose 手工更新，并留归档后主 spec `:15` / `:48-50` 不再含旧引用的 grep 证据。
+
+**移除 change 的原子迁移面**（逐项以 builder 请求单 G1–G12 为准）：
+- 删头 `include/axi4/axi4_lite_matrix.h`；撤专门单测 `tests/test_axi_lite_matrix_2x2.cpp`（17 `DUAL_BACKEND_TEST_PAIR` + ctest target）；
+- 撤 3 个 window-overlap matrix 夹具 + `scripts/verify_axi_window_overlap_guard.sh` 接入清单；
+- 同步 `example-only-headers.tsv` 行 + `verify_example_only_headers.sh` 的 `EXPECTED`（**Δ = −1**）；
+  `port-naming-exempt.tsv` 的 77 行 + `verify_port_naming.sh` 的 `EXPECTED_EXEMPT_PORTS`（**Δ = −77**）；
+  `input-port-required-registry.md` 的 `AxiLiteMatrix2x2` 行；
+  `public-api-surface.md`（弃用行→移除行，新行须带 `**移除**` 记号）+ `public-api-removals.tsv` **新增 2 条探针**：
+  `AxiLiteMatrix2x2`（kind `removed` · scope `include`）+ `include/axi4/axi4_lite_matrix.h`（kind `nofile` · scope 为同路径）
+  ⇒ `EXPECTED_PROBES` **Δ = +2**（当前 56→58）· `EXPECTED_REMOVAL_ROWS` **Δ = +1**（当前 37→38）；
+- **计数锚点按 Δ 增量 + 开工基线重算**（不在 ADR 写死绝对终值）：`CTEST_TOTAL` **Δ = −1** · `VERILATOR_E2E_TOTAL` **Δ = −1** ·
+  `DUAL_BACKEND_PARITY_TOTAL` **Δ = −1** · `DUAL_BACKEND_PARITY_PAIRS` **Δ = −17**；根 `AGENTS.md` 非锚点快照表
+  `tests/test_*.cpp` **Δ = −1** 与 `non-perf` **Δ = −1**（人工同步）；
+- **G12 文档/台账项**（缺失会留悬空引用）：`include/axi4/AGENTS.md`（`:103,:127,:158` 等 + `grep ... axi4_lite_matrix.h` 命令）·
+  `examples/riscv-mini/AGENTS.md:356` · `examples/riscv-soc/src/soc_product_face.h:30`（历史注释按 change 裁定）·
+  `.rddf/checks/port-naming-registry.md:74`（77 豁免计数）·
+  `.rddf/checks/axi-interconnect-residuals-backlog.md` 两处：**残留⑭（`:30-49`）** 保留 `AxiInterconnect4x4` 残留描述、去掉已删 matrix 主体；
+  **残留⑯（`:51-62`）** 的 **`:57-59` 三行一起去 `AxiLiteMatrix2x2`、两处「3 组件」均改「2 组件」**（保留「+ 新引擎」）· `docs/CHANGELOG.md` 移除条目。
+- **不授权**：本 addendum 不执行移除；不移除 #1–#3；不触及 D1 对类 1/2/3/5 的冻结表述；
+  不移除 `AxiLiteCrossbar` / `AxiInterconnect4x4`（类 2/3 · 非 G5 行）⇒ **须先按 ADR-094 D1:45 另立 ADR 决策淘汰，
+  再由独立移除 change 执行**（不得以仅 change 绕过另立 ADR）。
+
+### 8.3 选项对比（≥3 行 · 逐条含理由）
+
+| 选项 | 结论 | 理由 |
+|---|---|---|
+| **1 拆分原子单元（逐符号就绪 · 本 addendum）** | ✅ 采纳 | `AxiLiteMatrix2x2` 证据已齐（8.2）而 #1–#3 无继任者属结构性未就绪 ⇒ 同生共死会让 matrix 无限期滞留；最小 ADR 改动、兑现 ADR-101 D4 的继任关系 |
+| **2 不拆分（维持 §7.1 同生共死）** | ❌ 拒 | #1–#3 均无继任者（F2） ⇒ matrix 可能无限期不能删；头 + 17 对测试 + spec 义务 + 3 夹具 + 77 条命名豁免长期滞留（ZERO-DEBT 冲突）；片 1 迁移无法收口 |
+| **3 拆分但暂不删头（仅登记就绪）** | ❌ 拒 | 不减少任何存量；仍需一次 ADR 修改；无实际收益 |
+| **4 拆分并同步处置 #1–#3** | ❌ 拒（另案） | #1–#3 需补继任者 / 等价测试 / capability 管辖（独立 work item）⇒ 超出本请求范围 |
+| **Q3-V6 golden：(a) 冻结 test-only golden** | ✅ 采纳 | V6 判据持续可重跑；非公开 API、不进 `include/` ⇒ 不与公开符号移除冲突（已核对 `verify_public_api_visibility.sh` R5 只扫 `*.h` 于 `include` scope） |
+| **Q3-V6 golden：(b) 归档一次性证据 + 手推替代** | ❌ 拒 | V6 持续回归保护缩水（legacy golden 对照消失）；仅在 (a) 不可行时作为备选 |
+| **下游窗口：#4 明示豁免（本 addendum 8.2.2 · 需用户签批）** | ✅ 采纳（随签批生效） | §7.1 未定义届满时长（起点=公告日；2027-06-30 是复审目标日非硬期限）⇒ 不冒称「已自然届满」，由用户本次签批明示豁免 #4；仅适用 #4 |
+| **下游窗口：保留等待期 / 定义具体止期** | ❌ 拒 | 公告后仅 4 天；与「继任者已上线 + 仓内消费者清零」事实不符；仅当用户不批豁免时才回到此路径 |
+
+### 8.4 后果 / 代价
+
+- **正面**：已就绪的 `AxiLiteMatrix2x2` 可真正退役（ZERO-DEBT 收口）；#1–#3 的弃用/未就绪状态保持清晰；
+  V6 golden 判据按 G6-D2a 保持可重跑；`AxiLiteCrossbar` / `AxiInterconnect4x4` 零影响。
+- **负面**：需一次 ADR 修订（用户签批 + oracle → critic）+ 独立移除 change 的 spec delta 与大批锚点/探针同步（G1–G12）；
+  `tests/support/` 需新增一个 test-only golden 副本；#4 下游窗口等待期由用户明示豁免（须在签批中明确）。
+- **风险**：① 误把 test-only golden 读作「公开 API 仍存在」⇒ 探针 scope 仅 `include` + 防漂移 diff 证据 + change 评审明示；
+  ② 漏改某个锚点 ⇒ 护栏转红（缓解：G1–G12 清单 + Δ 锚点 + 全量 ctest/护栏）；③ #2 / #3 长期滞留 ⇒ 本 addendum 不恶化（原已如此），
+  若要清理须先按 ADR-094 D1:45 另立 ADR；④ 「下游窗口」被误读成必须等 2027-06-30 ⇒ 8.2.2 明示豁免是**明示裁决**、
+  2027-06-30 仍是**复审目标日**非硬期限；⑤ 移除前未先更新活账 #4 迁移指引 + 新发 CHANGELOG 公告 ⇒ 外部下游蒙受「无替换路径 → 直接删除」两连跳
+  ⇒ G6-D2c 硬前置 + V13 验收。
+- **回滚路径**：删除 §8 整节 + 撤除 §7.1 的 4 处行内 dated 指针（`:306-307` / `:312` / `:333-335` / `:341-343`）+
+  删除 §7.3 新增的 V8–V10 时点注记（当前 `:395-396`）+ 元数据中的 §8 条目 + 还原 `:311` 句尾 `：` ⇒ 即恢复 §7.1「同生共死」原子性；
+  其他条款与 #1–#3 零改动。
+
+### 8.5 Verification（前瞻可勾选验收判据）
+
+> **AC 映射**：独立移除 change 尚未立项 ⇒ AC 编号暂缺（立项后回填；本节的 V 编号 → 立项后回填）。
+
+- [ ] **V12 原子性修订落盘 + 取代范围完整**：4 个被取代内容项按 §8 取代范围逐一落盘 ——
+  ① 标题「作为一个原子退役单元」；② 表前段（「作为一个原子单元公开弃用」+「同生共死」句）；
+  ③ 退役窗口表「就绪矩阵」行「上表 **4 行全部**满足」与「下游窗口」对 #4 的适用（由 §8.2.2 明示豁免取代）；
+  ④ 末段「原子迁移清单」（逐符号解释 + 旧集体数字由 §8.2 实测清单取代）；
+  **且** 上述 ①–④ 对应的 4 处位置均已加行内 dated 指针（签批前注明「§8 未签批则不生效」；2026-12-29 签批后更新为「已签批生效」；
+  与 §8.4 回滚坐标的 4 处一一对应）；
+  **§7.1 的 4 行就绪矩阵表体逐字未变**；#1–#3 的弃用行 / 就绪缺口 / D1 对类 1/2/3/5 冻结表述逐字未变。
+- [ ] **V13 matrix 就绪判据 + 下游窗口豁免 + 公告前置可复查**：8.2.1 五项证据指针齐（ADR-101 D4 / V6 / `test_interconnect_fabric` /
+  G6-D2b / `b01dbff2`）；8.2.2 下游窗口豁免**明示为用户签批裁决**（仅 #4；#1–#3 仍受原规则）；8.2.3 公告前置在**任何物理移除改动开始前**
+  （同一 change 的第 0 个独立文档批/commit，或先行独立文档批）完成：`public-api-surface.md` #4 行迁移指引已更新（仅 #4 行）+
+  `docs/CHANGELOG.md` 新增当日 dated 公告条目（未回改 2026-12-25 历史段）。
+- [ ] **V14 移除 change 完整性**：`include/axi4/axi4_lite_matrix.h` 不存在；`tests/test_axi_lite_matrix_2x2.cpp` 与 ctest target 已撤；
+  `include/` / `src/` / `examples/` 内对 `AxiLiteMatrix2x2` 的**剥注释与字符串字面量后**的代码引用为 0；原文 grep 命中另列「历史注释清单」逐条裁定；
+  3 个 window-overlap matrix 夹具 + guard 接入清单已撤；锚点按 **Δ** 同批同步（`example-only` Δ−1 · `port-naming` Δ−77 ·
+  `public-api` 探针 Δ+2（`removed` + `nofile` 各 1，且新登记行首格含符号名与完整路径）· `EXPECTED_REMOVAL_ROWS` Δ+1 · 4 个计数锚点 Δ：`CTEST_TOTAL` −1 ·
+  `VERILATOR_E2E_TOTAL` −1 · `DUAL_BACKEND_PARITY_TOTAL` −1 · `DUAL_BACKEND_PARITY_PAIRS` −17）+ 根 `AGENTS.md` 非锚点表
+  `tests/test_*.cpp` Δ−1 / `non-perf` Δ−1；G12 文档/台账项（`include/axi4/AGENTS.md` · `examples/riscv-mini/AGENTS.md` ·
+  `port-naming-registry.md` · `axi-interconnect-residuals-backlog.md` 残留⑭（`:30-49`）与残留⑯（`:51-62`：`:57-59` 三行去 matrix、两处「3 组件」→「2 组件」）·
+  `soc_product_face.h` 历史注释 · CHANGELOG）同批同步。
+- [ ] **V15 V6 golden 持续（含防漂移）**：`tests/support/legacy_axi_lite_matrix_golden.h` 存在且保留原名/类体逐字一致 ——
+  防漂移判据 = **两侧做同一规则处理**（统一截取从 `#pragma once` 起的全部字节，或两侧同剥文件头注释块）后 `diff` 为空，
+  对照物为 `git show <移除前基线 SHA>:include/axi4/axi4_lite_matrix.h`（基线 SHA 在 verify 报告钉死为具体 commit，禁用浮动 ref），
+  证据归档；`test_interconnect_fabric.cpp:16` 换 include 路径（其余对照代码零改动）；`test_interconnect_fabric` 双后端判据全绿；
+  副本不在 `include/**`、未登记公开符号表。
+- [ ] **V16 spec delta（通道正确 + 完整重述）**：A 类 Requirement delta 已按 `openspec-specs-guide.md:92` **完整重述**并保留全部非 matrix Scenario
+  （`axi-interconnect-routing` 3 条：`:54-84` / `:255-316` 整条删理由第 3 条 `:281-289` 并重排编号 / `:318-337`；`rv32i-mmio-channel` `:14-44`），
+  无 change 名在 delta 正文，`scripts/verify_openspec_delta.sh` 绿，归档后主 spec 无 matrix 义务且保留 Scenario 标题仍在；
+  B 类 `## Purpose` 两处（`axi-interconnect-routing` `:15` 对象清单 与 `:48-50` 维护者 MUST 删已删测试文件引用）在 `openspec archive`
+  **之后**同批手工更新（未对本 change 用 `--skip-specs`），grep 证据归档；`AxiInterconnect4x4` 条款保留。
+- [ ] **V17 未越界**：`include/axi4/axi4_lite_slave.h` / `include/axi4/axi_to_axilite.h` / `include/axi4/axi_lite_crossbar.h` /
+  `include/axi4/axi_interconnect_4x4.h` 仍在；#1–#3 与 `AxiLiteCrossbar` / `AxiInterconnect4x4` 的符号/测试/弃用行零改动；
+  `ctest -LE perf` 零回归 + 相关护栏（`verify_public_api_visibility.sh` · `verify_example_only_headers.sh` · `verify_port_naming.sh` ·
+  `verify_axi_window_overlap_guard.sh` · `verify_input_port_required_registry.sh` · `verify_test_counts.sh` ·
+  `verify_rst_n_wiring.sh` · `verify_interconnect_fabric_boundary.sh`）**及其 CI 实跑的 `--self-test` 档位**全绿。

@@ -121,3 +121,17 @@
 - **critic（arch, plan, build 档 · 本批第 1 轮）**：**APPROVE**（`mergeable: yes` · `scope_exceeded: false` · 0 BLOCKER · 0 SHOULD_FIX · 1 NIT（`verify_downstream_consumer.sh:236` 报错路径指向已删 `$WORK` —— 记录，不阻断））。
 - **本 ADR 本批落笔**：`## dated addendum（2026-12-28 · R-4 · V11 口径修订：显式例外集）` + V11 `- [ ]` → `- [x]`（显式例外集 · 固定双端点 `15e39da6~1 → 15e39da6`）+ AC 映射行回填（AC-3 + AC-4 + AC-5 + AC-6）+ 护栏绿出处合并。
 - **关联 change / AC**：V11 → `axi4-legacy-retirement-2026-12` 的 AC-3 / AC-4 / AC-5 / AC-6（回填完成 ⇒ 「V11 的 AC 归属待补」已闭合）。
+
+---
+
+## 2026-12-29 §8 G6 dated addendum 审稿记录（Accepted · 2026-12-29 用户签批）
+
+- **批次**：`axilite-matrix-removal-2026-12`（architect 主会话 · 2026-12-29）· 主审记录 = `.rddf/reviews/ADR-103-window-routing-target-and-kerr.md`。
+- **oracle 第 1 轮**：`REJECT`（R1–R7 / B1–B6，含 §8 的下游窗口须明示豁免 + 移除前公告前置 + 取代句清单 + G12 + Δ 锚点 + 类 3 门径）⇒ 已逐条修订（§8 重写）。
+- **oracle 第 2 轮**：`REJECT`（F1–F4；F1 生效时点/回滚 · F2 V13 · F3 Purpose 通道与完整重述 + 失效现状句 · F4 V12/V15/G12/V8–V10 时点）⇒ 已逐条修订。
+- **oracle 第 3 轮**（用户批准）：`REJECT`（N1–N5；N1 = 主 spec 第二条 Requirement 仍有 `` `N!=S` `` 义务须第二条 MODIFIED delta · N3 §7.3 V8–V10 注记须纳入回滚 · N4 V12 枚举与 8.2.3/V13 时点 · N5 残留⑯ `:57-59` / `:70-71` / G6-D2b 指节）⇒ 已逐条修订（见主审记录「第 3 轮后修订」）。
+- **critic（arch 档）**：待执行。**用户签批**：待签批（§8 两个决策：逐符号就绪 + #4 下游窗口明示豁免须明示批准）。
+- **oracle 第 4 轮**（用户批准）：`REJECT`（唯一阻断 = §8.4 回滚第 ④ 处坐标「末段清单上方」应为 `:341-343`）⇒ 已修；同批修归类措辞与 V13 指针、文件尾空行。
+- **oracle 第 5 轮**（用户批准 · 极窄复核）：`APPROVE`（第 4 轮唯一阻断已闭合，无新增阻断）；待 critic（arch 档）+ 用户签批（须明示批准 §8 两个子决策：逐符号就绪 + 仅 #4 下游窗口等待期明示豁免）。
+- **critic 第 1 轮（arch 档 · 2026-12-29）**：`APPROVE_WITH_CONDITIONS` · `mergeable: yes` · `scope_exceeded: false` · **0 BLOCKER**（1 SHOULD_FIX 在 ADR-103 的 `ch_cache_config.h:115` 注释、已收编；1 NIT 为 §8 V12 措辞）⇒ §8 待用户签批（须明示批准两个子决策）。
+- **用户签批（2026-12-29）**：§8 G6 转 **Accepted 并生效**（两个子决策均批准：逐符号就绪 + 仅 #4 下游窗口等待期明示豁免）；§7.1/§7.3 行内指针与元数据同步更新。

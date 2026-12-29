@@ -104,3 +104,17 @@
 - **oracle（arch 档 · 本批第 1 轮）**：判定 **APPROVE**（objective 逐环事实核实为真 · 2026-12-26 订正映射一致 · V9 打勾合法（判的是门控落载体，不要求未来 legacy 移除已完成））。
 - **critic（arch, plan, build 档 · 本批第 1 轮）**：**APPROVE**（`mergeable: yes` · `scope_exceeded: false` · 0 BLOCKER · 0 SHOULD_FIX · 1 NIT（`verify_downstream_consumer.sh:236` 报错路径指向已删 `$WORK` —— 记录，不阻断））。
 - **本 ADR 本批落笔**：V9 `- [ ]` → `- [x]`（门控载体 = `.rddf/roadmap/objectives/objective-interconnect-sequence-gate.md`：门控链 + 逐环状态 + Go/No-Go + 订正映射锚定；判据正文的 2026-12-26 订正映射保留、判据本体零改动）。
+
+---
+
+## 2026-12-29 §7 dated addendum 审稿记录（Accepted · 2026-12-29 用户签批）
+
+- **批次**：`fabric-window-target-2026-12`（Q5 · 片 2 前置）· 主审记录 = `.rddf/reviews/ADR-103-window-routing-target-and-kerr.md`。
+- **oracle 第 1 轮**：`REJECT`（R1–R7，含 §7 的 D4 第 4 行须真落 §2.4 表体 / 类 3 门径 / 片 2 端口差异）⇒ 已逐条修订（§2.4 表新增第 4 行 + §7 改写）。
+- **oracle 第 2 轮**：`REJECT`（F1–F4；F1 §2.4 越界改既有句且回滚不完整 · F2 V13 端口类型/方向/期望载体错误）⇒ 已逐条修订（恢复既有句 + 新增 Draft 注记块；V13 按侧重写）。
+- **oracle 第 3 轮**（用户批准）：`REJECT`（N2/N3/N4/N5；回滚须点名元数据 5 行还原 · V13 判据扩全表与 module 名集核对 · `examples/*/AGENTS.md` 一处为历史叙事保留）⇒ 已逐条修订。
+- **critic（arch 档）**：待执行。**用户签批**：待签批（未签批则 §2.4 第 4 行不生效）。
+- **oracle 第 4 轮**（用户批准）：`REJECT`（唯一阻断在 ADR-094 §8.4 回滚坐标；ADR-101 侧回滚闭包与 V13 判据已闭合）⇒ ADR-094 已修；ADR-101 文件尾空行已清。
+- **oracle 第 5 轮**（用户批准 · 极窄复核）：`APPROVE`（ADR-094 §8.4 回滚坐标闭合，ADR-101 侧无遗留）；待 critic（arch 档）+ 用户签批。
+- **critic 第 1 轮（arch 档 · 2026-12-29）**：`APPROVE_WITH_CONDITIONS` · `mergeable: yes` · `scope_exceeded: false` · **0 BLOCKER**（§2.4 既有 3 行与原句未动；§7 只登记不越界）⇒ §7 待用户签批。
+- **用户签批（2026-12-29）**：§7 转 **Accepted 并生效**（§2.4 表第 4 行自签批日生效；仍仅登记继任者、不授权物理移除）。

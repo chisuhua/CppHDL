@@ -1,16 +1,17 @@
 # ADR-101 —— 互联组件库的**装配层**：`include/interconnect/fabric/`（装配）+ `ch-stream`（视图层）的库族定位（NoC 路由层另立 ADR-102）
 
-- **Status**: **Accepted**（2026-12-25 起草 · oracle → critic 双审完成（无 BLOCKER）· **2026-12-26 用户签批**）
-- **Date**: 2026-12-25
+- **Status**: **Accepted**（2026-12-25 起草 · oracle → critic 双审完成（无 BLOCKER）· **2026-12-26 用户签批**）· ✅ **2026-12-29 dated addendum（§7 D4 补一行 `AxiLiteCrossbar`）= 已决并生效（用户签批 2026-12-29）**：oracle 5 轮至 APPROVE → critic 第 1 轮 **APPROVE_WITH_CONDITIONS**（`mergeable: yes` · 0 BLOCKER）
+- **Date**: 2026-12-25（rev 2026-12-29 · §7 dated addendum 起草）
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-092（三层分层 · **本 ADR 修订其「目录落点」与「L1 只做静态译码交换」的措辞精度**）·
   ADR-094（AXI4 新层独立重实现 · **旧面退役的触发方**）· ADR-087（等价判据分层）· ADR-088（golden 差分范式）·
   ADR-090（产品 wrapper 落 examples）· ADR-099（`ch-dev` 库边界范式）· ADR-100（`ch-stream` 视图层 · **Accepted** 2026-12-25）·
-  ADR-091（`chlib` stream 语义权威）
+  ADR-091（`chlib` stream 语义权威）· ADR-103（窗口路由描述符 `RoutedWindowDesc` + `kErr` + N≠S · §7 的片 2 前提）
 - **关联 change**: `openspec/changes/archive/2026-12-26-stream-component-library-2026-12/`（已归档）· `openspec/changes/archive/2026-12-26-axi4-legacy-retirement-2026-12/`（已归档）·
   **fabric 装配层 change** = `openspec/changes/archive/2026-12-27-fabric-assembly-layer/`（已归档）·
-  **noc 路由层 change** = `openspec/changes/archive/2026-12-27-noc-routing-layer/`（已归档）
-- **AC 映射**: V1→A1 · V2→A2 · V3→A3 · V5→A4 · V6→A5–A7 · V7→A8（本 change 交 V6 固定证据载体；legacy 移除 change 承接）· V9→A8 · V10→A9 · V4/V8→`noc-routing-layer`（ADR-102 V3/V4）
+  **noc 路由层 change** = `openspec/changes/archive/2026-12-27-noc-routing-layer/`（已归档）·
+  §7 的片 2 迁移 change 待立项（`backlog: axilite-crossbar-fabric-migration-2026-12`）
+- **AC 映射**: V1→A1 · V2→A2 · V3→A3 · V5→A4 · V6→A5–A7 · V7→A8（本 change 交 V6 固定证据载体；legacy 移除 change 承接）· V9→A8 · V10→A9 · V4/V8→`noc-routing-layer`（ADR-102 V3/V4）· §7 的 AC 编号待立项后回填
 - **审稿指针**: `.rddf/reviews/ADR-101-interconnect-fabric-and-noc-layers.md`
 
 ---
@@ -113,12 +114,17 @@
 | `AxiLiteMatrix2x2`（`axi4_lite_matrix.h`） | **G5 行 #4**（原子退役单元之一） | **`fabric` 的 MemMapped 家族 crossbar 形态** |
 | `AxiInterconnect4x4`（`axi_interconnect_4x4.h`） | 类 3（D1 冻结）· **非 G5 行** | 同上（4×4 几何）· **本 ADR 新开的继任轨** |
 | 类 2 `EngineMS` + `FullAdapter`/`LiteAdapter`（`include/axi4/stream_interconnect*.h`） | 类 2（D1 冻结）· **非 G5 行** | **`fabric` 的 per-profile 装配组件** · **本 ADR 新开的继任轨** |
+| `AxiLiteCrossbar`（`axi_lite_crossbar.h`）⚠️ 2026-12-29 §7 新增（已签批 2026-12-29） | 类 3（D1 冻结）· **非 G5 行**（G5 的 4 符号不含它） | **`fabric` 的 MemMapped 家族 crossbar 形态** · 片 2 消费端迁移由独立 change 承担 |
 
 ⇒ ⇒ **本 ADR 不修改 ADR-094 §7 的任何决策内容**（G5 矩阵只要求「继任者 + 功能等价性已证 + 等价测试 target 在位」）⇒ ⇒
 **只明确继任者的归属** ⇒ ⇒ legacy 的**移除 change 以「fabric 验证通过 + 等价判据绿」为前置**（用户明示倾向）
 ⇒ ⇒ 与 ADR-094 §7 G5 已定的「弃用登记先行（可立即做）→ 替代就绪 → 独立移除 change」三段式**完全一致**。
 ⚠️ **G5 的 4 行只有 #4 对应本 ADR 的继任者**（#1–#3 是 `AxiLiteSlave` / 两个 converter ⇒ 不在本 ADR 范围）⇒ ⇒
 **不得**把「本 ADR 三类继任者验证通过」写成「G5 四行全部就绪」。⚠️ 本 ADR 只**指定继任者**；类 2/3 淘汰与否的最终决策仍按 ADR-094 D1:45「后续是否淘汰旧实现另立 ADR」另立。
+
+> ⚠️ **2026-12-29 §7（已签批生效 · 2026-12-29）**：上书 D4 表第 4 行 `AxiLiteCrossbar` 为本次 addendum 新增（类 3 · **非** ADR-094 §7 G5 行；**不授权物理移除**）；
+> 类 2/3（含 `AxiLiteCrossbar` / `AxiInterconnect4x4`）淘汰与否须**先按 ADR-094 D1:45 另立 ADR 决策淘汰，再由独立移除 change 执行**。
+> 本段「三类继任者」是 2026-12-25 首批 3 项继任轨的**历史称谓**；签批后继任者关系以 D4 表 **4 行**为准；「不得写成 G5 四行全部就绪」不变。
 
 #### 2.4.1 等价判据**分层**（沿用 ADR-087:248-253 · ADR-088:80-87）
 
@@ -264,3 +270,66 @@
    **均不采纳** ⇒ **ADR-100 零修订**；取舍依据见 §2.5 的权衡记录）⇒ ⇒ D5 规则相应精确为「`ch-*` = **可复用组件库**」。
 3. ✅ **架构全家族 / 实施分批**：**架构**须覆盖 per-profile 全家族（MemMapped / PacketChannel）⇒ **实施首批仅 MemMapped**
    ⇒ ⇒ 两者**范围分离**（见 §2.1 D1 与 §5 V10）⇒ ⇒ PacketChannel 批次以 MemMapped 批次的 **V6 绿**为前置。
+
+---
+
+## 7. 2026-12-29 Dated addendum（D4 继任者表补一行：`AxiLiteCrossbar`）
+
+> **状态**: **Accepted**（2026-12-29 用户签批生效 · oracle 5 轮至 APPROVE · critic 第 1 轮 APPROVE_WITH_CONDITIONS · 0 BLOCKER）
+> **触发**: 片 2（`riscv-soc` / `riscv-full-soc` 的 Lite crossbar 消费端迁往 `MemMappedFabric`）的裁决请求
+> `.rddf/checks/decision-request-fabric-window-target-2026-12.md`（Q5）。
+> **范围边界**: 本节**只**在 D4 表补一行「`AxiLiteCrossbar` 的继任者」登记；**不改**任何既有决策句，
+> **不改** ADR-094 §7 G5 的 4 行，**不授权** `AxiLiteCrossbar` 的物理移除。
+
+### 7.1 **D4-add** —— D4 表新增第 4 行：`AxiLiteCrossbar`（**已落入 §2.4 表体**）
+
+- 新增行已直接追加进 **§2.4 的 D4 表**（`AxiLiteCrossbar` · 类 3（D1 冻结）· **非 G5 行** · 继任者 = `fabric` 的 MemMapped 家族 crossbar 形态）；
+  **既有 3 行逐字未动**。本节的表体唯一位置 = §2.4（不在本节另立第二张表）。
+- **登记性质**：与 D4 表既有 3 行同语义 —— **只指定继任者**；`AxiLiteCrossbar` 属**类 3**（`.rddf/improvements/axi4-legacy-retirement-2026-12.md.research.md` 的 §A2 分类表）⇒
+  其淘汰须**先按 ADR-094 D1:45 另立 ADR 决策淘汰，再由独立移除 change 执行**（**不在本节授权范围**）；
+  ADR-094 §7 G5 的 4 行与「只有 #4 对应本 ADR」关系**不变**（G5 仍只有 `AxiLiteMatrix2x2` 一行对应本 ADR）。
+- **前提**：`AxiLiteCrossbar` 的窗口语义（`AxiLiteMapWindow{base,size,target}` · `kErr` · N≠S）需先由
+  [ADR-103](ADR-103-window-routing-target-and-kerr.md) 的 `RoutedWindowDesc` + `kErr` + N≠S 能力承接；
+  片 2 迁移 change 按 §2.4.1/§2.4.2 的等价判据立项（含差异表第 1 行 `prot` 丢弃及相关端口/几何差异，见 V13）。
+- **措辞读数**：§2.4/V7 的「三类继任者」是 2026-12-25 首批 3 项继任轨的**历史称谓**；继任者关系现以 D4 表 **4 行**为准；
+  G5 四行就绪判定不受其影响。
+
+> ⚠️ 本节 **Accepted**（2026-12-29 用户签批）；§2.4 表第 4 行自签批日生效（未签批则不生效，视为未登记）。
+> 回滚 = 删除 §2.4 表第 4 行 + 删除 §2.4 表后本次新增的 dated 注记块 + 删除 `## 7` 整节 + 还原本次改动的 5 行元数据
+> （Status / Date / Parent / 关联 change / AC 映射）至 HEAD 原文（其余既有句逐字恢复）。
+
+### 7.2 选项对比（≥3 行 · 逐条含理由）
+
+| 选项 | 结论 | 理由 |
+|---|---|---|
+| **A 不登记（只做消费端迁移，不改 ADR）** | ❌ 拒 | D4 继任者表缺行 ⇒ 片 2 迁移缺 ADR 依据；traceability 缺口（ADR-094 §7 G5 与 ADR-101 D4 实测均 0 命中 `AxiLiteCrossbar`） |
+| **B 补 D4 一行 + 不改 G5 + 不授权物理移除（本 addendum）** | ✅ 采纳 | 最小改动：补继任关系；不碰 ADR-094 §7 的既有决策；不扩大退役授权 |
+| **C 把 `AxiLiteCrossbar` 纳入 ADR-094 §7 G5 退役单元** | ❌ 拒 | 需改 ADR-094 §7 的 4 符号矩阵（已签批决策）且未到退役评估前提；本请求不要求物理移除 |
+
+### 7.3 后果 / 代价
+
+- **正面**：`AxiLiteCrossbar` 的继任关系可审计（片 2 迁移有 ADR 依据）；既有 3 行与 G5 关系零扰动。
+- **负面**：D4 表多一行；ADR-101 与 ADR-103 的建筑依赖增加一处（ADR-103 为片 2 前置）。
+- **风险**：① 被误读为「已授权移除 `AxiLiteCrossbar`」⇒ 7.1 明文不授权、G5 4 行不变；② 片 2 未做差异表（`prot` 丢弃等）
+  ⇒ 按 §2.4.2 要求出 scoreboard / 迁移验证；缓解：片 2 立项时引用 §2.4.1/§2.4.2。
+
+### 7.4 Verification（前瞻可勾选）
+
+- [ ] **V11（D4 行在位）**：D4 表含 `AxiLiteCrossbar` 继任者行；`AxiLiteCrossbar` 头/测试仍在（物理移除未发生、未授权）。
+- [ ] **V12（G5 零扰动）**：ADR-094 §7 G5 的 4 行与「只有 #4 对应本 ADR」表述不变；`AxiLiteMatrix2x2` 的 G5 归属不变。
+- [ ] **V13（片 2 前置）**：片 2 迁移 change 引用 ADR-103（`RoutedWindowDesc`/`kErr`/N≠S）与 ADR-101 §2.4.1/§2.4.2；
+  差异表第 1 行 `prot` 丢弃给消费者迁移验证/scoreboard（本两处 SoC：核 `axil_awprot/arprot` 为 2-bit **输出**且契约恒 0
+  （`openspec/specs/rv32i-mmio-channel/spec.md:24`），fabric slave 侧 tie 0 ⇒ 实为 **0→0 保值**，可直接钉这一点）；
+  **端口/几何差异须按侧写清**（实际类型 = `Axi4LiteMasterPorts` / `Axi4LiteSlavePorts`，`include/interconnect/proto/axi4_lite/axi4_lite_ports.h:22,62`）：
+  - 上游核 → fabric **master 侧**（`ch_in`）：`m0.awsize/arsize <<= ch_uint<3>(2_d)`（同 `b01dbff2` 片 1）、
+    `m0.awprot/arprot <<= ch_uint<3>(0_d)`（常量 tie 0：核 prot 契约恒 0，与 2→3 零扩展等值，**不是 slice**）；
+    未用主口 `m1` 的全部输入（含 `awsize/arsize/prot`）按真实位宽显式 tie-off；
+  - fabric **slave 侧**（`ch_out`）：`s{j}.awsize/arsize` 是输出，legacy 2-bit 外设无此口 ⇒ 不接；`s{j}.awprot/arprot`（3-bit 输出）经 `ch::core::bits<1,0>` 显式 slice 到 2-bit `ch_in`；
+  - 几何钉死：`riscv-soc` S=6（`MemMappedFabric<2,6,32,1,32,4,...>`，target 最大 5）· `riscv-full-soc` S=7（`<2,7,32,1,32,4,...>`，`kDma target=6`；其余从口 tie-off；**不可缩为 `S=1`**）；N=8 由 `RoutedWindowDesc` 承接；
+  - **module 集 / 期望文件须同批同步**：`examples/riscv-soc/src/soc_product_face.h`（`product_modules()` · `:49` 字面量 `"AxiLiteCrossbar"`，CI ④″ `--check-products` 执行）·
+    `.rddf/checks/soc-rtl-expectations.md#riscv-soc`（`:279`）· `.rddf/checks/examples-rtl-expectations.md#riscv-full-rv32i-soc`（`:1922`）·
+    `.rddf/checks/examples-rtl-sim-targets.tsv` 对应行 · 两份 `examples/riscv-{soc,full-soc}/README.md` 的 `AxiLiteCrossbar` 散文
+    （`examples/riscv-soc/AGENTS.md:60` 为 S4b 历史叙事，保留不改）；
+  - 判据：`tb_riscv_soc --check-products` 绿；`verify_examples_rtl_sim.sh` **全表**绿（覆盖 `tb_riscv_soc` `kind=soc` 行、`tb_riscv_full_soc` `kind=target` 行与
+    `riscv-full-rv32i-soc-hier` `kind=hier` 行，`examples-rtl-sim-targets.tsv:80-82`）+ 核对 `soc-rtl-expectations.md:279` 与
+    `examples-rtl-expectations.md:1922` 的 module 名集 == 实际发射 module 集；`verify_docs_links.sh` 绿。
