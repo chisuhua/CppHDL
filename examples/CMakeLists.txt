@@ -186,6 +186,12 @@ add_subdirectory(ch-riscv-mini)
 add_subdirectory(ch-riscv-soc-common)
 add_subdirectory(ch-riscv-mini-soc)
 
+# ch-dev / ch-cache 器件级完整业务场景（**独立 change** `ch-verif-dev-cache-scenarios-2026-12`
+# · **与 ADR-105 解耦** —— 不依赖流族新能力 ⇒ 不计入 ADR-105 表 B 求和）：
+# 器件真值表 / 预装载图案驱动 ⇒ 期望与激励同源（禁抄仿真输出）。
+add_subdirectory(ch-dev)
+add_subdirectory(ch-cache)
+
 # ---------------------------------------------------------------------------
 # 聚合 target：一次构建全部**被跟踪**的 example。
 #

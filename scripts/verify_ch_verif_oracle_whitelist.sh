@@ -4,7 +4,7 @@
 # 护栏：**期望来源 / 观测点双白名单 + 库内无业务魔数**（ADR-104 · 契约详文 §5/§7 ·
 # improvement V6/V9）
 #
-# ## 判据（三条）
+# ## 判据（四条）
 #   **① 登记注释集**：`tests/test_ch_verif_*.cpp` 与
 #     `examples/**/tests/test_ch_verif_*.cpp` 里每个测试块
 #     （`TEST_CASE(` / `TEST_CASE_METHOD(` / `DUAL_BACKEND_TEST_PAIR(` /
@@ -20,14 +20,27 @@
 #     · 黑名单符号 `ch_dev` / `RamSlave` / `RegBlock`（含 `ch-dev/` 路径）
 #     · 硬件形态符号 `__io(` / `ch_reg<` / `ch_mem<` / `ch_module<` /
 #       `public ch::Component`
+#   **④ 扫描面逃逸防线（依赖触发 · ADR-105 D6）**：扫描面 = ① `tests/**/test_ch_verif_*.cpp`
+#     （**递归** ⇒ 含 `tests/odr/` 的 ODR 双 TU 链接判据）+ ② `examples/**/tests/test_ch_verif_*.cpp`
+#     （**不**引入 `test_*_scenario.cpp` 新命名族、**不**按文件名全量判红
+#      —— 那会把无关存量 examples 测试整批误红）；改为**依赖触发**：
+#     凡**含 Catch2 用例宏**、但**不在 ①② 之内**的 `.cpp`
+#     （豁免 `tests/compile_fail/**` · `tests/ch_verif_pure_lib_tu.cpp`），若其代码
+#     （**只剥注释、保留字符串** —— 引号 include 的路径是字符串字面量）出现
+#     ch-verif 依赖（`ch-verif/` · `ch_verif` · `ch::ch_verif`）⇒ **报红**
+#     （ch-verif 测试逃出扫描面 ⇒ 期望/观测登记与魔数判据对它**完全失效**）。
+#     ⇒ **豁免 ≠ 免检**：豁免文件**必须含 0 个** Catch2 用例宏
+#       （防把测试用例藏进豁免文件）。
+#     ⇒ **不含** ch-verif 依赖的普通 examples 测试 **一律绿**（防误杀存量）。
 #
 # ## 纪律
 #   · 只判违规，不自动改文件；
 #   · `--self-test` 在临时合成树里构造正例（合法 `0`/`SW`/`DW` 常量 + 完整
 #     登记注释集 + `DUAL_BACKEND_TEST_PAIR` 体内标记 + 非期望变量赋
-#     `get_port_value(`）与负例（缺 `@expect-source:` / 缺 `@observe:` /
-#     期望赋值右值含 `get_port_value(` / 注入 `0x8000_1234` / 注入 `ch_dev`
-#     符号 / 注入 `__io(`）⇒ 断言判别力；
+#     `get_port_value(` + **无 ch-verif 依赖的普通 examples 测试**）与负例
+#     （缺 `@expect-source:` / 缺 `@observe:` / 期望赋值右值含 `get_port_value(` /
+#     注入 `0x8000_1234` / 注入 `ch_dev` 符号 / 注入 `__io(` /
+#     **ch-verif 测试逃出扫描面**）⇒ 断言判别力；
 #   · 退出码：0 通过 / 1 违规 / 2 用法或环境错误（fail-closed）。
 #
 # 用法：scripts/verify_ch_verif_oracle_whitelist.sh [--root DIR] [--self-test]
@@ -73,6 +86,20 @@ BLACKLIST_SYM_RE = re.compile(r'\b(?:ch_dev|RamSlave|RegBlock)\b|ch-dev/')
 FORBIDDEN_FORM_RE = re.compile(
     r'\b__io\s*\(|\bch_reg\s*<|\bch_mem\s*<|\bch_module\s*<|public\s+ch::Component'
 )
+# ④ 逃逸防线：ch-verif 依赖的**代码**特征（剥注释与字符串后匹配）
+CH_VERIF_DEP_RE = re.compile(r'ch-verif/|ch_verif|ch::ch_verif')
+# 候选逃逸文件 = 含 Catch2 用例宏的 `.cpp`
+CATCH2_MACRO_RE = re.compile(
+    r'\b(TEST_CASE_METHOD|TEST_CASE|DUAL_BACKEND_TEST_PAIR|DUAL_BACKEND_TEST)\s*\('
+)
+# ④ 的豁免集（**非测试用例源**）：精确前缀 + 精确路径
+ESCAPE_EXEMPT_PREFIX = ("tests/compile_fail/",)
+ESCAPE_EXEMPT_EXACT = ("tests/ch_verif_pure_lib_tu.cpp",)
+
+
+def is_escape_exempt(rel: str) -> bool:
+    """④ 豁免判定（rel = 仓库相对 POSIX 路径）。"""
+    return rel.startswith(ESCAPE_EXEMPT_PREFIX) or rel in ESCAPE_EXEMPT_EXACT
 
 
 def blank_comments_and_strings(text: str) -> str:
@@ -128,10 +155,16 @@ def strip_comments(text: str) -> str:
 
 
 def test_files(base: pathlib.Path) -> list[pathlib.Path]:
+    """① `tests/**/test_ch_verif_*.cpp`（**递归** ⇒ 含 `tests/odr/` 的 ODR 双 TU
+    链接判据）+ ② `examples/**/tests/test_ch_verif_*.cpp`。
+
+    ⚠️ ① **递归**是**收紧**（把此前落在扫描面外的 ODR 判据纳入登记检查）
+       —— 两个 ODR TU 均已带 `@expect-source:` / `@observe:` 标记。
+    """
     files: list[pathlib.Path] = []
     tdir = base / "tests"
     if tdir.is_dir():
-        files.extend(sorted(tdir.glob("test_ch_verif_*.cpp")))
+        files.extend(sorted(tdir.rglob("test_ch_verif_*.cpp")))
     edir = base / "examples"
     if edir.is_dir():
         for f in sorted(edir.rglob("test_ch_verif_*.cpp")):
@@ -255,6 +288,79 @@ def scan_business_magic(base: pathlib.Path) -> list[str]:
     return violations
 
 
+def escape_candidates(base: pathlib.Path) -> list[pathlib.Path]:
+    """④ 的候选集：**含 Catch2 用例宏**但**不在 ①② 扫描面**内的 `.cpp`。
+
+    ⚠️ **候选域 = 全仓**（含 `samples/` 与其它顶层目录；排除 `build/` ·
+       `.git/` · `third_party/`）—— 逃进 `samples/` 等目录的 ch-verif 测试
+       MUST 同样可见（域过窄 ⇒ 逃逸静默）。
+    ⚠️ **豁免**（精确前缀 / 精确路径）：
+       · `tests/compile_fail/**`（编译负例 TU —— 非测试用例源）
+       · `tests/ch_verif_pure_lib_tu.cpp`（纯库闭包 TU —— 它**合法地**
+         include `ch-verif/ch_verif.h` 以产出 C3 的 `.d` 闭包）
+       ⇒ 豁免文件**必须含 0 个** Catch2 用例宏（见 `scan_escape` 第二条判据）
+       ⇒ 防把测试用例藏进豁免文件。
+    ⚠️ **不含** Catch2 用例宏的 TU **不**进候选集（它合法地 include ch-verif 头）。
+    """
+    in_face = {p.resolve() for p in test_files(base)}
+    cands: list[pathlib.Path] = []
+    skip_dirs = {"build", ".git", "third_party"}
+    for f in sorted(base.rglob("*.cpp")):
+        rel = f.relative_to(base).as_posix()
+        if rel.split("/")[0] in skip_dirs:
+            continue
+        if is_escape_exempt(rel):
+            continue
+        if f.resolve() in in_face:
+            continue
+        clean = blank_comments_and_strings(
+            f.read_text(encoding="utf-8", errors="ignore"))
+        if not CATCH2_MACRO_RE.search(clean):
+            continue
+        cands.append(f)
+    return cands
+
+
+def scan_escape(base: pathlib.Path) -> list[str]:
+    """④ ch-verif 测试逃出扫描面（**依赖触发** ⇒ 零误杀普通测试）。
+
+    ⚠️ 依赖检测**只剥注释、保留字符串**（`strip_comments`）—— 因为
+       `#include "ch-cpu/core/mem_bridge.h"` 的路径本身就是**字符串字面量**
+       ⇒ 若连字符串一起剥掉 ⇒ **引号形式的 include 永远搜不到**（判据自毁）。
+    """
+    violations: list[str] = []
+    for f in escape_candidates(base):
+        rel = f.relative_to(base).as_posix()
+        code = strip_comments(f.read_text(encoding="utf-8", errors="ignore"))
+        m = CH_VERIF_DEP_RE.search(code)
+        if not m:
+            continue
+        line = code.count('\n', 0, m.start()) + 1
+        violations.append(
+            f"④ {rel}:{line} ch-verif 测试逃出期望白名单扫描面"
+            f"（① tests/**/test_ch_verif_*.cpp ∪ ② examples/**/tests/test_ch_verif_*.cpp）"
+            f"⇒ 期望/观测登记与魔数判据对它失效 ⇒ 改名到 ①② 之内"
+        )
+    # 豁免文件里**混入**测试用例 ⇒ 报红（防把测试藏进豁免文件）
+    for f in sorted(base.rglob("*.cpp")):
+        rel = f.relative_to(base).as_posix()
+        if rel.split("/")[0] in {"build", ".git", "third_party"}:
+            continue
+        if not is_escape_exempt(rel):
+            continue
+        clean = blank_comments_and_strings(
+            f.read_text(encoding="utf-8", errors="ignore"))
+        m = CATCH2_MACRO_RE.search(clean)
+        if not m:
+            continue
+        line = clean.count('\n', 0, m.start()) + 1
+        violations.append(
+            f"④ {rel}:{line} 豁免文件内混入 Catch2 用例宏"
+            f"（豁免仅给「非测试用例源」⇒ 豁免文件 MUST 含 0 个测试宏）"
+        )
+    return violations
+
+
 if self_test:
     import tempfile
     ok = True
@@ -363,12 +469,63 @@ if self_test:
         if v:
             issue("正例 ④（合法常量 + 完整标记 + 非期望变量观测）被误报: %s" % v)
 
+    # 负例 ④a：examples 里的 ch-verif 测试**逃出**扫描面（命名不合 ①②）⇒ 必红
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        write(tmp, "examples/soc/tests/test_foo.cpp",
+              '#include "ch-verif/ch_verif.h"\n'
+              'TEST_CASE("escaped", "[x]") {\n    REQUIRE(1 == 1);\n}\n')
+        if not scan_escape(tmp):
+            issue("负例 ④a（examples ch-verif 测试逃出扫描面）未被抓到")
+    # 负例 ④b：tests/ 下的 ch-verif 测试逃出扫描面 ⇒ 必红
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        write(tmp, "tests/test_foo.cpp",
+              'TEST_CASE("escaped", "[x]") {\n'
+              '    auto x = ch::ch_verif::MemMappedDriver<32, 4, 32, 4>();\n'
+              '    REQUIRE(1 == 1);\n}\n')
+        if not scan_escape(tmp):
+            issue("负例 ④b（tests ch-verif 测试逃出扫描面）未被抓到")
+    # 正例 ④c：**无** ch-verif 依赖的普通 examples 测试 ⇒ 不判红（防误杀存量）
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        write(tmp, "examples/soc/tests/test_plain.cpp",
+              '#include "ch.hpp"\n'
+              'TEST_CASE("plain", "[x]") {\n    REQUIRE(1 == 1);\n}\n')
+        if scan_escape(tmp):
+            issue("正例 ④c（无 ch-verif 依赖的普通 examples 测试）被误报")
+    # 正例 ④d：纯库闭包 TU（豁免路径）含 ch-verif include 且**无**测试宏 ⇒ 绿
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        write(tmp, "tests/ch_verif_pure_lib_tu.cpp",
+              '#include "ch-verif/ch_verif.h"\n'
+              'int pure_lib_tu() { return 0; }\n')
+        if scan_escape(tmp):
+            issue("正例 ④d（纯库闭包 TU 含 ch-verif include 无测试宏）被误报")
+    # 负例 ④e：豁免文件里**混入**测试用例 ⇒ 必红（防把测试藏进豁免文件）
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        write(tmp, "tests/ch_verif_pure_lib_tu.cpp",
+              '#include "ch-verif/ch_verif.h"\n'
+              'TEST_CASE("hidden", "[x]") {\n    REQUIRE(1 == 1);\n}\n')
+        if not scan_escape(tmp):
+            issue("负例 ④e（豁免文件混入测试用例）未被抓到")
+    # 负例 ④f：逃进 `samples/` 的 ch-verif 测试 ⇒ 必红（候选域 = 全仓）
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        write(tmp, "samples/demo.cpp",
+              '#include "ch-verif/ch_verif.h"\n'
+              'TEST_CASE("escaped", "[x]") {\n    REQUIRE(1 == 1);\n}\n')
+        if not scan_escape(tmp):
+            issue("负例 ④f（samples/ 内的 ch-verif 测试逃出扫描面）未被抓到")
+
     print("verify_ch_verif_oracle_whitelist.sh --self-test:",
           "PASS" if ok else "FAIL")
     sys.exit(0 if ok else 1)
 
 violations = (
-    scan_markers(root) + scan_expected_rhs(root) + scan_business_magic(root)
+    scan_markers(root) + scan_expected_rhs(root) + scan_business_magic(root) +
+    scan_escape(root)
 )
 if violations:
     for v in violations:

@@ -17,3 +17,5 @@ examples/interconnect	通用互连协议接口示例（无 RV32I 核 · ADR-095�
 examples/ch-riscv-mini	stream-native CPU 族示例（ADR-096 D3；首期非产品线分发形态）
 examples/ch-riscv-soc-common	ch-riscv SoC 共享组装层（非产品线；ADR-099 D2 唯一共享 core + 协议薄 wrapper）
 examples/ch-riscv-mini-soc	ch-riscv mini SoC 产品形态（非产品线分发目录；ADR-099 D1 mini 档）
+examples/ch-dev	ch-dev 器件级业务场景（器件真值表驱动的 ch-verif 场景；无 RV32I 核）
+examples/ch-cache	ch-cache 器件级业务场景（预装载图案驱动的 ch-verif 场景；无 RV32I 核）

@@ -114,7 +114,9 @@ examples/stream-full-soc/tests/test_stream_full_decerr.cpp|A3 DECERR 穿透交�
 examples/stream-full-soc/tests/test_stream_full_trap.cpp|A3 trap 三元组：未映射取指 ⇒ reason=2 + mcause=2 + mepc=稳态陷阱环地址 + 陷阱后 m1 腿 AR 计数续增（活性）+ 运行期 stderr 无 [FATAL]|9
 examples/stream-full-core/tests/test_stream_full_core.cpp|StreamFullCoreTop/StreamFullCoreIc 唯一判据源（A1–A4）：S1 根端口面 67（23 in/44 out）+ 无禁用根口 + 复位单次取反同窗 · T1 路由/两次 store 落点/读回/obs 直通/axil 恒不活跃 · T2 DMA 多 beat 写 I-TCM 落盘执行 + dma_b_id 回显 + B 反压保持 · T3 wrapper 映射读写非零 ID 回显 + arlen 直通 · T4 wrapper 在途复位/B 代际 · T5 未映射 DECERR（4-beat/单拍/保持型 B/MMIO 直驱）· T6 取指未映射 trap 三元组 + 活性 + 无 [FATAL] · T7 prog_* 字索引回绕/优先于 AXI 写/不写 D-TCM · T8 itcm_init/dtcm_init（短/默认/末字/超长截断）· T9 静态输入 tie 机械核对|126
 examples/ch-riscv-soc-common/tests/test_ch_riscv_soc_protocols.cpp|ch-riscv SoC 共享 core 装配三窗口路由 + AXI4-Lite/APB 薄 wrapper 单次读/单次写/字节与半字写读回/邻字节保持 + AXI4-Lite 薄 wrapper tag 回绕连发三读两写（应答 id 恒 0 无串扰）（双后端）|79
-examples/ch-riscv-soc-common/tests/test_ch_verif_soc_scenario.cpp|ch-verif 端到端业务场景（ADR-104 V7）：s1 MMIO 写/读 → 触发 s0 RAM 写 → 读回比对 + 窗口外 SlaveErr，激励与期望同一张真值表（双后端）|9"
+examples/ch-riscv-soc-common/tests/test_ch_verif_soc_scenario.cpp|ch-verif 端到端业务场景（ADR-104 V7）：s1 MMIO 写/读 → 触发 s0 RAM 写 → 读回比对 + 窗口外 SlaveErr，激励与期望同一张真值表（双后端）|9
+examples/ch-dev/tests/test_ch_verif_dev_scenario.cpp|ch-dev 器件级业务场景（ADR-105 D1 行 1–2 · X1 示例）：RAM 整字写→读回 + **字节道部分写**→读回（邻字节保持）+ 窗口外/窄读两条错误路径；寄存器块 RW 写→读回 + **RO 写不改值**→读回（复位值）+ 写副作用计数 + 未映射偏移/窗口外两条错误路径（激励与期望同一张器件真值表 · 手推 · 双后端）|14
+examples/ch-cache/tests/test_ch_verif_cache_scenario.cpp|ch-cache 器件级业务场景（ADR-105 D1 行 3 · X1 示例）：冷 miss **4 笔下游单拍读** → 温命中 **0 笔下游读** → 写穿 + 写命中合并 → 窗口外 **1:1 旁路**（1 笔下游读）；期望 = 预装载图案（手推字面量 · 双后端）|24"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 源文件静态分析（`analyze_source`）与 **fail-closed 判定**已抽到共享 lib：

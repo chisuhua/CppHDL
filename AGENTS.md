@@ -525,8 +525,17 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⇒ ⇒ `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` / `EXAMPLES_TEST_SOURCES`
      **逐字不变**。
      ⚠️ 2026-12-22（同 change **Task 8** 批）：`test_ch_cache` 改为 `add_dual_backend_test`
-     （带 `verilator_e2e` 标签）⇒ **CTEST_TOTAL 不变**（target 数不变）；锚点其余变化见下方各块。 -->
-- CTEST_TOTAL: lib=403, riscv-mini=3, riscv-full=13
+     （带 `verilator_e2e` 标签）⇒ **CTEST_TOTAL 不变**（target 数不变）；锚点其余变化见下方各块。
+     ⚠️ 2026-12-30（change `ch-verif-dev-cache-scenarios-2026-12` · X1 器件级示例）：
+     lib 403 → **405**：新增 2 个 ctest target（`examples/ch-dev/tests/test_ch_verif_dev_scenario.cpp` ·
+     `examples/ch-cache/tests/test_ch_verif_cache_scenario.cpp` · `LABELS "base;verilator_e2e"` ·
+     `TIMEOUT 600`）⇒ ⇒ `VERILATOR_E2E_TOTAL` lib 102 → **104** ·
+     `DUAL_BACKEND_PARITY_TOTAL` riscv-mini 89 → **91**（+2 文件）·
+     `DUAL_BACKEND_PARITY_PAIRS` riscv-mini 478 → **481**（+3 pair）·
+     `EXAMPLES_TEST_SOURCES` +`ch-dev=1` +`ch-cache=1`（42 → **44**）⇒ ⇒
+     快照表 `non-perf` 396 → **410** · `tests/test_*.cpp` 202 → **206**（含**既有**漂移 4 ·
+     非本批引入）。 -->
+- CTEST_TOTAL: lib=405, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -540,7 +549,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `verilator_e2e` 标签（此前 full 线零 verilator 覆盖）。
      ⚠️ 2026-12-22（change `ch-cache-stream-native-2026-12` **Task 8** 批）lib 92 → **93**：
      `test_ch_cache` 改为 `add_dual_backend_test`（5 条核心判据双后端）⇒ 带 `verilator_e2e` 标签。 -->
-- VERILATOR_E2E_TOTAL: lib=102, riscv-mini=1, riscv-full=1
+- VERILATOR_E2E_TOTAL: lib=104, riscv-mini=1, riscv-full=1
 <!-- CI anchor: 「**双后端 parity 源文件数**」。
      scripts/verify_dual_backend_parity.sh 的第 2 条检查与之比对；
      口径定义见 .rddf/roadmap/objectives/objective-test-coverage-100pct.md §2。
@@ -559,7 +568,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2026-12-22（change `ch-cache-stream-native-2026-12` **Task 8** 批）79 → **80**：
      `tests/test_ch_cache.cpp` 5 条核心判据改为 `DUAL_BACKEND_TEST_PAIR` ⇒ +1 文件。
 -->
-- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=89, riscv-full=1
+- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=91, riscv-full=1
 <!-- CI anchor: 「**双后端 parity macro 调用数**」= 上一个锚点的**深度**维度。
      ⚠️ 为什么两个锚点都要：只钉「文件数」的话，**从有多个 dual pair 的文件里
      删掉 1 个 pair** ⇒ 该文件仍被计数 ⇒ 护栏**看不见**（实测：变异 M1 恒绿）
@@ -590,7 +599,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `tests/test_interconnect_fabric.cpp` 新增 1 个 `DUAL_BACKEND_TEST_PAIR`
      （带 `kErr` 窗口的 fabric 运行期行为用例：读/写均 `DecErr` 且全从口 `req_valid=0`）；
      **文件数不变**（该文件已有 macro）⇒ `DUAL_BACKEND_PARITY_TOTAL` 不变。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=478, riscv-full=0
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=481, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
@@ -614,7 +623,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      TEMPLATE_TEST_CASE / TEMPLATE_PRODUCT_TEST_CASE / SCENARIO）的
      .cpp/.cc/.cxx/.C ∪ (b) 含 `CATCH_` 的同类文件 ∪ (c) `examples/**/tests/`
      下的任意 .cpp/.cc/.cxx/.C，去重。Do not reformat. -->
-- EXAMPLES_TEST_SOURCES: riscv-mini=27, riscv-full=13, ch-riscv-soc=2
+- EXAMPLES_TEST_SOURCES: riscv-mini=27, riscv-full=13, ch-riscv-soc=2, ch-dev=1, ch-cache=1
      <!-- ⚠️ 2026-12-15（change `stream-full-core-ip-form-2026-12`）：riscv-full 12 → **13**：
      `examples/stream-full-core/tests/test_stream_full_core.cpp`（唯一测试源）。 -->
      <!-- 2026-12-10（change stream-interface-hw-and-soc-2026-12 b1/b3 批）：
@@ -640,8 +649,8 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 396 | `cd build && ctest -N -LE perf \| tail -1` |
-  | `tests/test_*.cpp` | 202 | `ls tests/test_*.cpp \| wc -l` |
+  | 其中 non-perf | 410 | `cd build && ctest -N -LE perf \| tail -1` |
+  | `tests/test_*.cpp` | 206 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 45 | `ls samples/*.cpp \| wc -l`（44 已注册 + 1 已禁用 · 2026-12-17 新增 5 个 ADR-091 stream 示例）|

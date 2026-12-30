@@ -2587,24 +2587,61 @@ jobs:
           exit $rc
         fi
 
-    - name: Verify ch-verif dual-backend verilator marker (ADR-104 V12)
+    - name: Verify ch-verif dual-backend verilator marker (ADR-104 V12 / ADR-105 V7)
       # Evidence step: ch-verif dual tests MUST really execute on the verilator
       # backend (marker printed inside the verilator half) and MUST NOT WARN-skip.
+      #
+      # ⚠️ ADR-105 V7：**逐 target 核验**（不设全局 `-ge N` 门槛）——
+      #    全局门槛会被旧目标的 marker 掩盖新目标的 WARN-skip
+      #    （旧形态：`-R 'test_ch_verif_(driver|responder|scenario|soc_scenario)'`
+      #      + 全局 `-ge 4` ⇒ 新增目标既不入选、又被旧 marker 顶过）。
+      #    ⇒ 每个目标单独跑（**必须带 `-V`**：CTest 默认不把通过用例的 stdout
+      #      写进输出 ⇒ 无 `-V` 则 marker 恒 0 条 ⇒ 健康基线必红）
+      #      + 断言**该目标日志内**的 marker 数 ≥ **手钉**下界
+      #      （下界**不得**由被测源码/二进制列表动态推导 ⇒ 删宏不会同步缩水）。
       if: matrix.shard == 1
       shell: bash
       run: |
         set -euo pipefail
-        log="$(mktemp)"
-        ctest --test-dir build --output-on-failure --no-tests=error \
-              -L verilator_e2e -R 'test_ch_verif_(driver|responder|scenario|soc_scenario)' \
-              -V > "$log" 2>&1
-        cat "$log"
-        grep -q 'DUAL_BACKEND: verilator=RAN' "$log"
-        if grep -qE 'verilator half skipped|verilator not on PATH'; then
-          echo "::error::verilator half WARN-skipped for ch-verif"; exit 1
-        fi
-        test "$(grep -c 'DUAL_BACKEND: verilator=RAN' "$log")" -ge 4
-        echo "::notice::ch-verif dual-backend marker verified"
+        declare -A EXPECT=(
+          [test_ch_verif_driver]=17
+          [test_ch_verif_responder]=12
+          [test_ch_verif_scenario]=3
+          [test_ch_verif_soc_scenario]=1
+          [test_ch_verif_dev_scenario]=2
+          [test_ch_verif_cache_scenario]=1
+        )
+        # 清单完整性：带 verilator_e2e 标签的 ch-verif target MUST 全部登记下界
+        # （新增场景 target 忘了登记 ⇒ 这里红，防「新增即漏」）。
+        while read -r t; do
+          [ -z "$t" ] && continue
+          if [ -z "${EXPECT[$t]+x}" ]; then
+            echo "::error::ch-verif target $t 带 verilator_e2e 标签但未登记 marker 下界"
+            exit 1
+          fi
+        done < <(ctest --test-dir build -N -L verilator_e2e 2>/dev/null \
+          | sed -nE 's/^ *Test +#[0-9]+: +(test_ch_verif[^ ]*)$/\1/p' | sort -u)
+        for t in "${!EXPECT[@]}"; do
+          log="$(mktemp)"
+          ctest --test-dir build --output-on-failure --no-tests=error -V \
+                -L verilator_e2e -R "^${t}$" > "$log" 2>&1 || {
+            echo "::error::$t ctest 失败"; cat "$log"; exit 1; }
+          # ⚠️ 大小写不敏感 + 覆盖 **全部** WARN-skip 文案（dual_backend_fixture.h 的
+          #    5 个分支：verilator not on PATH / make_temp_dir failed /
+          #    skipping verilator half / Verilator half skipped /
+          #    did not populate port_access_）。
+          if grep -qiE 'verilator half skipped|verilator not on PATH|skipping verilator half|did not populate port_access_|VerilatorBackend::initialize returned false|make_temp_dir failed' "$log"; then
+            echo "::error::$t verilator half WARN-skipped"; cat "$log"; exit 1
+          fi
+          n="$(grep -c 'DUAL_BACKEND: verilator=RAN' "$log" || true)"
+          if [ "$n" -lt "${EXPECT[$t]}" ]; then
+            echo "::error::$t marker 数 $n < 期望 ${EXPECT[$t]}（新增目标未真正跑 verilator 后端）"
+            cat "$log"; exit 1
+          fi
+          echo "::notice::$t verilator markers=$n (expect >= ${EXPECT[$t]})"
+          rm -f "$log"
+        done
+        echo "::notice::ch-verif dual-backend marker verified per target"
 
     - name: Verify AGENTS.md test counts
       shell: bash
