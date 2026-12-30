@@ -34,6 +34,19 @@
   - `tests/test_ch_verif_scenario.cpp` · CoreDut contention：新增 Core `kOpHint` ⇒ `DecErr` 单拍 + id 回显。
 - 轮 2：重建后 `ctest --test-dir build -R ch_verif --output-on-failure` → 12/12 passed；marker 重跑 4/4 passed · 33 次 · WARN-skip 0；`verify_ch_verif_oracle_whitelist.sh`(+self-test) / `verify_dual_backend_parity.sh` / `verify_test_counts.sh` 均 rc=0。AC-7 转 pass，14/14 PASS。
 
+## 归档后复核（2026-12-30）
+
+| 项 | 结果 |
+|---|---|
+| 归档目录 | `openspec/changes/archive/2026-12-30-ch-verif-traffic-library-2026-12/`（proposal · design · specs/ch-verif/spec.md · tasks.md 14/14 勾选） |
+| 归档提交 | `ead568e7`（`archive(ch-verif-traffic-library-2026-12): archive completed`）· 实现分支 `openspec/ch-verif-traffic-library-2026-12` 已 ff 合入 `main` |
+| `iteration.json` | 该 change 已标记 `archived`（tasks_done 0→14） |
+| improvement 终态 | `.rddf/improvements/ch-verif-traffic-library-2026-12.md` 状态已写回终态（2026-12-30 归档） |
+| ADR-104 | `关联 change` 指针已改指归档路径 · `AC 映射`（V1–V12 → AC-1–AC-12）已回填 |
+| plan 文件 | `.rddf/plans/ch-verif-traffic-library-2026-12.md` 已按归档流程移除 |
+| spec delta | 主 spec `openspec/specs/ch-verif/spec.md` 已创建（+10 requirements） |
+| 主 spec Purpose | 归档骨架 `TBD ...` 已替换为正式 Purpose（`openspec-specs-guide` 的 archive 后手工写入通道） |
+
 ## 遗留清扫复核
 
 - 本次范围内（`include/ch-verif/**`、`tests/test_ch_verif_*.cpp`、`tests/ch_verif_*.h`、`examples/ch-riscv-soc-common/tests/test_ch_verif_soc_scenario.cpp`、`ch_verif_dev_truth_table.h`、两新护栏、治理面文档）：无 TODO / 半截实现 / 注释掉代码 / 临时调试日志 / `SKIP` 测试 / 未替换 mock；仅 `tests/ch_verif_test_support.h:161` 的统一 marker `printf("DUAL_BACKEND: verilator=RAN\n")` 与 V8 sha256 用 `snprintf`（均为判据载体）。

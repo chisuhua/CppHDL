@@ -5,7 +5,7 @@ source: "ADR-104（Accepted · 2026-12-30 用户签批 · oracle 2 轮 + critic 
 phase: phase-6
 category: test-infra
 type: feature
-状态: "approved（planner 2026-12-30 批准 · ADR-104 Accepted · metis 第 1 轮 22 条已处置 · 待 builder P0）"
+状态: "✅ **已完成并归档**（2026-12-30 归档） · 原记录：approved（planner 2026-12-30 批准 · ADR-104 Accepted · metis 第 1 轮 22 条已处置 · 待 builder P0）"
 状态依据: "planner 2026-12-30 起草（依据 ADR-104 Accepted + 审稿记录 `.rddf/reviews/ADR-104-ch-verif-traffic-library.md` + 契约详文 `docs/architecture/ch-verif-traffic-library-contract.md`）；metis 第 1 轮（2026-12-30）提出 22 条（H1–H4 / A1–A15 / S1–S6 / M1–M9 / B1–B11）⇒ **已逐条处置**，处置账本见下方 `## metis 结论`；处置原则 = **不重开 ADR-104 的任何决策**（用户已签批），仅在本稿内补齐**实现层契约细节**与**可机判判据**，并把 12 条实现层缺口登记为「契约细化项」（落 change 的 `design.md`）"
 created_at: 2026-12-30
 evidence: unmeasured

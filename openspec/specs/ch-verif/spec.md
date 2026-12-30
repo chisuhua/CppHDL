@@ -1,7 +1,11 @@
 # ch-verif Specification
 
 ## Purpose
-TBD - created by archiving change ch-verif-traffic-library-2026-12. Update Purpose after archive.
+
+定义 canonical MemMapped 家族**测试侧**激励与参考模型库（`include/ch-verif/` · namespace `ch::ch_verif`）的契约：提供 `MemMappedDriver`（绑 `MemMappedMasterPorts` · 扮演总线主端）与 `MemMappedResponder`（绑 `MemMappedSlavePorts` · 扮演总线从端）两个角色，由单一 `MemMappedScheduler` 以一拍微步推进，并配套 `Scoreboard` / `Scenario` 场景机制。库**非 synthesizable**，只服务 tests / examples，不产生硬件节点、不进 RTL 产物面。
+
+- **覆盖**：两角色与端口束绑定 · 绑定校验与面外输入职责 · 单调度器与通道握手契约 · 异常类型与断言纪律 · 事务语义与顺序契约 · Responder 字节存储与协议机制 · 依赖正向白名单与生产面反向禁引 · 零硬件库与非 RTL 产物面 · 期望来源与观测点双白名单 · 场景机制与语料分离。
+- **边界**：不改任何硬件 IP 行为；库内不含业务寄存器偏移 / 器件合法性真值表（业务语料与真值表留在测试侧）；协议层驱动器 / 随机化流量 / 覆盖率闭环机制不在本 capability。
 
 ## Requirements
 

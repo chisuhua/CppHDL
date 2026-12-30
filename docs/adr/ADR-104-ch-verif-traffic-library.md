@@ -16,8 +16,8 @@
 
   > **副本处置留档**（刻意不同步者须留痕，不靠沉默）：`include/interconnect/fabric/AGENTS.md:7`（「装配层**不带 `ch-` 前缀**（ADR-101 D5 · `ch-*` 前缀留给可复用组件库/领域 IP）」）经核 **无需修订** —— 该句陈述的是**装配层自身**的命名取向，不因本次新增「`ch-verif` 具名验证库例外」而失真 ⇒ 不在 Amends ⑤ 覆盖范围内。
 
-- **关联 change**: `backlog: ch-verif-traffic-library-2026-12`（**尚未立项** ⇒ 立项后由 planner 回填 `openspec/changes/<name>/` 指针与 change AC 编号；architect **不**创建 openspec change）
-- **AC 映射**: V1→`backlog:ch-verif-traffic-library-2026-12/V1` · V2→…/V2 · V3→…/V3 · V4→…/V4 · V5→…/V5 · V6→…/V6 · V7→…/V7 · V8→…/V8 · V9→…/V9 · V10→…/V10 · V11→…/V11 · V12→…/V12（**编号占位**；立项后由 planner 统一回填）
+- **关联 change**: `openspec/changes/archive/2026-12-30-ch-verif-traffic-library-2026-12/`（已归档 2026-12-30）
+- **AC 映射**: V1→AC-1 · V2→AC-2 · V3→AC-3 · V4→AC-4 · V5→AC-5 · V6→AC-6 · V7→AC-7 · V8→AC-8 · V9→AC-9 · V10→AC-10 · V11→AC-11 · V12→AC-12（change proposal 另有 V13→AC-13 · V-A-Amends→AC-14）
 - **审稿指针**: `.rddf/reviews/ADR-104-ch-verif-traffic-library.md`（含 oracle 2 轮 + critic 1 轮的逐条 finding 处置记录与闭合证据）
 - **契约详文**（**决策之外的详规全部在此**，ADR 只留决策）：`docs/architecture/ch-verif-traffic-library-contract.md`
 - **来源请求单**（builder 起草 · 2026-12-30 · **材料，非决策记录**）：`.rddf/reviews/ch-verif-traffic-library-design-2026-12.md`
