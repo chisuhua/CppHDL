@@ -1,7 +1,8 @@
 #pragma once
-// examples/ch-dev/tests/ch_verif_dev_truth_table.h
+// examples/ch-dev/tests/ch_verif_dev_device_truth_table.h
 //
-// ch-dev 器件级业务真值表（ADR-105 D1 行 1–2 · X1 示例 · **测试侧**）：
+// ch-dev 器件级业务真值表（**X1 独立 change** `ch-verif-dev-cache-scenarios-2026-12`
+// · 契约依据 = ADR-104 V7 + 缺口清单 §4 · **与 ADR-105 解耦** —— 测试侧）：
 //   **同一张表同时生成激励与期望**（禁两处各写一份 —— 库内无业务语义）。
 //
 // 手推期望的权威 = 器件契约（**不抄仿真输出**）：
@@ -10,12 +11,13 @@
 //     窗口内 + 4B 对齐 + `size == log2(DW/8)` + `len == 0` + `INCR` +
 //     `opcode ∈ {Get, PutFull, PutPartial}` ⇒ 合法；
 //     其余 ⇒ 显式失败（读 = `len+1` 拍 `SlaveErr`（末拍 `last=1` · id 回显 · data=0）；
-//     写 = 排空 `wr_beat` 至 `last` 后保持型 `SlaveErr`）。
-//     写提交观测 `wr_obs_addr` / `wr_obs_data` = **该次合法写**的绝对地址 / 整字数据
-//     （非法写不产生 · direct 写不产生）。
+//     写 = 排空 `wr_beat` 至 `last` 后保持型 `SlaveErr`（id 回显））。
+//     写提交观测 `wr_obs_addr` / `wr_obs_data` = 该次**合法**总线写的绝对地址 /
+//     **`wr_beat_data` 原值（未与旧行合并）**；`wr_obs_valid` = 单拍脉冲；
+//     非法写 / direct 写**不产生**。
 //   · 寄存器块（`ChMemMappedRegBlock` + 本表自定义 `RegSpec`）：
 //     `RO` 写不改值（响应仍 `Okay`）· `RW` 按 `wstrb` 字节道合并后按 `width` 掩码 ·
-//     写副作用寄存器 = 提交拍脉冲 + `wr_se_count` 累计 ·
+//     写副作用寄存器 = 提交拍脉冲 + `wr_se_count` 累计（**`wstrb == 0` 的写不触发**）·
 //     窗口内但**未命中任何 `RegEntry::offset`** ⇒ 显式失败（`SlaveErr`）。
 
 #include "ch-dev/ch_dev_common.h"
@@ -26,12 +28,15 @@
 
 namespace ch_verif_dev_truth {
 
+using ch::interconnect::canonical::kOpGet;
+using ch::interconnect::canonical::kOpPutFull;
+using ch::interconnect::canonical::kOpPutPartial;
 using ch::interconnect::canonical::kRespOkay;
 using ch::interconnect::canonical::kRespSlaveErr;
 
 // ── 面参数 ────────────────────────────────────────────────────────────────
 inline constexpr unsigned kAW = 32;
-inline constexpr unsigned kIDW = 4;   // ⚠️ 须容下本表全部 `id`（1..17）
+inline constexpr unsigned kIDW = 4;   // ⚠️ 须容下本表全部 `id`（RAM 1..7 · 寄存器块 7..15）
 inline constexpr unsigned kDW = 32;
 inline constexpr unsigned kSW = 4;
 
@@ -62,7 +67,7 @@ inline constexpr std::uint64_t kRegRwValue = 0xA5A5'A5A5ull;
 inline constexpr std::uint64_t kRegRoReset = 0x1234'5678ull;
 inline constexpr std::uint64_t kRegRoWriteValue = 0xFFFF'FFFFull;
 inline constexpr std::uint64_t kRegSeValue = 0x0000'0001ull;
-inline constexpr std::uint64_t kRegSeCount = 1ull;
+inline constexpr std::uint64_t kRegSeCount = 2ull;  // 两次 `wstrb != 0` 的副作用写 ⇒ 计数 2
 
 // ── 错误路径 ─────────────────────────────────────────────────────────────
 inline constexpr std::uint64_t kRamOutOfWindow = kRamBase + kRamSize;
@@ -84,45 +89,68 @@ struct Row {
     std::uint64_t wdata;
     std::uint8_t wstrb;
     std::uint64_t size_log2;  ///< `size` 字段（log2 字节数）
+    std::uint64_t opcode;     ///< 写：`kOpPutFull` / `kOpPutPartial`（**按字节道语义选**）
     std::uint64_t id;
     std::uint64_t expect_resp;      ///< 期望 resp 码
     std::uint64_t expect_rdata;     ///< 期望读回整字（`check_rdata` 为真时）
     bool check_rdata;
 };
 
-/// RAM 序列（**手推**）：整字写 → 读回 → 字节道部分写 → 读回 → 窗口外读 → 窄读
-inline constexpr std::array<Row, 6> kRamRows = {{
-    {"ram: write full word", true, kRamWordAddr, kRamWordValue, 0xFu, 2, 1, kRespOkay, 0,
+/// RAM 序列（**手推**）：整字写 → 读回 → 字节道部分写 → 读回 → 窗口外读 → 窄读 → 窗口外写
+inline constexpr std::array<Row, 7> kRamRows = {{
+    {"ram: write full word", true, kRamWordAddr, kRamWordValue, 0xFu, 2, kOpPutFull, 1, kRespOkay, 0,
      false},
-    {"ram: read back full word", false, kRamWordAddr, 0, 0, 2, 2, kRespOkay, kRamWordValue,
+    {"ram: read back full word", false, kRamWordAddr, 0, 0, 2, kOpGet, 2, kRespOkay, kRamWordValue,
      true},
-    {"ram: write byte lane 1 only", true, kRamWordAddr, kRamByteData, kRamByteStrobe, 2, 3,
-     kRespOkay, 0, false},
-    {"ram: read back merged word", false, kRamWordAddr, 0, 0, 2, 4, kRespOkay,
+    {"ram: write byte lane 1 only", true, kRamWordAddr, kRamByteData, kRamByteStrobe, 2, kOpPutPartial,
+     3, kRespOkay, 0, false},
+    {"ram: read back merged word", false, kRamWordAddr, 0, 0, 2, kOpGet, 4, kRespOkay,
      kRamWordAfterByte, true},
-    {"ram: error read out of window", false, kRamOutOfWindow, 0, 0, 2, 5, kRespSlaveErr, 0,
+    {"ram: error read out of window", false, kRamOutOfWindow, 0, 0, 2, kOpGet, 5, kRespSlaveErr, 0,
      false},
-    {"ram: error narrow read (size=1)", false, kRamWordAddr, 0, 0, 1, 6, kRespSlaveErr, 0,
+    {"ram: error narrow read (size=1)", false, kRamWordAddr, 0, 0, 1, kOpGet, 6, kRespSlaveErr, 0,
+     false},
+    {"ram: error write out of window (no wr_obs)", true, kRamOutOfWindow, 0xFFFF'FFFFull, 0xFu, 2,
+     kOpPutFull, 7, kRespSlaveErr, 0, false},
+}};
+
+/// 寄存器块序列（**手推**）：RW 写 → 读回 · RO 写（不改值）→ 读回 · 副作用写 ×2 ·
+/// `wstrb=0` 的副作用写（不触发）· 未映射偏移读 · 窗口外读
+inline constexpr std::array<Row, 9> kRegRows = {{
+    {"reg: write RW register", true, kRegBase + kRegRwOffset, kRegRwValue, 0xFu, 2, kOpPutFull, 7,
+     kRespOkay, 0, false},
+    {"reg: read back RW register", false, kRegBase + kRegRwOffset, 0, 0, 2, kOpGet, 8, kRespOkay,
+     kRegRwValue, true},
+    {"reg: write RO register (value unchanged)", true, kRegBase + kRegRoOffset, kRegRoWriteValue, 0xFu,
+     2, kOpPutFull, 9, kRespOkay, 0, false},
+    {"reg: read back RO register (reset value)", false, kRegBase + kRegRoOffset, 0, 0, 2, kOpGet, 10,
+     kRespOkay, kRegRoReset, true},
+    {"reg: write side-effect register", true, kRegBase + kRegSeOffset, kRegSeValue, 0xFu, 2,
+     kOpPutFull, 11, kRespOkay, 0, false},
+    {"reg: write side-effect register again (count -> 2)", true, kRegBase + kRegSeOffset, kRegSeValue,
+     0xFu, 2, kOpPutFull, 12, kRespOkay, 0, false},
+    {"reg: write side-effect register with wstrb=0 (no trigger)", true, kRegBase + kRegSeOffset,
+     kRegSeValue, 0x0u, 2, kOpPutPartial, 13, kRespOkay, 0, false},
+    {"reg: error read unmapped offset", false, kRegBase + kRegUnmappedOffset, 0, 0, 2, kOpGet, 14,
+     kRespSlaveErr, 0, false},
+    {"reg: error read out of window", false, kRegOutOfWindow, 0, 0, 2, kOpGet, 15, kRespSlaveErr, 0,
      false},
 }};
 
-/// 寄存器块序列（**手推**）：RW 写 → 读回 · RO 写（不改值）→ 读回 · 副作用写 · 两条错误路径
-/// ⚠️ `id` MUST < 2^kIDW（kIDW = 4 ⇒ ≤ 15）⇒ 本表用 7..13
-inline constexpr std::array<Row, 7> kRegRows = {{
-    {"reg: write RW register", true, kRegBase + kRegRwOffset, kRegRwValue, 0xFu, 2, 7, kRespOkay, 0,
-     false},
-    {"reg: read back RW register", false, kRegBase + kRegRwOffset, 0, 0, 2, 8, kRespOkay,
-     kRegRwValue, true},
-    {"reg: write RO register (value unchanged)", true, kRegBase + kRegRoOffset, kRegRoWriteValue,
-     0xFu, 2, 9, kRespOkay, 0, false},
-    {"reg: read back RO register (reset value)", false, kRegBase + kRegRoOffset, 0, 0, 2, 10,
-     kRespOkay, kRegRoReset, true},
-    {"reg: write side-effect register", true, kRegBase + kRegSeOffset, kRegSeValue, 0xFu, 2, 11,
-     kRespOkay, 0, false},
-    {"reg: error read unmapped offset", false, kRegBase + kRegUnmappedOffset, 0, 0, 2, 12,
-     kRespSlaveErr, 0, false},
-    {"reg: error read out of window", false, kRegOutOfWindow, 0, 0, 2, 13, kRespSlaveErr, 0,
-     false},
-}};
+/// ⚠️ `id` MUST < 2^kIDW（否则**运行期**被截断 ⇒ 断言红且难定位）⇒ 编译期钉死
+template <std::size_t N>
+constexpr bool ids_fit(const std::array<Row, N> &rows, unsigned idw) {
+    const std::uint64_t limit = 1ull << idw;
+    for (const Row &r : rows) {
+        if (r.id >= limit) {
+            return false;
+        }
+    }
+    return true;
+}
+static_assert(ids_fit(kRamRows, kIDW),
+              "ch-verif-dev-truth: RAM 行的 id MUST < 2^kIDW（否则运行期截断）");
+static_assert(ids_fit(kRegRows, kIDW),
+              "ch-verif-dev-truth: 寄存器块行的 id MUST < 2^kIDW（否则运行期截断）");
 
 }  // namespace ch_verif_dev_truth
