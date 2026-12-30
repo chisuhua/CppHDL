@@ -529,6 +529,25 @@ DUAL_BACKEND_TEST_PAIR(
         REQUIRE(retry.resp.id == 8);
         REQUIRE(spy.req_count == 6);
         REQUIRE(spy.addrs.back() == line2);
+
+        // 窗口内非法 len（len=1）⇒ 错误多拍 framing：恰 2 拍 SlaveErr · 末拍 last=1 ·
+        // id 回显 · 不发下游读；随后下一笔正常读仍成功
+        const std::uint64_t spy_before = spy.req_count;
+        auto rlen = drv.read(line1 + 8, canonical::kOpGet, 2, canonical::kBurstIncr, 9, 1);
+        REQUIRE(rlen.beats.size() == 2);
+        REQUIRE(rlen.beat_resps.size() == 2);
+        REQUIRE(rlen.beat_resps[0] == canonical::kRespSlaveErr);
+        REQUIRE(rlen.beat_resps[1] == canonical::kRespSlaveErr);
+        REQUIRE(rlen.resp.resp == canonical::kRespSlaveErr);
+        REQUIRE(rlen.resp.id == 9);
+        REQUIRE(rlen.last_seen);
+        REQUIRE(spy.req_count == spy_before);
+
+        auto after = drv.read(line1 + 8, canonical::kOpGet, 2, canonical::kBurstIncr, 10);
+        REQUIRE(after.beats.size() == 1);
+        REQUIRE(after.beats[0] == 0x99AABBCCull);
+        REQUIRE(after.resp.resp == canonical::kRespOkay);
+        REQUIRE(after.resp.id == 10);
     });
 
 // ══════════════════════════════════════════════════════════════════

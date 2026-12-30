@@ -766,6 +766,29 @@ DUAL_BACKEND_TEST_PAIR(RegDut, "ch-verif regblock dut: RO write is Okay and unch
     REQUIRE(w_w1c0.resp == canonical::kRespOkay);
     auto r_w1c3 = drv.read(kRegBase + 0x08, canonical::kOpGet, 2, canonical::kBurstIncr, 11);
     REQUIRE(r_w1c3.beats[0] == 0x0000000Aull);
+
+    // 非法 len（len=1）⇒ 错误多拍 framing：恰 2 拍 SlaveErr · 末拍 last=1 · id 回显
+    auto rlen = drv.read(kRegBase + 0x00, canonical::kOpGet, 2, canonical::kBurstIncr, 12, 1);
+    REQUIRE(rlen.beats.size() == 2);
+    REQUIRE(rlen.beat_resps.size() == 2);
+    REQUIRE(rlen.beat_resps[0] == canonical::kRespSlaveErr);
+    REQUIRE(rlen.beat_resps[1] == canonical::kRespSlaveErr);
+    REQUIRE(rlen.resp.resp == canonical::kRespSlaveErr);
+    REQUIRE(rlen.resp.id == 12);
+    REQUIRE(rlen.last_seen);
+
+    // 非法 size（size=1，窄读）⇒ SlaveErr（RegBlock 错误路径族）
+    auto rsize = drv.read(kRegBase + 0x00, canonical::kOpGet, 1, canonical::kBurstIncr, 13);
+    REQUIRE(rsize.beats.size() == 1);
+    REQUIRE(rsize.beat_resps[0] == canonical::kRespSlaveErr);
+    REQUIRE(rsize.resp.id == 13);
+
+    // 随后下一笔正常读仍成功（值不变）
+    auto r_after = drv.read(kRegBase + 0x00, canonical::kOpGet, 2, canonical::kBurstIncr, 14);
+    REQUIRE(r_after.beats.size() == 1);
+    REQUIRE(r_after.beats[0] == 0x12345678ull);
+    REQUIRE(r_after.resp.resp == canonical::kRespOkay);
+    REQUIRE(r_after.resp.id == 14);
 });
 
 // ══════════════════════════════════════════════════════════════════

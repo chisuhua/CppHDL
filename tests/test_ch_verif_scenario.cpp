@@ -387,6 +387,15 @@ DUAL_BACKEND_TEST_PAIR(
         REQUIRE(probe.max_outstanding[0] == 1);
         REQUIRE(probe.max_outstanding[1] == 1);
         REQUIRE(probe.both_slaves_in_flight);
+
+        // 分层错误期望：Core 对不支持的 opcode（kOpHint）⇒ DecErr 单拍 · id 回显
+        auto rdec = d0.read(0x0000'0000ull, canonical::kOpHint, 2, canonical::kBurstIncr, 11);
+        REQUIRE(rdec.beats.size() == 1);
+        REQUIRE(rdec.beat_resps.size() == 1);
+        REQUIRE(rdec.beat_resps[0] == canonical::kRespDecErr);
+        REQUIRE(rdec.resp.resp == canonical::kRespDecErr);
+        REQUIRE(rdec.resp.id == 11);
+        REQUIRE(rdec.last_seen);
     });
 
 // ══════════════════════════════════════════════════════════════════
