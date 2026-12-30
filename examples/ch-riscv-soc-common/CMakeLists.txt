@@ -27,3 +27,22 @@ set_tests_properties(test_ch_riscv_soc_protocols PROPERTIES
     ENVIRONMENT "${_soc_common_vl_path_env}"
     TIMEOUT 600
 )
+
+# ch-verif 端到端业务场景（ADR-104 · V7 · Task 13）：s1 MMIO 寄存器 + s0 RAM
+add_executable(test_ch_verif_soc_scenario tests/test_ch_verif_soc_scenario.cpp)
+target_sources(test_ch_verif_soc_scenario PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/catch_amalgamated.cpp)
+target_link_libraries(test_ch_verif_soc_scenario PRIVATE cpphdl)
+target_include_directories(test_ch_verif_soc_scenario PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests
+    ${PROJECT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../tests
+)
+set_target_properties(test_ch_verif_soc_scenario PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+add_test(NAME test_ch_verif_soc_scenario COMMAND test_ch_verif_soc_scenario)
+set_tests_properties(test_ch_verif_soc_scenario PROPERTIES
+    LABELS "base;verilator_e2e"
+    RESOURCE_LOCK "verilator_backend"
+    ENVIRONMENT "${_soc_common_vl_path_env}"
+    TIMEOUT 600
+)

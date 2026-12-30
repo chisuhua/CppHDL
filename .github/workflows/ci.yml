@@ -1658,6 +1658,39 @@ jobs:
       shell: bash
       run: bash scripts/verify_ch_stream_no_forbidden_dep.sh --self-test
 
+    - name: Verify ch-verif zero forbidden deps (ADR-104 V10)
+      # include/ch-verif/** MUST only include the positive whitelist (stdlib <> exempt);
+      # production include/** + src/** MUST NOT include ch-verif/; C3 = pure-lib .d closure.
+      # C3 requires the pure-lib target built first (assert .d exists non-empty).
+      shell: bash
+      run: |
+        set -euo pipefail
+        cmake --build build --target ch_verif_pure_lib -j$(nproc 2>/dev/null || echo 4)
+        test -s build/tests/CMakeFiles/ch_verif_pure_lib.dir/ch_verif_pure_lib_tu.cpp.o.d
+        bash scripts/verify_ch_verif_no_forbidden_dep.sh
+
+    - name: Verify ch-verif zero forbidden deps (self-test)
+      # Poisons: C1 off-whitelist include / .. traversal => red; C2 production include
+      # ch-verif => red; C3 .d closure with include/ch-dev => red; stdlib / examples
+      # including both ch-verif and ch-dev => green.
+      shell: bash
+      run: bash scripts/verify_ch_verif_no_forbidden_dep.sh --self-test
+
+    - name: Verify ch-verif oracle whitelist + no business magic (ADR-104 V6/V9)
+      # (1) every test block has @expect-source + @observe markers;
+      # (2) expected-var assignment RHS must not call get_port_value(;
+      # (3) include/ch-verif/** has no >=4-hex-digit address literal / ch_dev symbols /
+      # hardware forms (__io(/ch_reg</ch_mem</ch_module</public ch::Component).
+      shell: bash
+      run: bash scripts/verify_ch_verif_oracle_whitelist.sh
+
+    - name: Verify ch-verif oracle whitelist (self-test)
+      # Poisons: missing @expect-source / missing @observe / expected assignment
+      # using get_port_value( / 0x8000_1234 magic / ch_dev symbol / __io( => red;
+      # legal constants + complete markers => green.
+      shell: bash
+      run: bash scripts/verify_ch_verif_oracle_whitelist.sh --self-test
+
     - name: Verify noc dependency boundary (ADR-102 V2)
       # include/noc/** + include/noc.h + tests/test_noc_router*.cpp MUST NOT include
       # interconnect/{proto,fabric,core}/, canonical/{mem_mapped,stream_link}.h,
@@ -2553,6 +2586,25 @@ jobs:
         if [ $rc -ne 0 ]; then
           exit $rc
         fi
+
+    - name: Verify ch-verif dual-backend verilator marker (ADR-104 V12)
+      # Evidence step: ch-verif dual tests MUST really execute on the verilator
+      # backend (marker printed inside the verilator half) and MUST NOT WARN-skip.
+      if: matrix.shard == 1
+      shell: bash
+      run: |
+        set -euo pipefail
+        log="$(mktemp)"
+        ctest --test-dir build --output-on-failure --no-tests=error \
+              -L verilator_e2e -R 'test_ch_verif_(driver|responder|scenario|soc_scenario)' \
+              -V > "$log" 2>&1
+        cat "$log"
+        grep -q 'DUAL_BACKEND: verilator=RAN' "$log"
+        if grep -qE 'verilator half skipped|verilator not on PATH'; then
+          echo "::error::verilator half WARN-skipped for ch-verif"; exit 1
+        fi
+        test "$(grep -c 'DUAL_BACKEND: verilator=RAN' "$log")" -ge 4
+        echo "::notice::ch-verif dual-backend marker verified"
 
     - name: Verify AGENTS.md test counts
       shell: bash

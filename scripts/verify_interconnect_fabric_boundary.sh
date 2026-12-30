@@ -8,7 +8,8 @@
 #     `__io(` 或 `public ch::Component`（Component 只允许 `fabric/**`）。
 #   **C2** `fabric` 依赖边界（正向，扫描面只含 `include/**`）：`include/interconnect/fabric/**`
 #     剥注释后的 `#include` 不得命中 denylist：
-#     `ch-stream/` · `axi4/` · `cpu/`（豁免 `ch-cpu/`）· `ch-cpu/` · `ch-cache/` · `ch-dev/` · `noc/`。
+#     `ch-stream/` · `axi4/` · `cpu/`（豁免 `ch-cpu/`）· `ch-cpu/` · `ch-cache/` · `ch-dev/` · `noc/` ·
+#     `ch-verif/`（ADR-104 · 测试侧设施不得进入硬件装配层）。
 #   **C3** 依赖闭包（`.d`）：test_interconnect_fabric 目标的 `.d` 闭包不得命中同 denylist
 #     （`-I` 间接包含 C2 看不全 ⇒ `.d` 兜底；`.d` 缺失 ⇒ 不判）。
 #     ⚠️ **豁免 = 该 TU 自身 include 链的传递闭包**（change `fabric-assembly-layer` 的 A4
@@ -67,6 +68,7 @@ CPU_RE = re.compile(r'(?:^|[<"/])cpu/')
 CH_CPU_RE = _rx('ch-cpu/')
 CH_CACHE_RE = _rx('ch-cache/')
 CH_DEV_RE = _rx('ch-dev/')
+CH_VERIF_RE = _rx('ch-verif/')
 CH_STREAM_RE = _rx('ch-stream/')
 AXI4_RE = _rx('axi4/')
 NOC_RE = _rx('noc/')
@@ -81,6 +83,7 @@ FABRIC_DENY = [
     ("ch-cpu", CH_CPU_RE),
     ("ch-cache", CH_CACHE_RE),
     ("ch-dev", CH_DEV_RE),
+    ("ch-verif", CH_VERIF_RE),
     ("noc", NOC_RE),
 ]
 
@@ -267,6 +270,11 @@ if self_test:
             '#include "axi4/byte_lane.h"\n')
         if not scan_fabric_forward(tmp):
             print("SELF-TEST FAIL: 负例 C2（fabric include axi4）未被抓到", file=sys.stderr)
+            ok = False
+        (tmp / "include" / "interconnect" / "fabric" / "bad.h").write_text(
+            '#include "ch-verif/ch_verif.h"\n')
+        if not scan_fabric_forward(tmp):
+            print("SELF-TEST FAIL: 负例 C2（fabric include ch-verif）未被抓到", file=sys.stderr)
             ok = False
         (tmp / "include" / "interconnect" / "fabric" / "bad.h").unlink()
         # 负例 3：.d 闭包含 include/noc/ ⇒ C3 红

@@ -2082,3 +2082,75 @@ add_subdirectory(benchmark)
 
 
 
+
+# === ch-verif 测试流量库（ADR-104 · V1 位宽边界负例 TU ×4 + 正例对照 ×1）===
+# 负例 token 必须是 **static_assert 文本**（任意编译错误不算 —— 见
+# tests/chlib/compile_fail/expect_compile_failure.cmake 的判据）。
+foreach(_cf
+        "ch_verif_width_dw_mismatch:ch-verif-width-mismatch"
+        "ch_verif_width_sw_too_wide:ch-verif-sw-too-wide"
+        "ch_verif_width_addr_too_wide:ch-verif-port-too-wide"
+        "ch_verif_width_id_too_wide:ch-verif-port-too-wide")
+    string(REPLACE ":" ";" _parts "${_cf}")
+    list(GET _parts 0 _src)
+    list(GET _parts 1 _tok)
+    add_test(NAME test_${_src}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_src}.cpp
+            "-DTOKEN=${_tok}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_src}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+add_test(NAME test_ch_verif_width_ok_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/ch_verif_width_ok_positive.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_ch_verif_width_ok_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
+# 负例：误绑端口束（Driver 传 SlavePorts / Responder 传 MasterPorts）⇒ 编译失败
+add_test(NAME test_ch_verif_bind_wrong_ports_compile_fail
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/ch_verif_bind_wrong_ports.cpp
+        "-DTOKEN=ch-verif-bind-wrong-ports"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+set_tests_properties(test_ch_verif_bind_wrong_ports_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+
+# 行为判据：Driver 事务语义 / 调度器 / 复位（双后端）
+add_dual_backend_test(test_ch_verif_driver
+    SOURCES test_ch_verif_driver.cpp
+    TIMEOUT 600)
+
+# 行为判据：Responder 字节存储 / 协议机制 / 错误注入（双后端）
+add_dual_backend_test(test_ch_verif_responder
+    SOURCES test_ch_verif_responder.cpp
+    TIMEOUT 600)
+
+# 行为判据：记分板 / 场景机制（双后端；前三组为纯单后端用例）
+add_dual_backend_test(test_ch_verif_scenario
+    SOURCES test_ch_verif_scenario.cpp
+    TIMEOUT 600)
+
+# ch-verif 纯库编译目标（ADR-104 · V10 · 契约详文 §7 C3）：
+# 源码仅 include `ch-verif/**` 公共头 ⇒ 其 `.d` 闭包是 C3 判据的扫描对象
+# （按构建目录路径段 `CMakeFiles/ch_verif_pure_lib.dir/` 精确匹配）。
+add_library(ch_verif_pure_lib OBJECT ch_verif_pure_lib_tu.cpp)
+target_include_directories(ch_verif_pure_lib PRIVATE
+    ${PROJECT_SOURCE_DIR}/include
+)
+target_link_libraries(ch_verif_pure_lib PRIVATE ch_includes)
+
+# ch-verif ODR 双 TU 链接判据（ADR-104 · V11）：两个 TU 各自 include 聚合头并链接
+add_catch_test(test_ch_verif_odr
+    odr/test_ch_verif_odr_a.cpp
+    odr/test_ch_verif_odr_b.cpp)
+
+# 两个新护栏的 `--self-test` 判别力 ctest（ADR-104 · V6/V9/V10）
+add_catch_test(test_ch_verif_oracle_whitelist test_ch_verif_guards.cpp)
+target_compile_definitions(test_ch_verif_oracle_whitelist PRIVATE
+    CPPHDL_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
