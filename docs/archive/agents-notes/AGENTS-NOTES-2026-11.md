@@ -1607,3 +1607,54 @@ Use `git checkout <tag>` to roll back to any phase boundary.
 
 - ~~**riscv-mini 的两个 cache wrapper 的分支驱动输出从不发射**~~ —— ✅ **已修复**（2026-10-28，change `riscv-mini-cache-wrapper-live-logic-2026-10`）：`include/cpu/cache/{i_cache_prefetch,d_cache_write_buffer}.h` 里的 `if (io().req == ch_bool(true) && io().we == ch_bool(true)) { io().ready <<= ...; }` 的条件在**建图期**求值（`ch_bool` 有 `explicit operator bool()` ⇒ C++ `if` 拿到的是「当前节点是否非零」，不是运行期条件）⇒ 分支体内的 `io().xxx <<=` **从不发射** ⇒ `DCacheWriteBuffer::ready` 与两个 wrapper 的 `axi_valid`/`axi_addr` **恒为未驱动**（读到 0）。⇒ **修法 = 改成无条件组合赋值**（条件落在表达式的**取值**里 ⇒ 每个 `ch_out` 都被驱动 ⇒ 输出随输入变化）。⚠️ **不止是 `if`**：只把 `if` 换掉会让 `axi_addr`/`axi_wdata` **仍然未驱动**（驱动是**注释掉的**）且 `axi_we` **从未被驱动过** ⇒ 会发出「地址 0、无写使能」的 AXI 请求 ⇒ **比「恒未驱动」更危险** ⇒ 一并补齐。⇒ **`ICachePrefetch` 的 AXI 主端改为转发内层**（内层 `ICacheSync` **本身**就是完整 AXI 主端 ⇒ 不在 wrapper 层重推导 ⇒ AXI 的「VALID 不得等 READY」纪律天然成立）⇒ 内层 cache 的 **5 个输入端口全部显式驱动**（此前全部未驱动 ⇒ `miss` 恒为冷 miss ⇒ hit/miss 不可区分）。⚠️ **如实登记的遗留债务**（backlog）：`DCacheWriteBuffer` **并不真缓冲**（直通式 ⇒ 名字 over-promise ⇒ `ready` 无背压语义）；`ICachePrefetch` 的**预取缓冲**是死数据（真预取未实现）；内层 cache 的 `miss`(1 拍 `sread`) 与 `axi_addr`(当拍地址) 存在 **1 拍错位**（属 cache 本体）。⇒ 判别力见 `examples/riscv-mini/tests/test_cache_smoke.cpp`（**8 个用例 / 58 断言**，双后端，含**内层 fill → hit** 路径）。
 - **CLINT 的 `mtime` 不会自动递增**（2026-10-23 实测挖出，**已立项**：`.rddf/improvements/clint-mtime-autoincrement-2026-10.md`，建议 C2 之后实施）：`include/cpu/riscv/clint.h` 的 `mtime` 只能由软件经写端口显式写入 ⇒ 只构成「静态比较器」，而 RISC-V 规范要求它是自由运行计数器。文件头注释已改为如实描述（不再声称「每个 `tick()` 递增」），那个空实现的 `tick()` 与 2 个恒返 0 的占位 getter 已删除。
+
+## 2026-12-30（change `ch-verif-traffic-library-2026-12` 立项 · planner）—— 根 `AGENTS.md` NOTES 段的测试计数变更流水归档
+
+> ⚠️ **为什么归档**：根 `AGENTS.md` 是**每次会话都注入上下文**的文件（`verify_agents_size.sh` 的 FAIL 线 = 72 KiB）⇒
+> **变更流水 MUST NOT 追加进根文件**（根文件 NOTES 段自述的规矩）⇒ 本批条目随根文件瘦身一并归档至此。
+> 归档不影响任何机械判据（`verify_test_counts.sh` 只解析**锚点行** + ctest 注册表；本表是「快照」非锚点）。
+
+    - **2026-12-20**（change `ch-cpu-stream-native-2026-12` · ADR-096）：
+      lib CTEST **341 → 355**（+14：`test_ch_cpu` 1 + 官方 riscv-tests 分片 `test_ch_cpu_official_g1..g8` 8 +
+      模板参数编译负例 ×4 + 正例对照 1）· `tests/test_*.cpp` 194 → **196** · non-perf 346 → **360** ·
+      `examples 的 main() 程序` 53 → **54**（+`tb_ch_riscv_mini`）· `EXAMPLES_TEST_SOURCES` 不变（TB 是 main 程序不是测试源）·
+      `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*` 不变（单后端 interpreter · ADR-096 D5 L5）·
+      新护栏 `verify_ch_cpu_no_cpu_dep` / `verify_examples_ch_cpu_emit`（护栏索引 61 → 63）。
+    - **2026-12-18**（change `interconnect-real-protocol-adapters-and-examples`）：
+      lib CTEST **316 → 341**（+25：11 个 `test_interconnect_<proto>` 协议测试 + 11 个协议编译负例/正例对照 ctest
+      目标 + 3 个批 1 compile-fail/正例对照）· `DUAL_BACKEND_PARITY_PAIRS` 361 → **372**（+11，`test_interconnect_dual.cpp`）·
+      `tests/test_*.cpp` 183 → **194** · non-perf 321 → **346** · `examples 的 main() 程序` 41 → **53**（+12 协议示例）·
+      `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_TOTAL` 不变 · 新护栏 `scripts/verify_examples_interconnect_emit.sh`（护栏索引 60 → 61）。
+    - **2026-12-17**（change `generic-interconnect-architecture-2026-12` P0）：
+      lib CTEST **297 → 316**（+19：5 个 pilot/core 单测 + 2 个双后端 target + 11 个编译负例 + 1 个正例对照）·
+      `VERILATOR_E2E_TOTAL` lib **89 → 91**（+2：`test_interconnect_dual` / `test_interconnect_wide`）·
+      `DUAL_BACKEND_PARITY_TOTAL` 77 → **79**（+2 文件）· `PAIRS` 357 → **361**（+4 对 DUT）·
+      `tests/test_*.cpp` 176 → **183** · non-perf 302 → **321**。
+    - **2026-12-17**（Flow ↔ Stream 转换 API 收口）：
+      lib CTEST **296 → 297**（+1：`test_ch_flow_dual`）· `VERILATOR_E2E_TOTAL` lib **88 → 89** ·
+      `DUAL_BACKEND_PARITY_TOTAL` 76 → **77**（+1 文件）· `PAIRS` 354 → **357**（+3 对 DUT）·
+      `tests/test_*.cpp` 175 → **176** · non-perf 301 → **302**。
+    - **2026-12-16**（change `stream-interface-gap-remediation-2026-12` / ADR-091）：
+      lib CTEST **291 → 295**（+4：`test_stream_gap` · `test_stream_gap_dual` ·
+      width-adapter padding=false 编译拒收负例 ×2）· `VERILATOR_E2E_TOTAL` lib **87 → 88**
+      （+1 `test_stream_gap_dual`）· `DUAL_BACKEND_PARITY_TOTAL` 75 → **76**（+1 文件）·
+      `PAIRS` 341 → **347**（+6 对 DUT）· `tests/test_*.cpp` 174 → **175** ·
+      `tests/chlib/test_*.cpp` 51 → **52** · non-perf 296 → **300**。
+    - **2026-12-17**（同 change 补测 · commit `265be860` 后续）：
+      lib CTEST **295 → 296**（+1：`test_stream_arbiter_sequential_no_lock_compile_fail`）·
+      `test_stream_gap` TEST_CASE 24 → **32**（断言 340 → **553**）· non-perf 300 → **301**；
+      `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY*` 不变。
+    - **2026-12-15**（change `stream-full-core-ip-form-2026-12`）：39 → **40**（+1）
+      ⇒ 新增 `examples/stream-full-core/tb_stream_full_core.cpp`（stream-bus 产品线 IP 级第二形态的
+      三模式激励驱动/发射入口）⇒ ⇒ `CTEST_TOTAL` riscv-full 12→13 · `EXAMPLES_TEST_SOURCES` riscv-full 12→13
+      （同批新增唯一测试源 `examples/stream-full-core/tests/test_stream_full_core.cpp`）。
+      ⚠️ `非 perf` 快照同批由 **284（既有陈旧 · main 实测 295）→ 296（实测 · 含新增 1 target）**；
+      只动与本次相关行。
+    - **2026-12-15**（change `riscv-full-ip-rtl-delivery-2026-12`）：38 → **39**（+1）
+      ⇒ 新增 `examples/riscv-full/tb_rv32i_full_core.cpp`（riscv-full IP 级 RTL 发射入口）
+      ⇒ **`CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` 均不变**（TB 不是 ctest 条目、也不是测试源）
+    - **2026-12-11**（change `stream-interface-hw-and-soc-2026-12` b6.5-① 批）：37 → **38**（+1）
+      ⇒ 新增 `examples/stream-riscv-mini/tb_stream_riscv_mini.cpp`（mini 线 stream 变体的**产物面发射入口**
+      · IP 级四模式）⇒ ⇒ **`CTEST_TOTAL` / `EXAMPLES_TEST_SOURCES` 均不变**（TB 不是 ctest 条目、
+      也不是测试源）
+
