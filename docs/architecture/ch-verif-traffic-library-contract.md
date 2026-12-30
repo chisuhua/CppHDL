@@ -309,3 +309,51 @@ static_assert(AW <= 64 && IDW <= 64, "ch-verif-port-too-wide: 端口宽度 MUST 
 | bridge 的 `addr[1:0]` 语义 | **桥本身不做左移**：它把原始 `req_addr` 透传到 `wr_addr_addr`（`mem_bridge.h:268`）、把 `wr_mask` 透传到 `wr_beat_wstrb`（`:278`）；**移位发生在上游 CPU store 侧**（`A.addr` + 已移位的 `mask`） | ⇒ 字节道地址 MUST 用 `(beat_addr & ~(SW-1)) + i`（§4.2） |
 | cache 下游 `id` 恒 0 | `include/ch-cache/ch_stream_d_cache.h:391-392` | ⇒ `id` 作配对键在 cache 路径退化 ⇒ 记分板 MUST 走方向 FIFO（§3.2） |
 | `wr_beat` 无 `id` | `include/interconnect/canonical/mem_mapped.h:66-73` | ⇒ 写数据拍按「所属写上下文 + 已握手拍计数」配对 |
+
+---
+
+## 10. 边界流族（ADR-105 决策面 · **尚未实施**）
+
+> **状态**：⚠️ **决策面已定稿、待用户签批；实现未开始** —— 本节是 **ADR-105**（Status =
+> Proposed · 双审完成 · 0 BLOCKER · **待用户签批**）的**契约预告**，**不是**当前库能力的描述
+> ⇒ 实施前**不得**把本节当作现状引用；若 ADR 被修订，本节须同步。
+> 上游决策：`docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`；
+> 立项入口：`backlog: ch-verif-stream-family-2026-12`。
+
+### 10.1 覆盖面（按**端口组性质**划分 · 用户裁决 ①③）
+
+| 表 | 内容 | 计数口径 |
+|---|---|---|
+| **表 A** | 既有 canonical MemMapped 面（`ch-dev` RAM / RegBlock · `ch-cache` D/I-cache · `ch-cpu` bridge `fabric` 侧） | **不计入** ADR-105 新增求和 |
+| **表 B** | **5 行**：bridge CPU 侧（`a_in` / `dw.dw_in` / `r_out`）· core I/D 腿（`i_a` / `i_r` / `d_a` / `d_dw` / `d_r`）· fetch 单元外部腿（`a_out` / `r_in`）· data 单元外部腿（`a_out` / `dw_out` / `r_in`）· mux（`in{i}_*` × N / `out_*`） | **ADR-105 新增交付求和口径**（5） |
+| **表 C** | 显式排除：**3 个排除类**（核内级间 stage token 端口组 · `ch_flow` 族 · 非流标量观测端口组）+ **内部实现类逐一展开**（无外部流面者，如 `ChRegfileT` / `ChPcRegT` / `ChHazardT` / `Rv32iExceptionUnit` / `ChCpuAlu` 等） | 排除类 **3** + 内部实现类 **N**（N = V10 清点差集行数）⇒ ⚠️ **不是 3**（V10 的清点集精确相等要求 per-class 展开） |
+
+⚠️ **「级间 stage」的排除单位 = 端口组性质**：核内传递 stage token 的 `in/out` 流**排除**；
+fetch/data 单元上的 **CPU-profile 外部访存腿**属**协议边界流面** ⇒ **纳入**（用户裁决 ③）。
+
+**表 C 的 per-class 行模板**（V9 台账登记用）：`类名 | 端口组名 | 类别（继承 C1/C3 或「内部实现」） | 理由 | 重开谓词 | 基线快照` ⇒
+**重开谓词形态** = 「该类该端口组的**叶签名集合**相对基线快照发生变化」⇒ 命中即触发重开评审
+（C2 `ch_flow` 族的谓词形态不同：见 §10.4）。
+
+### 10.2 形态与依赖纪律
+
+- **公开名**：`ch::ch_verif::StreamProducer` · `StreamConsumer` · `StreamScoreboard`；头 `include/ch-verif/ch_verif_stream.h`（**刻意避开 `ch_stream` 子串** ⇒ 词法护栏不自撞）。
+- **traits = 纯端口叶映射**：只映射 `{payload, valid, ready}` 三个叶；**不持 `Simulator&`**、**不吃数值 payload**、**不返回硬件节点类型** ⇒ 库内**无 codec**。
+- **宿主 pack/unpack 归测试侧**（纯 `uint64_t` 位运算）；**禁**在流 BFM 驱动路径调 `ch_cpu_pack` / `ch_cpu_unpack`（它们是**建 HDL 节点**的硬件算子）；**禁**为此改 `include/ch-cpu/**`。
+- **依赖白名单逐字不变**（只收紧 C1 尖括号洞 + C3 禁表）；**禁**依赖 `include/ch-stream/**` 与 `include/bundle/**`。
+- **traits 泛化上限** = 覆盖表 A/B 既定流面所需的**最小抽象**；「第三个消费者」的计数单位 = **消费该 traits 的具名器件族**（同一器件的多个通道组算 **1** 个消费者）⇒ 第三个**器件族**出现前不得再泛化。
+- **调度载体**：流族角色实现既有 `MemMappedBfm` 相位接口并注册进**同一个** `MemMappedScheduler`（**不新建第二套 `tick()` 循环**）⇒ 与 §1 的 H1–H4 一致。
+
+### 10.3 期望纪律（与 §5 双白名单同口径，**不放松**）
+
+- **期望只能由不持 `Simulator&` 的纯 C++ 函数**从脚本状态 / 预装载计划算出 ⇒ 结构上防「训练」。
+- **观测必须读 DUT `ch_out`**（经 `sim.get_port_value(ch_out_port)`，相位③采样）⇒ §5 的禁令对象是「读 BFM 自驱 `ch_in` 当期望」，**不是**「读 DUT 输出」。
+- **两层不变量**：L1 通道局部（DUT 输出反压保持 / 源端自检保持）· L2 拓扑匹配（1:1 直通走 TB `submit` 队列逐笔比对 · bridge 与 core/fetch/data **分列** · mux 走 producer 的 C++ 模型值）。
+- **控制面**：`select` 归测试侧；`StallScript` 只返回 ready 位且**不持 `sim`**、**禁改 `valid`**；`SelectScript` 只返回整数值；stall 期 `select` 计划值 MUST 不变（ADR-100 调用方义务）。
+
+### 10.4 护栏与登记面
+
+- **扫描面**：① `tests/**/test_ch_verif_*.cpp`（**递归**收紧）∪ ② `examples/**/tests/test_ch_verif_*.cpp`；**不**引入新命名族、**不**按文件名全量判红。
+- **判据 ④ 逃逸防线**：不在扫描面内但含 Catch2 宏且含 ch-verif 依赖 ⇒ **必红**（**只剥注释、保留字符串** ⇒ 引号 include 的路径可见）；豁免 ≠ 免检。
+- **覆盖台账**：`.rddf/checks/ch-verif-coverage.tsv`（表 B 行集**精确集合相等** + 载体禁通配/禁「同上」+ 表 C 触发谓词禁 `—`）+ 新护栏 `scripts/verify_ch_verif_coverage.sh`（静态集合核对；**实跑**放 `ci.yml` 的 build 之后）。
+- **C2（`ch_flow` 族）重开谓词的扫描域** = `include/**`（**除 `include/ch-verif/**`**）—— ⚠️ **不是** `include/ch-*/**`：定义与现存实例化点在 `include/bundle/flow_bundle.h` 与 `include/chlib/**` ⇒ 域过窄 ⇒ 「ch-* 空间零使用」这一前提的变化会**静默绕过**重开触发。

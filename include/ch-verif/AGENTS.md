@@ -4,8 +4,8 @@
 扮演总线主端）· `MemMappedResponder`（绑 `MemMappedSlavePorts` 面 · 扮演总线从端）·
 `MemMappedScheduler`（一拍微步唯一推进者）· `Scoreboard` / `Scenario`（场景机制）。
 
-- 设计权威：`docs/adr/ADR-104-ch-verif-traffic-library.md`（Accepted）
-- 契约详文：`docs/architecture/ch-verif-traffic-library-contract.md`
+- 设计权威：`docs/adr/ADR-104-ch-verif-traffic-library.md`（Accepted）· **边界流族**：`docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`（**Draft · 尚未实施**）
+- 契约详文：`docs/architecture/ch-verif-traffic-library-contract.md`（§1–§9 = ADR-104 现状；**§10 = ADR-105 边界流族预告 · 尚未实施**）
 - 实施设计与契约细化项：`openspec/changes/ch-verif-traffic-library-2026-12/design.md`
 - 关联 change：`openspec/changes/ch-verif-traffic-library-2026-12/`
 - **非 synthesizable 验证库** · 不产生硬件节点 · 不进 RTL 产物面（`ch-*` 前缀的**唯一具名例外** ·
@@ -66,3 +66,17 @@
 | 位宽/误绑编译负例 | `tests/compile_fail/ch_verif_*.cpp` + 正例对照 |
 | ODR / 护栏自检 | `tests/odr/test_ch_verif_odr_{a,b}.cpp` · `tests/test_ch_verif_guards.cpp` |
 | 判别力自证 | `.rddf/checks/ch-verif-verification-evidence.md` |
+
+## 边界流族（ADR-105 · **尚未实施**）
+
+> ⚠️ **决策已定、实现未开始** —— 本段是 **ADR-105**（Draft）的边界预告，**不是**当前库能力。
+> 落地形态（ADR-105 §2）：`include/ch-verif/ch_verif_stream.h` ⇒ `ch::ch_verif::StreamProducer` ·
+> `StreamConsumer` · `StreamScoreboard`；契约细则见契约详文 **§10**。
+
+| 面 | 口径 |
+|---|---|
+| **覆盖面** | 按**端口组性质**划分：canonical MemMapped（既有）+ **边界流族 5 行**（bridge CPU 侧 · core I/D 腿 · fetch/data 外部访存腿 · mux）；**排除**核内级间 stage token 端口组 · `ch_flow` 族 · 非流标量观测口（各带机判式重开谓词） |
+| **traits 契约** | **纯端口叶映射**（`{payload, valid, ready}`）· **不持 `Simulator&`** · **不吃数值 payload** · **不返回硬件节点类型** ⇒ 库内**无 codec**；宿主 pack/unpack 归**测试侧**（纯 `uint64_t` 位运算） |
+| **依赖纪律** | 白名单**逐字不变**（只收紧 C1 尖括号洞 + C3 禁表）；**禁**依赖 `include/ch-stream/**` 与 `include/bundle/**`（把硬件节点类型漏进验证库公开面） |
+| **扫描面与命名纪律** | ① `tests/**/test_ch_verif_*.cpp`（**递归**）∪ ② `examples/**/tests/test_ch_verif_*.cpp`；**不**引入新命名族、**不**按文件名全量判红（会误红无关存量）；**判据 ④ 逃逸防线**（ch-verif 测试逃出扫描面 ⇒ 必红 · 依赖触发）；**豁免 ≠ 免检**（豁免文件 MUST 含 0 个 Catch2 宏） |
+| **期望纪律** | 与既有双白名单**同口径、不放松**：期望**禁**自仿真采样回填（禁读 BFM 自驱 `ch_in` 当期望）；**观测必须读 DUT `ch_out`**；控制面（`select`）归测试侧，`StallScript` **禁改 `valid`** |
