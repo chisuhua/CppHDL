@@ -12,7 +12,6 @@
 | [axilite-matrix-removal-2026-12](improvements/axilite-matrix-removal-2026-12.md) | P1 | 2026-12-29 | planner 批准（ADR-094 §8 G6 Accepted · metis 第 1 轮批量已处置 · 待 builder P0） |
 | [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
 | [ch-riscv-soc-multiprotocol-2026-12](improvements/ch-riscv-soc-multiprotocol-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
-| [ch-verif-traffic-library-2026-12](improvements/ch-verif-traffic-library-2026-12.md) | P1 | 2026-12-30 | planner 批准（ADR-104 Accepted · 用户 2026-12-30 签批 · metis 第 1 轮 22 条已逐条处置 · 待 builder P0） |
 
 > ℹ️ **2026-11-27 销账**：此前 2 条已批准提案**均已实施并归档** ⇒ 已迁入下方「## 已实施」段
 > （消除 `rddf dashboard` 的 divergence warning —— 「approved 计数在撒谎」，doctor 曾评 CRITICAL）。
@@ -35,6 +34,7 @@
 
 | 提案 | 优先级 | 完成时间 | 状态 |
 |---|---|---|---|
+| [ch-verif-traffic-library-2026-12](improvements/ch-verif-traffic-library-2026-12.md) | P1 | 2026-12-30 | 已实施 |
 | [axilite-crossbar-fabric-migration-2026-12](improvements/axilite-crossbar-fabric-migration-2026-12.md) | P1 | 2026-12-29 | 已实施 |
 | [fabric-window-target-2026-12](improvements/fabric-window-target-2026-12.md) | P1 | 2026-12-29 | 已实施 |
 | [interconnect-address-map-sites-registration-2026-12](improvements/interconnect-address-map-sites-registration-2026-12.md) | P2 | 2026-12-28 | 已实施 |
