@@ -4,6 +4,7 @@
 - **日期**：2026-12-31 · **对象**：工作区未提交改动（tracked 21 文件 + 16 个新文件；基线 HEAD `5147a624`）
 - **review_profile**：`build`
 - **结论原文**：`APPROVE_WITH_CONDITIONS` · `mergeable: yes` · `scope_exceeded: false` · **0 BLOCKER**
+- **待 architect 清单**：`.rddf/checks/architect-decisions-pending-2026-12-31.md`（A-1 / A-2 / A-3）
 
 ## 1. BLOCKER
 
