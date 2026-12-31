@@ -714,6 +714,37 @@ TEST_CASE("VerilatorBackend - WideSignalRejection",
     REQUIRE(backend.port_access_snapshot().empty());
 }
 
+// 裁决 C 回归（ch-verif-stream-family-2026-12 · A-3）：
+//   「顶层端口」= 端口归属**根组件**（owner->parent()==nullptr）或节点无归属；
+//   **根组件自有** >64 位 `ch_out` 仍是扁平产物的顶层输出 ⇒ MUST 被拒
+//   （与「后代组件自有的宽 ch_out ⇒ 跳过」不同）。
+//   ⚠️ 既有 `WideSignalRejection` 只覆盖**无归属节点**形态（get_parent()==nullptr）。
+namespace {
+class RootWidePortDut : public ch::Component {
+public:
+    __io(ch_out<ch_uint<128>> wide_out{"wide_out"};)
+    RootWidePortDut(ch::Component *p = nullptr,
+                    const std::string &n = "wide_root_port_dut")
+        : ch::Component(p, n) {}
+    void create_ports() override { new (io_storage_) io_type; }
+    void describe() override { io().wide_out = ch_uint<128>(0_d); }
+};
+}  // namespace
+
+TEST_CASE("VerilatorBackend - WideSignalRejection (root-component-owned port)",
+          "[verilator][backend][width]") {
+    ch::ch_device<RootWidePortDut> dev;
+    ch::data_map_t data_map;
+    VerilatorBackend backend(make_temp_dir("_wide_root"));
+    auto r = backend.try_initialize(dev.context(), data_map);
+    INFO("error: " << (r.has_value() ? std::string("(none)") : r.error().message));
+    REQUIRE_FALSE(r.has_value());
+    if (!r.has_value()) {
+        REQUIRE(r.error().code == VerilatorErrorCode::PortBitwidthOverflow);
+    }
+    REQUIRE(backend.port_access_snapshot().empty());
+}
+
 // ADR-035 §M3: A second initialize() with the same context must hit
 // the cache and not recompile. The writeback path added to
 // initialize() must copy libVtop.so into

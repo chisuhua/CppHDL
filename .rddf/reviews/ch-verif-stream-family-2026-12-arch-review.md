@@ -56,6 +56,7 @@ critic 核对通过的面（摘要）：
 - 裁决 C 双向判据：`ctest -R test_verilator_backend` · `WideSignalRejection` 仍拒。
 - `verify_ch_verif_coverage.sh` / `--self-test` · `verify_ch_verif_no_forbidden_dep.sh --self-test` ·
   `verify_ch_verif_oracle_whitelist.sh --self-test` 独立复跑 rc=0。
-- ⚠️ 未做（记 backlog）：「根组件自有 >64 位 `ch_out`」子形态未单独补回归用例
-  （现有 `WideSignalRejection` 用例为无归属节点形态；`owner->parent()==nullptr` 路径经代码审阅确认，
-  critic 列为验证建议而非 SHOULD_FIX）。
+- ✅ 已补（2026-12-31）：「根组件自有 >64 位 `ch_out`」子形态回归用例 =
+  `tests/test_verilator_backend.cpp` 的 `TEST_CASE("VerilatorBackend - WideSignalRejection
+  (root-component-owned port)")`（`try_initialize` ⇒ `PortBitwidthOverflow`）；
+  既有 `WideSignalRejection` 仍覆盖无归属节点形态。

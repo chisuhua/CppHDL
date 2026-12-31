@@ -15,7 +15,7 @@ evidence: probe:.rddf/reviews/ch-verif-stream-family-2026-12-arch-review.md
 |---|---|---|---|---|
 | A-1 | 流族「复位清在途期望」口径三处不一致 | SHOULD_FIX #1（措辞） | 中 | architect（改 ADR-105 / 契约 §10 正文） |
 | A-2 | 裁决 C 未进 ADR 链（ADR-035 dated Amends 缺位） | SHOULD_FIX #3（决策载体） | 中 | architect |
-| A-3 | 「根组件自有 >64 位 `ch_out`」无回归用例 | 验证建议 / backlog | 低 | 补测试 或 记 backlog |
+| ~~A-3~~ | ~~「根组件自有 >64 位 `ch_out`」无回归用例~~ | 验证建议 / backlog | 低 | ✅ **已补**（2026-12-31 · 见下） |
 
 ---
 
@@ -64,7 +64,7 @@ evidence: probe:.rddf/reviews/ch-verif-stream-family-2026-12-arch-review.md
 
 ---
 
-## A-3 · 「根组件自有 >64 位 `ch_out`」子形态无回归用例
+## A-3 · 「根组件自有 >64 位 `ch_out`」子形态无回归用例 ⇒ ✅ **已补（2026-12-31）**
 
 **事实（可取证）**
 - 既有 `WideSignalRejection`（`tests/test_verilator_backend.cpp:701`）用的是**无归属节点**
@@ -73,12 +73,15 @@ evidence: probe:.rddf/reviews/ch-verif-stream-family-2026-12-arch-review.md
   **根组件自有**宽 `ch_out`（`owner != nullptr` 且 `owner->parent()==nullptr`）路径**无用例覆盖**
   （critic 代码审阅确认逻辑正确，仅无用例）。
 
-**选项 / 建议**
-- 补最小回归用例（根组件带 >64 位 `ch_out` ⇒ `initialize()` 返回 false）—— 改
-  `tests/test_verilator_backend.cpp` 新增 1 个 TEST_CASE；target/锚点不变；需重建 + 跑
-  `test_verilator_backend`。
-- 或记 backlog 接受该覆盖缺口。
-**建议**：补（小）。
+**已补（2026-12-31）**
+- `tests/test_verilator_backend.cpp` 新增 `TEST_CASE("VerilatorBackend - WideSignalRejection
+  (root-component-owned port)")` + `RootWidePortDut`（根组件自有 `ch_out<ch_uint<128>>`）：
+  `try_initialize` ⇒ `PortBitwidthOverflow` · `port_access_snapshot()` 空。
+- 实跑：该 TEST_CASE 3 assertions PASS；`ctest -R "^test_verilator_backend$"` → PASS（214s）；
+  `verify_rst_n_wiring` / `verify_test_counts` / `verify_dual_backend_parity` rc=0。
+- ⚠️ 注：`try_initialize` 的 `compile_and_load` 在 `build_port_access_table` **之前**跑 ⇒ 该设计
+  仍会先尝试 verilator 编译（`sim_main.cpp` 的 QData cast 报错 ⇒ 非致命 CHWARN）⇒ 最终仍由
+  `PortBitwidthOverflow` 拒收（与既有 `WideSignalRejection` 同路径）。
 
 ---
 
