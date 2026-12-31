@@ -345,6 +345,7 @@ fetch/data 单元上的 **CPU-profile 外部访存腿**属**协议边界流面**
 - **traits 泛化上限** = 覆盖表 A/B 既定流面所需的**最小抽象**；「第三个消费者」的计数单位 = **消费该 traits 的具名器件族**（同一器件的多个通道组算 **1** 个消费者）⇒ 第三个**器件族**出现前不得再泛化。
 - **调度载体**：流族角色实现既有 `MemMappedBfm` 相位接口并注册进**同一个** `MemMappedScheduler`（**不新建第二套 `tick()` 循环**）⇒ 与 §1 的 H1–H4 一致。
 - **等待与 quiescence（ADR-105 D3 / design §4.4）**：`run_until_quiescent(sched, done, progress, max_cycles, what, k)` + `StreamQuiescence`（K 可调 · 默认 `kStreamQuiescenceDefault = 4`）；窗口内出现新握手 ⇒ 判定延后；`max_cycles` 到界抛具名 `timeout_error`（消息含 `what` 端口/通道名）；复位期 producer 驱 `payload=0 · valid=0`、consumer 驱 `ready=1`。
+- **复位口径（ADR-105 D3 修订 · 2026-12-31）**：`notify_reset()` 清 BFM 在途状态 —— `StreamProducer` 清 `queue_`（已 `submit` 未出队的**激励**）与握手游标；`StreamConsumer` 清 `observed_` / `observed_count_` 与握手游标；`StreamScoreboard` 无 reset 钩子 ⇒ **期望不由复位清**。**初始 / 空闲复位**（期望已登记、无在途激励）⇒ 跨复位正常交付 ⇒ `finalize()` 通过；**中段在途复位**（激励被清）⇒ 对应期望残留 ⇒ `finalize()` 照常**抛 `protocol_error`（token `stream-count`）**（无特殊豁免 · 测试须自行断言/捕获，或重建 scoreboard）。
 
 ### 10.3 期望纪律（与 §5 双白名单同口径，**不放松**）
 

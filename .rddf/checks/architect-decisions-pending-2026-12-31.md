@@ -13,54 +13,35 @@ evidence: probe:.rddf/reviews/ch-verif-stream-family-2026-12-arch-review.md
 
 | # | 项 | 类型 | 优先级 | 归属 |
 |---|---|---|---|---|
-| A-1 | 流族「复位清在途期望」口径三处不一致 | SHOULD_FIX #1（措辞） | 中 | architect（改 ADR-105 / 契约 §10 正文） |
-| A-2 | 裁决 C 未进 ADR 链（ADR-035 dated Amends 缺位） | SHOULD_FIX #3（决策载体） | 中 | architect |
+| ~~A-1~~ | ~~流族「复位清在途期望」口径三处不一致~~ | SHOULD_FIX #1（措辞） | 中 | ✅ **已闭合**（2026-12-31 · 见下） |
+| ~~A-2~~ | ~~裁决 C 未进 ADR 链（ADR-035 dated Amends 缺位）~~ | SHOULD_FIX #3（决策载体） | 中 | ✅ **已闭合**（2026-12-31 · 见下） |
 | ~~A-3~~ | ~~「根组件自有 >64 位 `ch_out`」无回归用例~~ | 验证建议 / backlog | 低 | ✅ **已补**（2026-12-31 · 见下） |
 
 ---
 
-## A-1 · 流族「复位清在途期望」口径三处不一致
+## A-1 · 流族「复位清在途期望」口径三处不一致 ⇒ ✅ **已闭合（2026-12-31）**
 
-**事实（可取证）**
-- `docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md:127`：「复位行为沿用 `MemMappedBfm`
-  钩子：`notify_reset()` 清空在途期望与握手游标；`set_reset_state(true)` 期间豁免保持类判据」。
-- `docs/architecture/ch-verif-traffic-library-contract.md:198`（MemMapped 家族）：「复位 | 清空在途队列、
-  待发响应与 `valid`…」。
-- 实现（`include/ch-verif/ch_verif_stream.h`）：`StreamProducer::notify_reset()` 清 BFM 在途**激励**队列
-  （`queue_`）+ 握手游标；`StreamConsumer::notify_reset()` 清 `observed_` + 游标；
-  `StreamScoreboard` **无** reset 钩子、**不**清期望 —— 且 `tests/test_ch_verif_stream_fetchdata.cpp`
-  的期望在复位脉冲**之前**登记 ⇒ 依赖「期望跨复位存活」。
-- 已同步（本轮）：`StreamConsumer::notify_reset` 注释 + change design §4.4（`notify_reset` / `idle()` 行）。
-
-**选项**
-
-| 选项 | 做法 | 代价 |
-|---|---|---|
-| **A（建议）** | 收窄 ADR-105:127 / 契约 §10 措辞为「`notify_reset()` 清 BFM 在途**激励**队列与握手游标；`StreamScoreboard` 期望**不**由复位清（跨复位期望登记是合法场景；中段复位残留期望 ⇒ `finalize()` 判 `stream-count` 为**预期行为**）」 | 纯文字 · 零代码 |
-| B | 给 `StreamScoreboard` 加显式 `reset()` / `clear()` 钩子供测试侧中段复位时调用 | 新公开 API + 用例 + 重建复跑（5 个流族双后端 target） |
-
-**建议**：A。**影响面**：仅 ADR-105 与契约 §10 两处文字。
+**已落地（选 A · 纯文字）**
+- `docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md:127`：措辞收窄为
+  「`notify_reset()` 清 BFM 在途**激励**（producer `queue_`）/ `observed_`/`observed_count_` + 握手游标；
+  `StreamScoreboard` 无 reset 钩子 ⇒ 期望不由复位清；初始/空闲复位可跨复位交付；中段在途复位 ⇒
+  `finalize()` 照常抛 `protocol_error(stream-count)`（无特殊豁免）」+ 行尾 dated 修订注。
+- `docs/architecture/ch-verif-traffic-library-contract.md` §10.2：同口径「复位口径（ADR-105 D3 修订 · 2026-12-31）」bullet。
+- oracle round1 REJECT（F-1..F-6）→ 闭合复审 APPROVE；critic **APPROVE**（0 BLOCKER）。
+- 审稿记录：`.rddf/reviews/ADR-035-verilator-backend-v2.4.md`。
 
 ---
 
-## A-2 · 裁决 C 未进 ADR 链（ADR-035 dated Amends 缺位）
+## A-2 · 裁决 C 未进 ADR 链（ADR-035 dated Amends 缺位） ⇒ ✅ **已闭合（2026-12-31）**
 
-**事实（可取证）**
-- 用户 2026-12-31 裁决 C（`openspec/changes/archive/2026-12-31-ch-verif-stream-family-2026-12/design.md`
-  §13）：`VerilatorBackend` 的 64-bit 端口上限放宽为**只查顶层端口**（`src/core/verilator_backend.cpp`
-  的 `build_port_access_table` + `emit_sim_main_postlude` · `tests/dual_backend_fixture.h::max_top_output_bitwidth`）。
-- 该上限是 backend 的 standing 契约（影响所有设计）；但 ADR 链上没有它的修订记录 —— 目前出处仅：
-  change design §13（归档后属过程产物）· 根 `AGENTS.md` VERILATOR BACKEND RULES ·
-  `include/core/verilator_backend.h` 注释 · `src/core/verilator_backend.cpp` 注释（引 `ADR-035 §M1.7 (R3 fix)`）。
-- ⚠️ 另发现：`docs/adr/ADR-035-verilator-backend.md` 正文**并未载明** 64-bit 端口上限
-  （其 M1.7 是「cache key 扩展（R4）」）⇒ 代码注释引的 `§M1.7` 在 ADR 文档里对不上。
-- 对照：同 change 的 ADR-104 走了完整「Amends ①–④ + dated 修订注」流程。
-
-**选项 / 建议**
-- **建议**：architect 在 ADR-035 补一段 **dated Amends**（口径 = 只查顶层端口；引 change
-  `2026-12-31-ch-verif-stream-family-2026-12` design §13 为裁决出处；注明顶层宽端口仍拒 +
-  后代宽 `ch_out` 跳过 + 回滚路径）。
-- 代价：只改 ADR 文字（可顺带订正代码注释的 `§M1.7` 指向）。
+**已落地（纯文档）**
+- `docs/adr/ADR-035-verilator-backend.md`：修正审计链加 v2.4；末尾新增
+  `## v2.4 补丁（2026-12-31 · architect · 用户裁决 C · 64-bit 端口上限只查顶层端口）`
+  （P64-1 / 出处（design §13）/ 逐条决策 / 三方案取舍 / 后果代价（含观测盲区）/ 文档同步遗留 / Verification）。
+- **未改代码注释**（已留痕）：错指 `§M1.7 (R3)` 的精确清单 = `src/core/verilator_backend.cpp:555,892`、
+  `tests/test_verilator_backend.cpp:695`（后续小修）；`:127,1154` 指 cache key **禁改**。
+- `docs/usage_guide/05-verilator-backend.md:140` 旧口径未改（已留痕，后续同步）。
+- oracle 闭合复审 APPROVE；critic **APPROVE**（0 BLOCKER）。审稿记录：`.rddf/reviews/ADR-035-verilator-backend-v2.4.md`。
 
 ---
 

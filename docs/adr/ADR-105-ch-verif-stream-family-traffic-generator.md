@@ -124,7 +124,7 @@
 
 - **`StreamScoreboard` 的通道身份**：`expect(ch, payload)` / `on_complete(expected_ch, observed_src_ch, value)` —— **携带通道句柄** ⇒ 记分板能识别「观测源通道 ≠ 期望通道」（变异 M3 的判据面）。
 - **笔数判定**在 **drain + quiescence 窗口**（所有源队列空且连续 K 拍无新握手）之后判；所有等待循环带 `max_cycles` ⇒ 超时抛 `timeout_error`（沿用 ADR-104 D5）。
-- **复位行为**沿用 `MemMappedBfm` 钩子：`notify_reset()` 清空在途期望与握手游标；`set_reset_state(true)` 期间**豁免**保持类判据。
+- **复位行为**沿用 `MemMappedBfm` 钩子：`notify_reset()`（由 `MemMappedScheduler` 在 `in_reset && !reset_active_` 沿**调一次**；夹具 MUST `set_reset_source`）清 **BFM 在途状态** —— `StreamProducer` 清 `queue_`（已 `submit` 未出队的**激励**）+ 握手游标；`StreamConsumer` 清 `observed_` / `observed_count_` + 握手游标；`StreamScoreboard` 持有**期望**、**无** reset 钩子 ⇒ 期望**不**由复位清（跨复位期望登记是合法场景 · **初始/空闲复位**可跨复位正常交付）；**中段在途复位**（激励被清）⇒ 对应期望残留 ⇒ `finalize()` 照常**抛 `protocol_error`（token `stream-count`）**（无特殊豁免 · 测试须自行断言/捕获或重建 scoreboard）；`set_reset_state(true)` 期间**豁免**保持类判据。（2026-12-31 dated 措辞修订 · 仅对齐实现 · 决策方向不变）
 - **期望来源白名单**沿用三类；**训练禁令的对象是「从仿真输出采样回填期望」**，**不是**「基于 TB `submit` 队列的值比对」⇒ 后者**允许**。
 
 ### 2.4 **D4** —— 控制面（`select`）归**测试侧业务脚本**；期望与观测**分通道**

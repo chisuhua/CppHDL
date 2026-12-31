@@ -3,7 +3,7 @@
 **状态**: 🟢 采纳 + Phase 1-4.1 GA + v2.1 e2e 验证通过
 **日期**: 2026-06-07（提议）→ 2026-09-21（v2.1 e2e 验证）
 **决策人**: Sisyphus + 用户（参考 3 份专项调研 + AGENTS.md `using-superpowers` 工作流）
-**修正审计**: v2.0（2026-09-21）→ v2.1（2026-09-21 补丁）→ **v2.2（2026-11-09 · architect · phase-6 P8）**→ **v2.3（2026-11-13 · architect · phase-6 R23-B · 判据 (b) 排除面）** — 见末尾 §v2.0 修正审计章节与 **§v2.2 补丁**（R9 决策行修订 + 「删除 vs 实现」的取舍记录 + 下游判据）
+**修正审计**: v2.0（2026-09-21）→ v2.1（2026-09-21 补丁）→ **v2.2（2026-11-09 · architect · phase-6 P8）**→ **v2.3（2026-11-13 · architect · phase-6 R23-B · 判据 (b) 排除面）** → **v2.4（2026-12-31 · architect · 用户裁决 C · 64-bit 端口上限只查顶层端口）** — 见末尾 §v2.0 修正审计章节与 **§v2.2 补丁**（R9 决策行修订 + 「删除 vs 实现」的取舍记录 + 下游判据）、**§v2.4 补丁**
 
 ---
 
@@ -570,3 +570,78 @@ VlThreadPool 是 Verilator 5.x 的全局线程池单例。正确关机顺序：`
 
 `.rddf/reviews/ADR-035-verilator-backend-v2.2.md`（oracle 1 + critic **3 轮** · 第 2 / 3 轮为**复审** · 最终 **APPROVE** / 0 BLOCKER）
 ⇒ ⇒ **关联 change = `backlog: phase-6 P8`**（openspec change **未立项** ⇒ ⇒ **AC 映射暂缺** · 立项后回填）
+
+---
+
+
+---
+
+## v2.4 补丁（2026-12-31 · architect · 用户裁决 C · 64-bit 端口上限只查**顶层端口**）
+
+### 修正摘要
+
+| # | 问题 | 修复 |
+|---|---|---|
+| **P64-1** | 64-bit 端口上限（QData/UData accessor 模型）**未在本文 §1–§10 正文载明**（只在代码注释 / 根 `AGENTS.md` 提及，且代码注释引 `§M1.7` 而本文 M1.7 是 cache key 扩展）；上限对**后代组件自有**宽 `ch_out`（如 `ChCpuCoreT` 的级间 payload 153–210 bit）也报 `PortBitwidthOverflow` ⇒ `ChCpuCoreT` 的 Verilator 双后端被 WARN-skip（`verilator=RAN` 计数 0） | **64-bit 上限只查顶层端口**：后代组件自有的宽 `ch_out` 属组件内部连线（后端不经 `port_access_` 访问）⇒ 跳过（不进 `port_access_` / 不生成 accessor case）；顶层 >64 仍拒（`PortBitwidthOverflow`）；**以 dated v2.4 补丁节补载** 64-bit 上限及其只查顶层口径（补历史未载缺位；**§1–§10 不改写**） |
+
+### 出处（用户裁决）
+
+- **用户 2026-12-31 裁决 C**（change `openspec/changes/archive/2026-12-31-ch-verif-stream-family-2026-12/design.md` §13）：
+  「放宽 `VerilatorBackend` 的 64-bit 上限到**只查顶层端口**」。
+- 原上限 = QData/UData accessor 模型约束（只对**经 `port_access_` 访问的端口**成立 —— 内部信号本就不经 accessor）。
+
+### 决策（逐条 · 承重）
+
+| 项 | 口径 |
+|---|---|
+| 「顶层端口」判定（**仅用于 64-bit 上限检查**） | 端口节点归属的组件是**根组件**（`owner->parent() == nullptr`），或节点无归属（clock/reset） |
+| `build_port_access_table` | >64 的后代 `type_output` ⇒ 跳过（不进 `port_access_`）；顶层 >64 仍 `PortBitwidthOverflow` |
+| `build_port_access_table_from_specs`（外部 Verilog 入口） | `explicit_ports_` 全是显式顶层端口 ⇒ >64 照拒（本次**不变**） |
+| `emit_sim_main_postlude` | 后代宽端口不生成 accessor case（`is_wide_descendant_port`；净接受集以 `build_port_access_table` 为准 —— 非驱动宽 `type_input` 最终仍被其拒） |
+| `dual_backend_fixture.h::max_top_output_bitwidth` | 同口径（只扫顶层输出）⇒ 预检不再因后代宽输出 skip |
+| 既有限制不变 | `type_input` 带内部驱动 ⇒ 既有 driven-input 判据跳过；**非驱动**宽 `type_input` / 顶层宽 `type_output` ⇒ 仍拒；**≤64 的后代 `ch_out` 维持原行为**（仍进 `port_access_` / 仍回写 `data_map_`） |
+| 形态说明 | ctx-only 扁平 `top.v`（`generate_verilog` → `verilogwriter writer(ctx)`）中后代 `ch_out` 仍物理存在为 Vtop 的 `output` 字段（宽者为 `VlWide`）—— 本补丁改的只是「后端**不为其生成 accessor case / 不放进 `port_access_`**」 |
+
+### 选项取舍
+
+| 选项 | 结论 | 理由 |
+|---|---|---|
+| **A. 上限只查顶层端口** | ✅ **选中**（用户裁决 C） | ① QData/UData accessor 只服务经 `port_access_` 访问的端口 ⇒ 原上限理由对内部连线不成立；② 后代宽 `ch_out` 不进 `port_access_` ⇒ 无截断面；③ `ChCpuCoreT` 的 I/D 腿可真双后端（`verilator=RAN`） |
+| B. 全然放宽（所有端口） | ❌ 未选 | 顶层 >64 的 `QData` cast 会静默截断（原缺陷面仍在） |
+| C. 保持上限 + 拆分级间 payload 信号 | ❌ 未选 | 要改 `ChCpuCoreT` 的级间接口设计（超本决策范围 · 且不必要） |
+
+### 后果 / 代价
+
+- 正面：`ChCpuCoreT` 真双后端可跑；64-bit 上限口径得以在 ADR 链留痕（补历史缺位）。
+- 负面 / 风险：**观测盲区** —— `sync_outputs_from_vtop()` 只遍历 `port_access_` 回写 `data_map_` ⇒ Verilator 后端下，直读被跳过的 **>64 后代 `ch_out`**（`sim.get_port_value()`）得**陈旧/初值**（Verilator 内部仍用真实 `VlWide` 算逻辑；根端口与 ≤64 节点不受影响）⇒ 测试只应断言**根端口面**；判据依赖 `owner->parent()` 的 ownership 链。
+- 回滚：还原 `build_port_access_table` / `emit_sim_main_postlude` / `max_top_output_bitwidth` 三处判定 + 本补丁。
+
+### 文档同步 / 遗留
+
+- **本次未改代码注释**（纯 ADR 修订）：代码注释里 `ADR-035 §M1.7 (R3)` 的**错指**（本文无对应节）精确清单 =
+  `src/core/verilator_backend.cpp:555`、`src/core/verilator_backend.cpp:892`、`tests/test_verilator_backend.cpp:695`
+  ⇒ 列为**后续小修项**。⚠️ `src/core/verilator_backend.cpp:127,1154` 的 `§M1.7` 指 **cache key**
+  （本文 M1.7 = `ADR-035:405`）⇒ **禁改**。
+- `docs/usage_guide/05-verilator-backend.md:140` 仍写「任何 `ch_in`/`ch_out` N>64 ⇒ `initialize()` 返回 false」
+  （旧口径 · 未加「仅顶层」）⇒ 本次按范围边界**未改**，列为**后续文档同步项**（按 ADR-104:17「副本处置留档」惯例留痕）。
+
+### Verification（可勾选验收判据）
+
+- [x] `ctest --test-dir build --output-on-failure --no-tests=error -R "^test_verilator_backend$"` PASS
+  （含 `WideSignalRejection`（无归属节点）与 `WideSignalRejection (root-component-owned port)`
+  两形态仍拒 · 后者断言 `PortBitwidthOverflow` + `port_access_snapshot()` 空）
+  （实跑 2026-12-31 · 214s · A-3 commit `69751003`）
+- [x] `ctest --test-dir build --output-on-failure --no-tests=error -V -L verilator_e2e -R "^test_ch_verif_stream_core$"`
+  日志落盘 ⇒ ① 100% passed；② 大小写不敏感 grep 不到 `ci.yml:2654` 的 WARN-skip 文案；
+  ③ `DUAL_BACKEND: verilator=RAN` 计数 **≥ 2**（= `ci.yml` EXPECT 下界）
+  （实跑 2026-12-31 · rc=0 · markers=2 · 无 WARN-skip · log `/tmp/opencode/v24_core.log`）
+
+### 审稿记录
+
+见 `.rddf/reviews/ADR-035-verilator-backend-v2.4.md`（oracle → critic）。
+
+### 关联
+
+- 用户裁决出处：`openspec/changes/archive/2026-12-31-ch-verif-stream-family-2026-12/design.md` §13（已归档 change `ch-verif-stream-family-2026-12`）
+- 实施载体：`src/core/verilator_backend.cpp` · `include/core/verilator_backend.h` · `tests/dual_backend_fixture.h` · `tests/test_verilator_backend.cpp`（A-3 回归用例）
+- AC 映射：**无 change AC**（裁决记录在已归档 change 的 design §13；后续若立项由 planner 回填）
