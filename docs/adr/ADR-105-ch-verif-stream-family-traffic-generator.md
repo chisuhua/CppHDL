@@ -4,12 +4,12 @@
 - **Date**: 2026-12-30
 - **Author**: architect（build agent 主会话）
 - **Parent / 关联**: ADR-104（Accepted · canonical MemMapped 测试流量库）· ADR-092（canonical 三族）· ADR-097（ch-cpu 分层）· ADR-098（ch-cache / ch-cpu 边界）· ADR-100（ch-stream 视图层）· ADR-101（库族分类表）
-- **关联 change**: `backlog: ch-verif-stream-family-2026-12`（**尚未立项** ⇒ 占位；立项后回填路径与 AC 映射）
-- **AC 映射**: 暂缺（change 未立项）⇒ `V#` ↔ change AC 编号待 planner 立项后回填
+- **关联 change**: `openspec/changes/ch-verif-stream-family-2026-12/`（**已立项** 2026-12-31 · planner 起草 · 含 spec delta：新增 capability `ch-verif-stream` + 修改 `ch-verif` 的 `req-roles`/`req-oracle`/`req-dependency`）
+- **AC 映射**: V1→AC-1 · V2→AC-2 · V3→AC-3 · V4→AC-4 · V5→AC-5 · V6→AC-6 · V7→AC-7 · V8→AC-8 · V9→AC-9 · V10→AC-10 · V11→AC-11 · V12→AC-12（映射表见 change 的 `proposal.md`「V# ↔ AC# 映射」）
 - **审稿指针**: `.rddf/reviews/ADR-105-ch-verif-stream-family-traffic-generator.md`（oracle → critic 的逐条 finding 处置与闭合证据）
 - **来源请求单**（材料 · 非决策记录）：`.rddf/reviews/ch-verif-stream-family-gap-and-adr-outline-2026-12.md`
 - **用户裁决记录（2026-12-30）**：① 覆盖面**按端口组性质**收窄：纳入「协议/边界流面」，排除「核内部级间 stage token 流口」与 `ch_flow` 族；② **批准**修订 ADR-104 :24 裁决④「只做 canonical 层」，把裸 ready/valid 流面与 CPU-profile 打包流面纳入 ch-verif 通用流角色，**同时**确认 §6②（AXI4-Lite 协议驱动器）与 §6③（随机化）**仍留后续、不关闭**；③ 「级间 stage」的排除单位 = **端口组性质**（外部访存腿属协议边界流面 ⇒ 纳入；仅核内 stage token 传递流口排除）
-- **签批记录（2026-12-31）**：用户**签批本 ADR**（Status → **Accepted**）⇒ ⇒ 收口项：① 四要素齐 ② 双审完成（critic **0 BLOCKER** ⇒ 无需 BLOCKER 闭合复审轮）③ Status 已转已决 ④ 关联 change = `backlog: ch-verif-stream-family-2026-12`（**已登记**占位；change **尚未立项** ⇒ `AC 映射` 与 `关联 change` 路径**待 planner 立项后回填**）⑤ 审稿报告已落 `.rddf/reviews/ADR-105-ch-verif-stream-family-traffic-generator.md`（本指针即该载体）
+- **签批记录（2026-12-31）**：用户**签批本 ADR**（Status → **Accepted**）⇒ ⇒ 收口项：① 四要素齐 ② 双审完成（critic **0 BLOCKER** ⇒ 无需 BLOCKER 闭合复审轮）③ Status 已转已决 ④ 关联 change **已立项**（`openspec/changes/ch-verif-stream-family-2026-12/` · 2026-12-31）⇒ `AC 映射` 已回填（V1–V12 ↔ AC-1–AC-12）⑤ 审稿报告已落 `.rddf/reviews/ADR-105-ch-verif-stream-family-traffic-generator.md`（本指针即该载体）
 - **Amends**（落点主键 = **章节号 + 原文精确引文**；行号仅为落稿时快照，实施时 MUST 校验引文**唯一匹配**）:
 
   | # | 被修订对象（引文） | 变更内容 | 性质 |

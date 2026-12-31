@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-31
+# 本 change **有** spec 变更：新增 capability `ch-verif-stream`（边界流族）+ 修改 `ch-verif` 的
+# `req-roles` / `req-oracle` / `req-dependency` ⇒ 归档时**不得**用 `--skip-specs`。

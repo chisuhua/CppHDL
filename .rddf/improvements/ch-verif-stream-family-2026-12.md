@@ -5,8 +5,8 @@ source: "ADR-105（**Accepted** · 2026-12-31 用户签批 · 双审完成 · 0 
 phase: phase-6
 category: test-infra
 type: feature
-状态: "🟡 **已签批**（ADR-105 Accepted · 2026-12-31 用户签批 · metis 第 1 轮已处置 · **未立项**）"
-状态依据: "planner 2026-12-30 起草（依据 ADR-105 + 审稿记录 `.rddf/reviews/ADR-105-ch-verif-stream-family-traffic-generator.md` + 契约详文 §10）⇒ **2026-12-31 用户签批 ADR-105**（Status → Accepted）⇒ metis 第 1 轮已逐条处置（见 `## metis 结论`）⇒ 待 planner 立项并回填 `V# ↔ AC#` 映射"
+状态: "🟡 **已立项**（ADR-105 Accepted · 2026-12-31 用户签批 · metis 第 1 轮已处置 · change `openspec/changes/ch-verif-stream-family-2026-12/` 已建 · **待 builder 实施**）"
+状态依据: "planner 2026-12-30 起草（依据 ADR-105 + 审稿记录 `.rddf/reviews/ADR-105-ch-verif-stream-family-traffic-generator.md` + 契约详文 §10）⇒ **2026-12-31 用户签批 ADR-105**（Status → Accepted）⇒ metis 第 1 轮 27 条已逐条处置（见 `## metis 结论`）⇒ **2026-12-31 立项**：change `openspec/changes/ch-verif-stream-family-2026-12/`（proposal + design + tasks + spec delta：`ch-verif-stream` 新能力 + `ch-verif` 的 `req-roles`/`req-oracle`/`req-dependency` 修改）⇒ ADR 元数据的 `关联 change` 与 `AC 映射` 已回填 ⇒ **待 builder 实施**"
 created_at: 2026-12-30
 evidence: unmeasured
 依赖: ADR-104, ADR-097, ADR-098, ADR-100, ADR-101
@@ -22,6 +22,7 @@ roadmap_ref:
 
 - **关联 ADR**: `docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`（**Accepted** · 2026-12-31 用户签批 · 0 BLOCKER）·
   ADR-104（Accepted · 父决策 · 被 Amends）· ADR-092 · ADR-097 · ADR-098 · ADR-100 · ADR-101
+- **关联 change**: `openspec/changes/ch-verif-stream-family-2026-12/`（2026-12-31 立项 · 含 spec delta · `V# ↔ AC#` 映射见其 proposal.md）
 - **契约详文**: `docs/architecture/ch-verif-traffic-library-contract.md` **§10**（边界流族 · **尚未实施**）
 - **审稿记录**: `.rddf/reviews/ADR-105-ch-verif-stream-family-traffic-generator.md`（oracle 2 轮 + critic 第 1 轮 `APPROVE_WITH_CONDITIONS` · **0 BLOCKER**）
 - **来源清单**: `.rddf/reviews/ch-verif-stream-family-gap-and-adr-outline-2026-12.md`（材料 · 非决策记录）
