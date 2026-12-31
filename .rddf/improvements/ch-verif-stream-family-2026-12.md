@@ -1,7 +1,7 @@
 ---
 name: ch-verif-stream-family-2026-12
 priority: P1
-source: "ADR-105（Proposed · 双审完成 · 0 BLOCKER · 待用户签批）· 用户 2026-12-30 三项裁决（覆盖面按端口组性质划分 / 批准修订 ADR-104 :24 裁决④ / 排除单位 = 端口组性质）· 缺口清单 `.rddf/reviews/ch-verif-stream-family-gap-and-adr-outline-2026-12.md`"
+source: "ADR-105（**Accepted** · 2026-12-31 用户签批 · 双审完成 · 0 BLOCKER）· 用户 2026-12-30 三项裁决（覆盖面按端口组性质划分 / 批准修订 ADR-104 :24 裁决④ / 排除单位 = 端口组性质）· 缺口清单 `.rddf/reviews/ch-verif-stream-family-gap-and-adr-outline-2026-12.md`"
 phase: phase-6
 category: test-infra
 type: feature
@@ -20,7 +20,7 @@ roadmap_ref:
 
 **主题**: ch-verif 第二族 —— 顶层**协议/边界流面**的通用流量内核（ADR-105）
 
-- **关联 ADR**: `docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`（**Proposed** · 0 BLOCKER · **待用户签批**）·
+- **关联 ADR**: `docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`（**Accepted** · 2026-12-31 用户签批 · 0 BLOCKER）·
   ADR-104（Accepted · 父决策 · 被 Amends）· ADR-092 · ADR-097 · ADR-098 · ADR-100 · ADR-101
 - **契约详文**: `docs/architecture/ch-verif-traffic-library-contract.md` **§10**（边界流族 · **尚未实施**）
 - **审稿记录**: `.rddf/reviews/ADR-105-ch-verif-stream-family-traffic-generator.md`（oracle 2 轮 + critic 第 1 轮 `APPROVE_WITH_CONDITIONS` · **0 BLOCKER**）
