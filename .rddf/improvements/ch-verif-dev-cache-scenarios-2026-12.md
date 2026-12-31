@@ -5,8 +5,8 @@ source: "用户 2026-12-30 指示「决策定后对 ch-cache/ch-dev 补完整示
 phase: phase-6
 category: test-infra
 type: feature
-状态: "🔶 **in_progress**（builder 2026-12-30 已落地实现 + 双后端全绿 · 待 planner 立项 / 归档）"
-状态依据: "builder 2026-12-30 实现（examples/ch-dev + examples/ch-cache 两个新 examples 目录 · 双后端判据全绿 · 锚点已刷新）⇒ 待 planner 立项并回填 AC 映射"
+状态: "✅ **已完成并归档**（2026-12-31 归档 · `openspec/changes/archive/2026-12-31-ch-verif-dev-cache-scenarios-2026-12/`）· 原记录：in_progress（builder 2026-12-30 实现 + 双后端全绿）"
+状态依据: "builder 2026-12-30/31 实现（examples/ch-dev + examples/ch-cache · 双后端全绿 · 锚点已刷新）⇒ metis 第 1 轮 25 条逐条处置 ⇒ **2026-12-31 verifier 第 1 轮全绿**（验收报告 `.rddf/reviews/ch-verif-dev-cache-scenarios-2026-12-verify.md`）⇒ 归档（`--skip-specs`：无 spec 变更）"
 created_at: 2026-12-30
 evidence: "measured（2026-12-30 · `ctest --test-dir build -R 'test_ch_verif_(dev|cache)_scenario'` ⇒ 2 targets PASS · 双后端合计 130 + 80 断言 · `bash scripts/verify_ch_verif_oracle_whitelist.sh --self-test` ⇒ PASS · `bash scripts/verify_example_assertion_quality.sh` ⇒ PASS · `bash scripts/verify_product_lines.sh` ⇒ PASS）"
 依赖: ADR-104

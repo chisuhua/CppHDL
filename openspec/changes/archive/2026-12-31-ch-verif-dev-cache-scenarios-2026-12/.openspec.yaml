@@ -1,0 +1,8 @@
+schema: spec-driven
+created: 2026-12-31
+# 本 change **无 spec 变更**：它是**测试侧交付**（两个 examples 判据 target ·
+# 期望白名单护栏判据 ④ · CI 逐 target 核验 · 登记面刷新）⇒ 不新增也不修改任何
+# Requirement（主 spec 零 delta）。
+# ⇒ 归档时用 `openspec archive ch-verif-dev-cache-scenarios-2026-12 --yes --skip-specs`
+#   （仓内规则：只有**显式声明 no spec changes** 的 change 才可用该标志 —— 本文件即该声明）。
+skip_specs: true
