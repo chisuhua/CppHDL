@@ -97,5 +97,8 @@
 ### 9. 审稿与归档
 
 - [x] 9.1 对抗审稿（critic · `review_profile: build`）⇒ 逐条处置 + BLOCKER 全闭 + 复审确认
-- [ ] 9.2 归档（`openspec archive ch-verif-stream-family-2026-12 --yes`（**有** spec delta ⇒ **禁** `--skip-specs`））
-- [ ] 9.3 归档后：主 spec 合并核对（`ch-verif` 的 MODIFIED 段落逐字合入 + `ch-verif-stream` 能力新建）+ 锚点/台账终态核对
+- [x] 9.2 归档（`openspec archive ch-verif-stream-family-2026-12 --yes`（**有** spec delta ⇒ **禁** `--skip-specs`））
+- [x] 9.3 归档后：主 spec 合并核对（`ch-verif` 的 MODIFIED 段落逐字合入 + `ch-verif-stream` 能力新建）+ 锚点/台账终态核对
+  - 实测：主 spec `openspec/specs/ch-verif/spec.md` 合入 7 个 Requirement 块（3 MODIFIED + 4 ADDED）逐字一致；
+    **未**新建独立 `ch-verif-stream` 能力目录（delta 落点 = `specs/ch-verif/spec.md` ⇒ 归档合入 ch-verif 能力）；
+    `openspec validate --specs` → 70 passed / 0 failed；锚点/台账/护栏复跑全 rc=0。
