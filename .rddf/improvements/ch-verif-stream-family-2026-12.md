@@ -5,8 +5,8 @@ source: "ADR-105（Proposed · 双审完成 · 0 BLOCKER · 待用户签批）·
 phase: phase-6
 category: test-infra
 type: feature
-状态: "🟡 **待用户签批 ADR-105**（planner 2026-12-30 起草 improvement · metis 第 1 轮已处置 · **未立项**）"
-状态依据: "planner 2026-12-30 起草（依据 ADR-105 Proposed + 审稿记录 `.rddf/reviews/ADR-105-ch-verif-stream-family-traffic-generator.md` + 契约详文 §10）⇒ 待 ADR-105 用户签批后立项并回填 AC 映射"
+状态: "🟡 **已签批**（ADR-105 Accepted · 2026-12-31 用户签批 · metis 第 1 轮已处置 · **未立项**）"
+状态依据: "planner 2026-12-30 起草（依据 ADR-105 + 审稿记录 `.rddf/reviews/ADR-105-ch-verif-stream-family-traffic-generator.md` + 契约详文 §10）⇒ **2026-12-31 用户签批 ADR-105**（Status → Accepted）⇒ metis 第 1 轮已逐条处置（见 `## metis 结论`）⇒ 待 planner 立项并回填 `V# ↔ AC#` 映射"
 created_at: 2026-12-30
 evidence: unmeasured
 依赖: ADR-104, ADR-097, ADR-098, ADR-100, ADR-101

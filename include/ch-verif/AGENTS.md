@@ -4,7 +4,7 @@
 扮演总线主端）· `MemMappedResponder`（绑 `MemMappedSlavePorts` 面 · 扮演总线从端）·
 `MemMappedScheduler`（一拍微步唯一推进者）· `Scoreboard` / `Scenario`（场景机制）。
 
-- 设计权威：`docs/adr/ADR-104-ch-verif-traffic-library.md`（Accepted）· **边界流族**：`docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`（**Draft · 尚未实施**）
+- 设计权威：`docs/adr/ADR-104-ch-verif-traffic-library.md`（Accepted）· **边界流族**：`docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`（**Accepted · 2026-12-31 用户签批 · 尚未实施**）
 - 契约详文：`docs/architecture/ch-verif-traffic-library-contract.md`（§1–§9 = ADR-104 现状；**§10 = ADR-105 边界流族预告 · 尚未实施**）
 - 实施设计与契约细化项：`openspec/changes/ch-verif-traffic-library-2026-12/design.md`
 - 关联 change：`openspec/changes/ch-verif-traffic-library-2026-12/`
@@ -67,11 +67,11 @@
 | ODR / 护栏自检 | `tests/odr/test_ch_verif_odr_{a,b}.cpp` · `tests/test_ch_verif_guards.cpp` |
 | 判别力自证 | `.rddf/checks/ch-verif-verification-evidence.md` |
 
-## 边界流族（ADR-105 · **尚未实施**）
+## 边界流族（ADR-105 · **已签批 · 尚未实施**）
 
-> ⚠️ **决策已定、实现未开始** —— 本段是 **ADR-105**（Draft）的边界预告，**不是**当前库能力。
-> 落地形态（ADR-105 §2）：`include/ch-verif/ch_verif_stream.h` ⇒ `ch::ch_verif::StreamProducer` ·
-> `StreamConsumer` · `StreamScoreboard`；契约细则见契约详文 **§10**。
+> ⚠️ **决策已签批、实现未开始** —— 本段是 **ADR-105**（Accepted · 2026-12-31）的边界预告，
+> **不是**当前库能力。落地形态（ADR-105 §2）：`include/ch-verif/ch_verif_stream.h` ⇒
+> `ch::ch_verif::StreamProducer` · `StreamConsumer` · `StreamScoreboard`；契约细则见契约详文 **§10**。
 
 | 面 | 口径 |
 |---|---|

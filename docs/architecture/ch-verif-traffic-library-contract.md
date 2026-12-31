@@ -314,11 +314,11 @@ static_assert(AW <= 64 && IDW <= 64, "ch-verif-port-too-wide: 端口宽度 MUST 
 
 ## 10. 边界流族（ADR-105 决策面 · **尚未实施**）
 
-> **状态**：⚠️ **决策面已定稿、待用户签批；实现未开始** —— 本节是 **ADR-105**（Status =
-> Proposed · 双审完成 · 0 BLOCKER · **待用户签批**）的**契约预告**，**不是**当前库能力的描述
-> ⇒ 实施前**不得**把本节当作现状引用；若 ADR 被修订，本节须同步。
+> **状态**：⚠️ **决策已签批（ADR-105 · Status = **Accepted** · 2026-12-31 用户签批）· 实现未开始** ——
+> 本节是 **ADR-105** 的**契约预告**，**不是**当前库能力的描述 ⇒ 实施前**不得**把本节当作现状引用；
+> 若 ADR 被修订，本节须同步。
 > 上游决策：`docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`；
-> 立项入口：`backlog: ch-verif-stream-family-2026-12`。
+> 立项入口：`backlog: ch-verif-stream-family-2026-12`（**尚未立项** ⇒ 契约细则的最终形态在 change 的 `design.md` 定稿）。
 
 ### 10.1 覆盖面（按**端口组性质**划分 · 用户裁决 ①③）
 

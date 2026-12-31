@@ -1,11 +1,12 @@
 # ADR-105 审稿记录 —— ch-verif 第二族：边界流族流量发生器与面语义 traits
 
-- **产物**：`docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`（Status = **Proposed** · 待用户签批）
+- **产物**：`docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`（Status = **Accepted** · **2026-12-31 用户签批**）
 - **契约详文**：`docs/architecture/ch-verif-traffic-library-contract.md`（§10 = 边界流族预告 · 尚未实施）
 - **来源请求单**（材料 · 非决策记录）：`.rddf/reviews/ch-verif-stream-family-gap-and-adr-outline-2026-12.md`
 - **审稿轮次**：oracle **2 轮**（第 1 轮 + 1 次复审 —— **oracle 额度已用尽**）→ critic **1 轮**（arch 档）= 本 ADR 的全部额度
 - **最终结论**：critic `APPROVE_WITH_CONDITIONS` · `mergeable: yes` · `scope_exceeded: false` · **0 BLOCKER** · 4 SHOULD_FIX + 3 NITS **全部收编**
-- **誊写人**：architect（build agent 主会话）· 誊写日期 2026-12-30
+- **签批**：**2026-12-31 用户签批**（Status → **Accepted**）⇒ 收口项：① 四要素齐 ② 双审完成（critic **0 BLOCKER** ⇒ 不触发「BLOCKER 全闭合 + 复审确认」条款）③ Status 已转已决 ④ 关联 change = `backlog: ch-verif-stream-family-2026-12`（**已登记**占位 · change 尚未立项 ⇒ `AC 映射` 与路径待立项后回填）⑤ 本文件即审稿指针载体（ADR 元数据已指向）
+- **誊写人**：architect（build agent 主会话）· 誊写日期 2026-12-30 · 签批收口 2026-12-31
 
 ---
 
