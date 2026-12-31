@@ -142,8 +142,8 @@ L0  ch_stream<T> 链路原语（`include/chlib/stream*.h`，不改语义）
 | **装配层** | `include/interconnect/fabric/**` | `ch::interconnect::fabric` | L1+L2 → 有端口的 Component | ❌ 不用（避免与领域 IP 混指） |
 | **多跳路由层** | `include/noc/**` | `ch::noc` | 定位见 ADR-101 D2（详细设计 ADR-102） | ❌ 不用 |
 | 领域 IP | `include/ch-{cache,cpu,dev}/**` | `ch::ch_*` | canonical profile 上的领域 IP（`ch-cache`/`ch-dev` = MemMapped；`ch-cpu` 原生 = PacketChannel + MemMapped 桥接面） | ✅ 用 |
-| 验证库（测试侧） | `include/ch-verif/**`（ADR-104 · 2026-12-30） | `ch::ch_verif` | 测试侧 canonical MemMapped 流量库（非 synthesizable · 不产生硬件节点 · 不进 RTL 产物面） | ⚠️ **具名例外**（ADR-104） |
+| 验证库（测试侧） | `include/ch-verif/**`（ADR-104 · 2026-12-30 · ADR-105 · 2026-12-31） | `ch::ch_verif` | 测试侧 canonical MemMapped 流量库 + **边界流族**（`StreamProducer`/`StreamConsumer`/`StreamScoreboard` · ADR-105）（非 synthesizable · 不产生硬件节点 · 不进 RTL 产物面） | ⚠️ **具名例外**（ADR-104） |
 
-⇒ `ch-*` 前缀 = **可复用组件库**（**唯一具名例外**：验证库 `include/ch-verif/**` · ADR-104）；机器判据 = 「位于 `include/<name>/` 顶层且带 `ch-` 前缀」（**只判命名，不判语义**）。后续非组件库不得仅凭 `ch-` 前缀自行归类（默认语义不变）。
+⇒ `ch-*` 前缀 = **可复用组件库**（**唯一具名例外**：验证库 `include/ch-verif/**` · ADR-104 / ADR-105）；机器判据 = 「位于 `include/<name>/` 顶层且带 `ch-` 前缀」（**只判命名，不判语义**）。后续非组件库不得仅凭 `ch-` 前缀自行归类（默认语义不变）。
 依赖栈（DAG，无环）：`ch-stream → chlib` · `fabric → interconnect/{core,proto,canonical} + chlib`（**fabric ↛ ch-stream** · ADR-100 表 2）·
 `noc → interconnect/canonical/{packet_channel,fields}.h` + `chlib/core/bundle/utils`（仅类型契约，不依赖 fabric / ch-stream · ADR-101 D2 / ADR-102 D2 dated 修订）。

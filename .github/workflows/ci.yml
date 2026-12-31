@@ -1691,6 +1691,22 @@ jobs:
       shell: bash
       run: bash scripts/verify_ch_verif_oracle_whitelist.sh --self-test
 
+    - name: Verify ch-verif coverage ledger (ADR-105 V9/V10)
+      # (K1) ledger format; (K2) (class, port_group) inventory == registered set
+      # (exact, both ways); (K3) table-B rows == ADR-105 table B; (K4) carrier .cpp
+      # + named TEST_CASE exist; (K5) excluded rows carry class + reopen predicate
+      # + baseline snapshot; (K6) C2 reopen predicate scan (ch_flow< instantiation
+      # in include/**, excluding include/ch-verif/**).
+      shell: bash
+      run: bash scripts/verify_ch_verif_coverage.sh
+
+    - name: Verify ch-verif coverage ledger (self-test)
+      # Poisons: missing/extra row / carrier missing / case missing / wildcard /
+      # 「同上」/ empty reopen predicate / unregistered class / new include/ch-*
+      # dir / C2 poison under include/bundle/ => red; legal ledger => green.
+      shell: bash
+      run: bash scripts/verify_ch_verif_coverage.sh --self-test
+
     - name: Verify noc dependency boundary (ADR-102 V2)
       # include/noc/** + include/noc.h + tests/test_noc_router*.cpp MUST NOT include
       # interconnect/{proto,fabric,core}/, canonical/{mem_mapped,stream_link}.h,
@@ -2610,6 +2626,11 @@ jobs:
           [test_ch_verif_soc_scenario]=1
           [test_ch_verif_dev_scenario]=2
           [test_ch_verif_cache_scenario]=1
+          [test_ch_verif_stream_loopback]=1
+          [test_ch_verif_stream_bridge]=2
+          [test_ch_verif_stream_mux]=8
+          [test_ch_verif_stream_fetchdata]=5
+          [test_ch_verif_stream_core]=2
         )
         # 清单完整性：带 verilator_e2e 标签的 ch-verif target MUST 全部登记下界
         # （新增场景 target 忘了登记 ⇒ 这里红，防「新增即漏」）。
@@ -2642,6 +2663,19 @@ jobs:
           rm -f "$log"
         done
         echo "::notice::ch-verif dual-backend marker verified per target"
+
+    - name: Verify ch-verif stream coverage carriers (ADR-105 V9)
+      # 实跑（build 之后）：台账表 B 的载体目标 MUST 真实存在并通过
+      # （静态集合核对已在前面的 coverage ledger step 跑过）。
+      if: matrix.shard == 1
+      shell: bash
+      run: |
+        set -euo pipefail
+        for t in test_ch_verif_stream_loopback test_ch_verif_stream_bridge \
+                 test_ch_verif_stream_mux test_ch_verif_stream_fetchdata \
+                 test_ch_verif_stream_core; do
+          ctest --test-dir build --output-on-failure --no-tests=error -R "^${t}$"
+        done
 
     - name: Verify AGENTS.md test counts
       shell: bash

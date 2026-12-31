@@ -102,9 +102,9 @@
 | 项 | 口径 |
 |---|---|
 | 复位期驱动值 | producer 驱动 `payload=0` · `valid=0`；consumer 驱动 `ready=1`（默认值） |
-| `notify_reset()` | 清**在途**期望与握手游标；**不清**测试侧尚未 `submit` 的 pending（pending 属测试计划 ⇒ 复位后仍可提交） |
+| `notify_reset()` | 清 BFM **在途激励**队列与握手游标（`StreamScoreboard` 持有的期望**不**由复位清 · 跨复位期望登记是合法场景 ⇒ 期望由测试侧显式管理）；**不清**测试侧尚未 `submit` 的 pending（pending 属测试计划 ⇒ 复位后仍可提交） |
 | 跨复位释放 | L1 保持类判据在复位期**豁免** ⇒ MUST 有**专门用例**（复位释放后的第一拍不得误报保持违规） |
-| `idle()` | consumer 的 idle = 「期望队空 **且** 无 pending」；但**期望为空时收到握手 MUST 抛 unexpected**（**先于** idle 判定）⇒ 防静默漏判 |
+| `idle()` | consumer 无「在途事务」概念 ⇒ `idle()` **恒真**（`observed_` 是历史观测记录 · 期望判定归 `StreamScoreboard`）；**期望为空时收到握手 MUST 抛 unexpected**（**先于** idle 判定）⇒ 防静默漏判 |
 | quiescence K | **可调参数**（默认 **4** 拍无新握手）⇒ 判笔数只在该窗口之后 |
 | 超时 | 所有等待带 `max_cycles` ⇒ 超时抛**具名异常**（沿用 ADR-104 D5） |
 
@@ -201,3 +201,25 @@
 | 台账与实现漂移 | 台账行**依赖用例名冻结** ⇒ 台账 MUST 在 S4 之后写；护栏双向精确相等 |
 | 共享文件竞态（与 X1 change 并行） | 互斥清单已登记 ⇒ **后合入者统一刷新** |
 | 复位/空闲语义分歧 | §4.4 / §11 逐条钉死 + 具名用例 |
+
+## 13. 实施期裁决（2026-12-31 · 用户裁决 C）
+
+**问题**：`ChCpuCoreT` 无法经 `VerilatorBackend` 初始化 —— 其子模块级间 payload
+（`id_stage.out_payload` 210 bit · `ex_stage.out_payload` 190 bit · `mem_stage.out_payload`
+153 bit）是 `type_output` 节点且 > 64 bit ⇒ 撞 ADR-035 R3 的 64-bit 端口上限
+（实测 `PortBitwidthOverflow: port id 1634 has bitwidth 153 > 64`）⇒ 表 B 行 2（core I/D 腿）
+的 `DUAL_BACKEND_TEST_PAIR` 的 verilator 半被 WARN-skip（`verilator=RAN` 计数 0）。
+
+**裁决（用户 · C）**：放宽 `VerilatorBackend` 的 64-bit 上限到**只查顶层端口**。
+
+**落地**（`src/core/verilator_backend.cpp` + `tests/dual_backend_fixture.h`）：
+
+| 项 | 口径 |
+|---|---|
+| 「顶层端口」判定 | 端口节点归属的组件是**根组件**（`owner->parent() == nullptr`），或节点无归属（clock/reset） |
+| `build_port_access_table` | >64 的后代 `type_output` ⇒ 跳过（不进 `port_access_`）；顶层 >64 仍报 `PortBitwidthOverflow`（既有 `WideSignalRejection` 用例不回归） |
+| `emit_sim_main_postlude` | 同上范围：不为后代宽端口生成 accessor `case`（`QData` cast 在 `VlWide` 字段上编译不过） |
+| `dual_backend_fixture.h::max_top_output_bitwidth` | 同口径（只扫顶层输出）⇒ 预检不再因后代宽输出 skip |
+| AGENTS.md / `verilator_backend.h` 描述 | 64-bit 上限描述改为「仅顶层端口」+ 后代宽 `ch_out` 是内部信号 |
+
+⇒ 表 B 行 2 的 dual 测试恢复双后端（core 测试 `DUAL_BACKEND: verilator=RAN`）。

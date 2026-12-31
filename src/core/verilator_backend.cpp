@@ -10,6 +10,7 @@
 // a stub (Phase 3.2 follow-up).
 #include "core/verilator_backend.h"
 #include "codegen_verilog.h"
+#include "component.h"
 #include "logger.h"
 
 #include <array>
@@ -258,6 +259,16 @@ void emit_sim_main_postlude(const std::string& path, ch::core::context* ctx,
         auto *in = static_cast<const ch::core::inputimpl *>(n);
         return in->driver() != nullptr;
     };
+    // 后代组件自有的宽端口（>64-bit · 如 `ChCpuCoreT` 内部级间 payload）：
+    // 不进 accessor 表 ⇒ 不生成 case（`data_type_for()->QData` 的 cast 在
+    // VlWide 字段上编译不过）。判定「顶层」= 端口归属的组件是**根组件**
+    // （无父组件）或节点无归属（clock/reset）；与 `build_port_access_table`
+    // 的 64-bit 上限口径同源。
+    auto is_wide_descendant_port = [](const ch::core::lnodeimpl *n) -> bool {
+        if (n->size() <= 64) return false;
+        auto *owner = const_cast<ch::core::lnodeimpl *>(n)->get_parent();
+        return owner != nullptr && owner->parent() != nullptr;
+    };
 
     auto emit_case =
         [&](const std::function<bool(const ch::core::lnodeimpl *)>& accepts,
@@ -267,6 +278,7 @@ void emit_sim_main_postlude(const std::string& path, ch::core::context* ctx,
         for (auto* node : nodes) {
             if (!node || !accepts(node)) continue;
             if (is_driven_input(node)) continue;
+            if (is_wide_descendant_port(node)) continue;
             uint32_t id = node->id();
             std::string vname = writer.get_verilog_name(node);
             out << "    case " << id << ": ";
@@ -886,6 +898,15 @@ VerilatorResult VerilatorBackend::build_port_access_table() {
         // are 1-bit by convention regardless of what size() returns.
         if ((t == lnodetype::type_input ||
              t == lnodetype::type_output) && node->size() > 64) {
+            // 64-bit 上限只约束**顶层端口**（归属根组件的端口 / 无归属节点）：
+            // 后代组件自有的宽 `ch_out`（如 `ChCpuCoreT` 的级间 payload）是
+            // 内部信号 —— 不进 `port_access_`（无从用 QData accessor 访问），
+            // 也不得撞上限。顶层宽输出仍按原样拒绝（既有 WideSignalRejection）。
+            auto *owner = node->get_parent();
+            const bool descendant_owned = (owner != nullptr && owner->parent() != nullptr);
+            if (t == lnodetype::type_output && descendant_owned) {
+                continue;
+            }
             port_access_.clear();
             return std::unexpected(VerilatorError{
                 VerilatorErrorCode::PortBitwidthOverflow,

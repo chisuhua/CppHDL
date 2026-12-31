@@ -2,10 +2,12 @@
 
 测试侧激励设施（namespace `ch::ch_verif`）：`MemMappedDriver`（绑 `MemMappedMasterPorts` 面 ·
 扮演总线主端）· `MemMappedResponder`（绑 `MemMappedSlavePorts` 面 · 扮演总线从端）·
-`MemMappedScheduler`（一拍微步唯一推进者）· `Scoreboard` / `Scenario`（场景机制）。
+`MemMappedScheduler`（一拍微步唯一推进者）· `Scoreboard` / `Scenario`（场景机制）·
+**边界流族**（ADR-105）：`StreamProducer` / `StreamConsumer`（单通道 `{payload, valid, ready}` 叶映射）·
+`StreamScoreboard`（携带通道句柄的并列记分板）。
 
-- 设计权威：`docs/adr/ADR-104-ch-verif-traffic-library.md`（Accepted）· **边界流族**：`docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`（**Accepted · 2026-12-31 用户签批 · 尚未实施**）
-- 契约详文：`docs/architecture/ch-verif-traffic-library-contract.md`（§1–§9 = ADR-104 现状；**§10 = ADR-105 边界流族预告 · 尚未实施**）
+- 设计权威：`docs/adr/ADR-104-ch-verif-traffic-library.md`（Accepted）· **边界流族**：`docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`（Accepted · 2026-12-31 用户签批 · **已实施**）
+- 契约详文：`docs/architecture/ch-verif-traffic-library-contract.md`（§1–§9 = ADR-104 现状；**§10 = ADR-105 边界流族**）
 - 实施设计与契约细化项：`openspec/changes/ch-verif-traffic-library-2026-12/design.md`
 - 关联 change：`openspec/changes/ch-verif-traffic-library-2026-12/`
 - **非 synthesizable 验证库** · 不产生硬件节点 · 不进 RTL 产物面（`ch-*` 前缀的**唯一具名例外** ·
@@ -17,6 +19,7 @@
 |---|---|
 | `ch_verif_mem_mapped.h` | 异常类型（`protocol_error` / `timeout_error` / `reset_abort_error` / `binding_error`）· `WidthGuard` 编译期位宽边界 · `MemMappedDriver` / `MemMappedResponder` / `MemMappedScheduler` |
 | `ch_verif_scenario.h` | `Scoreboard`（按 BFM 实例 × 方向 FIFO · `id` 仅断言不作键）· `Scenario` / `ScenarioStep`（`Read` / `Write` / `Expect` / `InjectErrorRule` / `ReadyScript`） |
+| `ch_verif_stream.h` | 边界流族（ADR-105）：`StreamProducer` / `StreamConsumer`（单通道 `{payload, valid, ready}` 叶映射 traits + 三维度编译期守卫）· `StreamScoreboard`（通道句柄 · L1 反压保持 · 流族六个固定 token）· `StreamQuiescence` / `run_until_quiescent`（quiescence K 可调 + 具名 `timeout_error`） |
 | `ch_verif.h` | 聚合头（**example-only 头** · 登记于 `.rddf/checks/example-only-headers.tsv`） |
 
 ## 端口束视角对照（角色名与端口束名正好对调）
@@ -67,11 +70,12 @@
 | ODR / 护栏自检 | `tests/odr/test_ch_verif_odr_{a,b}.cpp` · `tests/test_ch_verif_guards.cpp` |
 | 判别力自证 | `.rddf/checks/ch-verif-verification-evidence.md` |
 
-## 边界流族（ADR-105 · **已签批 · 尚未实施**）
+## 边界流族（ADR-105 · **已签批 · 已实施**）
 
-> ⚠️ **决策已签批、实现未开始** —— 本段是 **ADR-105**（Accepted · 2026-12-31）的边界预告，
-> **不是**当前库能力。落地形态（ADR-105 §2）：`include/ch-verif/ch_verif_stream.h` ⇒
+> 落地形态（ADR-105 §2）：`include/ch-verif/ch_verif_stream.h` ⇒
 > `ch::ch_verif::StreamProducer` · `StreamConsumer` · `StreamScoreboard`；契约细则见契约详文 **§10**。
+> 判据用例：`tests/test_ch_verif_stream_{loopback,bridge,mux,fetchdata,core}.cpp`（双后端）·
+> 覆盖台账 `.rddf/checks/ch-verif-coverage.tsv` + 护栏 `scripts/verify_ch_verif_coverage.sh`。
 
 | 面 | 口径 |
 |---|---|

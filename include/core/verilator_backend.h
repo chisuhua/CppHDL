@@ -222,10 +222,12 @@ private:
 
     // ADR-035 / Phase 3.3: build the port name → node_id map and
     // populate port_access_ for the loaded Vtop. Returns
-    // VerilatorErrorCode::PortBitwidthOverflow if any port has
-    // bitwidth > 64 (Verilator's QData/UData accessor model cannot
-    // transport VlWide vectors; wide signals must be split or use
-    // the interpreter/JIT backend instead).
+    // VerilatorErrorCode::PortBitwidthOverflow if any **top-level** port
+    // has bitwidth > 64 (Verilator's QData/UData accessor model cannot
+    // transport VlWide vectors; wide top-level signals must be split or
+    // use the interpreter/JIT backend instead).
+    // 后代组件自有的宽 `ch_out`（如 `ChCpuCoreT` 的级间 payload）是内部信号
+    // ⇒ 不进 port_access_（也不生成 accessor case）⇒ 不受 64-bit 上限约束。
     VerilatorResult build_port_access_table();
 
     // ADR-035 §M3: copy a freshly-built libVtop.so into the

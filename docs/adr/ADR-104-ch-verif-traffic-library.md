@@ -21,7 +21,7 @@
 - **审稿指针**: `.rddf/reviews/ADR-104-ch-verif-traffic-library.md`（含 oracle 2 轮 + critic 1 轮的逐条 finding 处置记录与闭合证据）
 - **契约详文**（**决策之外的详规全部在此**，ADR 只留决策）：`docs/architecture/ch-verif-traffic-library-contract.md`
 - **来源请求单**（builder 起草 · 2026-12-30 · **材料，非决策记录**）：`.rddf/reviews/ch-verif-traffic-library-design-2026-12.md`
-- **用户裁决记录（2026-12-30）**：① 形态 = 三件套（主端驱动器 + 从端应答模型 + 场景机制）② 落点 = `include/ch-verif/` 新库 ③ 首版**不做随机化** ④ **只做 canonical 层** ⑤ D1 的 `ch-*` 前缀冲突采用「**具名例外行**」而非全局扩义
+- **用户裁决记录（2026-12-30）**：① 形态 = 三件套（主端驱动器 + 从端应答模型 + 场景机制）② 落点 = `include/ch-verif/` 新库 ③ 首版**不做随机化** ④ **首版只做 canonical 层**（原裁决「只做 canonical 层」· dated 修订 2026-12-31：**边界流族面**由 ADR-105 扩展；§6②§6③ 仍不关闭） ⑤ D1 的 `ch-*` 前缀冲突采用「**具名例外行**」而非全局扩义
 
 ---
 
@@ -81,19 +81,21 @@
 - `ch-*` 前缀的**原规则句与其结论不变**（ADR-101 D5 只增 dated 段）⇒ ADR-101 立该规则的原意（防 `ch-fabric`/`ch-noc` 混指）**不被弱化**。
 - `scripts/verify_interconnect_fabric_boundary.sh` 的 `FABRIC_DENY` 新增 `ch-verif/` 条目（定性：禁依赖项，**不是** `ch-` 前缀机判）。
 
-### 2.2 **D2** —— 形态与角色绑定：三件套，两角色各绑一套 canonical 端口束
+### 2.2 **D2** —— 形态与角色绑定：首版 canonical 两角色；**流族角色由 ADR-105 扩展（面 traits）**
 
 | 角色 | 绑定端口束 | 扮演的总线角色 | 服务的被测件 |
 |---|---|---|---|
 | `MemMappedDriver` | `canonical::MemMappedMasterPorts` | **主端**（发请求 / 收应答） | 从端器件：`ch-dev` RAM / RegBlock、`ch-cache::up`、`ChSocDirectPath::up` |
 | `MemMappedResponder` | `canonical::MemMappedSlavePorts` | **从端**（收请求 / 发应答） | 主端器件：`ch-cpu` bridge `fabric`、`ch-cache::down`、`ChRiscvSocCore::s2`、`ChRiscvSocIpBlock::i_fabric/d_fabric` |
+| `StreamProducer`（ADR-105 扩展） | **纯端口叶映射 traits** `{payload, valid, ready}`（DUT **输入**侧） | 单通道 `valid/ready` 源的**驱动端**（驱动 payload/valid · 采样 ready） | 协议 / 边界流面：`ch-cpu` bridge CPU 侧 · 核 I/D 腿 · fetch / data 外部访存腿 · `ch-stream` mux 的 `in{i}_*` |
+| `StreamConsumer`（ADR-105 扩展） | **纯端口叶映射 traits** `{payload, valid, ready}`（DUT **输出**侧） | 单通道 `valid/ready` 的**接收端**（采样 payload/valid · 驱动 ready） | 同上：`r_out` / `i_a` · `d_a` / `d_dw` · `a_out` · `dw_out` · `r_in` · mux `out_*` |
 
-- **三件套**：① `MemMappedDriver` ② `MemMappedResponder` ③ **场景机制**（步骤序列 + 期望声明 + 记分板）。**机制与语料分离**：库只提供机制；**业务场景内容**落 `examples/**/tests/`（**不进 `.rddf/checks/`** —— 覆盖台账是后续项，见 §6①）。
+- **首版 MemMapped 三件套**：① `MemMappedDriver` ② `MemMappedResponder` ③ **场景机制**（步骤序列 + 期望声明 + 记分板）；**流族单通道角色（`StreamProducer` / `StreamConsumer`）与流族记分板（`StreamScoreboard`）由 ADR-105 扩展**。**机制与语料分离**：库只提供机制；**业务场景内容**落 `examples/**/tests/`。⚠️ 区分两件事：**器件/流面覆盖清单台账** = 纯登记（ADR-105 §2.6 D6 / V9 的 `.rddf/checks/ch-verif-coverage.tsv`，**可进 `.rddf/checks/`**）；**功能覆盖率闭环机制选型** = 仍属 §6① 的**未决后续项**（**不关闭**）—— 覆盖清单台账 ≠ 功能覆盖率闭环。
 - **同实例并发是必需能力**：被测件同时是主端与从端时（如 `ChStreamDCache` 的 `up` + `down`）⇒ **同一 DUT 实例上 Driver 与 Responder 必须同时在线** ⇒ V7 含该项。
 - **多主争用是必需能力**：`MemMappedCore` per-slave `rr_pick` 仲裁（`include/interconnect/core/mem_mapped_core.h:28,337-347`）⇒ **≥2 个 Driver 实例须能在同一拍序列同时活动**。
-- **绑定三条硬规则**：① 绑定时校验被驱动 `ch_in` 叶 `num_srcs()==0` **且**其 node id 在 `sim.data_map()` 中；失败抛 `std::logic_error`（**不用 `assert`** —— CI 有 `-DNDEBUG`）② BFM 构造时把**它自己要驱动的那些 `ch_in` 叶**初始化为确定空闲值（Driver 侧含 `rd_beat_ready=1` / `wr_resp_ready=1`；Responder 侧含 `rd_req_ready=1` / `wr_addr_ready=1` / `wr_beat_ready=1` 与响应叶 `valid=0`；反压可配脚本）③ **`rst_n` 与面外输入（如 RAM 的 `direct_we/direct_addr/direct_data`）由场景 harness 显式驱动**；BFM **只允许绑未连接边界口**（已装配 SoC 内网口因 `num_srcs()>0` 一律拒绑；且 Verilator 后端对内部驱动口不建 `port_access_` ⇒ TB 写静默失效）。
-- **库不得产生硬件节点**：静态负向 = `include/ch-verif/**` 剥注释后无 `__io(` / `ch_reg<` / `ch_mem<` / `ch_module<` / `public ch::Component`。
-- **位宽静态边界**：`static_assert(DW == 8*SW && SW <= 8 && AW <= 64 && IDW <= 64)`（值通道走 `set_input_value(port, uint64_t)`；Verilator 端口访问表硬上限 64 bit ⇒ 超宽须编译期拒收，不得静默截断）。
+- **绑定三条硬规则**：① 绑定时校验被驱动 `ch_in` 叶 `num_srcs()==0` **且**其 node id 在 `sim.data_map()` 中；失败抛 `std::logic_error`/`binding_error`（**不用 `assert`** —— CI 有 `-DNDEBUG`）——**流族角色沿用同一条**（**仅校验 BFM 自己要驱动的 `ch_in` 叶**：`StreamProducer` 校 `payload`/`valid`；`StreamConsumer` 只校 `ready`）② BFM 构造时把**它自己要驱动的那些 `ch_in` 叶**初始化为确定空闲值（Driver 侧含 `rd_beat_ready=1` / `wr_resp_ready=1`；Responder 侧含 `rd_req_ready=1` / `wr_addr_ready=1` / `wr_beat_ready=1` 与响应叶 `valid=0`；反压可配脚本）——**流族角色的空闲初始化具体化**：`StreamProducer` 驱动 `payload=0, valid=0`；`StreamConsumer` 驱动的 `ready` **默认 1**（`StallScript` 按拍覆盖）③ **`rst_n` 与面外输入（如 RAM 的 `direct_we/direct_addr/direct_data`）由场景 harness 显式驱动**（流族角色沿用；无 `rst_n` 的夹具不调 `set_reset_source`）；BFM **只允许绑未连接边界口**（已装配 SoC 内网口因 `num_srcs()>0` 一律拒绑；且 Verilator 后端对内部驱动口不建 `port_access_` ⇒ TB 写静默失效）。
+- **库不得产生硬件节点**：静态负向 = `include/ch-verif/**` 剥注释后无 `__io(` / `ch_reg<` / `ch_mem<` / `ch_module<` / `public ch::Component`。（**流族角色同样适用**）
+- **位宽静态边界**：`static_assert(DW == 8*SW && SW <= 8 && AW <= 64 && IDW <= 64)`（值通道走 `set_input_value(port, uint64_t)`；Verilator 端口访问表硬上限 64 bit ⇒ 超宽须编译期拒收，不得静默截断）。（**流族角色同样适用**：`payload` 位宽 ≤ 64、`valid`/`ready` 位宽 == 1 ⇒ 超宽编译期拒收。）
 
 ### 2.3 **D3** —— 依赖边界与「库内无业务语义」
 
@@ -133,7 +135,7 @@
 - **`.verif` 不动**（ADR-074 / ADR-076 已签批）：其原语封闭集与「值在生成期求值成字面量」**不构成**否决事务原语的理由（固定字面量的 `MM_WRITE(addr,data)` 完全可像 `REPEAT` 一样在**扫描期**展开成既有 `SET/WAIT/TICK/EXPECT` 字面量序列）。**真实理由**是：`.verif` 的 IR **无运行期变量 / 无读值返回槽 / 无地址索引存储状态**（事实 ⑭）⇒ 无法表达「按 DUT 运行期地址从存储模型取数应答」的通用 Responder 与动态记分板；再加事务原语就须在 **`.verif` 两执行后端（IR 解释器 + Verilog 渲染器）** 各实现一遍状态机并逐原语证明同结论。
   ⇒ 分工：`.verif` = 顶层 / 产物面脚本（`.verif` 两执行后端）；`ch-verif` = 模块级 / 事务级 C++ API（**Simulator 双后端 = interpreter / verilator**）。⚠️ **两个「双后端」概念不得混称**。
 - **不动存量测试**：本批**不删除、不改名** `tests/test_ch_dev.cpp` / `test_ch_cache.cpp` 中被 `.rddf/checks/interconnect-adapter-field-contracts.md` 引用的捕获 `TEST_CASE`（否则触发 `scripts/lib/interconnect_field_contracts.py` R3 白名单问题与 parity 锚点缩面）。
-- **协议层驱动器、随机化、覆盖率闭环机制**：见 §6 后续项。
+- **协议层驱动器、随机化、覆盖率闭环机制**：见 §6 后续项。（**ADR-105 显式不关闭** §6② 协议层驱动器与 §6③ 随机化 ⇒ 二者仍为后续项；见 ADR-105 §2.2 与 §5 V12。）
 
 ---
 

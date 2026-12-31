@@ -20,6 +20,16 @@
 #     · 黑名单符号 `ch_dev` / `RamSlave` / `RegBlock`（含 `ch-dev/` 路径）
 #     · 硬件形态符号 `__io(` / `ch_reg<` / `ch_mem<` / `ch_module<` /
 #       `public ch::Component`
+#   **⑤ 库内词法禁项（ADR-105 V3② / V8③ / V12①）**：只扫 `include/ch-verif/**`：
+#     · include 类（**只剥注释、保留字符串**）禁命中 `ch-stream/` · `bundle/` · `ch-cpu/`
+#     · 符号类（剥注释与字符串）禁 `.select` 成员访问 ·
+#       禁 `ChCpu` / `PacketChannelPayload` / `ChStreamMux` / `ChCpuMemBridge` / `RamSlave`
+#     · RNG 类 禁 `<random>` / `mt19937` / `uniform_int_distribution` / `std::rand` /
+#       词边界 `rand\s*\(`
+#     · AXI-Lite 类 禁词边界
+#       `\b(awvalid|awready|wvalid|wready|bvalid|bready|arvalid|arready)\b` / `axi4_lite`
+#     · 测试侧 codec 支持头 禁 `ch_verif_stream_codec`（文件名与导出符号）
+#     ⇒ 每条各有 `--self-test` 投毒负例（缺宿主 = 判据空转 = 恒绿 ⇒ 禁）。
 #   **④ 扫描面逃逸防线（依赖触发 · ADR-105 D6）**：扫描面 = ① `tests/**/test_ch_verif_*.cpp`
 #     （**递归** ⇒ 含 `tests/odr/` 的 ODR 双 TU 链接判据）+ ② `examples/**/tests/test_ch_verif_*.cpp`
 #     （**不**引入 `test_*_scenario.cpp` 新命名族、**不**按文件名全量判红
@@ -88,6 +98,18 @@ FORBIDDEN_FORM_RE = re.compile(
 )
 # ④ 逃逸防线：ch-verif 依赖的**代码**特征（剥注释与字符串后匹配）
 CH_VERIF_DEP_RE = re.compile(r'ch-verif/|ch_verif|ch::ch_verif')
+# ⑤ 库内词法禁项（不同判定面用不同剥法）
+#   include 类：**只剥注释、保留字符串**（引号 include 路径是字符串字面量）
+LEX_INCLUDE_FORBIDDEN_RE = re.compile(r'(?:ch-stream/|bundle/|ch-cpu/)')
+#   符号类 / RNG / AXI-Lite / codec：剥注释**与**字符串
+LEX_SYMBOL_FORBIDDEN_RE = re.compile(
+    r'(?:\.|->)\s*select\b'
+    r'|\b(?:ChCpu\w*|PacketChannelPayload|ChStreamMux|ChCpuMemBridge|RamSlave)\b')
+LEX_RNG_FORBIDDEN_RE = re.compile(
+    r'<random>|\bmt19937\b|\buniform_int_distribution\b|std::rand\b|\brand\s*\(')
+LEX_AXILITE_FORBIDDEN_RE = re.compile(
+    r'\b(?:awvalid|awready|wvalid|wready|bvalid|bready|arvalid|arready)\b|axi4_lite')
+LEX_CODEC_FORBIDDEN_RE = re.compile(r'ch_verif_stream_codec')
 # 候选逃逸文件 = 含 Catch2 用例宏的 `.cpp`
 CATCH2_MACRO_RE = re.compile(
     r'\b(TEST_CASE_METHOD|TEST_CASE|DUAL_BACKEND_TEST_PAIR|DUAL_BACKEND_TEST)\s*\('
@@ -285,6 +307,36 @@ def scan_business_magic(base: pathlib.Path) -> list[str]:
             violations.append(
                 f"③ {rel}:{line} 硬件形态符号命中：{m.group(0)}"
             )
+    return violations
+
+
+def scan_lexical_forbidden(base: pathlib.Path) -> list[str]:
+    """⑤ 库内词法禁项（include 类保留字符串；其余剥注释与字符串）。"""
+    violations: list[str] = []
+    d = base / "include" / "ch-verif"
+    if not d.is_dir():
+        return violations
+    for f in sorted(d.rglob("*")):
+        if not f.is_file() or f.suffix not in (".h", ".hpp", ".tpp", ".inc", ".cpp", ".cc"):
+            continue
+        rel = f.relative_to(base).as_posix()
+        raw = f.read_text(encoding="utf-8", errors="ignore")
+        keep_strings = strip_comments(raw)
+        for m in LEX_INCLUDE_FORBIDDEN_RE.finditer(keep_strings):
+            line = keep_strings.count('\n', 0, m.start()) + 1
+            violations.append(
+                f"⑤ {rel}:{line} 库内禁 include 类命中：{m.group(0)}")
+        no_strings = blank_comments_and_strings(raw)
+        for rx, label in (
+            (LEX_SYMBOL_FORBIDDEN_RE, "符号类"),
+            (LEX_RNG_FORBIDDEN_RE, "RNG 类"),
+            (LEX_AXILITE_FORBIDDEN_RE, "AXI-Lite 类"),
+            (LEX_CODEC_FORBIDDEN_RE, "测试侧 codec 导出符号"),
+        ):
+            for m in rx.finditer(no_strings):
+                line = no_strings.count('\n', 0, m.start()) + 1
+                violations.append(
+                    f"⑤ {rel}:{line} 库内禁{label}命中：{m.group(0)}")
     return violations
 
 
@@ -519,13 +571,54 @@ if self_test:
         if not scan_escape(tmp):
             issue("负例 ④f（samples/ 内的 ch-verif 测试逃出扫描面）未被抓到")
 
+    # ⑤ 库内词法禁项 · 投毒负例（每条禁项一条）+ 正例（注释 / 合法标识符不误报）
+    lex_poisons = [
+        ("include 类 · ch-stream/", '#include "ch-stream/ch_stream_mux.h"\n'),
+        ("include 类 · bundle/", '#include "bundle/stream_bundle.h"\n'),
+        ("include 类 · ch-cpu/", '#include "ch-cpu/core/pipeline_core.h"\n'),
+        ("符号类 · .select", 'void f(auto &p) { (void)p.select; }\n'),
+        ("符号类 · ChCpu", 'struct ChCpuThing {};\n'),
+        ("符号类 · PacketChannelPayload",
+         'struct PacketChannelPayload {};\n'),
+        ("符号类 · ChStreamMux", 'struct ChStreamMux {};\n'),
+        ("符号类 · ChCpuMemBridge", 'struct ChCpuMemBridge {};\n'),
+        ("符号类 · RamSlave", 'struct RamSlave {};\n'),
+        ("RNG 类 · <random>", '#include <random>\n'),
+        ("RNG 类 · mt19937", 'class mt19937 {};\n'),
+        ("RNG 类 · uniform_int_distribution",
+         'template <typename T> struct uniform_int_distribution {};\n'),
+        ("RNG 类 · std::rand", 'int f() { return std::rand() % 3; }\n'),
+        ("RNG 类 · rand(", 'int f() { return rand() % 3; }\n'),
+        ("AXI-Lite 类 · awvalid", 'struct P { int awvalid; };\n'),
+        ("AXI-Lite 类 · arready", 'struct P { int arready; };\n'),
+        ("AXI-Lite 类 · axi4_lite", 'struct P { int axi4_lite; };\n'),
+        ("codec 导出符号", 'struct ch_verif_stream_codec {};\n'),
+    ]
+    for label, content in lex_poisons:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            write(tmp, "include/ch-verif/bad_lex.h", content)
+            if not scan_lexical_forbidden(tmp):
+                issue("负例 ⑤（%s）未被抓到" % label)
+    # 正例 ⑤：注释 / 非禁项标识符不误报（注释被剥 ⇒ 不算；合法名不命中）
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        write(tmp, "include/ch-verif/good_lex.h",
+              '// ch-stream/ bundle/ ch-cpu/ .select ChCpu RamSlave <random> '
+              'mt19937 awvalid axi4_lite ch_verif_stream_codec\n'
+              'struct ThingLikeName { int selector; int m_select; };\n'
+              'inline void f() { int x = 1; (void)x; }\n')
+        v = scan_lexical_forbidden(tmp)
+        if v:
+            issue("正例 ⑤（注释 / 合法标识符）被误报: %s" % v)
+
     print("verify_ch_verif_oracle_whitelist.sh --self-test:",
           "PASS" if ok else "FAIL")
     sys.exit(0 if ok else 1)
 
 violations = (
     scan_markers(root) + scan_expected_rhs(root) + scan_business_magic(root) +
-    scan_escape(root)
+    scan_escape(root) + scan_lexical_forbidden(root)
 )
 if violations:
     for v in violations:

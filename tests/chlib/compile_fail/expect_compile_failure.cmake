@@ -1,6 +1,16 @@
-# 编译失败负例断言（ADR-091 D3.5 width adapter padding=false）
-# 参数：CXX INC_DIRS SRC TOKEN
-# 判据：编译 MUST 失败，且输出 MUST 含预期的 static_assert token（任意编译错误不算）。
+# 编译失败负例断言（ADR-091 D3.5 width adapter padding=false；ADR-105 V2 诊断行判据）
+# 参数：CXX INC_DIRS SRC TOKEN [STRICT_STATIC_ASSERT=ON]
+#
+# 基线判据（始终生效）：
+#   ① 编译 MUST 失败（rc != 0）；
+#   ② 输出 MUST 含 token。
+#
+# 加强判据（`-DSTRICT_STATIC_ASSERT=ON` ⇒ ADR-105 V2 用；既有负例不传 ⇒ 行为不变）：
+#   ③ 输出 MUST 含 **静态断言诊断行** 且该行含 token
+#      （`error: static assertion failed: <token>`）⇒ 判据是**诊断行**，
+#      不是「token 字样在输出里出现过」（源码行含 token 的硬错误 MUST 判失败）；
+#   ④ 输出 MUST NOT 含**形状硬错误**诊断（`no member named` /
+#      `no matching constructor` / `no type named`）⇒ 防级联硬错误冒名顶替。
 
 set(_flags "")
 foreach(_d IN LISTS INC_DIRS)
@@ -23,4 +33,33 @@ if(NOT all MATCHES "${TOKEN}")
         "compile failed without expected token '${TOKEN}'\n"
         "rc=${rc}\n${all}")
 endif()
-message(STATUS "compile failed as expected (token '${TOKEN}' found)")
+
+if(STRICT_STATIC_ASSERT)
+    # ③ 静态断言诊断行（该行本身 MUST 含 token）
+    set(_sa_hit FALSE)
+    string(REPLACE ";" "\\;" _all_lines "${all}")
+    string(REGEX MATCHALL "[^\n]*static assertion failed:[^\n]*" _sa_lines "${_all_lines}")
+    foreach(_line IN LISTS _sa_lines)
+        if(_line MATCHES "${TOKEN}")
+            set(_sa_hit TRUE)
+        endif()
+    endforeach()
+    if(NOT _sa_hit)
+        message(FATAL_ERROR
+            "compile failed without a **static-assertion diagnostic line** carrying token "
+            "'${TOKEN}' (token appearing only in a hard-error source line does NOT count)\n"
+            "rc=${rc}\n${all}")
+    endif()
+
+    # ④ 形状硬错误排除
+    if(all MATCHES "no member named|no matching constructor|no type named")
+        message(FATAL_ERROR
+            "diagnostic contains a shape hard-error ('no member named' / "
+            "'no matching constructor' / 'no type named') — the guard MUST fire via "
+            "its static_assert without cascade hard errors\n"
+            "rc=${rc}\n${all}")
+    endif()
+    message(STATUS "compile failed as expected (static-assert diagnostic line carries token '${TOKEN}')")
+else()
+    message(STATUS "compile failed as expected (token '${TOKEN}' found)")
+endif()

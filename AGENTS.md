@@ -262,7 +262,7 @@ The JIT compiler (`src/jit/jit_compiler.cpp`) compiles HDL operations to native 
 ## VERILATOR BACKEND RULES (CRITICAL)
 The Verilator backend (`src/core/verilator_backend.cpp`) dlopen's a compiled Vtop shared library and drives its ports from the CppHDL data_map. The following contracts prevent silent data corruption and performance regression:
 
-- **Port bitwidth limit: 64 bits**. Any `ch_in<ch_uint<N>>` or `ch_out<ch_uint<N>>` with `N > 64` causes `initialize()` to return `false` with `CHERROR`. Verilator's QData/UData accessor model in `emit_sim_main_postlude` casts Vtop fields to `QData`, silently truncating high bits of `VlWide` vectors. `type_clock` and `type_reset` are infrastructure (1-bit by convention) and are NOT subject to this check — `node->size()` returns garbage for them and must not be validated.
+- **Port bitwidth limit: 64 bits（仅顶层端口）**. Any top-level `ch_in<ch_uint<N>>` / `ch_out<ch_uint<N>>` with `N > 64` (归属根组件的端口) causes `initialize()` to return `false` with `CHERROR`. Verilator's QData/UData accessor model in `emit_sim_main_postlude` casts Vtop fields to `QData`, silently truncating high bits of `VlWide` vectors. 后代组件自有的宽 `ch_out`（如 `ChCpuCoreT` 的级间 payload）是内部信号 ⇒ 不进 `port_access_`（不生成 accessor case）⇒ 不受此上限约束。`type_clock` / `type_reset` 是基础设施（按约定 1 bit）⇒ 不在本检查范围（`node->size()` 对它们返回垃圾值）。
 - **Cache write-back is mandatory on cache miss**. After `invoke_verilator()` succeeds, the freshly built `libVtop.so` must be copied to `$HOME/.cache/cpphdl/verilator/<key>/libVtop.so` via `writeback_to_cache()`. Skipping this makes the SHA-1 cache a no-op (every `initialize()` recompiles — minutes per call). The cache key is computed from verilog source + sim_main template + flags + verilator version (`compute_cache_key()`).
 - **mkdir for cache must be recursive**. `mkdir(2)` is single-level; `~/.cache/cpphdl/verilator/<key>/` requires creating `~/.cache/`, `~/.cache/cpphdl/`, `~/.cache/cpphdl/verilator/`, and the key dir in sequence. The implementation walks `dst` and `mkdir`s each `/`-separated segment.
 - **`build_port_access_table()` returns `bool`**. False means the design was rejected (currently only for wide ports). The function must end with `return true;` — falling off without returning is UB and crashes with SIGFPE in `if (!build_port_access_table())` checks.
@@ -535,7 +535,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `EXAMPLES_TEST_SOURCES` +`ch-dev=1` +`ch-cache=1`（42 → **44**）⇒ ⇒
      快照表 `non-perf` 396 → **410** · `tests/test_*.cpp` 202 → **206**（含**既有**漂移 4 ·
      非本批引入）。 -->
-- CTEST_TOTAL: lib=405, riscv-mini=3, riscv-full=13
+- CTEST_TOTAL: lib=415, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -549,7 +549,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `verilator_e2e` 标签（此前 full 线零 verilator 覆盖）。
      ⚠️ 2026-12-22（change `ch-cache-stream-native-2026-12` **Task 8** 批）lib 92 → **93**：
      `test_ch_cache` 改为 `add_dual_backend_test`（5 条核心判据双后端）⇒ 带 `verilator_e2e` 标签。 -->
-- VERILATOR_E2E_TOTAL: lib=104, riscv-mini=1, riscv-full=1
+- VERILATOR_E2E_TOTAL: lib=109, riscv-mini=1, riscv-full=1
 <!-- CI anchor: 「**双后端 parity 源文件数**」。
      scripts/verify_dual_backend_parity.sh 的第 2 条检查与之比对；
      口径定义见 .rddf/roadmap/objectives/objective-test-coverage-100pct.md §2。
@@ -568,7 +568,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2026-12-22（change `ch-cache-stream-native-2026-12` **Task 8** 批）79 → **80**：
      `tests/test_ch_cache.cpp` 5 条核心判据改为 `DUAL_BACKEND_TEST_PAIR` ⇒ +1 文件。
 -->
-- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=91, riscv-full=1
+- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=96, riscv-full=1
 <!-- CI anchor: 「**双后端 parity macro 调用数**」= 上一个锚点的**深度**维度。
      ⚠️ 为什么两个锚点都要：只钉「文件数」的话，**从有多个 dual pair 的文件里
      删掉 1 个 pair** ⇒ 该文件仍被计数 ⇒ 护栏**看不见**（实测：变异 M1 恒绿）
@@ -599,7 +599,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      `tests/test_interconnect_fabric.cpp` 新增 1 个 `DUAL_BACKEND_TEST_PAIR`
      （带 `kErr` 窗口的 fabric 运行期行为用例：读/写均 `DecErr` 且全从口 `req_valid=0`）；
      **文件数不变**（该文件已有 macro）⇒ `DUAL_BACKEND_PARITY_TOTAL` 不变。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=481, riscv-full=0
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=499, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
@@ -649,8 +649,8 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 410 | `cd build && ctest -N -LE perf \| tail -1` |
-  | `tests/test_*.cpp` | 206 | `ls tests/test_*.cpp \| wc -l` |
+  | 其中 non-perf | 420 | `cd build && ctest -N -LE perf \| tail -1` |
+  | `tests/test_*.cpp` | 211 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |
   | `samples/*.cpp` | 45 | `ls samples/*.cpp \| wc -l`（44 已注册 + 1 已禁用 · 2026-12-17 新增 5 个 ADR-091 stream 示例）|

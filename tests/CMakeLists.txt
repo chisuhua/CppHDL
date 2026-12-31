@@ -2121,6 +2121,45 @@ add_test(NAME test_ch_verif_bind_wrong_ports_compile_fail
         -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
 set_tests_properties(test_ch_verif_bind_wrong_ports_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
 
+# === ADR-105 边界流族：编译负例 TU ×3（面形状 / 角色方向 / 叶位宽）+ 正例对照 ===
+# 诊断行判据：stderr MUST 含**静态断言诊断行**且 token 命中 + 排除形状硬错误
+# （见 expect_compile_failure.cmake 的 ②③）。
+foreach(_cf
+        "ch_verif_stream_face:ch-verif-stream-face-shape"
+        "ch_verif_stream_role:ch-verif-stream-role-dir"
+        "ch_verif_stream_width:ch-verif-stream-leaf-width")
+    string(REPLACE ":" ";" _parts "${_cf}")
+    list(GET _parts 0 _src)
+    list(GET _parts 1 _tok)
+    add_test(NAME test_${_src}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_src}.cpp
+            "-DTOKEN=${_tok}"
+            "-DSTRICT_STATIC_ASSERT=ON"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_src}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+add_test(NAME test_ch_verif_stream_positive_control_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/ch_verif_stream_positive_control.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_ch_verif_stream_positive_control_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
+# 判据自测：正例通过 / 投毒（硬错误 + 源码行含 token）必失败 ⇒ 证明不是裸 grep
+add_test(NAME test_ch_verif_stream_diag_selftest
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC_POSITIVE=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/ch_verif_stream_width.cpp
+        "-DTOKEN=ch-verif-stream-leaf-width"
+        "-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/ch_verif_stream_diag_selftest"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/ch_verif_stream_diag_selftest.cmake)
+set_tests_properties(test_ch_verif_stream_diag_selftest PROPERTIES LABELS "base" TIMEOUT 240)
+
 # 行为判据：Driver 事务语义 / 调度器 / 复位（双后端）
 add_dual_backend_test(test_ch_verif_driver
     SOURCES test_ch_verif_driver.cpp
@@ -2134,6 +2173,31 @@ add_dual_backend_test(test_ch_verif_responder
 # 行为判据：记分板 / 场景机制（双后端；前三组为纯单后端用例）
 add_dual_backend_test(test_ch_verif_scenario
     SOURCES test_ch_verif_scenario.cpp
+    TIMEOUT 600)
+
+# ADR-105 边界流族：1:1 直通夹具 + 记分板单元级判别力（双后端）
+add_dual_backend_test(test_ch_verif_stream_loopback
+    SOURCES test_ch_verif_stream_loopback.cpp
+    TIMEOUT 600)
+
+# ADR-105 边界流族：表 B 行 1（bridge CPU 侧 · CPU-profile 打包流面）
+add_dual_backend_test(test_ch_verif_stream_bridge
+    SOURCES test_ch_verif_stream_bridge.cpp
+    TIMEOUT 600)
+
+# ADR-105 边界流族：表 B 行 5（mux · N ∈ {2,3,4,8} · 越界 · DUT 侧负向夹具）
+add_dual_backend_test(test_ch_verif_stream_mux
+    SOURCES test_ch_verif_stream_mux.cpp
+    TIMEOUT 600)
+
+# ADR-105 边界流族：表 B 行 3/4（fetch / data 外部访存腿 · DUT 侧负向夹具）
+add_dual_backend_test(test_ch_verif_stream_fetchdata
+    SOURCES test_ch_verif_stream_fetchdata.cpp
+    TIMEOUT 600)
+
+# ADR-105 边界流族：表 B 行 2（core I/D 腿 · TB 存储模型 · DUT 侧负向夹具）
+add_dual_backend_test(test_ch_verif_stream_core
+    SOURCES test_ch_verif_stream_core.cpp
     TIMEOUT 600)
 
 # ch-verif 纯库编译目标（ADR-104 · V10 · 契约详文 §7 C3）：

@@ -109,9 +109,13 @@ inline unsigned max_top_output_bitwidth(ch::core::context *ctx) {
     unsigned max_bw = 0;
     for (const auto &n : ctx->get_nodes()) {
         if (!n) continue;
-        if (n->type() == ch::core::lnodetype::type_output) {
-            if (n->size() > max_bw) max_bw = n->size();
-        }
+        if (n->type() != ch::core::lnodetype::type_output) continue;
+        // 64-bit 上限只约束**顶层端口**（归属根组件的端口 / 无归属节点）：
+        // 后代组件自有的 `ch_out`（如核复合体的级间 payload）是内部
+        // 信号 ⇒ 不进上限（与 VerilatorBackend::build_port_access_table 同口径）。
+        auto *owner = n->get_parent();
+        if (owner != nullptr && owner->parent() != nullptr) continue;
+        if (n->size() > max_bw) max_bw = n->size();
     }
     return max_bw;
 }

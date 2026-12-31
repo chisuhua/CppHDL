@@ -27,7 +27,7 @@ include/
 ├── ch-cache/           # stream-native cache 库（ChStreamDCache / ChStreamICache · ADR-098 D1/D5 · AGENTS.md）
 ├── ch-dev/             # 片上从端设备库（ChMemMappedRamSlave / ChMemMappedRegBlock · ADR-099 D4 · AGENTS.md）
 ├── ch-stream/          # stream 视图层（ChStreamMux<N,T> · ADR-100 · AGENTS.md）
-├── ch-verif/           # 测试侧 canonical MemMapped 流量库（MemMappedDriver/Responder/Scheduler · ADR-104 · 具名例外 · AGENTS.md）
+├── ch-verif/           # 测试侧 canonical MemMapped + 边界流族流量库（MemMappedDriver/Responder · StreamProducer/StreamConsumer · ADR-104/105 · 具名例外 · AGENTS.md）
 ├── noc/                # NoC 多跳路由层（ADR-102 · Route 双模型/router/mesh · AGENTS.md）
 ├── lnode/              # Logic node impl types
 ├── bv/                 # Bit-vector math (gmp/mpfr)
@@ -59,8 +59,8 @@ Follow root AGENTS.md: **编译通过 + 测试覆盖 + 文档同步** before any
 | **装配层** | `include/interconnect/fabric/**`（ADR-101） | `ch::interconnect::fabric` | L1+L2 → 有具名端口的 Component（per-profile） | ❌ 不用 |
 | **多跳路由层** | `include/noc/**`（ADR-102） | `ch::noc` | NoC 多跳路由层 | ❌ 不用 |
 | 领域 IP | `include/ch-{cache,cpu,dev}/**` | `ch::ch_*` | canonical profile 上的领域 IP | ✅ 用 |
-| 验证库（测试侧） | `include/ch-verif/**`（ADR-104） | `ch::ch_verif` | 测试侧 canonical MemMapped 流量库（非 synthesizable · 不产生硬件节点 · 不进 RTL 产物面） | ⚠️ **具名例外**（ADR-104） |
+| 验证库（测试侧） | `include/ch-verif/**`（ADR-104 / ADR-105） | `ch::ch_verif` | 测试侧 canonical MemMapped 流量库 + **边界流族**（`StreamProducer` / `StreamConsumer` / `StreamScoreboard` · ADR-105）（非 synthesizable · 不产生硬件节点 · 不进 RTL 产物面） | ⚠️ **具名例外**（ADR-104） |
 
-⇒ `ch-*` 前缀 = **可复用组件库**（**唯一具名例外**：验证库 `include/ch-verif/**` · ADR-104）；机器判据 = 「位于 `include/<name>/` 顶层且带 `ch-` 前缀」
+⇒ `ch-*` 前缀 = **可复用组件库**（**唯一具名例外**：验证库 `include/ch-verif/**` · ADR-104 / ADR-105）；机器判据 = 「位于 `include/<name>/` 顶层且带 `ch-` 前缀」
 （护栏 `scripts/verify_interconnect_fabric_boundary.sh` 守装配层边界与 core helper-only 纪律）。
 后续非组件库不得仅凭 `ch-` 前缀自行归类（默认语义不变）。

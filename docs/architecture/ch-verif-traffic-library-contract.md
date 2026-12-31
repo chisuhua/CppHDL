@@ -312,13 +312,14 @@ static_assert(AW <= 64 && IDW <= 64, "ch-verif-port-too-wide: 端口宽度 MUST 
 
 ---
 
-## 10. 边界流族（ADR-105 决策面 · **尚未实施**）
+## 10. 边界流族（ADR-105 决策面 · **已实施 2026-12-31**）
 
-> **状态**：⚠️ **决策已签批（ADR-105 · Status = **Accepted** · 2026-12-31 用户签批）· 实现未开始** ——
-> 本节是 **ADR-105** 的**契约预告**，**不是**当前库能力的描述 ⇒ 实施前**不得**把本节当作现状引用；
-> 若 ADR 被修订，本节须同步。
+> **状态**：✅ **决策已签批（ADR-105 · Status = **Accepted** · 2026-12-31 用户签批）· 实现已落地**（change
+> `openspec/changes/ch-verif-stream-family-2026-12/` · 2026-12-31）。
+> 本节 = **ADR-105** 的契约（细则全落此处 ⇒ ADR 只留决策）；若 ADR 被修订，本节须同步。
 > 上游决策：`docs/adr/ADR-105-ch-verif-stream-family-traffic-generator.md`；
-> 立项入口：`backlog: ch-verif-stream-family-2026-12`（**尚未立项** ⇒ 契约细则的最终形态在 change 的 `design.md` 定稿）。
+> 变更载体：`openspec/changes/ch-verif-stream-family-2026-12/`（design.md / tasks.md）；
+> 实现：`include/ch-verif/ch_verif_stream.h` · 判据：`tests/test_ch_verif_stream_*.cpp` · 台账：`.rddf/checks/ch-verif-coverage.tsv`。
 
 ### 10.1 覆盖面（按**端口组性质**划分 · 用户裁决 ①③）
 
@@ -343,6 +344,7 @@ fetch/data 单元上的 **CPU-profile 外部访存腿**属**协议边界流面**
 - **依赖白名单逐字不变**（只收紧 C1 尖括号洞 + C3 禁表）；**禁**依赖 `include/ch-stream/**` 与 `include/bundle/**`。
 - **traits 泛化上限** = 覆盖表 A/B 既定流面所需的**最小抽象**；「第三个消费者」的计数单位 = **消费该 traits 的具名器件族**（同一器件的多个通道组算 **1** 个消费者）⇒ 第三个**器件族**出现前不得再泛化。
 - **调度载体**：流族角色实现既有 `MemMappedBfm` 相位接口并注册进**同一个** `MemMappedScheduler`（**不新建第二套 `tick()` 循环**）⇒ 与 §1 的 H1–H4 一致。
+- **等待与 quiescence（ADR-105 D3 / design §4.4）**：`run_until_quiescent(sched, done, progress, max_cycles, what, k)` + `StreamQuiescence`（K 可调 · 默认 `kStreamQuiescenceDefault = 4`）；窗口内出现新握手 ⇒ 判定延后；`max_cycles` 到界抛具名 `timeout_error`（消息含 `what` 端口/通道名）；复位期 producer 驱 `payload=0 · valid=0`、consumer 驱 `ready=1`。
 
 ### 10.3 期望纪律（与 §5 双白名单同口径，**不放松**）
 

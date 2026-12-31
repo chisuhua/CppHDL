@@ -13,13 +13,20 @@
 #     剥注释后每条**项目内** `#include "..."` MUST 命中白名单前缀
 #     （`interconnect/canonical/` · `core/` · `utils/` · `ch-verif/`）或精确文件
 #     （`interconnect/window_desc.h` · `simulator.h`）；禁 `..` 穿越；
-#     **标准库头 `#include <...>` 一律豁免**（`<vector>` / `<stdexcept>` / …）。
+#     **标准库头 `#include <...>` 一律豁免**（`<vector>` / `<stdexcept>` / …）——
+#     ⚠️ **尖括号洞已收紧**（ADR-105 V1）：第一段命中**项目库顶层前缀**
+#     （`ch-stream/` · `bundle/` · `ch-cpu/` · `ch-cache/` · `ch-dev/` · `cpu/` ·
+#     `axi4/` · `noc/` · `interconnect/` · `core/` · 以及 `chlib/` `ast/` `lnode/`
+#     `bv/` `utils/` `jit/` `rtl_emit/` `ch-verif/` + 顶层头名）的 `<...>` MUST NOT
+#     无条件豁免 ⇒ 按**同一份**正向白名单判定（<core/...> 过 · <bundle/...> /
+#     <ch-stream/...> / <ch-cpu/...> 之类判红）。
 #   **C2** 生产面反向禁令：`include/**`（除 `include/ch-verif/` 自身）+ `src/**`
 #     剥注释后 MUST NOT include `ch-verif/`。
 #   **C3** 纯库 `.d` 闭包：专设纯库编译目标 `ch_verif_pure_lib` 的 `.d`
 #     （**按构建目录路径段 `CMakeFiles/ch_verif_pure_lib.dir/` 精确匹配**，
 #     不是按 `.d` 文件名子串 ⇒ 避免误扫别的目标）MUST NOT 含
-#     `include/{cpu,ch-cpu,ch-cache,ch-dev,axi4,noc}/` ·
+#     `include/{cpu,ch-cpu,ch-cache,ch-dev,axi4,noc,ch-stream}/` ·
+#     `include/bundle/` ·
 #     `include/interconnect/{proto,fabric,core}/` · `include/interconnect.h`。
 #     `.d` 缺失 ⇒ 不判（构建未发生；CI 的 C3 step 在 build 之后并断言 `.d` 非空）。
 #
@@ -72,8 +79,25 @@ ALLOWED_EXACT = {
 }
 
 INCLUDE_QUOTE_RE = re.compile(r'^\s*#\s*include\s*"([^"]+)"')
+INCLUDE_ANGLE_RE = re.compile(r'^\s*#\s*include\s*<([^>]+)>')
 INCLUDE_ANY_RE = re.compile(r'^\s*#\s*include\s*[<"]')
 CH_VERIF_RX = re.compile(r'(?:^|[<"/])ch-verif/')
+
+# C1 尖括号洞收紧（ADR-105 V1）：角括号 include 的**第一段命中项目库顶层前缀**
+# ⇒ 不再无条件豁免 ⇒ 按同一份正向白名单判定。
+#   ⚠️ 设计口径列出的 10 个 + 其余实际顶层库目录 / 顶层头名（封死换名字绕过）。
+PROJECT_TOP_PREFIXES = (
+    "ch-stream/", "bundle/", "ch-cpu/", "ch-cache/", "ch-dev/", "cpu/",
+    "axi4/", "noc/", "interconnect/", "core/",
+    "chlib/", "ast/", "lnode/", "bv/", "utils/", "jit/", "rtl_emit/",
+    "ch-verif/",
+)
+PROJECT_TOP_HEADERS = (
+    "ch.hpp", "chlib.h", "ch-stream.h", "noc.h", "interconnect.h",
+    "component.h", "device.h", "module.h", "simulator.h",
+    "codegen_verilog.h", "codegen_dag.h", "codegen_naming.h",
+    "hierarchy_analysis.h", "hierarchy_equivalence.h", "hierarchy_verilog.h",
+)
 
 TARGET_SEG = "/CMakeFiles/ch_verif_pure_lib.dir/"
 DEP_FORBIDDEN = (
@@ -81,6 +105,8 @@ DEP_FORBIDDEN = (
     "/include/ch-cpu/",
     "/include/ch-cache/",
     "/include/ch-dev/",
+    "/include/ch-stream/",
+    "/include/bundle/",
     "/include/axi4/",
     "/include/noc/",
     "/include/interconnect/proto/",
@@ -112,9 +138,21 @@ def scan_forward(base: pathlib.Path) -> list[str]:
             if not INCLUDE_ANY_RE.match(line):
                 continue
             m = INCLUDE_QUOTE_RE.match(line)
+            angle = False
             if not m:
-                # 标准库 / 系统头 `#include <...>` ⇒ 一律豁免
-                continue
+                m = INCLUDE_ANGLE_RE.match(line)
+                angle = True
+                if not m:
+                    # `#include <...>` 外的其它形态 ⇒ 交由下面的路径判定
+                    continue
+                apath = m.group(1).strip()
+                looks_project = (
+                    any(apath.startswith(pref) for pref in PROJECT_TOP_PREFIXES)
+                    or apath in PROJECT_TOP_HEADERS
+                )
+                if not looks_project:
+                    # 标准库 / 系统头 `#include <...>` ⇒ 豁免
+                    continue
             path = m.group(1).strip()
             if ".." in path:
                 violations.append(
@@ -125,8 +163,9 @@ def scan_forward(base: pathlib.Path) -> list[str]:
                 path.startswith(prefix) for prefix in ALLOWED_PREFIXES
             )
             if not allowed:
+                kind = "尖括号项目内路径（尖括号洞已收紧）" if angle else "项目内路径"
                 violations.append(
-                    f"C1 {rel}:{i} #include 命中正向白名单之外的项目内路径：{line.strip()}"
+                    f"C1 {rel}:{i} #include 命中正向白名单之外的{kind}：{line.strip()}"
                 )
     return violations
 
@@ -281,6 +320,66 @@ if self_test:
         v = scan_depfiles(tmp)
         if v:
             issue("正例 C3（合法 .d 闭包 / 别的 target 目录）被误报: %s" % v)
+
+    # 正例 4（C1 尖括号洞 · 正例）：白名单内的角括号项目路径 + 标准库头 ⇒ 不误报
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        (tmp / "include" / "ch-verif").mkdir(parents=True)
+        (tmp / "include" / "ch-verif" / "ok_angle.h").write_text(
+            '#include <vector>\n'
+            '#include <cstdint>\n'
+            '#include <core/bool.h>\n'
+            '#include <interconnect/canonical/mem_mapped.h>\n'
+            '#include <ch-verif/ch_verif.h>\n')
+        v = scan_forward(tmp)
+        if v:
+            issue("正例 C1 尖括号（白名单内项目路径 / 标准库头）被误报: %s" % v)
+
+    # 负例 5（C1 尖括号洞 · 投毒）：设计口径列出的 10 个项目库顶层前缀，
+    # 各一条投毒负例（白名单外的 8 个直接投；interconnect/ 与 core/ 用白名单
+    # 判红的那条路径投 —— 证明判据 = 白名单，而不是按前缀整段豁免）
+    angle_poison = [
+        "<ch-stream/ch_stream_mux.h>",
+        "<bundle/stream_bundle.h>",
+        "<ch-cpu/ch_cpu_core.h>",
+        "<ch-cache/ch_stream_d_cache.h>",
+        "<ch-dev/ch_mem_mapped_ram_slave.h>",
+        "<cpu/cache.h>",
+        "<axi4/axi4_lite.h>",
+        "<noc/noc.h>",
+        "<interconnect/core/mem_mapped_core.h>",
+        "<core/../cpu/cache.h>",
+    ]
+    for poison in angle_poison:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            (tmp / "include" / "ch-verif").mkdir(parents=True)
+            (tmp / "include" / "ch-verif" / "bad_angle.h").write_text(
+                '#include ' + poison + '\n')
+            if not scan_forward(tmp):
+                issue("负例 C1 尖括号洞（%s 未判红）" % poison)
+
+    # 正例 5：C1 尖括号洞对外来系统头（非项目前缀）仍豁免
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        (tmp / "include" / "ch-verif").mkdir(parents=True)
+        (tmp / "include" / "ch-verif" / "ok_sys.h").write_text(
+            '#include <sys/types.h>\n#include <stdexcept>\n')
+        v = scan_forward(tmp)
+        if v:
+            issue("正例 C1 尖括号（系统头）被误报: %s" % v)
+
+    # 负例 6（C3 禁表新增）：.d 闭包含 include/ch-stream/ 与 include/bundle/ ⇒ 必红
+    for bad_tok in ("/repo/include/ch-stream/ch_stream_mux.h",
+                    "/repo/include/bundle/stream_bundle.h"):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = pathlib.Path(td)
+            dd = tmp / "build" / "tests" / "CMakeFiles" / "ch_verif_pure_lib.dir"
+            dd.mkdir(parents=True)
+            (dd / "ch_verif_pure_lib_tu.cpp.o.d").write_text(
+                "tu.o: src.cpp /repo/include/ch-verif/ch_verif.h " + bad_tok + "\n")
+            if not scan_depfiles(tmp):
+                issue("负例 C3（.d 闭包含 %s）未被抓到" % bad_tok)
 
     print("verify_ch_verif_no_forbidden_dep.sh --self-test:",
           "PASS" if ok else "FAIL")
