@@ -653,3 +653,27 @@
   `ctest -LE perf` 零回归 + 相关护栏（`verify_public_api_visibility.sh` · `verify_example_only_headers.sh` · `verify_port_naming.sh` ·
   `verify_axi_window_overlap_guard.sh` · `verify_input_port_required_registry.sh` · `verify_test_counts.sh` ·
   `verify_rst_n_wiring.sh` · `verify_interconnect_fabric_boundary.sh`）**及其 CI 实跑的 `--self-test` 档位**全绿。
+
+---
+
+## dated addendum（2027-01-01 · ADR-106 · 6 个 AXI4-Lite 外设的继任路线登记 · 无决策变更）
+
+> **来源**：ADR-106（`docs/adr/ADR-106-ch-dev-peripheral-ip.md`）· **Amends ②（无决策变更：仅登记继任路线）**
+> **生效状态**：已生效（2027-01-01 · 用户签批 ADR-106 转 Accepted）。
+
+- **D1「`include/axi4/**` = 既有已签批产品线（冻结，不删不迁）」逐字不变**。本段**只指定继任者路线**（与继任登记同性质）：6 个 AXI4-Lite 外设（`gpio` / `uart` / `timer` / `pwm` / `i2c` / `spi`）的继任路线为 `ch-dev` 原生重实现（ADR-106）。
+- **本段不授权物理淘汰 / 移除、不加 `[[deprecated]]`、不改公开弃用行、不改 §7 / §8 的既有退役条款**。6 个旧头的淘汰仍须先按 **D1:45 原文「后续是否淘汰旧实现另立 ADR」** 另立退役 ADR，再由独立移除 change 执行（ADR-106 未豁免该义务）。
+- **本段不解锁 `include/axi4/**` 目录级退役**：`axi_dma.h` / `axi_dma_lite_regs.h` 单列于 ADR-106 范围外，且 `axi4_full.h` 被 `axi_dma.h` 依赖。
+- 本段**不修改** D1 对类 1/2/3/5 的冻结表述。
+
+---
+
+## dated addendum（2027-01-01 · ADR-107 · DMA 继任路线登记 · 无决策变更）
+
+> **来源**：ADR-107（`docs/adr/ADR-107-dma-successor-ip.md`）· **Amends ②（无决策变更：仅登记继任路线）**
+> **生效状态**：已生效（2027-01-01 · 用户签批 ADR-107 转 Accepted）。
+
+- **D1「`include/axi4/**` = 既有已签批产品线（冻结，不删不迁）」逐字不变**。本段**只指定继任者路线**：`AxiDma`（`axi_dma.h`）与 `AxiDmaLiteRegs`（`axi_dma_lite_regs.h`）的继任路线为 `ChDma`（`include/ch-dev/peripherals/ch_dma.h` · ADR-107）。
+- **本段不授权物理淘汰 / 移除、不加 `[[deprecated]]`、不改公开弃用行、不改 §7 / §8 的既有退役条款**。旧 DMA 两头淘汰仍须先按 **D1:45 原文「后续是否淘汰旧实现另立 ADR」** 另立退役 ADR，再由独立移除 change 执行（ADR-107 未豁免该义务）。
+- **本段不解锁 `include/axi4/**` 目录级退役**：`axi4_full.h` 被旧 `axi_dma.h` 依赖。
+- 本段**不修改** D1 对类 1/2/3/5 的冻结表述。

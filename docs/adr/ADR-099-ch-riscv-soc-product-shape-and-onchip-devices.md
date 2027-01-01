@@ -309,3 +309,32 @@
 - [x] **G9-1** **SoC s0/s1/s2 窗口三元组**（base+size 组）在 `examples/ch-riscv-soc-common/ch_riscv_soc_win_map.h` 内**唯一定义**；`include/ch-dev/**` 与 `include/cpu/**` 内**不得新增/定义**指向该三元组或引用 `ChRiscvSocWinMap` 的同名映射表。
       ⚠️ **口径澄清**：**语义域不同的既有 TCM 常量不在此列** —— 如 `include/cpu/riscv/rv32i_mem_map.h` 的 `kItcm{0x80000000ull, …}`（旧线 I-TCM · base 与 s0 **同值**但语义域不同）与 `kDtcm`（旧线 D-TCM）⇒ ⇒ 本条**不**断言「`include/cpu/**` 内无同值常量」。
 - [x] **G10-1** `address-map-sites.tsv` 头部盲区台账含 3 个窗口 base 的具名条目（文件:行号 + 期望值 + 守护来源）；tohost 以 `kind=derived` **进数据行**且 P1 + P1-b 闭合。 ⇒ **已满足（2026-12-28 实测 · 承接方 `interconnect-address-map-sites-registration-2026-12` 已归档 · AC-1..AC-10 全 pass）**：① **头部台账 3 条具名条目** = `examples/ch-riscv-soc-common/ch_riscv_soc_win_map.h:14` = `0x8000_0000`（s0 片上 RAM）/ `:15` = `0x1000_0000`（s1 片上 MMIO）/ `:16` = `0x4000_0000`（s2 对外扩展窗口）⇒ 含**取值依据**（ADR-099 D1 三窗口表）与**守护来源**（既有 SoC 端到端 / 窗口几何判据）⇒ ⚠️ 如实登记「**已登记 ≠ 已被机器守住**」（P2′ 不覆盖裸字面量）；② **tohost 数据行** = `derived | examples/ch-riscv-soc-common/ch_riscv_soc_core.h | kToHostAddr | 0x80010000 | ch::ch_cpu::kToHostAddr`（按 tab 切分逐列核对）⇒ **P1 + P1-b 闭合**（`verify_address_map_single_truth.sh --self-test` 的 M5「改定义值 ⇒ P1/P1-b 双红」投毒夹具为证）。
+
+---
+
+## dated addendum（2027-01-01 · ADR-106 · ch-dev 组件范围扩展至 6 个外设 IP）
+
+> **来源**：ADR-106（`docs/adr/ADR-106-ch-dev-peripheral-ip.md`）· **Amends ①（含实质变更：范围扩展）**
+> **生效状态**：已生效（2027-01-01 · 用户签批 ADR-106 转 Accepted）。
+
+- **D4 的 `ch-dev` 库组件范围**在后续 ADR-106 批次扩展：增 **6 个外设 IP**（`ChGpio` / `ChUart` / `ChTimer` / `ChPwm` / `ChI2c` / `ChSpi`，落 `include/ch-dev/peripherals/`）+ **1 个共享 canonical 从端骨架**（库内共享头，**非 Component**）。
+- **D4「首期交付 2 个组件」作为首期历史交付事实不改写**；既有 2 组件（`ChMemMappedRamSlave` + `ChMemMappedRegBlock`）**公开契约不变**（`ChMemMappedRegBlock` 内部委托共享骨架按 ADR-106 D4 口径，公开模板签名/端口/观测行为不变）。
+- **D4 的其余条款逐字不变**：通用性原则（不含 SoC 专属语义）· 依赖方向（禁 `cpu/` `ch-cpu/` `ch-cache/` `axi4/` `interconnect/proto/` `interconnect.h`，反向同守）· 事务契约（单 outstanding / 反压保持 / 错误分层 / 禁低位截断别名）· 编译期守卫 token · 只支持单拍全字与 `DW==32 && SW==4` · `RegSpec` 策略模型。
+- **D7 中适用于新组件的条款继续有效**（ADR-106 V7 清单为其增量展开，非豁免清单）。
+- **不含**对 D1/D2/D3/D5/D6/D7 的其他改动。
+
+
+---
+
+## dated addendum（2027-01-01 · ADR-107 · ch-dev 增双面设备 DMA 并扩展库定位）
+
+> **来源**：ADR-107（`docs/adr/ADR-107-dma-successor-ip.md`）· **Amends ①（含实质变更：范围 + 定位）**
+> **生效状态**：已生效（2027-01-01 · 用户签批 ADR-107 转 Accepted）。
+
+- **D4 的 `ch-dev` 范围**经 ADR-107 再扩展：增 **1 个双面设备 IP** `ChDma`（`include/ch-dev/peripherals/ch_dma.h`：MMIO 从口 `up` + 主端数据面 `down` + 寄存器归本体）。
+- **D4 的库定位措辞**由「片上**从端**设备库」扩为「**片上设备库**（从端设备 + 双面设备）」。
+- **事务契约按端口侧分述**：`up` 作为从端继续受 D4 从端事务契约约束（读写合计单 outstanding / 反压保持 / 错误分层 / 禁低位截断别名 / 单拍全字与 `DW==32 && SW==4`）；`down` 为主端数据面，其契约由 ADR-107 D4 规定（不受从端 `wr_obs_*`/`direct_*` 等条款约束）。
+- **`RegSpec` 策略模型**在 `ChMemMappedRegBlock` 不变；外设（含 `ChDma`）寄存器语义手写接入共享骨架、**不扩 `RegSpec` DSL**。
+- **其余条款逐字不变**：通用性原则（不含 SoC 专属语义）· 依赖方向（禁 `cpu/` `ch-cpu/` `ch-cache/` `axi4/` `interconnect/proto/` `interconnect.h`，反向同守）· 编译期守卫 token。
+- **D7 中适用于新组件的条款继续有效**（ADR-106 / ADR-107 的 V 清单为其增量展开，非豁免清单）。
+- **不含**对 D1/D2/D3/D5/D6/D7 的其他改动。
