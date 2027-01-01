@@ -14,6 +14,7 @@ DUAL_BACKEND_TEST_PAIR(
     Spi, "ch-dev spi: CTRL START/CLR_RX event bits, transfer cs/sclk, STATUS",
     "[ch_dev][spi][dual]", [&]() {
         auto &io = dev.instance().io();
+        sim.set_input_value(io.rst_n, 1);
         idle(sim, io);
         sim.set_input_value(io.spi_miso, 0);
         reset(sim, io);
@@ -33,6 +34,7 @@ DUAL_BACKEND_TEST_PAIR(
     Spi, "ch-dev spi: TX_DATA source, cs low during transfer, returns idle",
     "[ch_dev][spi][xfer][dual]", [&]() {
         auto &io = dev.instance().io();
+        sim.set_input_value(io.rst_n, 1);
         idle(sim, io);
         sim.set_input_value(io.spi_miso, 0);
         reset(sim, io);

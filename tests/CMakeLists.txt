@@ -2075,6 +2075,11 @@ add_dual_backend_test(test_ch_dev_periph_assembly
     SOURCES test_ch_dev_periph_assembly.cpp
     TIMEOUT 600)
 
+# ch-dev ODR 双 TU 链接判据（ADR-106 V7）：两个 TU 各自 include 骨架头 + 6 叶头并链接同一二进制
+add_catch_test(test_ch_dev_periph_odr
+    odr/test_ch_dev_odr_a.cpp
+    odr/test_ch_dev_odr_b.cpp)
+
 add_catch_test(test_ch_dev_periph_guards test_ch_dev_periph_guards.cpp)
 set_tests_properties(test_ch_dev_periph_guards PROPERTIES LABELS "base" TIMEOUT 120)
 foreach(_cf

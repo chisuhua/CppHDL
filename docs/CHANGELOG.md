@@ -1,3 +1,21 @@
+## 2027-01-01 — **ch-dev 外设 IP 迁入（6 组件 + 共享骨架 + RegBlock 委托 + 行为 delta 白名单）**（ADR-106 · change `ch-dev-peripherals-2027-01`）
+
+- **新增公开 API（用户可见）**：`include/ch-dev/peripherals/ch_{gpio,uart,timer,pwm,i2c,spi}.h` ——
+  `ch::ch_dev::ChGpio` / `ChUart` / `ChTimer` / `ChPwm` / `ChI2c` / `ChSpi`（canonical 从端 `up` + 根级 `rst_n` + 功能引脚；
+  一个 IP = 一个组件 = 一个 MMIO 窗口，寄存器归 IP 本体）；共享骨架 `include/ch-dev/ch_dev_slave_core.h`
+  （非 Component · `up↔SSig` cross-view helper）。
+- **行为 delta（软件可见 · 白名单已签批）**：错误码改 canonical `SlaveErr(2)`（原 AXI DECERR/SLVERR 分流由 L2 适配器承担）；
+  低位截断别名消失（窗口外/未对齐回 `SlaveErr`）；读快照与读清/写副作用时点统一（`rd_accept` / `wr_commit` 拍）；
+  Timer `enable` 门控 + TIMEOUT W1C；I2C 路线 A（`CTRL 0x07 → 读回 0x01` + 删未读 `_in` 引脚）；
+  SPI `CTRL.START` 触发 + 修复活 `wdata` 取样；UART 写 `TX_DATA` 按 `wstrb` 门控。逐行见 change design.md `## delta 表`。
+- **既有组件行为保持**：`ChMemMappedRegBlock` 内部委托共享骨架（公开模板签名 / 端口 / 观测行为不变；`test_ch_dev` golden 零回归）。
+- **测试侧**：`tests/test_ch_dev_periph_*.cpp`（V1/V3/V5 双后端）· `tests/test_ch_dev_periph_assembly.cpp`（V9 IDW≠1 腿）·
+  `examples/ch-dev/tests/test_periph_assembly_axi.cpp`（V9 AXI 腿 · 2027-01-01 V9 两腿载体分离 ADR-106 dated addendum）·
+  `examples/ch-dev/tests/test_ch_verif_<ip>_scenario.cpp`（V10 6 场景）· 编译守卫负例 `tests/compile_fail/ch_dev_periph_*`。
+- **登记面**：`ch-verif-coverage.tsv` 6 baseline + excluded 行 · 字段契约 `core:ch_dev` 6 新行 · `input-port-required-registry.md` 6 行 ·
+  `example-only-headers.tsv` EXPECTED 71→77 · ODR 双 TU（`tests/odr/test_ch_dev_odr_{a,b}.cpp`）· 计数锚点同步。
+- **不授权**：`include/axi4/**` 零改动（旧外设/旧 DMA 仍在役；物理淘汰另立退役 ADR）· 三份主 spec 不动。
+
 ## 2026-12-29 — **两处 SoC 的互连迁到通用互连装配层 fabric**（ADR-101 §7 · change `axilite-crossbar-fabric-migration-2026-12`）
 
 - **产品面迁移（用户可见）**：`examples/riscv-soc`（mini 线 SoC 根）与 `examples/riscv-full-soc`（full 线 SoC 根）

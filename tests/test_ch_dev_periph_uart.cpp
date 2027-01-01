@@ -17,6 +17,7 @@ DUAL_BACKEND_TEST_PAIR(
     Uart, "ch-dev uart: TX 8N1 waveform (0xA5), wstrb gating, STATUS/irq",
     "[ch_dev][uart][dual]", [&]() {
         auto &io = dev.instance().io();
+        sim.set_input_value(io.rst_n, 1);
         idle(sim, io);
         sim.set_input_value(io.uart_rx, 1);  // 空闲高
         reset(sim, io);
@@ -97,6 +98,7 @@ DUAL_BACKEND_TEST_PAIR(
     Uart, "ch-dev uart: RX 8N1 receive (0xA5), RX_DATA read-clear at rd_accept",
     "[ch_dev][uart][rx][dual]", [&]() {
         auto &io = dev.instance().io();
+        sim.set_input_value(io.rst_n, 1);
         idle(sim, io);
         sim.set_input_value(io.uart_rx, 1);
         reset(sim, io);

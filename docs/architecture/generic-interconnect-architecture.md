@@ -27,7 +27,7 @@ L3（未来）  可选协议引擎/扩展层（如一致性引擎）—— 本�
 L2  协议适配器层：<proto>_ports.h / <proto>_adapter.h（+ 必要时 <proto>_traits.h）
     原生端口 ↔ 规范流；协议特有通道汇合/拆分/保序/字段映射归 L2；路由策略与通用仲裁不归 L2
                  │
-设备层（片上从端）：`include/ch-dev/**`（`ChMemMappedRamSlave` / `ChMemMappedRegBlock` · canonical 从端侧 · 协议无关 · ADR-099 D4）
+设备层（片上从端）：`include/ch-dev/**`（`ChMemMappedRamSlave` / `ChMemMappedRegBlock` + 6 外设 IP `ChGpio`/`ChUart`/`ChTimer`/`ChPwm`/`ChI2c`/`ChSpi` · canonical 从端侧 · 协议无关 · ADR-099 D4 / ADR-106）
                  │
 L1  协议无关 Fabric Core（类模板 helper，非 Component）：三族规范 profile + 通用交换/静态译码/仲裁/缓冲/错误应答
     L1 = chlib 组合子 + 锁存 select（命令面 live-until-locked）+ 锁至显式 `last` 的包装

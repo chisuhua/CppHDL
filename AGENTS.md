@@ -106,6 +106,7 @@ CppHDL/
 | 端口命名（具名构造写法 + 已知限制） | `docs/developer_guide/patterns/PORT-NAMING-GUIDE.md`（探针 `tests/test_port_name_named_ctor.cpp`） |
 | JIT compiler | `src/jit/jit_compiler.cpp`, `include/jit/AGENTS.md` |
 | AXI4 interconnect | `include/axi4/` (AGENTS.md), `include/axi4/peripherals/` |
+| ch-dev 外设 IP（6 个 · ADR-106） | `include/ch-dev/AGENTS.md`（端口/寄存器表/语义/时序） |
 | AXI4 examples | `examples/axi4/` (AGENTS.md) · 设计定义 `*_top.h`（无 main）· 激励驱动 `tb_*_example.cpp`（三/双模式）|
 | Stream examples | `examples/stream/` (functional API — no Component subclass), `examples/spinalhdl-ported/stream/` (moved to sibling) |
 | Stream-bus 产品线（三形态） | `docs/architecture/stream-bus-product-line-design.md`（§1/§5/§6/§9）· `examples/stream-full-soc/` · `examples/stream-full-core/` · `examples/stream-riscv-mini/` |
@@ -542,7 +543,7 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2027-01-01（change `ch-dev-peripherals-2027-01` · Task 12 V10 ch-verif 场景 6 IP）：
      lib 433 → **439**（+6 examples target `test_ch_verif_{gpio,uart,timer,pwm,i2c,spi}_scenario`）；
      快照表 `non-perf` 438 → **444**。 -->
-- CTEST_TOTAL: lib=439, riscv-mini=3, riscv-full=13
+- CTEST_TOTAL: lib=440, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -675,7 +676,7 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 444 | `cd build && ctest -N -LE perf \| tail -1` |
+  | 其中 non-perf | 445 | `cd build && ctest -N -LE perf \| tail -1` |
   | `tests/test_*.cpp` | 221 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |

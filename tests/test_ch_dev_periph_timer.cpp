@@ -14,6 +14,7 @@ DUAL_BACKEND_TEST_PAIR(
     Timer, "ch-dev timer: enable gates timeout, TIMEOUT W1C, irq = TIMEOUT",
     "[ch_dev][timer][dual]", [&]() {
         auto &io = dev.instance().io();
+        sim.set_input_value(io.rst_n, 1);
         idle(sim, io);
         reset(sim, io);
 

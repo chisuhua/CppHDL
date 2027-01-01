@@ -74,6 +74,7 @@ DUAL_BACKEND_TEST_PAIR(
     Pwm, "ch-dev pwm: INTERRUPT write has priority over overflow on same cycle",
     "[ch_dev][pwm][contention][dual]", [&]() {
         auto &io = dev.instance().io();
+        sim.set_input_value(io.rst_n, 1);
         idle(sim, io);
         reset(sim, io);
 
@@ -105,6 +106,7 @@ DUAL_BACKEND_TEST_PAIR(
     Timer, "ch-dev timer: TIMEOUT W1C clear then later timeout sets again (no stuck)",
     "[ch_dev][timer][contention][dual]", [&]() {
         auto &io = dev.instance().io();
+        sim.set_input_value(io.rst_n, 1);
         idle(sim, io);
         reset(sim, io);
 
@@ -139,6 +141,7 @@ DUAL_BACKEND_TEST_PAIR(
     W1cFixture, "ch-dev core: W1C set-over-clear (hw set wins on same tick as clear)",
     "[ch_dev][core][w1c][contention][dual]", [&]() {
         auto &io = dev.instance().io();
+        sim.set_input_value(io.rst_n, 1);
         idle(sim, io);
         sim.set_input_value(io.hw_set, 0);
         reset(sim, io);

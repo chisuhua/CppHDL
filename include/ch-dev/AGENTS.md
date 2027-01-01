@@ -1,12 +1,19 @@
-# include/ch-dev — 片上从端设备库（ADR-099 D4）
+# include/ch-dev — 片上从端设备库（ADR-099 D4 · ADR-106）
 
 独立、协议无关、SoC 无关的 canonical MemMapped 从端设备库（namespace `ch::ch_dev`）：
-`ChMemMappedRamSlave`（4 字节银行 RAM 从端）与 `ChMemMappedRegBlock`（`RegSpec` 驱动寄存器块）。
+`ChMemMappedRamSlave`（4 字节银行 RAM 从端）与 `ChMemMappedRegBlock`（`RegSpec` 驱动寄存器块）
++ **6 个外设 IP**（ADR-106 · 2027-01-01）：`ChGpio` / `ChUart` / `ChTimer` / `ChPwm` / `ChI2c` / `ChSpi`
+（`include/ch-dev/peripherals/ch_{gpio,uart,timer,pwm,i2c,spi}.h`）+ 共享 canonical 从端骨架
+`ch_dev_slave_core.h`（非 Component · 含 `up↔SSig` cross-view helper）。
 
-- 设计权威：`docs/adr/ADR-099-ch-riscv-soc-product-shape-and-onchip-devices.md` D4 / D7 ③⑥⑨⑩⑪⑰
-- 实施形态：`openspec/changes/archive/2026-12-24-ch-riscv-soc-product-shape-2026-12/design.md`（§3 存储 / §4 FSM / §5 寄存器模型）
+- 设计权威：`docs/adr/ADR-099-ch-riscv-soc-product-shape-and-onchip-devices.md` D4 / D7 ③⑥⑨⑩⑪⑰ ·
+  `docs/adr/ADR-106-ch-dev-peripheral-ip.md`（6 外设 IP · D1–D7 · V1–V10 · dated addendum 2027-01-01）
+- 实施形态：`openspec/changes/archive/2026-12-24-ch-riscv-soc-product-shape-2026-12/design.md`（§3 存储 / §4 FSM / §5 寄存器模型）·
+  `openspec/changes/ch-dev-peripherals-2027-01/design.md`（外设 `## 语义表` S-1..S-6 / `## delta 表` D-01..D-24 · 事前冻结）
 - 常驻护栏：`scripts/verify_ch_dev_no_forbidden_dep.sh`（零禁止依赖 · 正反向 + `.d` 闭包 + `--self-test`）
 - 判据用例：`tests/test_ch_dev.cpp`（双后端 · 手推期望）+ `tests/compile_fail/ch_dev_*`（4 负例 + 正例对照）
+  + `tests/test_ch_dev_periph_*.cpp`（V1/V3/V5）+ `tests/test_ch_dev_periph_assembly.cpp`（V9 IDW≠1 腿 · canonical-only）
+  + `examples/ch-dev/tests/test_periph_assembly_axi.cpp`（V9 AXI 腿）+ `examples/ch-dev/tests/test_ch_verif_<ip>_scenario.cpp`（V10 6 场景）
 
 ## 边界
 
@@ -23,8 +30,15 @@
 | 文件 | 职责 |
 |---|---|
 | `ch_dev_common.h` | 内部公共头（库内互 include · 不计 example-only 豁免）：几何/窗口助手 + `RegAccess` / `RegEntry` / `ChRegSpec` / `ChDevBasicRegSpec` |
+| `ch_dev_slave_core.h` | 共享 canonical 从端骨架（协议 FSM / 反压 / 单 outstanding / 错误分层 / 字节道）+ `up↔SSig` cross-view helper（纯非 Component · 零协议依赖） |
 | `ch_mem_mapped_ram_slave.h` | `ChMemMappedRamSlave<AW,IDW,DW,SW,Words,WindowBase,WindowSize>` |
-| `ch_mem_mapped_reg_block.h` | `ChMemMappedRegBlock<AW,IDW,DW,SW,RegSpec>` |
+| `ch_mem_mapped_reg_block.h` | `ChMemMappedRegBlock<AW,IDW,DW,SW,RegSpec>`（内部委托共享骨架 · 公开契约不变） |
+| `peripherals/ch_gpio.h` | `ChGpio<AW,IDW,DW,SW,WindowBase,WindowSize,NUM_GPIOS=8>` |
+| `peripherals/ch_uart.h` | `ChUart<AW,IDW,DW,SW,WindowBase,WindowSize,UART_BIT_PERIOD=16>` |
+| `peripherals/ch_timer.h` | `ChTimer<AW,IDW,DW,SW,WindowBase,WindowSize,COUNTER_WIDTH=32>` |
+| `peripherals/ch_pwm.h` | `ChPwm<AW,IDW,DW,SW,WindowBase,WindowSize,COUNTER_WIDTH=16,NUM_CHANNELS=4>` |
+| `peripherals/ch_i2c.h` | `ChI2c<AW,IDW,DW,SW,WindowBase,WindowSize,PRESCALE_WIDTH=16>` |
+| `peripherals/ch_spi.h` | `ChSpi<AW,IDW,DW,SW,WindowBase,WindowSize,DATA_WIDTH=8,BAUD_WIDTH=16>` |
 
 ## 端口方向表
 
@@ -89,6 +103,37 @@
   重复读每次各触发一次；`rst_n == 0` 期间不接受读 ⇒ 不触发。
 - 写副作用（`RegEntry::write_side_effect`）：触发时点 = 该次写的**提交拍**；`wstrb == 0` 的写不触发。
 
+## 外设 IP（ADR-106 · 6 个 · 一个组件 = 一个 MMIO 窗口）
+
+端口面（每 IP 封闭清单 · 端口全具名）：`up`（`canonical::MemMappedMasterPorts<AW,IDW,DW,SW>`）+ 根级 `ch_in<ch_bool> rst_n` + 功能引脚：
+
+| IP | 功能引脚（根级） |
+|---|---|
+| `ChGpio` | `gpio_out` out · `gpio_in` in · `gpio_dir` out · `irq` out（`irq = INTERRUPT != 0`） |
+| `ChUart` | `uart_tx` out · `uart_rx` in · `irq` out（`irq = rx_valid`） |
+| `ChTimer` | `irq` out（`irq = STATUS[0]`） |
+| `ChPwm` | `pwm_out_0..3` out · `irq` out（`irq = INTERRUPT[0]`） |
+| `ChI2c` | `i2c_sda` out · `i2c_scl` out · `irq` out（路线 A：恒 `1`/`1`/`0` · 无 `_in` 引脚） |
+| `ChSpi` | `spi_mosi` out · `spi_miso` in · `spi_sclk` out · `spi_cs` out（idle=高）· `irq` out（`irq = (capture_rx \| rx_overrun) & INT_EN`） |
+
+寄存器表（逐行语义见 `openspec/changes/ch-dev-peripherals-2027-01/design.md` `## 语义表` S-1..S-6；`up` 地址 = **绝对字节地址**，设备内 `offset = addr - WindowBase`）：
+
+| IP | 偏移 → 寄存器 |
+|---|---|
+| `ChGpio` | 0x00 `DATA_OUT` RW · 0x04 `DATA_IN` RO（组合 = `gpio_in`）· 0x08 `DIRECTION` RW · 0x0C `INTERRUPT` RW 覆盖写 |
+| `ChUart` | 0x00 `TX_DATA`（写触发：`wr_commit & wstrb[0] & !tx_busy` 发一帧 8N1）· 0x04 `RX_DATA`（**读清** `rd_accept` 拍清 `rx_valid`）· 0x08 `STATUS` RO 组合视图 · 0x0C `CTRL` RW 保留 |
+| `ChTimer` | 0x00 `LOAD` RW（写不立即装载）· 0x04 `COUNT` RO · 0x08 `CTRL` bit0 `enable` 门控计数与超时 · 0x0C `STATUS` **W1C** bit0 `TIMEOUT` |
+| `ChPwm` | 0x00 `PERIOD` · 0x10..0x1C `DUTY_CYCLE0..3` · 0x20 `ENABLE` · 0x24 `INTERRUPT` RW 覆盖写（溢出置 bit0 · 写优先于溢出）；`PERIOD` 复位 255 · `DUTY` 复位 128 |
+| `ChI2c` | 0x00 `CTRL`（写掩码 `wdata & ~6` ⇒ START/STOP 恒 0 · `0x07 → 读回 0x01`）· 0x04 `STATUS`（稳态读 `0x08`）· 0x08 `TX_DATA`（仅低 8 位存储）· 0x0C `RX_DATA`（恒 0）· 0x10 `PRESCALE`；**路线 A**：串行引擎恒 IDLE |
+| `ChSpi` | 0x00 `TX_DATA`（移位装载源）· 0x04 `RX_DATA` RO（读**不**清）· 0x08 `STATUS` RO 组合视图 · 0x0C `CTRL`（bit0 `ENABLE`/bit2 `INT_EN` 存储 · bit1 `START`/bit3 `CLR_RX` 写触发事件位读回 0）· 0x10 `BAUD` |
+
+时序 / 竞争（D6 钉死）：
+- 副作用时点统一：读副作用 = `rd_accept` 拍；写副作用 = `wr_commit` 拍（`wstrb == 0` 不触发）。
+- 同拍竞争：**set-over-clear**（`ChUart.rx_valid` 读清×新帧 / `ChTimer.STATUS.TIMEOUT` W1C×超时 / `ChSpi.rx_overrun` CLR_RX×overrun）；`ChPwm.INTERRUPT` **写优先于溢出**。
+- 请求合法性：`DW==32 && SW==4` · `size == 2` · `len == 0` · `burst == INCR` · 窗口内 4B 对齐 · 命中寄存器偏移（否则 `SlaveErr(2)` · 读错 `data=0`/`corrupt=0`/`id` 回显；写排空至 `last` 后保持型 `SlaveErr`）；**禁低位截断别名**。
+- **窗口几何以模板实参注入**（`WindowBase`/`WindowSize`）；`ch-dev` 内**不得**出现 SoC 基地址字面量（ADR-099 D4/G-9）。
+- 行为 delta 白名单（事前冻结 · 四类互斥）：`design.md` `## delta 表` D-01..D-24（`canonical强制` / `预授权缺陷修复` / `等价` / `总线粒度 delta`）；白名单外 delta ⇒ 红。
+
 ## 字段契约表
 
 逐字段处置登记在 `.rddf/checks/interconnect-adapter-field-contracts.md` 的 **`core:ch_dev`** 行
@@ -102,5 +147,6 @@
 | 零禁止依赖（正反向 + `.d` 闭包 + 正反例投毒） | `scripts/verify_ch_dev_no_forbidden_dep.sh`（主 + `--self-test`）⇒ `ci.yml` · `.rddf/checks/guard-reachability.md` · 根 `AGENTS.md §护栏索引` |
 | example-only 豁免 | `.rddf/checks/example-only-headers.tsv` + `scripts/verify_example_only_headers.sh` `EXPECTED` |
 | 字段契约 | `.rddf/checks/interconnect-adapter-field-contracts.md`（`core:ch_dev`）+ `scripts/lib/interconnect_field_contracts.py` |
-| `rst_n` 必需端口 | `.rddf/checks/input-port-required-registry.md`（`ChMemMappedRamSlave` / `ChMemMappedRegBlock` 行） |
+| `rst_n` 必需端口 | `.rddf/checks/input-port-required-registry.md`（`ChMemMappedRamSlave` / `ChMemMappedRegBlock` + 6 外设 IP 行） |
+| ODR 双 TU 链接 | `tests/odr/test_ch_dev_odr_{a,b}.cpp`（target `test_ch_dev_periph_odr`） |
 | 计数锚点 | 根 `AGENTS.md` 的 `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` |

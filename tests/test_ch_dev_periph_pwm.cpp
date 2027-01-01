@@ -13,6 +13,7 @@ DUAL_BACKEND_TEST_PAIR(
     Pwm, "ch-dev pwm: reset values, register roundtrip, outputs, irq, unmapped err",
     "[ch_dev][pwm][dual]", [&]() {
         auto &io = dev.instance().io();
+        sim.set_input_value(io.rst_n, 1);
         idle(sim, io);
         reset(sim, io);
 

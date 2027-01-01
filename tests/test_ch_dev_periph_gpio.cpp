@@ -13,6 +13,7 @@ DUAL_BACKEND_TEST_PAIR(
     Gpio, "ch-dev gpio: register roundtrip, pins, irq, RO write Okay, unmapped SlaveErr",
     "[ch_dev][gpio][dual]", [&]() {
         auto &io = dev.instance().io();
+        sim.set_input_value(io.rst_n, 1);
         idle(sim, io);
         sim.set_input_value(io.gpio_in, 0);
         reset(sim, io);

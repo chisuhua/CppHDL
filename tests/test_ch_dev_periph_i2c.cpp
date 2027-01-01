@@ -15,6 +15,7 @@ DUAL_BACKEND_TEST_PAIR(
     I2c, "ch-dev i2c: route-A MMIO semantics (CTRL ~6 mask, STATUS 0x08, RX 0, irq 0)",
     "[ch_dev][i2c][dual]", [&]() {
         auto &io = dev.instance().io();
+        sim.set_input_value(io.rst_n, 1);
         idle(sim, io);
         reset(sim, io);
 
