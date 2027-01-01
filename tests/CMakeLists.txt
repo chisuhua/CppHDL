@@ -2044,6 +2044,55 @@ add_dual_backend_test(test_ch_dev
     SOURCES test_ch_dev.cpp
     TIMEOUT 600)
 
+# ch-dev 外设 IP（ADR-106 · 6 个 AXI4-Lite 外设迁 include/ch-dev）
+add_dual_backend_test(test_ch_dev_periph_core
+    SOURCES test_ch_dev_periph_core.cpp
+    TIMEOUT 600)
+add_dual_backend_test(test_ch_dev_periph_gpio
+    SOURCES test_ch_dev_periph_gpio.cpp
+    TIMEOUT 600)
+add_dual_backend_test(test_ch_dev_periph_uart
+    SOURCES test_ch_dev_periph_uart.cpp
+    TIMEOUT 600)
+add_dual_backend_test(test_ch_dev_periph_timer
+    SOURCES test_ch_dev_periph_timer.cpp
+    TIMEOUT 600)
+add_dual_backend_test(test_ch_dev_periph_pwm
+    SOURCES test_ch_dev_periph_pwm.cpp
+    TIMEOUT 600)
+add_dual_backend_test(test_ch_dev_periph_i2c
+    SOURCES test_ch_dev_periph_i2c.cpp
+    TIMEOUT 600)
+add_dual_backend_test(test_ch_dev_periph_spi
+    SOURCES test_ch_dev_periph_spi.cpp
+    TIMEOUT 600)
+foreach(_cf
+        "ch_dev_periph_width_violation:ch_dev_width_violation"
+        "ch_dev_periph_window_violation:ch_dev_window_violation"
+        "ch_dev_periph_reg_window_violation:ch_dev_reg_window_violation"
+        "ch_dev_periph_pwm_channel_violation:ch_dev_pwm_channel_violation"
+        "ch_dev_periph_spi_width_violation:ch_dev_spi_width_violation"
+        "ch_dev_periph_timer_width_violation:ch_dev_timer_width_violation")
+    string(REPLACE ":" ";" _parts "${_cf}")
+    list(GET _parts 0 _src)
+    list(GET _parts 1 _tok)
+    add_test(NAME test_${_src}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_src}.cpp
+            "-DTOKEN=${_tok}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_src}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+add_test(NAME test_ch_dev_periph_positive_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/ch_dev_periph_positive.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_ch_dev_periph_positive_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
 # ============================================================================
 # ch-stream（stream 视图层 · ADR-100）
 # ============================================================================

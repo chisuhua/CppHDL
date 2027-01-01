@@ -1,13 +1,13 @@
 ## Tasks
 
-- [ ] ### Task 1: 共享骨架 `ChDevSlaveCore` + cross-view helper
-- [ ] ### Task 2: `ChMemMappedRegBlock` 内部委托收敛（golden 零回归）
-- [ ] ### Task 3: `ChGpio`
-- [ ] ### Task 4: `ChUart`
-- [ ] ### Task 5: `ChTimer`
-- [ ] ### Task 6: `ChPwm`
-- [ ] ### Task 7: `ChI2c`（路线 A）
-- [ ] ### Task 8: `ChSpi`
+- [x] ### Task 1: 共享骨架 `ChDevSlaveCore` + cross-view helper
+- [x] ### Task 2: `ChMemMappedRegBlock` 内部委托收敛（golden 零回归）
+- [x] ### Task 3: `ChGpio`
+- [x] ### Task 4: `ChUart`
+- [x] ### Task 5: `ChTimer`
+- [x] ### Task 6: `ChPwm`
+- [x] ### Task 7: `ChI2c`（路线 A）
+- [x] ### Task 8: `ChSpi`
 - [ ] ### Task 9: 编译期守卫负例 TU + 正例对照 + 端口封闭清单判据
 - [ ] ### Task 10: 同拍竞争 + 通用机制最小夹具（V5）
 - [ ] ### Task 11: V9 装配级链路（两条腿）

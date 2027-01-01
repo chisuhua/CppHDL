@@ -181,6 +181,10 @@ inline void read_ssig_from_up(canonical::MemMappedSlaveSignals<AW,IDW,DW,SW> &ss
 - 同拍竞争：读清（`rx_valid`）与「新帧完成置位」同拍 ⇒ **置位优先**（set-over-clear）。
 - `wstrb==0` 写 ⇒ 不改值、不触发 TX。
 
+> **观察项（非 delta · 保持旧行为）**：旧 `AxiLiteUart` 的 `tx_phase` 不在 `tx_start` 复位（只在
+> `rst_n` 复位）⇒ 同一次复位内第二帧要在 `tx_phase` 4-bit 回绕（约 6 个 bit 周期）后才发。新
+> `ChUart` 逐位保留该行为（等价 · 未扩白名单）。若后续要修，须走 architect dated addendum。
+
 ### S-3 `ChTimer`（`COUNTER_WIDTH == 32`）
 
 | 偏移 | 名 | 宽 | 复位 | 属性 | 读副作用 | 写副作用 | 功能更新源 | 功能侧 |
