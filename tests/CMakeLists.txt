@@ -2066,6 +2066,17 @@ add_dual_backend_test(test_ch_dev_periph_i2c
 add_dual_backend_test(test_ch_dev_periph_spi
     SOURCES test_ch_dev_periph_spi.cpp
     TIMEOUT 600)
+
+add_dual_backend_test(test_ch_dev_periph_contention
+    SOURCES test_ch_dev_periph_contention.cpp
+    TIMEOUT 600)
+
+add_dual_backend_test(test_ch_dev_periph_assembly
+    SOURCES test_ch_dev_periph_assembly.cpp
+    TIMEOUT 600)
+
+add_catch_test(test_ch_dev_periph_guards test_ch_dev_periph_guards.cpp)
+set_tests_properties(test_ch_dev_periph_guards PROPERTIES LABELS "base" TIMEOUT 120)
 foreach(_cf
         "ch_dev_periph_width_violation:ch_dev_width_violation"
         "ch_dev_periph_window_violation:ch_dev_window_violation"
