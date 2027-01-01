@@ -298,7 +298,7 @@ inline void read_ssig_from_up(canonical::MemMappedSlaveSignals<AW,IDW,DW,SW> &ss
 | V5 同拍竞争 | `tests/test_ch_dev_periph_contention.cpp` |
 | V6 RegBlock 收敛 | `tests/test_ch_dev.cpp`（既有 golden）零回归 |
 | V7 登记面 | 见下节 |
-| V9 装配级链路 | `tests/test_ch_dev_periph_assembly.cpp`（Core + `Axi4LiteAdapter` 两腿） |
+| V9 装配级链路 | 两腿两载体（ADR-106 dated addendum 2027-01-01 · V9 两腿载体分离）：`IDW≠1` 腿 `tests/test_ch_dev_periph_assembly.cpp`（canonical-only · 禁 proto）；AXI 腿 `examples/ch-dev/tests/test_periph_assembly_axi.cpp`（target `test_periph_assembly_axi` · `Axi4LiteAdapter` ingress + emit/lint） |
 | V10 ch-verif 场景 | `examples/ch-dev/tests/test_ch_verif_<ip>_scenario.cpp`（6 个） |
 
 ## 登记面清单（V7）

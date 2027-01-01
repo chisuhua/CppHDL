@@ -1,8 +1,12 @@
 // tests/test_ch_dev_periph_assembly.cpp
 //
-// ADR-106 V9：装配级链路（双后端）。
-// - AXI 腿（Axi4LiteAdapter ingress, IDW=1）: GPIO + UART 挂 MemMappedCore
-// - IDW!=1 腿：IDW=4 的 MemMappedCore 上同 IDW canonical 信号，id 逐笔回显
+// ADR-106 V9：装配级链路（双后端）—— **IDW≠1 腿**（canonical-only）。
+// - 本文件 = `IDW=4` 的 `MemMappedCore` 上同 IDW canonical 信号驱动/监测，
+//   `rd_beat_id` / `wr_resp_id` 逐笔回显。
+// - AXI 腿（`Axi4LiteAdapter` ingress，`IDW=1`）载体 = `examples/ch-dev/tests/
+//   test_periph_assembly_axi.cpp`（ADR-106 dated addendum 2027-01-01 · V9 两腿载体分离）。
+// 本文件 MUST NOT include `interconnect/proto/**`（含间接闭包）——
+// ADR-099 D7 ⑥ 护栏 `verify_ch_dev_no_forbidden_dep.sh` C1/C3 扫描面。
 // 注释用角色名，不写具体带 rst_n 的组件类名。
 
 #include "catch_amalgamated.hpp"
@@ -19,12 +23,12 @@
 #include "interconnect/canonical/fields.h"
 #include "interconnect/core/mem_mapped_core.h"
 #include "interconnect/window_desc.h"
-#include "interconnect/proto/axi4_lite/axi4_lite_adapter.h"
-#include "interconnect/proto/axi4_lite/axi4_lite_ports.h"
 
 #include "test_ch_dev_periph_common.h"
 
+#include <array>
 #include <cstdint>
+#include <string>
 
 using namespace ch_test_periph;
 using namespace ch::interconnect;
@@ -43,9 +47,6 @@ struct Map2 {
         {kUartBase, kUartSize, 1u},
     };
 };
-
-using GpioD = ch::ch_dev::ChGpio<kAW, 1, kDW, kSW, kGpioBase, kGpioSize, 8>;
-using UartD = ch::ch_dev::ChUart<kAW, 1, kDW, kSW, kUartBase, kUartSize, 16>;
 
 // IDW=4 leg harness：canonical master ports 直接驱动 core（无 adapter）
 using Gpio4 = ch::ch_dev::ChGpio<kAW, 4, kDW, kSW, kGpioBase, kGpioSize, 8>;
@@ -125,20 +126,6 @@ public:
 };
 
 template <typename IoT>
-void idle_axi(ch::Simulator &sim, IoT &io) {
-    sim.set_input_value(io.rst_n, 1);
-    sim.set_input_value(io.up.awaddr, 0); sim.set_input_value(io.up.awsize, 2);
-    sim.set_input_value(io.up.awprot, 0); sim.set_input_value(io.up.awvalid, 0);
-    sim.set_input_value(io.up.wdata, 0);  sim.set_input_value(io.up.wstrb, 0);
-    sim.set_input_value(io.up.wvalid, 0); sim.set_input_value(io.up.bready, 1);
-    sim.set_input_value(io.up.araddr, 0); sim.set_input_value(io.up.arsize, 2);
-    sim.set_input_value(io.up.arprot, 0); sim.set_input_value(io.up.arvalid, 0);
-    sim.set_input_value(io.up.rready, 1);
-    sim.set_input_value(io.gpio_in, 0);
-    sim.set_input_value(io.uart_rx, 1);
-}
-
-template <typename IoT>
 void reset_dut(ch::Simulator &sim, IoT &io) {
     sim.set_input_value(io.rst_n, 0);
     sim.tick();
@@ -216,6 +203,3 @@ DUAL_BACKEND_TEST_PAIR(
         sim.tick();
         sim.eval_combinational();
     });
-
-
-// NOTE: AXI4-Lite adapter ingress leg deferred (segfault in harness wiring) — IDW!=1 leg above covers routing/id/err split.

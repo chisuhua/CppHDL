@@ -1,20 +1,29 @@
 ---
 name: ch-dev-peripherals-2027-01
 priority: P1
-source: "ADR-106（Accepted · 2027-01-01 用户签批 · oracle 3 轮 → APPROVE · critic 1 轮 APPROVE · 0 BLOCKER；V10 dated addendum 同日签批）· 用户 2027-01-01 裁决：6 个 AXI4-Lite 外设迁 include/ch-dev + 寄存器归 IP 本体（DMA 单列）+ 共享 canonical 从端骨架 + 每 IP ≥1 条 ch-verif 驱动场景"
+source: ADR-106（Accepted · 2027-01-01 用户签批 · oracle 3 轮 → APPROVE · critic 1 轮 APPROVE
+  · 0 BLOCKER；V10 dated addendum 同日签批）· 用户 2027-01-01 裁决：6 个 AXI4-Lite 外设迁 include/ch-dev
+  + 寄存器归 IP 本体（DMA 单列）+ 共享 canonical 从端骨架 + 每 IP ≥1 条 ch-verif 驱动场景
 phase: phase-6
 category: interconnect
 type: feature
-状态: approved（planner 2027-01-01 起草并批准 · ADR-106 Accepted · metis 第 1 轮批量已处置 · 待 builder P0）
-状态依据: "planner 2027-01-01 依据 ADR-106（Accepted · 审稿记录 `.rddf/reviews/ADR-106-ch-dev-peripheral-ip.md`）+ 用户签批起草并批准；metis 第 1 轮（2027-01-01 · 与 ch-dev-dma-2027-01 合并轮）已逐条处置（见 `## metis 结论`）"
+状态: approved（planner 2027-01-01 起草并批准 · ADR-106 Accepted · metis 第 1 轮批量已处置 · 待 builder
+  P0）
+状态依据: planner 2027-01-01 依据 ADR-106（Accepted · 审稿记录 `.rddf/reviews/ADR-106-ch-dev-peripheral-ip.md`）+
+  用户签批起草并批准；metis 第 1 轮（2027-01-01 · 与 ch-dev-dma-2027-01 合并轮）已逐条处置（见 `## metis 结论`）
 created_at: 2027-01-01
 evidence: unmeasured
 依赖: ADR-106, ADR-099, ADR-094, ADR-101, ADR-092, ADR-093, ADR-083, ADR-104, ADR-105
-上游依赖: "无（共享骨架由本 change 从 `ChMemMappedRegBlock` 协议部分抽出；不依赖未立项 change）"
-下游依赖: "`ch-dev-dma-2027-01`（硬前置 = 本 change：共享骨架 / `ChMemMappedRegBlock` 委托收敛 / `up↔SSig` helper 先落地）"
+上游依赖: 无（共享骨架由本 change 从 `ChMemMappedRegBlock` 协议部分抽出；不依赖未立项 change）
+下游依赖: '`ch-dev-dma-2027-01`（硬前置 = 本 change：共享骨架 / `ChMemMappedRegBlock` 委托收敛 / `up↔SSig`
+  helper 先落地）'
 roadmap_ref:
   project_id: 层次化父侧落点收口 + mem 端口实参跨层支持 + RV32I ISA 缺口 + PortPolicy 三档分化
   phase: phase-6
+revision_count: 1
+last_feedback_id: feedback-20270101-001
+last_feedback_at: '2027-01-01T13:47:57+00:00'
+feedback_status: needs-revision
 ---
 
 # Improvement: `ch-dev` 外设 IP —— 6 个 AXI4-Lite 外设迁入 `include/ch-dev`（canonical 从端 + 寄存器归 IP 本体 + 共享骨架）
@@ -132,3 +141,26 @@ roadmap_ref:
 - **保护面零改动**：`include/axi4/**` · 三份主 spec · 旧测试（`test_axi_dma*.cpp` · `test_dma_boot.cpp` · 既有 `test_axi_*` 外设测试）· `include/ch-cpu/**` / `include/ch-cache/**`（不得 include `ch-dev`）· `include/cpu/**`。
 - **风险**：① 静默改软件可见 MMIO 语义 ⇒ 事前冻结语义/delta 表 + 封闭白名单 + 手推双后端 + 变异自证；② 双 FSM 漂移 ⇒ RegBlock 委托同一骨架（V6）且 `test_ch_dev` golden；③ 并发共享文件（`AGENTS.md` 锚点 / `ci.yml` / 登记表）⇒ **锚点取本 change 合入后实测值；`ch-dev-dma-2027-01` 的锚点基线 = 本 change 合入后的实测值，禁两 change 并行改同一批锚点/登记面**；④ `ch-verif-coverage.tsv` K2 常驻 ⇒ `__io` 头与 tsv 行同批原子落地；⑤ 旧 SoC 示例仍消费旧头 ⇒ 并行期，退役另立 ADR；⑥ 根 `AGENTS.md` 仅余 ~2.7 KB ⇒ 只改数字 + 一行指针。
 - **依赖**：上游 = 无；下游 = `ch-dev-dma-2027-01`（硬前置 = 本 change 的 S1 共享骨架 / RegBlock 收敛 / `up↔SSig` helper 落地）；设计权威 = ADR-106（Accepted · 2027-01-01）。
+
+## Feedback
+
+### feedback-20270101-001
+
+- **source**: rdd-builder
+- **kind**: ac-fail
+- **created_at**: 2027-01-01T13:47:57+00:00
+- **ref_change**: ch-dev-peripherals-2027-01
+- **resolution**: open
+
+#### Body
+
+① kind: ac-fail（design_drift：需改已签批 ADR 决策面 ADR-106 V2/V9 · ADR-099 D7 ⑥ 才能继续）
+② 阻塞点: tests/test_ch_dev_periph_assembly.cpp:24-25（#include "interconnect/proto/axi4_lite/axi4_lite_adapter.h" 与 axi4_lite_ports.h）；scripts/verify_ch_dev_no_forbidden_dep.sh 红（3 violation · EXIT=1）：C1 两行（扫描面 tests/test_ch_dev*.cpp）+ C3（build/tests/CMakeFiles/test_ch_dev_periph_assembly.dir/test_ch_dev_periph_assembly.cpp.o.d 的依赖闭包含 include/interconnect/proto/**，C3 按 .d 文件名含 ch_dev 匹配）。该 include 自 HEAD 0edda896（Task 11 IDW=4 腿批）已存在，非本轮引入。
+冲突三方：ADR-106 V2（要求 verify_ch_dev_no_forbidden_dep.sh 绿 + 测试命名 tests/test_ch_dev_periph*.cpp）· ADR-106 V9（要求 AXI 腿 Axi4LiteAdapter ingress 装配级判据 ⇒ 必然 include interconnect/proto/**）· ADR-099 D7 ⑥（护栏 C1 扫 tests/test_ch_dev*.cpp、C3 扫名含 ch_dev 的 .d 闭包）。
+③ 需要什么决策（候选路径，请用户/architect 裁决）：
+  a) 改护栏 scripts/verify_ch_dev_no_forbidden_dep.sh：为装配级测试 tests/test_ch_dev_periph_assembly.cpp 开 interconnect/proto/** 豁免（C1 + C3 同步，限定该文件名）+ --self-test 正反例投毒 ⇒ 触及 ADR-099 D7 ⑥ 记录（需 architect）；
+  b) 把 V9 装配级测试移到 examples/ch-dev/tests/（V10 先例；target 名不含 ch_dev 以避开 C3 的 .d 名匹配）⇒ 需改 design.md V9 落点 + ADR-106 V2 命名口径 + 计数锚点；
+  c) 其它 architect 裁决（如 V9 拆两腿：IDW≠1 腿留 tests/，AXI 腿移 examples/）。
+④ 已完成 / 未完成：Task 1–11 已实现；工作区未提交 3 文件（AGENTS.md · openspec/changes/ch-dev-peripherals-2027-01/tasks.md · tests/test_ch_dev_periph_assembly.cpp），./build/tests/test_ch_dev_periph_assembly 7 case / 211 assertion 全绿（双后端）；本护栏冲突未修（等裁决）；Task 12/13 未做；全量验证未做。已按 design_drift 停整个 change 的剩余 task。
+⑤ 建议的下一步指令草案：按裁决路径（a/b/c）修复 verify_ch_dev_no_forbidden_dep.sh 冲突并 --self-test 复跑 → 提交 Task 11 工作（按路径 add，git commit 单独成段）→ 推进 Task 12/13 → 全量验证 → P2.5/P3。
+

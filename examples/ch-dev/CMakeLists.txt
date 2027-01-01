@@ -30,3 +30,25 @@ set_tests_properties(test_ch_verif_dev_scenario PROPERTIES
     ENVIRONMENT "${_ch_dev_vl_path_env}"
     TIMEOUT 600
 )
+
+# V9 装配级链路 · AXI 腿（ADR-106 dated addendum 2027-01-01 · V9 两腿载体分离）：
+# `Axi4LiteAdapter` ingress 链路必然 include `interconnect/proto/**` ⇒ 落 examples 侧
+# （不入 ADR-099 D7 ⑥ 护栏 `verify_ch_dev_no_forbidden_dep.sh` 的扫描面）；target 名
+# 不含连续子串 `ch_dev`（C3 按 `.d` 文件名子串匹配）。
+add_executable(test_periph_assembly_axi tests/test_periph_assembly_axi.cpp)
+target_sources(test_periph_assembly_axi PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/catch_amalgamated.cpp)
+target_link_libraries(test_periph_assembly_axi PRIVATE cpphdl)
+target_include_directories(test_periph_assembly_axi PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests
+    ${PROJECT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../tests
+)
+set_target_properties(test_periph_assembly_axi PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+add_test(NAME test_periph_assembly_axi COMMAND test_periph_assembly_axi)
+set_tests_properties(test_periph_assembly_axi PROPERTIES
+    LABELS "base;verilator_e2e"
+    RESOURCE_LOCK "verilator_backend"
+    ENVIRONMENT "${_ch_dev_vl_path_env}"
+    TIMEOUT 600
+)

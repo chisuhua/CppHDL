@@ -74,3 +74,15 @@ P1a/P1b/P2/P3 与 3 项顺手订正全部闭合，无残留 BLOCKER；未引入�
 - **意图检查点**：意图由调用方给齐（只改同两条 bullet 表述、不改决策）⇒ 未调 metis，直接送 oracle。
 - **审查**：oracle（审查域: 其他审查）第 1 轮 **REJECT**（仅两处措辞落点：Acceptance 当前载体归属变更目录 / ADR-107 前置措辞混入计数基线）→ 按建议文本逐字替换 → 同会话复核 **APPROVE**。按 `build.md` §审查配对「Accepted ADR 描述性措辞修订」豁免（只改同一条 bullet 表述 · 不增删 bullet · 不动表格/章节标题/决策条目/选项对比表/后果章/Verification 章/Status 行）⇒ 免 critic。
 - **自检**：`grep` 元数据行各恰 2 条且无 `backlog:` · `grep -c '^- \[x\] \*\*V'` = 1（V8a）· `verify_docs_links.sh` PASS。
+
+## 2027-01-01 · V9 装配级链路两腿载体分离与 V2 命名口径澄清（dated addendum · 用户裁决）
+
+- **意图检查点**：用户 2027-01-01 裁决「选路径 c」（V9 拆两腿：`IDW≠1` 腿留 `tests/`，AXI 腿移 `examples/`）；意图由用户给定（要解决的问题 = ADR-106 V9 AXI 腿必然 include `interconnect/proto/**` vs ADR-099 D7 ⑥ 护栏 C1/C3 红线；范围边界 = 只澄清 V9 载体落点与 V2 命名口径，不改 D1–D7 / V1–V9 判据体 / 护栏脚本 / ADR-099）⇒ 未调 metis，直接送 oracle。
+- **oracle 第 1 轮（审查域: 其他审查）**：**`判定: APPROVE`**（4 段式：根因 / 建议 / 已排除的替代方案 / 下一步）。无 BLOCKER；实施期约束（建议，已并入 addendum）：腿二约束是传递闭包零禁项（含间接闭包）；CMake 须同名 `add_test`；`kErr` 窗口断言待实施补齐（当前工作区 Map2 无 kErr 窗口）；新 examples 文件不得引用 ch-verif（白名单 ④）；CH4_ANCHOR 下界按静态计数；字段契约捕获面仍只取 tests/ glob。已排除方案：路径 a（护栏豁免，违背主 spec `ch-memmapped-device` MUST 报红场景）· 路径 b（两腿全搬 examples，churn 更大）· 选项 d（留 tests/ 改名躲 glob，违背 V2 命名约束与 D7 ⑥ 口径）· 去 AXI 腿（违反用户裁决）。
+- **critic（7 字段契约 · `review_profile: arch`）**：**APPROVE_WITH_CONDITIONS** · `mergeable: yes` · `scope_exceeded: false` · 0 BLOCKER。
+  - SHOULD_FIX（3）：① 腿二需 `MemMappedCore`（`interconnect/core/mem_mapped_core.h`）—— 既不在 ADR-099 D4 允许清单也不在 D7 ⑥ 禁用集，须裁决依赖口径；② 登记面增量未点名 change 文档同步（design.md V9 判据映射行 / tasks.md Task 11）；③ §4 回滚路径枚举未含本轮 addendum。
+  - NITS（3）：腿二 include 面边界（`l2_err_gate.h` 归腿一）；V8a 勾选项未随新 addendum 更新（记录）；共享 `rst_n` / emit·lint 判据归腿一（与 V9 原文总量守恒一致）。
+  - 验证建议：拆分后跑 `verify_ch_dev_no_forbidden_dep.sh`（主 + `--self-test`）、`verify_dual_backend_parity.sh`、`verify_ch_verif_oracle_whitelist.sh`、`verify_example_test_wiring.sh`、`verify_example_assertion_quality.sh`；腿二 `.d` 闭包实证不含 `interconnect/proto/`。
+- **处置（SHOULD_FIX 逐条）**：① → addendum 腿二 bullet 补 include 面边界 + `interconnect/core/**` / `l2_err_gate.h` 依赖口径（D4「只可依赖」列举按库头 `include/ch-dev/**` 口径；测试载体不受该列举约束，依赖边界由 D7 ⑥ 禁用集判）；② → 登记面增量 bullet 补「实施 change 同批同步 design.md 判据映射 V9 行与 tasks.md Task 11」；③ → §4 回滚路径补本轮 addendum 入枚举（+「载体回退单文件需重走裁决」）。NIT ① 已并入腿二 bullet；NIT ②/③ 记录不修（与 V9 原文一致，无矛盾）。
+- **生效状态**：ADR-106 文末 dated addendum 已生效（2027-01-01 · 用户裁决「选路径 c」）；Status 维持 Accepted；不改 ADR-099 / 护栏脚本 / spec。
+- **复核命令**：`git diff docs/adr/ADR-106-ch-dev-peripheral-ip.md` · `bash scripts/verify_docs_links.sh`。

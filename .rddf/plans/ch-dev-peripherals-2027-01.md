@@ -37,7 +37,8 @@
 | `tests/test_ch_dev_periph_i2c.cpp` | I2C 路线 A（CTRL `0x07→0x01`）+ 事件抑制（双后端） |
 | `tests/test_ch_dev_periph_spi.cpp` | SPI cs/sclk/mosi + START/CLR_RX 事件位（双后端） |
 | `tests/test_ch_dev_periph_contention.cpp` | 同拍竞争（set-over-clear / 写优先）+ 通用机制最小夹具（W1C） |
-| `tests/test_ch_dev_periph_assembly.cpp` | V9 装配级链路（Core + `Axi4LiteAdapter` 两腿） |
+| `tests/test_ch_dev_periph_assembly.cpp` | V9 装配级链路 · IDW≠1 腿（canonical-only · 禁 proto） |
+| `examples/ch-dev/tests/test_periph_assembly_axi.cpp` | V9 装配级链路 · AXI 腿（`Axi4LiteAdapter` ingress + emit/lint） |
 | `tests/test_ch_dev_periph_guards.cpp` | V1 端口封闭清单 / 无 RegBlock / 无 SoC 字面量 静态判据 |
 | `tests/compile_fail/ch_dev_periph_*.cpp` | 编译期守卫负例 TU（每类 ≥1）+ `ch_dev_periph_positive.cpp` |
 | `examples/ch-dev/tests/test_ch_verif_{gpio,uart,timer,pwm,i2c,spi}_scenario.cpp` | V10 ch-verif 场景（6 个） |
@@ -319,18 +320,25 @@ Expected: PASS
 
 - [ ] **Step 5: Defer commit**
 
-### Task 11: V9 装配级链路（两条腿）
+### Task 11: V9 装配级链路（两条腿 · 两载体）
+
+> 载体分离 = ADR-106 dated addendum（2027-01-01 · V9 两腿载体分离）：AXI 腿必然 include
+> `interconnect/proto/**` ⇒ 落 examples 侧（不入 ADR-099 D7 ⑥ 护栏扫描面）；IDW≠1 腿
+> canonical-only ⇒ 留 `tests/`。
 
 **Files:**
-- Create: `tests/test_ch_dev_periph_assembly.cpp`
+- Create: `tests/test_ch_dev_periph_assembly.cpp`（IDW≠1 腿 · canonical-only）
+- Create: `examples/ch-dev/tests/test_periph_assembly_axi.cpp`（AXI 腿）
+- Modify: `examples/ch-dev/CMakeLists.txt`（新增 target `test_periph_assembly_axi` 四件套）
 
 - [ ] **Step 1: Write the failing test**
 
-`tests/test_ch_dev_periph_assembly.cpp`（双后端）：**AXI 腿**（`Axi4LiteAdapter` ingress，`IDW=1`）：≥2 代表 IP 合法读写 `Okay`、RO 写 `BRESP=0`、窗口内未命中 `SLVERR(2)`、fabric 窗口外/`kErr` `DECERR(3)` 且设备请求计数 0、L2 窄 `awsize` 拦截 `SLVERR`；**`IDW≠1` 腿**：`IDW=4` 的 `MemMappedCore` 上同 `IDW` canonical 信号驱动/监测，`rd_beat_id`/`wr_resp_id` 逐笔回显；共享 `rst_n` 无死锁；`toVerilog` + `verilator --lint-only` 无 `WIDTHEXPAND`/`WIDTHTRUNC` 且顶层端口 ≤64 位。
+`tests/test_ch_dev_periph_assembly.cpp`（双后端 · **`IDW≠1` 腿**）：`IDW=4` 的 `MemMappedCore` 上同 `IDW` canonical 信号驱动/监测，`rd_beat_id`/`wr_resp_id` 逐笔回显；禁 include `interconnect/proto/**`（含间接闭包）。
+`examples/ch-dev/tests/test_periph_assembly_axi.cpp`（双后端 · **AXI 腿**，`Axi4LiteAdapter` ingress，`IDW=1`）：≥2 代表 IP 合法读写 `Okay`、RO 写 `BRESP=0`、窗口内未命中 `SLVERR(2)`、fabric 窗口外/`kErr` `DECERR(3)` 且设备请求计数 0、L2 窄 `awsize` 拦截 `SLVERR`；共享 `rst_n` 无死锁；`toVerilog` + `verilator --lint-only` 无 `WIDTHEXPAND`/`WIDTHTRUNC` 且顶层端口 ≤64 位。
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_periph_assembly 2>&1 | tail -5`
+Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_periph_assembly test_periph_assembly_axi 2>&1 | tail -5`
 Expected: FAIL
 
 - [ ] **Step 3: Write minimal implementation**
@@ -339,7 +347,7 @@ Expected: FAIL
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_periph_assembly && ctest --test-dir build -R '^test_ch_dev_periph_assembly$' --output-on-failure`
+Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_periph_assembly test_periph_assembly_axi && ctest --test-dir build -R '^(test_ch_dev_periph_assembly|test_periph_assembly_axi)$' --output-on-failure`
 Expected: PASS
 
 - [ ] **Step 5: Defer commit**
