@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2027-01-01
+# 本 change **有** spec 变更：在 `ch-memmapped-device` 下以 `## ADDED Requirements` 扩展
+# 6 个外设 IP 的 canonical 从端契约 ⇒ 归档时**不得**用 `--skip-specs`。
