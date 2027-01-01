@@ -2625,6 +2625,12 @@ jobs:
           [test_ch_verif_scenario]=3
           [test_ch_verif_soc_scenario]=1
           [test_ch_verif_dev_scenario]=2
+          [test_ch_verif_gpio_scenario]=1
+          [test_ch_verif_uart_scenario]=1
+          [test_ch_verif_timer_scenario]=1
+          [test_ch_verif_pwm_scenario]=1
+          [test_ch_verif_i2c_scenario]=1
+          [test_ch_verif_spi_scenario]=1
           [test_ch_verif_cache_scenario]=1
           [test_ch_verif_stream_loopback]=1
           [test_ch_verif_stream_bridge]=2

@@ -17,7 +17,11 @@ ChExStageT	-	flush,rst_n,taken,target,tok_dest_idx,tok_dest_we,tok_key,tok_key_v
 ChFetchUnitT	cpu-profile	a_out,r_in	StreamConsumer,StreamProducer	tests/test_ch_verif_stream_fetchdata.cpp	ch-verif stream: fetch unit A/R legs carry the hand-derived instruction word	covered	-	-	-
 ChFetchUnitT	-	out	-	-	-	excluded	internal-stage-token	group-set-changed	out
 ChFetchUnitT	-	fetch_err,opcode_err,pc_in,redirect,rst_n	-	-	-	excluded	internal-impl	group-set-changed	fetch_err,opcode_err,pc_in,redirect,rst_n
+ChGpio	canonical-memmapped	up	MemMappedDriver	examples/ch-dev/tests/test_ch_verif_gpio_scenario.cpp	ch-verif gpio scenario: DATA_OUT/DIRECTION roundtrip, DATA_IN read, INTERRUPT->irq, unmapped offset SlaveErr	baseline	-	-	-
+ChGpio	-	gpio_dir,gpio_in,gpio_out,irq,rst_n	-	-	-	excluded	non-flow-scalar	group-set-changed	gpio_dir,gpio_in,gpio_out,irq,rst_n
 ChHazardT	-	ex_key,ex_key_valid,ex_rd,ex_valid,ex_we,id_key,id_key_valid,id_rd,id_valid,id_we,in_key,in_key_valid,in_valid,mem_key,mem_key_valid,mem_pending,mem_rd,mem_we,rs1,rs2,stall	-	-	-	excluded	internal-impl	group-set-changed	ex_key,ex_key_valid,ex_rd,ex_valid,ex_we,id_key,id_key_valid,id_rd,id_valid,id_we,in_key,in_key_valid,in_valid,mem_key,mem_key_valid,mem_pending,mem_rd,mem_we,rs1,rs2,stall
+ChI2c	canonical-memmapped	up	MemMappedDriver	examples/ch-dev/tests/test_ch_verif_i2c_scenario.cpp	ch-verif i2c scenario: TX_DATA roundtrip, CTRL 0x07->0x01 route-A mask, serial event suppression, unmapped offset SlaveErr	baseline	-	-	-
+ChI2c	-	i2c_scl,i2c_sda,irq,rst_n	-	-	-	excluded	non-flow-scalar	group-set-changed	i2c_scl,i2c_sda,irq,rst_n
 ChIdStage	-	in,out	-	-	-	excluded	internal-stage-token	group-set-changed	in,out
 ChIdStage	-	csr_raddr,csr_rdata,cur_is_csr,cur_rs1,cur_rs2,flush,rf_rs1,rf_rs1_data,rf_rs2,rf_rs2_data,rst_n,stall,tok_csr_addr,tok_is_csr,tok_rd,tok_rd_we	-	-	-	excluded	internal-impl	group-set-changed	csr_raddr,csr_rdata,cur_is_csr,cur_rs1,cur_rs2,flush,rf_rs1,rf_rs1_data,rf_rs2,rf_rs2_data,rst_n,stall,tok_csr_addr,tok_is_csr,tok_rd,tok_rd_we
 ChIdStageT	-	in,out	-	-	-	excluded	internal-stage-token	group-set-changed	in,out
@@ -33,11 +37,19 @@ ChMemStage	-	flush,haz_token_csr_addr,haz_token_is_csr,haz_token_pending,haz_tok
 ChMemStageT	-	in,out	-	-	-	excluded	internal-stage-token	group-set-changed	in,out
 ChMemStageT	-	flush,haz_token_key,haz_token_key_valid,haz_token_pending,haz_token_rd,haz_token_valid,haz_token_we,mem_req_addr,mem_req_mask,mem_req_ready,mem_req_valid,mem_req_wdata,mem_req_write,mem_rsp_err,mem_rsp_rdata,mem_rsp_valid,rst_n	-	-	-	excluded	internal-impl	group-set-changed	flush,haz_token_key,haz_token_key_valid,haz_token_pending,haz_token_rd,haz_token_valid,haz_token_we,mem_req_addr,mem_req_mask,mem_req_ready,mem_req_valid,mem_req_wdata,mem_req_write,mem_rsp_err,mem_rsp_rdata,mem_rsp_valid,rst_n
 ChPcRegT	-	branch_redirect,branch_target,pc,rst_n,seq_advance,trap_redirect,trap_target	-	-	-	excluded	internal-impl	group-set-changed	branch_redirect,branch_target,pc,rst_n,seq_advance,trap_redirect,trap_target
+ChPwm	canonical-memmapped	up	MemMappedDriver	examples/ch-dev/tests/test_ch_verif_pwm_scenario.cpp	ch-verif pwm scenario: PERIOD 32-bit roundtrip, INTERRUPT 1->irq / 0->irq, unmapped offset SlaveErr	baseline	-	-	-
+ChPwm	-	irq,pwm_out_0,pwm_out_1,pwm_out_2,pwm_out_3,rst_n	-	-	-	excluded	non-flow-scalar	group-set-changed	irq,pwm_out_0,pwm_out_1,pwm_out_2,pwm_out_3,rst_n
 ChRegfileT	-	rs1,rs1_data,rs2,rs2_data,wb_data,wb_rd,wb_we	-	-	-	excluded	internal-impl	group-set-changed	rs1,rs1_data,rs2,rs2_data,wb_data,wb_rd,wb_we
+ChSpi	canonical-memmapped	up	MemMappedDriver	examples/ch-dev/tests/test_ch_verif_spi_scenario.cpp	ch-verif spi scenario: BAUD/TX_DATA roundtrip, CTRL=0x3 starts transfer (cs low then idle, START reads 0), unmapped offset SlaveErr	baseline	-	-	-
+ChSpi	-	irq,rst_n,spi_cs,spi_miso,spi_mosi,spi_sclk	-	-	-	excluded	non-flow-scalar	group-set-changed	irq,rst_n,spi_cs,spi_miso,spi_mosi,spi_sclk
 ChStreamDCache	canonical-memmapped	up,down	MemMappedDriver,MemMappedResponder	examples/ch-cache/tests/test_ch_verif_cache_scenario.cpp	ch-verif cache scenario: cold miss 4 downstream reads, warm hit 0, write-through merge, byte-lane partial write, out-of-window 1:1 bypass	baseline	-	-	-
 ChStreamDCache	-	rst_n	-	-	-	excluded	non-flow-scalar	group-set-changed	rst_n
 ChStreamMux	ready-valid	in{i}_*,out_*	StreamProducer,StreamConsumer	tests/test_ch_verif_stream_mux.cpp	ch-verif stream: mux N=2 routes each selected input to the output in hand-derived order	covered	-	-	-
 ChStreamMux	-	select	-	-	-	excluded	non-flow-scalar	group-set-changed	select
+ChTimer	canonical-memmapped	up	MemMappedDriver	examples/ch-dev/tests/test_ch_verif_timer_scenario.cpp	ch-verif timer scenario: LOAD/CTRL roundtrip, enable->irq==1, stop then STATUS W1C -> irq==0, unmapped offset SlaveErr	baseline	-	-	-
+ChTimer	-	irq,rst_n	-	-	-	excluded	non-flow-scalar	group-set-changed	irq,rst_n
+ChUart	canonical-memmapped	up	MemMappedDriver	examples/ch-dev/tests/test_ch_verif_uart_scenario.cpp	ch-verif uart scenario: TX_DATA roundtrip, TX start bit then idle, STATUS.TX_EMPTY 1->0->1, unmapped offset SlaveErr	baseline	-	-	-
+ChUart	-	irq,rst_n,uart_rx,uart_tx	-	-	-	excluded	non-flow-scalar	group-set-changed	irq,rst_n,uart_rx,uart_tx
 ChWbStage	-	in	-	-	-	excluded	internal-stage-token	group-set-changed	in
 ChWbStage	-	commit,csr_mtvec,csr_waddr,csr_wdata,csr_we,rf_rd,rf_wdata,rf_we,rst_n,tr_mcause_val,tr_mcause_we,tr_mepc_val,tr_mepc_we,trap_redirect,trap_target	-	-	-	excluded	internal-impl	group-set-changed	commit,csr_mtvec,csr_waddr,csr_wdata,csr_we,rf_rd,rf_wdata,rf_we,rst_n,tr_mcause_val,tr_mcause_we,tr_mepc_val,tr_mepc_we,trap_redirect,trap_target
 ChWbStageT	-	in	-	-	-	excluded	internal-stage-token	group-set-changed	in

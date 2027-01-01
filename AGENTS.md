@@ -538,8 +538,11 @@ bash scripts/rv32i_rtl_sim_env.sh
      非本批引入）。
      ⚠️ 2027-01-01（change `ch-dev-peripherals-2027-01` · V9 两腿载体分离 · ADR-106 dated addendum）：
      lib 432 → **433**（新增 examples ctest target `test_periph_assembly_axi` ·
-     `examples/ch-dev/tests/test_periph_assembly_axi.cpp`）；快照表 `non-perf` 437 → **438**。 -->
-- CTEST_TOTAL: lib=433, riscv-mini=3, riscv-full=13
+     `examples/ch-dev/tests/test_periph_assembly_axi.cpp`）；快照表 `non-perf` 437 → **438**。
+     ⚠️ 2027-01-01（change `ch-dev-peripherals-2027-01` · Task 12 V10 ch-verif 场景 6 IP）：
+     lib 433 → **439**（+6 examples target `test_ch_verif_{gpio,uart,timer,pwm,i2c,spi}_scenario`）；
+     快照表 `non-perf` 438 → **444**。 -->
+- CTEST_TOTAL: lib=439, riscv-mini=3, riscv-full=13
 <!-- CI anchor: `ctest -L verilator_e2e` 的测试数（**双后端**套件）。
      scripts/verify_test_counts.sh 的第 2 条检查与之比对。
      ⚠️ 它防的是「双后端覆盖**静默缩面**」—— 加 `verilator_e2e` 标签会让
@@ -554,8 +557,10 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2026-12-22（change `ch-cache-stream-native-2026-12` **Task 8** 批）lib 92 → **93**：
      `test_ch_cache` 改为 `add_dual_backend_test`（5 条核心判据双后端）⇒ 带 `verilator_e2e` 标签。
      ⚠️ 2027-01-01（change `ch-dev-peripherals-2027-01` · V9 两腿载体分离）lib 118 → **119**：
-     examples `test_periph_assembly_axi` 带 `verilator_e2e` 标签；`IDW≠1` 腿 target 保留。 -->
-- VERILATOR_E2E_TOTAL: lib=119, riscv-mini=1, riscv-full=1
+     examples `test_periph_assembly_axi` 带 `verilator_e2e` 标签；`IDW≠1` 腿 target 保留。
+     ⚠️ 2027-01-01（same change · Task 12 V10 ch-verif 场景 6 IP）lib 119 → **125**（+6
+     `test_ch_verif_{gpio,uart,timer,pwm,i2c,spi}_scenario`，四件套带 `verilator_e2e`）。 -->
+- VERILATOR_E2E_TOTAL: lib=125, riscv-mini=1, riscv-full=1
 <!-- CI anchor: 「**双后端 parity 源文件数**」。
      scripts/verify_dual_backend_parity.sh 的第 2 条检查与之比对；
      口径定义见 .rddf/roadmap/objectives/objective-test-coverage-100pct.md §2。
@@ -576,8 +581,10 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2027-01-01（change `ch-dev-peripherals-2027-01` · V9 两腿载体分离）riscv-mini 105 → **106**：
      新增 examples 源 `examples/ch-dev/tests/test_periph_assembly_axi.cpp`（V9 AXI 腿 · 含 2 对
      `DUAL_BACKEND_TEST_PAIR`；`PAIRS` 不变 · 2 对随腿搬家）。
+     ⚠️ 2027-01-01（same change · Task 12 V10 ch-verif 场景 6 IP）riscv-mini 106 → **112**（+6 examples 源
+     `test_ch_verif_{gpio,uart,timer,pwm,i2c,spi}_scenario.cpp` · 各 1 对）。
 -->
-- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=106, riscv-full=1
+- DUAL_BACKEND_PARITY_TOTAL: riscv-mini=112, riscv-full=1
 <!-- CI anchor: 「**双后端 parity macro 调用数**」= 上一个锚点的**深度**维度。
      ⚠️ 为什么两个锚点都要：只钉「文件数」的话，**从有多个 dual pair 的文件里
      删掉 1 个 pair** ⇒ 该文件仍被计数 ⇒ 护栏**看不见**（实测：变异 M1 恒绿）
@@ -611,8 +618,10 @@ bash scripts/rv32i_rtl_sim_env.sh
      ⚠️ 2027-01-01（change `ch-dev-peripherals-2027-01` · Task 11 AXI4-Lite 腿）517 → **519**（+2）：
      `examples/ch-dev/tests/test_periph_assembly_axi.cpp` 新增 2 个 `DUAL_BACKEND_TEST_PAIR`
      （AXI4-Lite leg 路由/错误分层 · 共享 `rst_n` 中途恢复 · V9 两腿载体分离后由
-     `tests/test_ch_dev_periph_assembly.cpp` 迁入 examples；`IDW≠1` 腿仍留该 tests 文件）。 -->
-- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=519, riscv-full=0
+     `tests/test_ch_dev_periph_assembly.cpp` 迁入 examples；`IDW≠1` 腿仍留该 tests 文件）。
+     ⚠️ 2027-01-01（same change · Task 12 V10 ch-verif 场景 6 IP）519 → **525**（+6：
+     `test_ch_verif_{gpio,uart,timer,pwm,i2c,spi}_scenario.cpp` 各 1 个 `DUAL_BACKEND_TEST_PAIR`）。 -->
+- DUAL_BACKEND_PARITY_PAIRS: riscv-mini=525, riscv-full=0
 <!-- 2026-12-02（change `rv32i-full-dma-boot-2026-12` C1 批）：`tests/test_axi_dma.cpp`
      从「11 条 `name()` 断言」重写为 **8 个 dual pair** 的行为判据（ADR-078 D12）
      ⇒ ⇒ TOTAL 71 → 72（+1 文件）· PAIRS 324 → 332（+8 调用）· `verilator_e2e`
@@ -637,8 +646,10 @@ bash scripts/rv32i_rtl_sim_env.sh
      .cpp/.cc/.cxx/.C ∪ (b) 含 `CATCH_` 的同类文件 ∪ (c) `examples/**/tests/`
      下的任意 .cpp/.cc/.cxx/.C，去重。Do not reformat.
      ⚠️ 2027-01-01（change `ch-dev-peripherals-2027-01` · V9 两腿载体分离）：`ch-dev` 1 → **2**
-     （新增 `examples/ch-dev/tests/test_periph_assembly_axi.cpp`）；总和 44 → **45**。 -->
-- EXAMPLES_TEST_SOURCES: riscv-mini=27, riscv-full=13, ch-riscv-soc=2, ch-dev=2, ch-cache=1
+     （新增 `examples/ch-dev/tests/test_periph_assembly_axi.cpp`）；总和 44 → **45**。
+     ⚠️ 2027-01-01（same change · Task 12 V10 ch-verif 场景 6 IP）：`ch-dev` 2 → **8**（+6
+     `examples/ch-dev/tests/test_ch_verif_{gpio,uart,timer,pwm,i2c,spi}_scenario.cpp`）；总和 45 → **51**。 -->
+- EXAMPLES_TEST_SOURCES: riscv-mini=27, riscv-full=13, ch-riscv-soc=2, ch-dev=8, ch-cache=1
      <!-- ⚠️ 2026-12-15（change `stream-full-core-ip-form-2026-12`）：riscv-full 12 → **13**：
      `examples/stream-full-core/tests/test_stream_full_core.cpp`（唯一测试源）。 -->
      <!-- 2026-12-10（change stream-interface-hw-and-soc-2026-12 b1/b3 批）：
@@ -664,7 +675,7 @@ bash scripts/rv32i_rtl_sim_env.sh
 
   | 指标 | 值 | 复核命令 |
   |------|----:|----------|
-  | 其中 non-perf | 438 | `cd build && ctest -N -LE perf \| tail -1` |
+  | 其中 non-perf | 444 | `cd build && ctest -N -LE perf \| tail -1` |
   | `tests/test_*.cpp` | 221 | `ls tests/test_*.cpp \| wc -l` |
   | `tests/chlib/test_*.cpp` | 52 | `ls tests/chlib/test_*.cpp \| wc -l` |
   | `tests/jit/test_*.cpp` | 3 | `ls tests/jit/test_*.cpp \| wc -l` |

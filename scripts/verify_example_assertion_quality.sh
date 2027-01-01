@@ -117,6 +117,12 @@ examples/ch-riscv-soc-common/tests/test_ch_riscv_soc_protocols.cpp|ch-riscv SoC 
 examples/ch-riscv-soc-common/tests/test_ch_verif_soc_scenario.cpp|ch-verif 端到端业务场景（ADR-104 V7）：s1 MMIO 写/读 → 触发 s0 RAM 写 → 读回比对 + 窗口外 SlaveErr，激励与期望同一张真值表（双后端）|9
 examples/ch-dev/tests/test_ch_verif_dev_scenario.cpp|ch-dev 器件级业务场景（**X1 独立 change** `ch-verif-dev-cache-scenarios-2026-12` · 契约依据 ADR-104 V7 + 缺口清单 §4 · **与 ADR-105 解耦**）：RAM 整字写→读回 + **字节道部分写**→读回（邻字节保持）+ 窗口外读/窄读/**窗口外写**三条错误路径 + **写提交观测脉冲仅合法写产生**；寄存器块 RW 写→读回 + **RO 写不改值**→读回（复位值）+ 写副作用**两次累计** + `wstrb=0` **不触发** + 未映射偏移/窗口外两条错误路径（激励与期望同一张器件真值表 · 手推 · 双后端）|17
 examples/ch-dev/tests/test_periph_assembly_axi.cpp|V9 装配级链路 AXI 腿（ADR-106 dated addendum 2027-01-01 · V9 两腿载体分离）：`Axi4LiteAdapter` ingress 链路（IDW=1）—— GPIO/UART 路由与错误分层（OKAY 往返 · RO 写 OKAY · 窗口内未命中 SLVERR(2) · fabric 窗口外/`kErr` DECERR(3) 设备请求计数 0 · L2 窄 awsize SLVERR）· 共享 `rst_n` 中途恢复 · toVerilog + verilator lint（双后端）|51
+examples/ch-dev/tests/test_ch_verif_gpio_scenario.cpp|V10 ch-verif 场景 · ChGpio：DATA_OUT/DIRECTION 往返 + DATA_IN 读 + INTERRUPT→irq + 未映射偏移 SlaveErr（双后端）|32
+examples/ch-dev/tests/test_ch_verif_uart_scenario.cpp|V10 ch-verif 场景 · ChUart：TX_DATA 往返 + TX 起始位→空闲高 + STATUS.TX_EMPTY 1→0→1 + 未映射偏移 SlaveErr（双后端）|22
+examples/ch-dev/tests/test_ch_verif_timer_scenario.cpp|V10 ch-verif 场景 · ChTimer：LOAD/CTRL 往返 + enable→irq==1 + 停用 + STATUS W1C→irq==0 + 未映射偏移 SlaveErr（双后端）|26
+examples/ch-dev/tests/test_ch_verif_pwm_scenario.cpp|V10 ch-verif 场景 · ChPwm：PERIOD 32 位全宽往返 + INTERRUPT 1→irq / 0→irq + 未映射偏移 SlaveErr（双后端）|19
+examples/ch-dev/tests/test_ch_verif_i2c_scenario.cpp|V10 ch-verif 场景 · ChI2c（路线 A）：TX_DATA 往返 + CTRL 0x07→0x01 + 串行事件抑制 + 未映射偏移 SlaveErr（双后端）|27
+examples/ch-dev/tests/test_ch_verif_spi_scenario.cpp|V10 ch-verif 场景 · ChSpi：BAUD/TX_DATA 往返 + CTRL=0x3 传输 cs 低→idle 高 + START 读回 0 + 未映射偏移 SlaveErr（双后端）|26
 examples/ch-cache/tests/test_ch_verif_cache_scenario.cpp|ch-cache 器件级业务场景（**X1 独立 change** `ch-verif-dev-cache-scenarios-2026-12` · 契约依据 ADR-104 V7 + 缺口清单 §4 · **与 ADR-105 解耦**）：冷 miss **4 笔下游单拍读** → 温命中 **0 笔下游读** → 写穿（**下游 1 笔写** + 命中整字合并）→ **字节道部分写**（合并选道）→ 窗口外 **1:1 旁路**（1 笔下游读）；期望 = 预装载图案（手推字面量 + 与图案机械派生值互为 static_assert 交叉校验 · 双后端）|40"
 
 # ═══════════════════════════════════════════════════════════════════════════

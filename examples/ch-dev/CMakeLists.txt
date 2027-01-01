@@ -52,3 +52,36 @@ set_tests_properties(test_periph_assembly_axi PROPERTIES
     ENVIRONMENT "${_ch_dev_vl_path_env}"
     TIMEOUT 600
 )
+
+# ── V10 ch-verif 场景（6 IP · ADR-106 dated addendum 2027-01-01 · V10）────────
+# 每 IP 一 .cpp + 一 target（单行 add_executable · 同名 add_test）· 四件套
+# （LABELS / RESOURCE_LOCK / PATH ENVIRONMENT / TIMEOUT 600）· 禁 add_dual_backend_test
+# · target 名以 `test_ch_verif_` 开头、不含连续子串 `ch_dev`。
+add_executable(test_ch_verif_gpio_scenario tests/test_ch_verif_gpio_scenario.cpp)
+add_executable(test_ch_verif_uart_scenario tests/test_ch_verif_uart_scenario.cpp)
+add_executable(test_ch_verif_timer_scenario tests/test_ch_verif_timer_scenario.cpp)
+add_executable(test_ch_verif_pwm_scenario tests/test_ch_verif_pwm_scenario.cpp)
+add_executable(test_ch_verif_i2c_scenario tests/test_ch_verif_i2c_scenario.cpp)
+add_executable(test_ch_verif_spi_scenario tests/test_ch_verif_spi_scenario.cpp)
+
+foreach(_v10_target IN ITEMS
+        test_ch_verif_gpio_scenario test_ch_verif_uart_scenario
+        test_ch_verif_timer_scenario test_ch_verif_pwm_scenario
+        test_ch_verif_i2c_scenario test_ch_verif_spi_scenario)
+    target_sources(${_v10_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/catch_amalgamated.cpp)
+    target_link_libraries(${_v10_target} PRIVATE cpphdl)
+    target_include_directories(${_v10_target} PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests
+        ${PROJECT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../tests
+    )
+    set_target_properties(${_v10_target} PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+    add_test(NAME ${_v10_target} COMMAND ${_v10_target})
+    set_tests_properties(${_v10_target} PROPERTIES
+        LABELS "base;verilator_e2e"
+        RESOURCE_LOCK "verilator_backend"
+        ENVIRONMENT "${_ch_dev_vl_path_env}"
+        TIMEOUT 600
+    )
+endforeach()

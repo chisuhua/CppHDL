@@ -336,6 +336,13 @@ fetch/data 单元上的 **CPU-profile 外部访存腿**属**协议边界流面**
 **重开谓词形态** = 「该类该端口组的**叶签名集合**相对基线快照发生变化」⇒ 命中即触发重开评审
 （C2 `ch_flow` 族的谓词形态不同：见 §10.4）。
 
+> **dated 注（2027-01-01 · change `ch-dev-peripherals-2027-01` · ADR-106 V10 addendum）**：
+> `ch-dev` 6 个外设 IP（`ChGpio`/`ChUart`/`ChTimer`/`ChPwm`/`ChI2c`/`ChSpi`）新增的 `up` 器件面
+> 以 **`kind=baseline`** 行登记（`.rddf/checks/ch-verif-coverage.tsv` · `face_family=canonical-memmapped`），
+> **不扩** ADR-105 表 A 原始 4 器件（RAM / RegBlock · D/I-cache · bridge `fabric` 侧）、**不改表 B**（5 行）、
+> 不计入 ADR-105 新增求和；其余顶层 `__io` 成员（`rst_n` / `irq` / 功能引脚含展开的 `pwm_out_0..3`）为
+> `kind=excluded`（`non-flow-scalar`）。场景载体 = `examples/ch-dev/tests/test_ch_verif_<ip>_scenario.cpp`。
+
 ### 10.2 形态与依赖纪律
 
 - **公开名**：`ch::ch_verif::StreamProducer` · `StreamConsumer` · `StreamScoreboard`；头 `include/ch-verif/ch_verif_stream.h`（**刻意避开 `ch_stream` 子串** ⇒ 词法护栏不自撞）。
