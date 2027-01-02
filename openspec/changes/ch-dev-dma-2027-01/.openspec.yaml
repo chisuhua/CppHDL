@@ -1,3 +1,4 @@
 schema: spec-driven
 created: 2027-01-02
-skip_specs: true
+# 本 change **有** spec 变更：新 capability `ch-dev-dma`（ChDma 双面 canonical DMA IP）
+# ⇒ 归档时**不得**用 `--skip-specs`。
