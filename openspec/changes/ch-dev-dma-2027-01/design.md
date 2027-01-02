@@ -116,17 +116,17 @@ token **沿用** ADR-106 三 token（ADR-107 D2）：
 
 | 相位 | DUT 驱动 | 握手/转移 | 备注 |
 |---|---|---|---|
-| `kIdle` | `rd_beat_ready=1`、`wr_resp_ready=1`（stray 丢弃） | `start` 接受 ⇒ 置计数器/地址、清 `stop_pending`/`fail` ⇒ `kRdReq` | IDLE stray 丢弃**不改** `done/error/irq` |
-| `kRdReq` | `rd_req_valid=1` + payload（`addr=raddr_r, opcode=Get, size=2, len=0, burst=INCR, id=0`） | `rd_req_ready` 握手 ⇒ `kRdData` | `stop_pending`/`fail` 已置 ⇒ 仍保持 valid 直到握手（不撤已拉高 valid），握手后 ⇒ `kRdDrain` |
-| `kRdData` | `rd_beat_ready=1` | `rd_beat_valid` 握手：正常（`resp==Okay & !corrupt & id==0 & last==1`）⇒ 写缓冲[idx]；idx+1<g ⇒ `kRdReq`（`raddr_r+=4`），否则 ⇒ `kWrAddr` | `last!=1` / `resp!=Okay` / `corrupt` / `id!=0` ⇒ `fail` 置位 + `kRdDrain`（**本组零写**）；`stop_pending` ⇒ 消费完当前拍（`last==1`）后 ⇒ 回 IDLE `error=1` |
+| `kIdle` | `rd_beat_ready=1`、`wr_resp_ready=1`（stray 丢弃） | `start` 接受 ⇒ 置计数器/地址、清 `stop_pending` ⇒ `kRdReq` | IDLE stray 丢弃**不改** `done/error/irq` |
+| `kRdReq` | `rd_req_valid=1` + payload（`addr=raddr_r, opcode=Get, size=2, len=0, burst=INCR, id=0`） | `rd_req_ready` 握手 ⇒ `kRdData` | `stop_pending` 已置 ⇒ 仍保持 valid 直到握手（不撤已拉高 valid）；握手后进 `kRdData` 消费该笔响应再回 IDLE error |
+| `kRdData` | `rd_beat_ready=1` | `rd_beat_valid` 握手：正常（`resp==Okay & !corrupt & id==0 & last==1`）⇒ 写缓冲[idx]；`ri+1<g` ⇒ `kRdReq`（`raddr_r+=4`），否则 ⇒ `kWrAddr` | `last!=1` ⇒ `kRdDrain`（协议异常 · **本组零写**）；`last==1` 但 `resp!=Okay` / `corrupt` / `id!=0` ⇒ 直接回 IDLE `error=1`；`stop_pending` 且该拍正常/末拍 ⇒ 回 IDLE `error=1` |
 | `kRdDrain` | `rd_beat_ready=1` | 逐拍消费直到 `rd_beat_valid & last==1` 握手 ⇒ 回 IDLE `error=1, done=0, busy=0` | `last==1` 拍数据丢弃；不提前退出 |
 | `kWrAddr` | `wr_addr_valid=1` + payload（`addr=waddr_r, opcode=PutFull, size=2, len=0, burst=INCR, id=0`） | `wr_addr_ready` 握手 ⇒ `kWrData` | `stop_pending` 已置 ⇒ 保持 valid 直到握手，之后仍发完对应 `wr_beat`+`wr_resp` 再回 IDLE `error=1` |
 | `kWrData` | `wr_beat_valid=1`（`data=buf[idx]`, `wstrb=4'hF`, `last=1`） | `wr_beat_ready` 握手 ⇒ `kWrResp` | |
-| `kWrResp` | `wr_resp_ready=1` | `wr_resp_valid` 握手：正常 ⇒ idx+1<g ⇒ `kWrData`（`waddr_r+=4`）或下一组/完成；错误（`resp!=Okay` / `corrupt` / `id!=0`）⇒ `fail` + 回 IDLE `error=1, done=0` | 写错：终止后续写、已写字不回滚；`stop_pending` ⇒ 本拍结清后回 IDLE `error=1, done=0` |
+| `kWrResp` | `wr_resp_ready=1` | `wr_resp_valid` 握手：正常 ⇒ `wi+1<g` ⇒ `kWrAddr`（下一字 · `waddr_r+=4`）或下一组（`kRdReq`）/完成（`kIdle, done=1`）；错误（`resp!=Okay` / `corrupt` / `id!=0`）⇒ 回 IDLE `error=1, done=0` | 写错：终止后续写、已写字不回滚；`stop_pending` ⇒ 本拍结清后回 IDLE `error=1, done=0` |
 
 - **完成**（最后一笔 `wr_resp` 正常握手 & 无 `stop_pending`）⇒ 回 IDLE：`done=1, error=0, busy=0, irq=1`。
 - **`stop` 与正常完成同拍 ⇒ stop 优先**：`error=1, done=0`。
-- **`stop_pending` / `fail` 是两个锁存标志**（非单拍线网），回 IDLE 沿清零 + `rst_n==0` 清。
+- **`stop_pending` 是锁存标志**（非单拍线网），回 IDLE 沿清零 + `rst_n==0` 清；错误终止路径由 `kRdDrain` 状态编码（无独立 `fail` 寄存器 —— 语义等价：进入 drain / 直接回 IDLE error）。
 - **`busy = (dstate_ != kIdle)`**（含排干期）。
 - **在途请求 ≤ 1**：FSM 逐相位等待结清，结构上单 outstanding；`up`/`down` 各自独立。
 - **全相位 `ready` 确定值**：`rd_beat_ready = (kIdle|kRdData|kRdDrain)`；`wr_resp_ready = (kIdle|kWrResp)`；
@@ -250,7 +250,7 @@ token **沿用** ADR-106 三 token（ADR-107 D2）：
 
 ### 变异自证清单（≥5 条 · ADR-107 V8）
 
-1. 读错仍写当前组（fail 不禁写）⇒ 必红
+1. 读错仍写当前组（错误路径不禁写）⇒ 必红
 2. 组内未读齐提前写（组读/组写交错）⇒ 必红
 3. `start` 不锁存（采活配置）⇒ 必红
 4. `wr_commit` 接 `wr_resp` 电平或活地址译码 ⇒ 必红

@@ -56,17 +56,17 @@
 - Modify: `include/ch-dev/ch_dev_slave_core.h`
 - Test: `tests/test_ch_dev_dma.cpp`（新建；本任务只加 helper 接线用例，Task 7 扩展）
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `tests/test_ch_dev_dma.cpp`（新建）：`DUAL_BACKEND_TEST_PAIR`，把 `read_msig_from_down` + `drive_down_from_msig` 用在
 `MemMappedCore<1,1,32,4,32,4,Map>` 的 M 侧 signals 与一个直连信号载体之间，断言编译通过且「MSig 的请求字段 == down 请求输出字段」（用 `ch_uint` 接线后过 `eval_combinational` 对比）与「应答字段回灌到 down 输入」。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma 2>&1 | tail -5`
 Expected: FAIL（`read_msig_from_down` / `drive_down_from_msig` 未声明）
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `include/ch-dev/ch_dev_slave_core.h` 末尾（`namespace ch::ch_dev`）追加两个自由函数（复用 `ch_riscv_soc_port_wiring.h:157-180,212-228` 已验证逻辑；**不**动骨架与 `up↔SSig`）：
 
@@ -75,12 +75,12 @@ Expected: FAIL（`read_msig_from_down` / `drive_down_from_msig` 未声明）
 - 字段名逐项对齐 `include/interconnect/canonical/mem_mapped.h:87-127,229-263`（`MemMappedMasterSignals` ↔ `MemMappedSlavePorts`）。
 - 不引入新 include（既有头已含 `interconnect/canonical/mem_mapped.h`）。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma && ctest --test-dir build -R '^test_ch_dev_dma$' --output-on-failure`
 Expected: PASS（双后端）
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit；所有变更将在 archive 阶段统一提交。
 
@@ -90,7 +90,7 @@ Expected: PASS（双后端）
 - Create: `include/ch-dev/peripherals/ch_dma.h`
 - Test: `tests/test_ch_dev_dma_up.cpp`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `tests/test_ch_dev_dma_up.cpp`（`DUAL_BACKEND_TEST_PAIR`，`DUT=ChDma<32,4,32,4,4,0x4000'0000ull,0x1000>`）：
 ① 寄存器偏移/复位/字节道：`SRC/DST/LENGTH` 复位 0，`wstrb` 单字节道写入按字节合并、`wstrb==0` 不改值；
@@ -109,12 +109,12 @@ Expected: PASS（双后端）
 ⑭ `rst_n=0` 输出全静默（`up` ready/valid=0、`down` 请求 valid=0、`irq=0`）；
 ⑮ `valid` 不组合依赖 `ready`（lnode fanin 断言：`down.rd_req_valid` 的 fanin 不含 `down.rd_req_ready`；`up` 侧骨架已有同类判据）。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma_up 2>&1 | tail -5`
 Expected: FAIL（`ch_dma.h` 不存在）
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `include/ch-dev/peripherals/ch_dma.h`（参照 `ch_gpio.h` 的形态）：
 - `template <unsigned AW, unsigned IDW, unsigned DW, unsigned SW, unsigned MAX_BURST_LEN, uint64_t WindowBase, uint64_t WindowSize> class ChDma : public ch::Component`
@@ -126,12 +126,12 @@ Expected: FAIL（`ch_dma.h` 不存在）
 - 写日志/断言禁用变量名 `msg`；硬件值不参与 C++ 控制流。
 - `tests/CMakeLists.txt` 增 `add_dual_backend_test(test_ch_dev_dma_up SOURCES test_ch_dev_dma_up.cpp TIMEOUT 600)`。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma_up && ctest --test-dir build -R '^test_ch_dev_dma_up$' --output-on-failure`
 Expected: PASS（双后端）
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit。
 
@@ -141,7 +141,7 @@ Expected: PASS（双后端）
 - Modify: `include/ch-dev/peripherals/ch_dma.h`
 - Test: `tests/test_ch_dev_dma_engine.cpp`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `tests/test_ch_dev_dma_engine.cpp`（`DUAL_BACKEND_TEST_PAIR` + 直连 `down` harness：TB 用 `sim.set_input_value` 逐字段驱动 `down` 的应答输入并采样请求输出，按相位回应读/写；**不**新增库 helper；手推期望）：
 ① 每笔 `down` 请求 `opcode∈{Get,PutFull}` · `size==2` · `len==0` · `burst==INCR` · 写 `wstrb==0xF` · `last==1`；`valid` 只在其相位 + 无幻影 + `ready==0` ≥2 拍时 `valid==1` 且 payload 逐拍不变；
@@ -152,12 +152,12 @@ Expected: PASS（双后端）
 ⑥ `MAX_BURST_LEN=1` 与 `=3`（非 2 的幂）跨组：`MBL=3, LENGTH=28` ⇒ 组 3/3/1；
 ⑦ 每拍地址 `+4`（源/目标独立累进，`src_al=SRC&~3`/`dst_al=DST&~3`）。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma_engine 2>&1 | tail -5`
 Expected: FAIL（目标尚未注册 / 断言失败）
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `ch_dma.h` 补齐 `down` 7 态 FSM（design §6/§7）：
 - 寄存器：`dstate_`（`ch_reg<ch_uint<3>>`）· `stop_pending_` · `fail_` · `src_r_/dst_r_/len_r_`（start 锁存）· `raddr_r_/waddr_r_` · `words_rem_`（31 位）· `g_`（组深度）· `ri_/wi_`（0..15 索引）· `ch_mem<ch_uint<DW>, MAX_BURST_LEN> buf_`
@@ -165,12 +165,12 @@ Expected: FAIL（目标尚未注册 / 断言失败）
 - 请求 payload 常量：读 `kOpGet / size=2 / len=0 / kBurstIncr / id=0 / addr=raddr_r`；写 `kOpPutFull / ... / addr=waddr_r`；写拍 `data=buf.aread(wi_) / wstrb=4'hF / last=1`
 - `TDD add`: `tests/CMakeLists.txt` 增 `add_dual_backend_test(test_ch_dev_dma_engine SOURCES test_ch_dev_dma_engine.cpp TIMEOUT 600)`
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma_engine && ctest --test-dir build -R '^test_ch_dev_dma_engine$' --output-on-failure`
 Expected: PASS（双后端）
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit。
 
@@ -180,7 +180,7 @@ Expected: PASS（双后端）
 - Modify: `include/ch-dev/peripherals/ch_dma.h`
 - Test: `tests/test_ch_dev_dma_engine.cpp`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `tests/test_ch_dev_dma_engine.cpp` 新增用例：
 ① **读错**（响应 `resp!=Okay` 或 `corrupt==1`）：不再发本组后续未发读（读请求地址向量只到出错字）、本组零写、已接受读响应排干至 `last`、前组保留、`error=1`/`done=0`/`busy=0`/`irq=1`、不继续下一组；
@@ -191,21 +191,21 @@ Expected: PASS（双后端）
 ⑥ **非枚举 resp**：`ExOkay/Retry/Denied` + 1 个保留码 ⇒ 判据是 `resp != Okay`（全部按 error）；
 ⑦ `LENGTH=0xFFFFFFFD` / `0xFFFFFFFF` 启动探针：只跑前几笔确认不立即假完成、读地址从 `(src&~3)` 正确 `+4` 推进，随后 `stop` 验排干回 IDLE `error=1`。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma_engine 2>&1 | tail -5 && ctest --test-dir build -R '^test_ch_dev_dma_engine$' --output-on-failure`
 Expected: FAIL（错误路径断言未通过）
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `ch_dma.h`：`fail_` 锁存标志 + `kRdDrain` 排干态 + 响应校验（`resp != kRespOkay` / `corrupt` / `id != 0` / `last != 1`）；读错禁本组写；写错终止后续写；回 IDLE 沿置 `error=1, done=0` 并清 `fail_`；IDLE stray 的 `rd_beat_ready=1`/`wr_resp_ready=1` 丢弃且不改 `done/error/irq`。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma_engine && ctest --test-dir build -R '^test_ch_dev_dma_engine$' --output-on-failure`
 Expected: PASS
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit。
 
@@ -215,7 +215,7 @@ Expected: PASS
 - Modify: `include/ch-dev/peripherals/ch_dma.h`
 - Test: `tests/test_ch_dev_dma_engine.cpp`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `tests/test_ch_dev_dma_engine.cpp` 新增用例：
 ① **逐相位临界态**：`rd_req_valid` 已高 `ready=0`、`wr_addr` 已握手 `wr_beat` 未发、`wr_beat_valid` 已高 `ready=0`、`WrResp` 等响应、`stop` 与最后一笔 `wr_resp`/正常完成同拍 —— 逐项断言「未拉高 `valid` 不新拉高、已拉高保持到握手、`busy`/`error`/`done`/`irq` 在排干中间拍与回 IDLE 沿的精确值」；
@@ -226,21 +226,21 @@ Expected: PASS
 ⑥ `done/error` 粘滞仅 start 清（或 rst_n）；
 ⑦ `rst_n` 清全部控制态 + 配置寄存器；中途复位（`up` 反压 / `down` 已接受 / 等响应）后可重启无陈旧响应。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma_engine 2>&1 | tail -5 && ctest --test-dir build -R '^test_ch_dev_dma_engine$' --output-on-failure`
 Expected: FAIL
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 `ch_dma.h`：`stop_pending_` 锁存 + design §6 的 5 条排干规则（未拉高不新拉 / 已拉高保持到握手 / 读在途消费至 `last` / 已握手 `wr_addr` 发完 `wr_beat`+收 `wr_resp` / 全部结清才回 IDLE 且 `error=1, done=0`）；`busy = (dstate_ != kIdle)`；回 IDLE 沿清 `stop_pending_`/`fail_`；`rst_n==0` 复位全部控制态与配置寄存器。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma_engine && ctest --test-dir build -R '^test_ch_dev_dma_engine$' --output-on-failure`
 Expected: PASS
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit。
 
@@ -251,7 +251,7 @@ Expected: PASS
 - Create: `tests/compile_fail/ch_dev_dma_aw_violation.cpp`、`ch_dev_dma_dw_violation.cpp`、`ch_dev_dma_sw_violation.cpp`、`ch_dev_dma_idw_violation.cpp`、`ch_dev_dma_burst_len_zero_violation.cpp`、`ch_dev_dma_burst_len_over_violation.cpp`、`ch_dev_dma_window_violation.cpp`、`ch_dev_dma_reg_window_violation.cpp`、`ch_dev_dma_positive.cpp`
 - Modify: `tests/CMakeLists.txt`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `tests/test_ch_dev_dma_guards.cpp`（静态扫描，参照 `tests/test_ch_dev_periph_guards.cpp`）：
 ① `include/ch-dev/peripherals/ch_dma.h` 存在 `class ChDma`；`__io` 成员集合 == {`up`,`down`,`rst_n`,`irq`}（无 `reg_*`/`status_*` 裸线成员、无 `ChMemMappedRegBlock` 子实例/类型名、无 `ChRegSpec`/`RegEntry`、无 `axi4/` include）；
@@ -260,12 +260,12 @@ Expected: PASS
 ④ `ChDma` 复用 `ChDevSlaveCore`（头内引用骨架）且端口全具名（含 `up`/`down`/`rst_n`/`irq` 的 `ident` 字面量）；
 ⑤ 负例 TU 每类固定 token（`ch_dev_width_violation` / `ch_dev_window_violation` / `ch_dev_regspec_violation`）—— 编译期由 CMake 循环断言失败；正例 `ch_dev_dma_positive.cpp`（`MAX_BURST_LEN = 1/3/16`）必须编译成功。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma_guards 2>&1 | tail -5`
 Expected: FAIL（目标未注册 / 负例 TU 缺失）
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 - 8 个负例 TU（`using Bad = ch::ch_dev::ChDma<...>; static_assert(sizeof(Bad) > 0, ...);`，参照 `tests/compile_fail/ch_dev_periph_*_violation.cpp`）+ `ch_dev_dma_positive.cpp`（正例三档 MBL）
 - `tests/CMakeLists.txt`（在 ch-dev periph 区块后追加）：
@@ -274,12 +274,12 @@ Expected: FAIL（目标未注册 / 负例 TU 缺失）
   - `add_test(NAME test_ch_dev_dma_positive_compile_ok COMMAND ... -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)` + `LABELS "base" TIMEOUT 120`
   - 目标名均含 `ch_dev`（V2 要求）
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma_guards && ctest --test-dir build -R '^test_ch_dev_dma(_guards|_.*_compile_fail|_positive_compile_ok)$' --output-on-failure`
 Expected: PASS（负例 token 命中 + 正例编译通过）
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit。
 
@@ -289,7 +289,7 @@ Expected: PASS（负例 token 命中 + 正例编译通过）
 - Modify: `tests/test_ch_dev_dma.cpp`
 - Test: `tests/test_ch_dev_dma.cpp`（扩展）
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `tests/test_ch_dev_dma.cpp` 新增 `DUAL_BACKEND_TEST_PAIR` 用例：
 ① **Core 拓扑**：`down` 经 `read_msig_from_down` / `drive_down_from_msig` 挂 `MemMappedCore<1,2,32,4,32,4,Map>` M 侧 + 两个 `ChMemMappedRamSlave<32,4,32,4,Words,WBase,WinSize>`（**源/目标两个 RAM 窗口均位于 `WindowBase` 的 `WindowSize` 范围之外**）完成搬运（数据手推）；路由未命中 ⇒ 总线 `down` 响应 == `kRespDecErr` 且 `STATUS.error=1`/`done=0`；`up` 经 Core 的 `SlaveErr`（窗口内未命中偏移）vs `DecErr`（未路由窗口）分层；`IDW=4` 实例 `up` 非零 id 回显、`down` id=0；
@@ -297,21 +297,21 @@ Expected: PASS（负例 token 命中 + 正例编译通过）
 ③ **产物面**：测试内 `toVerilog` 写临时目录 + `verilator --lint-only`（**无 `-Wno-fatal`**）断言无 `WIDTHEXPAND`/`WIDTHTRUNC`/`%Error`，由 ctest 直接执行（参照 `test_ch_dev_periph_assembly.cpp` 的 emit 用例）；
 ④ 共享 `rst_n` 无死锁（同一 `rst_n` 窗口中途复位后重启成功）。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma 2>&1 | tail -5 && ctest --test-dir build -R '^test_ch_dev_dma$' --output-on-failure`
 Expected: FAIL（装配用例未实现）
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 按需在 `tests/test_ch_dev_dma.cpp` 内构造 Core 拓扑 harness（`Map` 用现有 `WindowTable` 装配形态，参照 `tests/` 既有 Core 拓扑用例）；修正 `ChDma` 在 Core 挂接下暴露的缺陷（若有）。`tests/CMakeLists.txt` 已有 `add_dual_backend_test(test_ch_dev_dma ...)`（Task 1 建）。测试注释不写 `ChDma` 类名（用「DMA 本体」角色名）以避免 `verify_rst_n_wiring` 文本误判？——注意：本文件为双后端测试且宏体内**直接驱动 `rst_n`**（`sim.set_input_value(io.rst_n, ...)`），满足 `verify_rst_n_wiring` 的驱动判据。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_dev_dma && ctest --test-dir build -R '^test_ch_dev_dma$' --output-on-failure`
 Expected: PASS（双后端 + emit/lint）
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit。
 
@@ -321,7 +321,7 @@ Expected: PASS（双后端 + emit/lint）
 - Create: `examples/ch-dev/tests/test_ch_verif_dma_scenario.cpp`
 - Modify: `examples/ch-dev/CMakeLists.txt`、`.github/workflows/ci.yml`、`.rddf/checks/ch-verif-coverage.tsv`、`docs/architecture/ch-verif-traffic-library-contract.md`、`scripts/verify_example_assertion_quality.sh`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `examples/ch-dev/tests/test_ch_verif_dma_scenario.cpp`（`#include "ch_verif_test_support.h"`；`DUT=ChDma<32,4,32,4,4,0x4000'0000ull,0x1000>`；**3 个 `DUAL_BACKEND_TEST_PAIR`**，每宏体恰 1 次 `mark_verilator_ran()`）：
 - 公共拓扑：`MemMappedDriver` 绑 `up` + `MemMappedResponder` 绑 `down`（同实例在线）+ 测试侧有序 trace spy（`MemMappedBfm` 子类，相位③采样 `io.down` 握手）+ 单个 `MemMappedScheduler`（`sched.register_bfm(&drv)`/`&rsp`/spy · `sched.set_reset_source(&io.rst_n)`）；`drv.attach(sched)` + `drv.set_total_single_outstanding(true)`；`src` 与 `dst` 互不重叠且避开 `up` 窗口（如 `src=0x1000_0000`、`dst=0x2000_0000`）；所有等待有显式拍数上界；事件流取 `rd_req`/`wr_addr` 请求握手，写 `wstrb`/`last` 由配对的 `wr_beat` 握手记录。
@@ -330,13 +330,13 @@ Expected: PASS（双后端 + emit/lint）
 - 场景③ `stop` 排干（独立宏块）：start 前 `rsp.set_rd_req_ready(false)`；写配置 + `CTRL=1` start（`up` 照常完成，`down.rd_req` 零握手）；有界确认 `down.rd_req_valid==1` 与 `STATUS.busy==1`；写 `CTRL=2`（`wstrb=0xF`）发 stop；排干中断言 `STATUS==0x01`、`irq==0`、`down.rd_req` 握手数 `==0`、`wr_addr` 握手数 `==0`、spy 见 `down.rd_req_valid` 保持 `1`；`set_rd_req_ready(true)` 释放后有界推进回 IDLE ⇒ `down.rd_req` 总握手数 `==1`、读响应被消费 1 拍（`down.rd_beat_valid && down.rd_beat_ready` 握手数 `==1`）、写握手数 `==0`（目标哨兵不变）、终态 `STATUS==0xC`、`irq==1`。
 - 每个宏体物理包含 `// @expect-source: hand-derived` 与 `// @observe: ...`（真实 DUT `ch_out` 子集）；`STATUS` 字面量与命名位常量 `static_assert` 交叉核对。
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `cmake -S examples/ch-dev -B /tmp/opencode/dma-cmake-probe 2>/dev/null || true` — 实际上在 `build/` 配置后：
 `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_verif_dma_scenario 2>&1 | tail -5`
 Expected: FAIL（target 未注册）
 
-- [ ] **Step 3: Write minimal implementation**
+- [x] **Step 3: Write minimal implementation**
 
 - `examples/ch-dev/CMakeLists.txt`：`add_executable(test_ch_verif_dma_scenario tests/test_ch_verif_dma_scenario.cpp)` 单行 + 同名 `add_test(NAME test_ch_verif_dma_scenario COMMAND test_ch_verif_dma_scenario)` + 四件套（`LABELS "base;verilator_e2e"` · `RESOURCE_LOCK "verilator_backend"` · PATH `ENVIRONMENT` · `TIMEOUT 600`）；**禁** `add_dual_backend_test`；target 名以 `test_ch_verif_` 开头、不含 `ch_dev`。
 - `.rddf/checks/ch-verif-coverage.tsv`：`ChDma` `up` 行（`channel_group=up`、`roles=MemMappedDriver`、`carrier_cpp=examples/ch-dev/tests/test_ch_verif_dma_scenario.cpp`、`carrier_case`=场景① 第 2 实参原始字面量、`kind=baseline`）与 `down` 行（`channel_group=down`、`roles=MemMappedResponder`，`carrier_case` 同上或按 tsv:37 参照）—— **与 `__io` 头同批原子落地**；excluded 行 `irq,rst_n`（`exclusion_class=non-flow-scalar`、`reopen_predicate=group-set-changed`、`baseline_snapshot=irq,rst_n`）。
@@ -345,12 +345,12 @@ Expected: FAIL（target 未注册）
 - `docs/architecture/ch-verif-traffic-library-contract.md` §10.1 dated 注（baseline 承载新语料、不扩 ADR-105 表 A 原始 4 器件、不改表 B）。
 - `tests/test_ch_dev_dma*.cpp` **不得**引用 ch-verif。
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)" --target test_ch_verif_dma_scenario && ctest --test-dir build -R '^test_ch_verif_dma_scenario$' -V --output-on-failure`
 Expected: PASS（3 个宏体 · 双后端 · 无 WARN-skip）
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit。
 
@@ -360,7 +360,7 @@ Expected: PASS（3 个宏体 · 双后端 · 无 WARN-skip）
 - Modify: `include/ch-dev/peripherals/ch_dma.h`（临时变异，逐条还原）
 - Test: `tests/test_ch_dev_dma_up.cpp` · `tests/test_ch_dev_dma_engine.cpp`
 
-- [ ] **Step 1: 逐条施加变异并确认转红**
+- [x] **Step 1: 逐条施加变异并确认转红**
 
 对每条变异：改源码 → **确认仍能编译** → 重建被观测目标 → 跑用例确认 FAIL → 还原源码。五条（design「变异自证清单」）：
 ① 读错仍写当前组（`fail_` 不禁写）⇒ `test_ch_dev_dma_engine` 红；
@@ -369,12 +369,12 @@ Expected: PASS（3 个宏体 · 双后端 · 无 WARN-skip）
 ④ `wr_commit` 接 `wr_resp` 电平或活地址译码 ⇒ `test_ch_dev_dma_up` 红；
 ⑤ `up` 合计互斥去掉跨方向 `ready` 门控 ⇒ `test_ch_dev_dma_up` 红。
 
-- [ ] **Step 2: 还原后全量重建复绿**
+- [x] **Step 2: 还原后全量重建复绿**
 
 Run: `nice -n 10 cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)"` + `ctest --test-dir build -R '^test_ch_dev_dma' --output-on-failure`
 Expected: PASS（二进制也是状态 ⇒ 还原后 MUST 重建；无效变异如实登记，如某条恒绿需记录「不改变可观测行为」）
 
-- [ ] **Step 3-5: 记录与延后提交**
+- [x] **Step 3-5: 记录与延后提交**
 
 记录 5 条变异结果（改哪行 / 期望红 / 实测红）到 change notes 或 commit message；不逐任务 commit。
 
@@ -384,14 +384,14 @@ Expected: PASS（二进制也是状态 ⇒ 还原后 MUST 重建；无效变异�
 - Create: `tests/odr/test_ch_dev_dma_odr_a.cpp`、`tests/odr/test_ch_dev_dma_odr_b.cpp`
 - Modify: `tests/CMakeLists.txt`（ODR target）· `.rddf/checks/input-port-required-registry.md` · `.rddf/checks/example-only-headers.tsv` · `scripts/verify_example_only_headers.sh` · `.rddf/checks/interconnect-adapter-field-contracts.md` · `include/ch-dev/AGENTS.md` · `include/AGENTS.md` · `AGENTS.md` · `docs/architecture/generic-interconnect-architecture.md` · `docs/CHANGELOG.md`
 
-- [ ] **Step 1: Write the failing checks**
+- [x] **Step 1: Write the failing checks**
 
 先跑 `scripts/verify_example_only_headers.sh` / `verify_input_port_required_registry.sh` / `verify_interconnect_field_contracts.sh` / `verify_test_counts.sh` 观察当前缺口（新头未登记 / 锚点未同步）。
 
-- [ ] **Step 2: Run to verify it fails**
+- [x] **Step 2: Run to verify it fails**
 （同 Step 1 输出确认红。）
 
-- [ ] **Step 3: 按实测补登记面**
+- [x] **Step 3: 按实测补登记面**
 
 - ODR：`tests/odr/test_ch_dev_dma_odr_a.cpp` / `_b.cpp`（两 TU 各自 include `ch-dev/peripherals/ch_dma.h` 并实例化不同特化/调用非内联符号）→ `tests/CMakeLists.txt` 增 `add_catch_test(test_ch_dev_dma_odr odr/test_ch_dev_dma_odr_a.cpp odr/test_ch_dev_dma_odr_b.cpp)`
 - `.rddf/checks/input-port-required-registry.md`：`ChDma` `rst_n` 1 行（宏体直接驱动 `rst_n`）—— 注释用「DMA 本体」角色名，不写类名
@@ -403,12 +403,12 @@ Expected: PASS（二进制也是状态 ⇒ 还原后 MUST 重建；无效变异�
 - `address-map-sites.tsv`：若 `verify_address_map_single_truth.sh` 扫到 `riscv::k*` 引用才增行（本 change 预计无增量，实跑确认）
 - `include/ch-dev/ch_dev_slave_core.h` 的 `down↔MSig` helper 有库侧消费者（`tests/test_ch_dev_dma*.cpp`）⇒ **不**登 example-only
 
-- [ ] **Step 4: Run all registration guards to verify pass**
+- [x] **Step 4: Run all registration guards to verify pass**
 
 Run: `bash scripts/verify_example_only_headers.sh && bash scripts/verify_input_port_required_registry.sh && bash scripts/verify_rst_n_wiring.sh && bash scripts/verify_interconnect_field_contracts.sh && bash scripts/verify_header_self_contained.sh && bash scripts/verify_header_odr.sh && bash scripts/verify_public_api_visibility.sh && bash scripts/verify_ch_dev_no_forbidden_dep.sh && bash scripts/verify_ch_verif_coverage.sh && bash scripts/verify_ch_verif_no_forbidden_dep.sh && bash scripts/verify_ch_verif_oracle_whitelist.sh && bash scripts/verify_example_test_wiring.sh && bash scripts/verify_dual_backend_parity.sh && bash scripts/verify_example_assertion_quality.sh && bash scripts/verify_assertion_quality_fixtures.sh && bash scripts/verify_test_counts.sh && bash scripts/verify_agents_size.sh && bash scripts/verify_port_naming.sh && bash scripts/verify_interconnect_fabric_boundary.sh && bash scripts/verify_openspec_delta.sh && bash scripts/verify_openspec_purpose.sh`
 Expected: 全绿（每个脚本也跑 `--self-test` 确认判别力未被破坏；`verify_ch_dev_no_forbidden_dep.sh` 的 C1/C3 覆盖新测试/负例）
 
-- [ ] **Step 5: Defer commit**
+- [x] **Step 5: Defer commit**
 
 按仓库约定，execute 阶段不逐任务 commit。
 
@@ -417,23 +417,23 @@ Expected: 全绿（每个脚本也跑 `--self-test` 确认判别力未被破坏�
 **Files:**
 - Modify: `openspec/changes/ch-dev-dma-2027-01/tasks.md`、`.rddf/plans/ch-dev-dma-2027-01.md`（勾选）
 
-- [ ] **Step 1: 全量构建（含 examples）**
+- [x] **Step 1: 全量构建（含 examples）**
 
 Run: `nice -n 10 cmake --build build --target all-examples -j"$($HOME/.config/opencode/scripts/build-budget.sh)"` 然后 `nice -n 10 cmake --build build -j"$($HOME/.config/opencode/scripts/build-budget.sh)"`
 Expected: 0 errors（新文件 0 warnings）
 
-- [ ] **Step 2: 全量 ctest + 双后端确认**
+- [x] **Step 2: 全量 ctest + 双后端确认**
 
 Run: `ctest --test-dir build --output-on-failure` + `ctest --test-dir build -L verilator_e2e -V`（确认 `test_ch_verif_dma_scenario` 非 WARN-skip、3 个宏体都 `mark_verilator_ran()`）
 Expected: 全绿
 
-- [ ] **Step 3: 旧 golden 零回归 + includ 边界**
+- [x] **Step 3: 旧 golden 零回归 + includ 边界**
 
 Run: `ctest --test-dir build -R 'test_axi_dma|test_dma_boot|test_ch_dev' --output-on-failure` + `git diff --stat -- include/axi4/`（空）
 Expected: 旧测试仍绿；`include/axi4/**` 零 diff；`axi-dma-boot` / `ch-memmapped-device` 主 spec 零 diff
 
-- [ ] **Step 4: 勾选 tasks.md + plan 复选框，交 P2.5**
+- [x] **Step 4: 勾选 tasks.md + plan 复选框，交 P2.5**
 
 更新 `openspec/changes/ch-dev-dma-2027-01/tasks.md` 与 plan 的 checkbox；准备 P2.5（`scripts/phase2_5_review.sh ch-dev-dma-2027-01`，HARD pause）与 P3（verifier + `openspec archive --yes`，禁 `--skip-specs`，`## Purpose` 归档后手工更新）。
 
-- [ ] **Step 5: Defer commit**（archive 阶段统一提交）
+- [x] **Step 5: Defer commit**（archive 阶段统一提交）

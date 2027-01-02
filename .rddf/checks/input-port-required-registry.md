@@ -85,6 +85,7 @@ evidence: probe:scripts/verify_input_port_required_registry.sh
 | `ChPwm` | `rst_n` | 永久复位 | `examples/ch-dev/tests/test_ch_verif_pwm_scenario.cpp` |
 | `ChI2c` | `rst_n` | 永久复位 | `examples/ch-dev/tests/test_ch_verif_i2c_scenario.cpp` |
 | `ChSpi` | `rst_n` | 永久复位 | `examples/ch-dev/tests/test_ch_verif_spi_scenario.cpp` |
+| `ChDma` | `rst_n` | 永久复位 | `tests/test_ch_dev_dma_engine.cpp` |
 | `Rv32iSystemState` | `rst_n` | 永久复位 | `include/ch-cpu/riscv/rv32i_compat.h` |
 | `Rv32iExceptionUnit` | `rst_n` | 永久复位 | `include/ch-cpu/riscv/rv32i_compat.h` |
 | `DCacheSync` | `strbe` | 写入放大 | `tests/chlib/test_cache_sync.cpp` |

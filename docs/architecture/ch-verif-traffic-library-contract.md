@@ -343,6 +343,14 @@ fetch/data 单元上的 **CPU-profile 外部访存腿**属**协议边界流面**
 > 不计入 ADR-105 新增求和；其余顶层 `__io` 成员（`rst_n` / `irq` / 功能引脚含展开的 `pwm_out_0..3`）为
 > `kind=excluded`（`non-flow-scalar`）。场景载体 = `examples/ch-dev/tests/test_ch_verif_<ip>_scenario.cpp`。
 
+> **dated 注（2027-01-02 · change `ch-dev-dma-2027-01` · ADR-107 V10）**：
+> `ChDma`（双面 DMA IP · `up` 从端 + `down` 主端）的 `up` / `down` 器件面以 **`kind=baseline`** 行登记
+> （`.rddf/checks/ch-verif-coverage.tsv` · `face_family=canonical-memmapped` · 行 `roles` = `MemMappedDriver` / `MemMappedResponder`），
+> **不扩** ADR-105 表 A 原始 4 器件、**不改表 B**（5 行）、不计入 ADR-105 新增求和；其余顶层 `__io`
+> 成员（`irq,rst_n`）为 `kind=excluded`（`non-flow-scalar`）。场景载体 = `examples/ch-dev/tests/test_ch_verif_dma_scenario.cpp`
+> （三场景：搬运闭环 / `down` 源读错 / `stop` 排干）。
+
+
 ### 10.2 形态与依赖纪律
 
 - **公开名**：`ch::ch_verif::StreamProducer` · `StreamConsumer` · `StreamScoreboard`；头 `include/ch-verif/ch_verif_stream.h`（**刻意避开 `ch_stream` 子串** ⇒ 词法护栏不自撞）。

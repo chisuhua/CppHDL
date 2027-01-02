@@ -63,11 +63,13 @@ add_executable(test_ch_verif_timer_scenario tests/test_ch_verif_timer_scenario.c
 add_executable(test_ch_verif_pwm_scenario tests/test_ch_verif_pwm_scenario.cpp)
 add_executable(test_ch_verif_i2c_scenario tests/test_ch_verif_i2c_scenario.cpp)
 add_executable(test_ch_verif_spi_scenario tests/test_ch_verif_spi_scenario.cpp)
+add_executable(test_ch_verif_dma_scenario tests/test_ch_verif_dma_scenario.cpp)
 
 foreach(_v10_target IN ITEMS
         test_ch_verif_gpio_scenario test_ch_verif_uart_scenario
         test_ch_verif_timer_scenario test_ch_verif_pwm_scenario
-        test_ch_verif_i2c_scenario test_ch_verif_spi_scenario)
+        test_ch_verif_i2c_scenario test_ch_verif_spi_scenario
+        test_ch_verif_dma_scenario)
     target_sources(${_v10_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../tests/catch_amalgamated.cpp)
     target_link_libraries(${_v10_target} PRIVATE cpphdl)
     target_include_directories(${_v10_target} PRIVATE

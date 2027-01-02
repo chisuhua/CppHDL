@@ -1,3 +1,25 @@
+## 2027-01-02 — **DMA 继任 IP `ChDma`（单组件双面 canonical 设备）**（ADR-107 · change `ch-dev-dma-2027-01`）
+
+- **新增公开 API（用户可见）**：`include/ch-dev/peripherals/ch_dma.h` ——
+  `ch::ch_dev::ChDma<AW,IDW,DW,SW,MAX_BURST_LEN,WindowBase,WindowSize>`（`up` MMIO 从端 + `down`
+  主端单拍数据面 + 寄存器表归本体 + 根级 `rst_n` / `irq`；`__io` 封闭清单 {`up`,`down`,`rst_n`,`irq`}）；
+  `down↔MSig` cross-view helper（`read_msig_from_down` / `drive_down_from_msig`，落
+  `include/ch-dev/ch_dev_slave_core.h`，与 `up↔SSig` 同头）。
+- **行为 / 契约**：MMIO 映射保留旧 CTRL/STATUS/SRC/DST/LENGTH 语义（封闭 delta 白名单：`CTRL`
+  触发要求 `wstrb[0]==1`、`stop` 排干不丢已接受响应、`LENGTH` 顶端值无回绕计数为缺陷修复三项；
+  单拍请求 / `MAX_BURST_LEN` 内部分组 / `id` 恒 0 / 写错可部分写入 / 读错停发剩余读为总线粒度 delta）；
+  数据面每字一笔 canonical 单拍请求（`Get`/`PutFull` · `size=2` · `len=0` · `INCR` · `wstrb=0xF` · `last=1`）。
+- **测试侧**：`tests/test_ch_dev_dma.cpp`（V7 装配级 + helper 接线）· `tests/test_ch_dev_dma_up.cpp`（V3）·
+  `tests/test_ch_dev_dma_engine.cpp`（V4/V5/V6）· `tests/test_ch_dev_dma_guards.cpp`（V1）+
+  `tests/compile_fail/ch_dev_dma_*`（V2）+ `tests/odr/test_ch_dev_dma_odr_{a,b}.cpp` ·
+  `examples/ch-dev/tests/test_ch_verif_dma_scenario.cpp`（V10 三场景）。
+- **登记面**：`ch-verif-coverage.tsv` ChDma up/down baseline + excluded `irq,rst_n` 行 · 字段契约
+  `core:ch_dev` 3 新行 · `input-port-required-registry.md` 1 行 · `example-only-headers.tsv` EXPECTED 77→78 ·
+  计数锚点同步（`CTEST_TOTAL` lib 440→455 · `VERILATOR_E2E_TOTAL` lib 125→129 ·
+  `DUAL_BACKEND_PARITY_TOTAL` 112→116 · `PAIRS` 525→551 · `EXAMPLES_TEST_SOURCES` ch-dev 8→9）。
+- **不授权**：`include/axi4/**` 零改动（旧 DMA 仍在役；物理淘汰另立退役 ADR）；旧 `test_axi_dma*.cpp` /
+  `test_dma_boot.cpp` 保持 golden；主 spec 不改（新 capability `ch-dev-dma` 走 change delta）。
+
 ## 2027-01-01 — **ch-dev 外设 IP 迁入（6 组件 + 共享骨架 + RegBlock 委托 + 行为 delta 白名单）**（ADR-106 · change `ch-dev-peripherals-2027-01`）
 
 - **新增公开 API（用户可见）**：`include/ch-dev/peripherals/ch_{gpio,uart,timer,pwm,i2c,spi}.h` ——

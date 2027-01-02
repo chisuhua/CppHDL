@@ -1,10 +1,11 @@
 # include/ch-dev — 片上从端设备库（ADR-099 D4 · ADR-106）
 
-独立、协议无关、SoC 无关的 canonical MemMapped 从端设备库（namespace `ch::ch_dev`）：
+独立、协议无关、SoC 无关的 canonical 片上设备库（namespace `ch::ch_dev`）：
 `ChMemMappedRamSlave`（4 字节银行 RAM 从端）与 `ChMemMappedRegBlock`（`RegSpec` 驱动寄存器块）
 + **6 个外设 IP**（ADR-106 · 2027-01-01）：`ChGpio` / `ChUart` / `ChTimer` / `ChPwm` / `ChI2c` / `ChSpi`
-（`include/ch-dev/peripherals/ch_{gpio,uart,timer,pwm,i2c,spi}.h`）+ 共享 canonical 从端骨架
-`ch_dev_slave_core.h`（非 Component · 含 `up↔SSig` cross-view helper）。
+（`include/ch-dev/peripherals/ch_{gpio,uart,timer,pwm,i2c,spi}.h`）
++ **双面 DMA IP**（ADR-107 · 2027-01-02）：`ChDma`（`include/ch-dev/peripherals/ch_dma.h` · `up` 从端 + `down` 主端单拍数据面）
++ 共享 canonical 从端骨架 `ch_dev_slave_core.h`（非 Component · 含 `up↔SSig` 与 `down↔MSig` cross-view helper）。
 
 - 设计权威：`docs/adr/ADR-099-ch-riscv-soc-product-shape-and-onchip-devices.md` D4 / D7 ③⑥⑨⑩⑪⑰ ·
   `docs/adr/ADR-106-ch-dev-peripheral-ip.md`（6 外设 IP · D1–D7 · V1–V10 · dated addendum 2027-01-01）
@@ -30,7 +31,7 @@
 | 文件 | 职责 |
 |---|---|
 | `ch_dev_common.h` | 内部公共头（库内互 include · 不计 example-only 豁免）：几何/窗口助手 + `RegAccess` / `RegEntry` / `ChRegSpec` / `ChDevBasicRegSpec` |
-| `ch_dev_slave_core.h` | 共享 canonical 从端骨架（协议 FSM / 反压 / 单 outstanding / 错误分层 / 字节道）+ `up↔SSig` cross-view helper（纯非 Component · 零协议依赖） |
+| `ch_dev_slave_core.h` | 共享 canonical 从端骨架（协议 FSM / 反压 / 单 outstanding / 错误分层 / 字节道）+ `up↔SSig` + `down↔MSig` cross-view helper（纯非 Component · 零协议依赖） |
 | `ch_mem_mapped_ram_slave.h` | `ChMemMappedRamSlave<AW,IDW,DW,SW,Words,WindowBase,WindowSize>` |
 | `ch_mem_mapped_reg_block.h` | `ChMemMappedRegBlock<AW,IDW,DW,SW,RegSpec>`（内部委托共享骨架 · 公开契约不变） |
 | `peripherals/ch_gpio.h` | `ChGpio<AW,IDW,DW,SW,WindowBase,WindowSize,NUM_GPIOS=8>` |
@@ -39,6 +40,7 @@
 | `peripherals/ch_pwm.h` | `ChPwm<AW,IDW,DW,SW,WindowBase,WindowSize,COUNTER_WIDTH=16,NUM_CHANNELS=4>` |
 | `peripherals/ch_i2c.h` | `ChI2c<AW,IDW,DW,SW,WindowBase,WindowSize,PRESCALE_WIDTH=16>` |
 | `peripherals/ch_spi.h` | `ChSpi<AW,IDW,DW,SW,WindowBase,WindowSize,DATA_WIDTH=8,BAUD_WIDTH=16>` |
+| `peripherals/ch_dma.h` | `ChDma<AW,IDW,DW,SW,MAX_BURST_LEN,WindowBase,WindowSize>`（双面：`up` 从端 + `down` 主端 · 寄存器归本体） |
 
 ## 端口方向表
 
@@ -59,6 +61,40 @@
 | `up` | 从端侧 | 同上（canonical 从端侧接口） |
 | `rd_se_valid` / `rd_se_addr` / `rd_se_count` | 根级 out | 读副作用脉冲 + 地址 + 累计计数 |
 | `wr_se_valid` / `wr_se_addr` / `wr_se_count` | 根级 out | 写副作用脉冲 + 地址 + 累计计数 |
+
+## 双面 DMA IP（ADR-107 · `ChDma` · 一个组件 = MMIO 窗口 + 主端数据面）
+
+端口封闭清单（`__io` == {`up`,`down`,`rst_n`,`irq`} · 全具名）：
+`up` = `MemMappedMasterPorts<AW,IDW,DW,SW>`（MMIO 从端 · 共享骨架）· `down` = `MemMappedSlavePorts<AW,IDW,DW,SW>`
+（主端数据面 · 单 outstanding）· 根级 `ch_in<ch_bool> rst_n` · 根级 `ch_out<ch_bool> irq`。
+**无** `ChMemMappedRegBlock` 子实例 / 无 `reg_*`·`status_*` 裸线 / 无 AXI4 端口面；`up` 与 `down` 独立
+（搬运期 MMIO 照常完成）。`WindowBase`/`WindowSize` 只约束 `up`；`down` 为普通系统绝对地址。
+
+模板守卫（`static_assert` · token 沿用）：`AW==32` · `DW==32 && SW==4` · `IDW>=1` ·
+`MAX_BURST_LEN∈[1,16]` ⇒ `ch_dev_width_violation`；窗口合法 ⇒ `ch_dev_window_violation`；
+`0x10+4 <= WindowSize` ⇒ `ch_dev_regspec_violation`。
+
+寄存器表（`offset = addr - WindowBase`）：
+
+| 偏移 | 名 | 属性 | 语义 |
+|---|---|---|---|
+| 0x00 | `CTRL` | 写触发事件位（读恒 0） | `wr_commit & wstrb[0]`：IDLE ⇒ bit0 start（`LENGTH!=0` 才生效；锁存配置 + 清 done/error）· busy ⇒ bit1 stop（置 `stop_pending`）· **按态互斥** |
+| 0x04 | `STATUS` | RO（`{27'b0, irq, error, done, busy}`） | `rd_accept` 拍快照；RO 写 ⇒ `Okay` 不改值；`irq = done \| error`；`busy = dstate != IDLE`（含排干期） |
+| 0x08 | `SRC_ADDR` | RW（按 `wstrb`） | start 锁存 → `src_al = SRC & ~3` |
+| 0x0C | `DST_ADDR` | RW（按 `wstrb`） | start 锁存 → `dst_al = DST & ~3` |
+| 0x10 | `LENGTH` | RW（按 `wstrb`） | 字数 `w_total = {L[31:2]} + (\|L[1:0])`（`LENGTH==0` 忽略 start） |
+| 0x14+ | — | 未映射 ⇒ `SlaveErr` | 禁低位截断别名 |
+
+数据面（每字一笔 canonical 单拍请求）：`opcode ∈ {Get, PutFull}` · `size==2` · `len==0` · `burst==INCR` ·
+写 `wstrb==0xF` · `last==1` · `id==0`；`MAX_BURST_LEN` = 内部 store-and-forward 分组深度
+（组内先读齐再写 · 组间串行）；7 态 `dstate_`（`kIdle/kRdReq/kRdData/kRdDrain/kWrAddr/kWrData/kWrResp`）
++ `stop_pending_` 锁存标志 + `ch_mem` 组缓冲；`valid` 不组合依赖 `ready`；`down↔MSig` helper
+（`read_msig_from_down` / `drive_down_from_msig`）用于挂 `MemMappedCore` M 侧。
+
+行为 delta 白名单（事前冻结 · 四类互斥 · 详见 `openspec/changes/ch-dev-dma-2027-01/design.md` `## delta 表`）：
+缺陷修复三项（`CTRL` 触发要求 `wstrb[0]==1` · `stop` 排干不丢已接受响应 · `LENGTH` 顶端值无回绕计数）
++ 总线粒度 delta（单拍请求 · `MAX_BURST_LEN` 内部分组 · `id` 恒 0 · 写错可部分写入 · `corrupt==1` 判错 ·
+协议守卫 · 读错停发剩余读 + 排干）+ `canonical强制`（`up` 错误格式/快照/反压）。
 
 ## 4 字节银行 / 字节序
 
@@ -148,5 +184,5 @@
 | example-only 豁免 | `.rddf/checks/example-only-headers.tsv` + `scripts/verify_example_only_headers.sh` `EXPECTED` |
 | 字段契约 | `.rddf/checks/interconnect-adapter-field-contracts.md`（`core:ch_dev`）+ `scripts/lib/interconnect_field_contracts.py` |
 | `rst_n` 必需端口 | `.rddf/checks/input-port-required-registry.md`（`ChMemMappedRamSlave` / `ChMemMappedRegBlock` + 6 外设 IP 行） |
-| ODR 双 TU 链接 | `tests/odr/test_ch_dev_odr_{a,b}.cpp`（target `test_ch_dev_periph_odr`） |
+| ODR 双 TU 链接 | `tests/odr/test_ch_dev_odr_{a,b}.cpp`（target `test_ch_dev_periph_odr`）· `tests/odr/test_ch_dev_dma_odr_{a,b}.cpp`（target `test_ch_dev_dma_odr`） |
 | 计数锚点 | 根 `AGENTS.md` 的 `CTEST_TOTAL` / `VERILATOR_E2E_TOTAL` / `DUAL_BACKEND_PARITY_*` |

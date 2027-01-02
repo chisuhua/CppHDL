@@ -123,6 +123,7 @@ examples/ch-dev/tests/test_ch_verif_timer_scenario.cpp|V10 ch-verif 场景 · Ch
 examples/ch-dev/tests/test_ch_verif_pwm_scenario.cpp|V10 ch-verif 场景 · ChPwm：PERIOD 32 位全宽往返 + INTERRUPT 1→irq / 0→irq + 未映射偏移 SlaveErr（双后端）|19
 examples/ch-dev/tests/test_ch_verif_i2c_scenario.cpp|V10 ch-verif 场景 · ChI2c（路线 A）：TX_DATA 往返 + CTRL 0x07→0x01 + 串行事件抑制 + 未映射偏移 SlaveErr（双后端）|27
 examples/ch-dev/tests/test_ch_verif_spi_scenario.cpp|V10 ch-verif 场景 · ChSpi：BAUD/TX_DATA 往返 + CTRL=0x3 传输 cs 低→idle 高 + START 读回 0 + 未映射偏移 SlaveErr（双后端）|26
+examples/ch-dev/tests/test_ch_verif_dma_scenario.cpp|V10 ch-verif 场景 · ChDma：搬运闭环 MBL=4 LENGTH=20（R4 W4 R1 W1 → STATUS=0xA）+ down 源读错（读停/零写 → 0xC）+ stop 排干（rd_req_valid 保持→释放→0xC）（双后端）|46
 examples/ch-cache/tests/test_ch_verif_cache_scenario.cpp|ch-cache 器件级业务场景（**X1 独立 change** `ch-verif-dev-cache-scenarios-2026-12` · 契约依据 ADR-104 V7 + 缺口清单 §4 · **与 ADR-105 解耦**）：冷 miss **4 笔下游单拍读** → 温命中 **0 笔下游读** → 写穿（**下游 1 笔写** + 命中整字合并）→ **字节道部分写**（合并选道）→ 窗口外 **1:1 旁路**（1 笔下游读）；期望 = 预装载图案（手推字面量 + 与图案机械派生值互为 static_assert 交叉校验 · 双后端）|40"
 
 # ═══════════════════════════════════════════════════════════════════════════

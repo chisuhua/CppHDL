@@ -2631,6 +2631,7 @@ jobs:
           [test_ch_verif_pwm_scenario]=1
           [test_ch_verif_i2c_scenario]=1
           [test_ch_verif_spi_scenario]=1
+          [test_ch_verif_dma_scenario]=3
           [test_ch_verif_cache_scenario]=1
           [test_ch_verif_stream_loopback]=1
           [test_ch_verif_stream_bridge]=2

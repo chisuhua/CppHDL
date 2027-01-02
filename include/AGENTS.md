@@ -25,7 +25,7 @@ include/
 ├── cpu/                # RV32I core, cache (AGENTS.md)
 ├── ch-cpu/             # stream-native RV32I 微架构（core/ ISA 无关 + riscv/ RV32I 适配 + 根转发头 · ADR-096/097 · AGENTS.md）
 ├── ch-cache/           # stream-native cache 库（ChStreamDCache / ChStreamICache · ADR-098 D1/D5 · AGENTS.md）
-├── ch-dev/             # 片上从端设备库（ChMemMappedRamSlave / ChMemMappedRegBlock + 6 外设 IP · ADR-099 D4 / ADR-106 · AGENTS.md）
+├── ch-dev/             # 片上设备库（ChMemMappedRamSlave / ChMemMappedRegBlock + 6 外设 IP + DMA IP ChDma · ADR-099 D4 / ADR-106 / ADR-107 · AGENTS.md）
 ├── ch-stream/          # stream 视图层（ChStreamMux<N,T> · ADR-100 · AGENTS.md）
 ├── ch-verif/           # 测试侧 canonical MemMapped + 边界流族流量库（MemMappedDriver/Responder · StreamProducer/StreamConsumer · ADR-104/105 · 具名例外 · AGENTS.md）
 ├── noc/                # NoC 多跳路由层（ADR-102 · Route 双模型/router/mesh · AGENTS.md）

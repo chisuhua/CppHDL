@@ -2109,6 +2109,53 @@ add_test(NAME test_ch_dev_periph_positive_compile_ok
         -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
 set_tests_properties(test_ch_dev_periph_positive_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
 
+# ch-dev DMA 继任 IP（ADR-107 · ChDma 单组件双面 canonical 设备）
+add_dual_backend_test(test_ch_dev_dma
+    SOURCES test_ch_dev_dma.cpp
+    TIMEOUT 600)
+add_dual_backend_test(test_ch_dev_dma_up
+    SOURCES test_ch_dev_dma_up.cpp
+    TIMEOUT 600)
+add_dual_backend_test(test_ch_dev_dma_engine
+    SOURCES test_ch_dev_dma_engine.cpp
+    TIMEOUT 600)
+
+add_catch_test(test_ch_dev_dma_guards test_ch_dev_dma_guards.cpp)
+set_tests_properties(test_ch_dev_dma_guards PROPERTIES LABELS "base" TIMEOUT 120)
+foreach(_cf
+        "ch_dev_dma_aw_violation:ch_dev_width_violation"
+        "ch_dev_dma_dw_violation:ch_dev_width_violation"
+        "ch_dev_dma_sw_violation:ch_dev_width_violation"
+        "ch_dev_dma_idw_violation:ch_dev_width_violation"
+        "ch_dev_dma_burst_len_zero_violation:ch_dev_width_violation"
+        "ch_dev_dma_burst_len_over_violation:ch_dev_width_violation"
+        "ch_dev_dma_window_violation:ch_dev_window_violation"
+        "ch_dev_dma_reg_window_violation:ch_dev_regspec_violation")
+    string(REPLACE ":" ";" _parts "${_cf}")
+    list(GET _parts 0 _src)
+    list(GET _parts 1 _tok)
+    add_test(NAME test_${_src}_compile_fail
+        COMMAND ${CMAKE_COMMAND}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            "-DINC_DIRS=${_stream_gap_inc}"
+            -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${_src}.cpp
+            "-DTOKEN=${_tok}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/chlib/compile_fail/expect_compile_failure.cmake)
+    set_tests_properties(test_${_src}_compile_fail PROPERTIES LABELS "base" TIMEOUT 120)
+endforeach()
+add_test(NAME test_ch_dev_dma_positive_compile_ok
+    COMMAND ${CMAKE_COMMAND}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        "-DINC_DIRS=${_stream_gap_inc}"
+        -DSRC=${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/ch_dev_dma_positive.cpp
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/expect_compile_success.cmake)
+set_tests_properties(test_ch_dev_dma_positive_compile_ok PROPERTIES LABELS "base" TIMEOUT 120)
+
+# ch-dev ODR 双 TU（ADR-107 V8 · include ch_dma.h）
+add_catch_test(test_ch_dev_dma_odr
+    odr/test_ch_dev_dma_odr_a.cpp
+    odr/test_ch_dev_dma_odr_b.cpp)
+
 # ============================================================================
 # ch-stream（stream 视图层 · ADR-100）
 # ============================================================================

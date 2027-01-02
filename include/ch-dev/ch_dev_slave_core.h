@@ -408,4 +408,58 @@ inline void read_ssig_from_up(
     ss.wr_resp_valid = ch_bool(up.wr_resp_valid.impl());
 }
 
+// ── `down ↔ MSig` cross-view helper（ADR-107 D2 · 纯非 Component）──────────
+//
+// 设备 `down` = `MemMappedSlavePorts`（主端侧 ports bundle）；
+// `MemMappedCore` 上游 `MSig` = `MemMappedMasterSignals`（signals 视图）。
+// 与 `up ↔ SSig` 对偶（`drive_up_from_ssig` / `read_ssig_from_up`）；
+// 消费者不得 include `examples/**`；不落 `include/interconnect/**`。
+
+/// 把设备 `down` 的请求面读入 `MSig` 的输入面（master → core）。
+template <unsigned AW, unsigned IDW, unsigned DW, unsigned SW>
+inline void read_msig_from_down(
+    canonical::MemMappedMasterSignals<AW, IDW, DW, SW> &m,
+    const canonical::MemMappedSlavePorts<AW, IDW, DW, SW> &down) {
+    m.rd_req_addr = ch_uint<AW>(down.rd_req_addr.impl());
+    m.rd_req_opcode = ch_uint<canonical::kOpcodeWidth>(down.rd_req_opcode.impl());
+    m.rd_req_size = ch_uint<canonical::kSizeWidth>(down.rd_req_size.impl());
+    m.rd_req_len = ch_uint<canonical::kLenWidth>(down.rd_req_len.impl());
+    m.rd_req_burst = ch_uint<canonical::kBurstWidth>(down.rd_req_burst.impl());
+    m.rd_req_id = ch_uint<IDW>(down.rd_req_id.impl());
+    m.rd_req_valid = ch_bool(down.rd_req_valid.impl());
+    m.rd_beat_ready = ch_bool(down.rd_beat_ready.impl());
+    m.wr_addr_addr = ch_uint<AW>(down.wr_addr_addr.impl());
+    m.wr_addr_opcode = ch_uint<canonical::kOpcodeWidth>(down.wr_addr_opcode.impl());
+    m.wr_addr_size = ch_uint<canonical::kSizeWidth>(down.wr_addr_size.impl());
+    m.wr_addr_len = ch_uint<canonical::kLenWidth>(down.wr_addr_len.impl());
+    m.wr_addr_burst = ch_uint<canonical::kBurstWidth>(down.wr_addr_burst.impl());
+    m.wr_addr_id = ch_uint<IDW>(down.wr_addr_id.impl());
+    m.wr_addr_valid = ch_bool(down.wr_addr_valid.impl());
+    m.wr_beat_data = ch_uint<DW>(down.wr_beat_data.impl());
+    m.wr_beat_wstrb = ch_uint<SW>(down.wr_beat_wstrb.impl());
+    m.wr_beat_last = ch_bool(down.wr_beat_last.impl());
+    m.wr_beat_valid = ch_bool(down.wr_beat_valid.impl());
+    m.wr_resp_ready = ch_bool(down.wr_resp_ready.impl());
+}
+
+/// 把 `MSig` 的应答面驱动到设备 `down` 的输入面（core → master）。
+template <unsigned AW, unsigned IDW, unsigned DW, unsigned SW>
+inline void drive_down_from_msig(
+    canonical::MemMappedSlavePorts<AW, IDW, DW, SW> &down,
+    const canonical::MemMappedMasterSignals<AW, IDW, DW, SW> &m) {
+    down.rd_req_ready <<= ch_bool(m.rd_req_ready.impl());
+    down.rd_beat_data <<= ch_uint<DW>(m.rd_beat_data.impl());
+    down.rd_beat_resp <<= ch_uint<canonical::kRespWidth>(m.rd_beat_resp.impl());
+    down.rd_beat_corrupt <<= ch_bool(m.rd_beat_corrupt.impl());
+    down.rd_beat_id <<= ch_uint<IDW>(m.rd_beat_id.impl());
+    down.rd_beat_last <<= ch_bool(m.rd_beat_last.impl());
+    down.rd_beat_valid <<= ch_bool(m.rd_beat_valid.impl());
+    down.wr_addr_ready <<= ch_bool(m.wr_addr_ready.impl());
+    down.wr_beat_ready <<= ch_bool(m.wr_beat_ready.impl());
+    down.wr_resp_resp <<= ch_uint<canonical::kRespWidth>(m.wr_resp_resp.impl());
+    down.wr_resp_corrupt <<= ch_bool(m.wr_resp_corrupt.impl());
+    down.wr_resp_id <<= ch_uint<IDW>(m.wr_resp_id.impl());
+    down.wr_resp_valid <<= ch_bool(m.wr_resp_valid.impl());
+}
+
 } // namespace ch::ch_dev

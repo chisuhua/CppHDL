@@ -89,3 +89,4 @@ include/ch-dev/peripherals/ch_timer.h	外设 IP 叶头（ADR-106 · 库侧零消
 include/ch-dev/peripherals/ch_pwm.h	外设 IP 叶头（ADR-106 · 库侧零消费者 · 消费者为 tests/examples；2027-01-01 登记）
 include/ch-dev/peripherals/ch_i2c.h	外设 IP 叶头（ADR-106 · 库侧零消费者 · 消费者为 tests/examples；2027-01-01 登记）
 include/ch-dev/peripherals/ch_spi.h	外设 IP 叶头（ADR-106 · 库侧零消费者 · 消费者为 tests/examples；2027-01-01 登记）
+include/ch-dev/peripherals/ch_dma.h	外设 IP 叶头（ADR-107 · 库侧零消费者 · 消费者为 tests/examples；2027-01-02 登记）
