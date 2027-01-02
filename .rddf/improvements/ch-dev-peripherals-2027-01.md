@@ -7,7 +7,7 @@ source: ADR-106（Accepted · 2027-01-01 用户签批 · oracle 3 轮 → APPROV
 phase: phase-6
 category: interconnect
 type: feature
-状态: 已完成
+状态: completed
 状态依据: 2027-01-02 归档（change 2027-01-02-ch-dev-peripherals-2027-01）；builder 完成 Task 1-13（V1-V7/V9/V10）；ctest 455/456（perf_regression 按用户裁决视为环境噪声）；rdd-verifier 11/11 AC pass；openspec archive --yes 已应用 spec delta；main 已合入
 created_at: 2027-01-01
 evidence: unmeasured
