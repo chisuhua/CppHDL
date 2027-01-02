@@ -9,7 +9,7 @@
 
 | 提案 | 优先级 | 批准时间 | 批准者 |
 |---|---|---|---|
-| [ch-dev-peripherals-2027-01](improvements/ch-dev-peripherals-2027-01.md) | P1 | 2027-01-01 | planner 批准（ADR-106 Accepted · metis 第 1 轮批量已处置 · 待 builder P0） |
+| [ch-dev-peripherals-2027-01](improvements/ch-dev-peripherals-2027-01.md) | P1 | 2027-01-01 | ✅ completed（2027-01-02 归档 2027-01-02-ch-dev-peripherals-2027-01 · AC 11/11 pass） |
 | [ch-dev-dma-2027-01](improvements/ch-dev-dma-2027-01.md) | P1 | 2027-01-01 | planner 批准（ADR-107 Accepted · 硬前置 `ch-dev-peripherals-2027-01` · metis 第 1 轮批量已处置 · 待 builder P0） |
 | [axilite-matrix-removal-2026-12](improvements/axilite-matrix-removal-2026-12.md) | P1 | 2026-12-29 | planner 批准（ADR-094 §8 G6 Accepted · metis 第 1 轮批量已处置 · 待 builder P0） |
 | [ch-riscv-full-soc-2026-12](improvements/ch-riscv-full-soc-2026-12.md) | P1 | 2026-12-21 | planner（ADR-098 Accepted；**2026-12-23 按 ADR-099 回写产品形态** · metis 第 2 轮已处置 · 待 builder P0） |
