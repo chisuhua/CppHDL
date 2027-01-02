@@ -111,6 +111,11 @@
 读 = `len+1` 拍 `SlaveErr`（末拍 `last=1` · id 回显 · data=0）；写 = 排空 `wr_beat` 至 `last` 后
 保持型 `wr_resp` `SlaveErr`（id 回显）。**禁止低位截断别名**（窗口外地址 MUST 显式失败）。
 
+- 共享骨架 `ChDevSlaveCore` **读优先、无轮转仲裁**（`wr_addr_ready = idle & !rd_valid`）：
+  上游若持续拉高 `rd_req_valid`，写请求可能被饿死（单 outstanding 主端一般不触发）。
+- 活性依赖上游：合法/非法写都需等 `wr_beat` 的 `last=1` 才推进；上游发完 `wr_addr` 握手后
+  不发完 beat ⇒ 外设停滞（`wr_addr_ready=0`），仅 `rst_n` 可恢复（无超时路径）。
+
 ## `wr_obs` 语义
 
 - `wr_obs_valid` = **总线写提交拍**寄存的单拍脉冲；`wr_obs_addr` = 绝对字节地址；
@@ -149,7 +154,7 @@
 | `ChUart` | `uart_tx` out · `uart_rx` in · `irq` out（`irq = rx_valid`） |
 | `ChTimer` | `irq` out（`irq = STATUS[0]`） |
 | `ChPwm` | `pwm_out_0..3` out · `irq` out（`irq = INTERRUPT[0]`） |
-| `ChI2c` | `i2c_sda` out · `i2c_scl` out · `irq` out（路线 A：恒 `1`/`1`/`0` · 无 `_in` 引脚） |
+| `ChI2c` | `i2c_sda` out · `i2c_scl` out · `irq` out（路线 A：恒 `1`/`1`/`0` · 无 `_in` 引脚）· ⚠ **已知缺口：串行引擎未工作（不构成完整 I2C 功能继任）** |
 | `ChSpi` | `spi_mosi` out · `spi_miso` in · `spi_sclk` out · `spi_cs` out（idle=高）· `irq` out（`irq = (capture_rx \| rx_overrun) & INT_EN`） |
 
 寄存器表（逐行语义见 `openspec/changes/ch-dev-peripherals-2027-01/design.md` `## 语义表` S-1..S-6；`up` 地址 = **绝对字节地址**，设备内 `offset = addr - WindowBase`）：
@@ -157,11 +162,11 @@
 | IP | 偏移 → 寄存器 |
 |---|---|
 | `ChGpio` | 0x00 `DATA_OUT` RW · 0x04 `DATA_IN` RO（组合 = `gpio_in`）· 0x08 `DIRECTION` RW · 0x0C `INTERRUPT` RW 覆盖写 |
-| `ChUart` | 0x00 `TX_DATA`（写触发：`wr_commit & wstrb[0] & !tx_busy` 发一帧 8N1）· 0x04 `RX_DATA`（**读清** `rd_accept` 拍清 `rx_valid`）· 0x08 `STATUS` RO 组合视图 · 0x0C `CTRL` RW 保留 |
-| `ChTimer` | 0x00 `LOAD` RW（写不立即装载）· 0x04 `COUNT` RO · 0x08 `CTRL` bit0 `enable` 门控计数与超时 · 0x0C `STATUS` **W1C** bit0 `TIMEOUT` |
+| `ChUart` | 0x00 `TX_DATA`（写触发：`wr_commit & wstrb[0] & !tx_busy` 发一帧 8N1）· 0x04 `RX_DATA`（**读清** `rd_accept` 拍清 `rx_valid`）· 0x08 `STATUS` RO **寄存镜像（1 拍滞后）** · 0x0C `CTRL` RW 保留 |
+| `ChTimer` | 0x00 `LOAD` RW（写不立即装载）· 0x04 `COUNT` RO · 0x08 `CTRL` bit0 `enable` 门控计数与超时 · 0x0C `STATUS` **W1C** bit0 `TIMEOUT`；⚠ `LOAD==0` 且 `enable==1` ⇒ `TIMEOUT` 持续置位、W1C 被同拍置位压过（先 `enable=0` 再清） |
 | `ChPwm` | 0x00 `PERIOD` · 0x10..0x1C `DUTY_CYCLE0..3` · 0x20 `ENABLE` · 0x24 `INTERRUPT` RW 覆盖写（溢出置 bit0 · 写优先于溢出）；`PERIOD` 复位 255 · `DUTY` 复位 128 |
-| `ChI2c` | 0x00 `CTRL`（写掩码 `wdata & ~6` ⇒ START/STOP 恒 0 · `0x07 → 读回 0x01`）· 0x04 `STATUS`（稳态读 `0x08`）· 0x08 `TX_DATA`（仅低 8 位存储）· 0x0C `RX_DATA`（恒 0）· 0x10 `PRESCALE`；**路线 A**：串行引擎恒 IDLE |
-| `ChSpi` | 0x00 `TX_DATA`（移位装载源）· 0x04 `RX_DATA` RO（读**不**清）· 0x08 `STATUS` RO 组合视图 · 0x0C `CTRL`（bit0 `ENABLE`/bit2 `INT_EN` 存储 · bit1 `START`/bit3 `CLR_RX` 写触发事件位读回 0）· 0x10 `BAUD` |
+| `ChI2c` | 0x00 `CTRL`（写掩码 `wdata & ~6` ⇒ START/STOP 恒 0 · `0x07 → 读回 0x01`）· 0x04 `STATUS`（稳态读 `0x08`）· 0x08 `TX_DATA`（仅低 8 位存储）· 0x0C `RX_DATA`（恒 0）· 0x10 `PRESCALE`；**路线 A**：串行引擎恒 IDLE（⚠ 已知缺口：引擎未工作 · 不构成完整 I2C 功能继任） |
+| `ChSpi` | 0x00 `TX_DATA`（移位装载源）· 0x04 `RX_DATA` RO（读**不**清）· 0x08 `STATUS` RO **寄存镜像（1 拍滞后）** · 0x0C `CTRL`（bit0 `ENABLE`/bit2 `INT_EN` 存储 · bit1 `START`/bit3 `CLR_RX` 写触发事件位读回 0）· 0x10 `BAUD` |
 
 时序 / 竞争（D6 钉死）：
 - 副作用时点统一：读副作用 = `rd_accept` 拍；写副作用 = `wr_commit` 拍（`wstrb == 0` 不触发）。

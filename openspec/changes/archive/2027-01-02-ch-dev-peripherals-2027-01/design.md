@@ -3,6 +3,10 @@
 > 决策权威 = `docs/adr/ADR-106-ch-dev-peripheral-ip.md`（Accepted 2027-01-01）。
 > 本文件的两个具名小节 **`## 语义表（事前冻结）`** 与 **`## delta 表（事前冻结）`** MUST 在
 > 首笔 RTL 文件之前落盘并评审（判据 = 表所在 commit 早于首笔 RTL 文件 commit）。
+>
+> ⚠ **2027-01-02 订正（builder · 不改冻结表正文）**：语义表 S-2 `ChUart.STATUS` 与 S-6 `ChSpi.STATUS`
+> 写「RO（组合视图）/RO（组合）」，但实现是 `ch_reg` **寄存镜像（1 拍滞后）**（`status_r`）；S-5 `ChI2c.STATUS`
+> 同为寄存镜像。现行表述以 `include/ch-dev/AGENTS.md` 与头文件为准。
 
 ## 1. 组件清单与落点
 

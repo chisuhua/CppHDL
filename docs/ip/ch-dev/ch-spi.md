@@ -96,10 +96,10 @@ class ChSpi : public ch::Component;
    transfer：baud_divider 0..BAUD 循环（每 bit 周期 = BAUD + 1 拍）
      spi_sclk   = is_transfer ? (baud_divider < (BAUD>>1)+1) : 0     // 前半高、后半低
      spi_mosi   = shift_reg[DATA_WIDTH-1]                             // MSB 先
-     sclk_falling = is_transfer & (baud_divider == BAUD)   // ⚠ 代码里的名字：实为 divider 回卷沿
-     shift_reg  <= sclk_falling ? (shift_reg << 1) | spi_miso : shift_reg
+     sclk_shift_edge = is_transfer & (baud_divider == BAUD)   // divider 回卷沿（下一拍 sclk 转高）
+     shift_reg  <= sclk_shift_edge ? (shift_reg << 1) | spi_miso : shift_reg
      bit_counter 在 baud_divider==0 时递增；到 DATA_WIDTH-1 ⇒ transfer_complete
-     capture_rx = is_transfer & transfer_complete & sclk_falling    // 末拍下降沿
+     capture_rx = is_transfer & transfer_complete & sclk_shift_edge // 末拍（第 DATA_WIDTH 位）沿
         ⇒ rx_data_r <= shift_reg ; rx_valid <= 1
         ⇒ rx_overrun <= 旧 rx_valid (若上次未清)
    spi_cs = is_idle（传输中为低）
@@ -108,7 +108,7 @@ class ChSpi : public ch::Component;
 - **传输长度**：`DATA_WIDTH` 位；`bit_counter` 从 0 计到 `DATA_WIDTH-1`。
 - **`TX_DATA` 装载时点**：只在 `is_start` 拍装载 `shift_reg`（取 `tx_data_r` 低 `DATA_WIDTH` 位）——
   启动之后写 `TX_DATA` 不影响进行中的帧（旧「采活 `wdata`」缺陷已修，D-14）。
-- **`RX_DATA` 捕获**：最后一拍 `sclk_falling` 时把 `shift_reg` 整字写入 `rx_data_r`（含移入的 MISO 位）。
+- **`RX_DATA` 捕获**：最后一拍移位沿（`sclk_shift_edge`）时把 `shift_reg` 整字写入 `rx_data_r`（含移入的 MISO 位）。
 - **`STATUS` 寄存镜像**：`status_r` 每拍由组合位重写（读到的 `STATUS` 相对真实状态晚 1 拍）。
 - **`irq`**：`INT_EN & (capture_rx | rx_overrun)` —— 注意 `capture_rx` 是**单拍脉冲**（捕获那一拍），
   不是电平粘滞位；`rx_overrun` 则是粘滞位（直到 `CLR_RX` 或复位）。清中断：写 `CTRL` 带 `CLR_RX`

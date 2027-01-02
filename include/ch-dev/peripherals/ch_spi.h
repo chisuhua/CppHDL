@@ -196,11 +196,8 @@ public:
 
         const ch_bool sclk_high = baud_divider < baud_max_half;
         io().spi_sclk <<= select(is_transfer, sclk_high, ch_bool(false));
-        const ch_bool sclk_rising =
-            select(is_transfer, baud_divider == ch_uint<BAUD_WIDTH>(0_d),
-                   ch_bool(false));
-        const ch_bool sclk_falling = select(is_transfer, baud_full_tick, ch_bool(false));
-        (void)sclk_rising;
+        // 位周期内的移位/采样沿：`baud_divider == BAUD`（下一拍 divider 回卷 0、sclk 转高）
+        const ch_bool sclk_shift_edge = select(is_transfer, baud_full_tick, ch_bool(false));
 
         // ── 传输 FSM ────────────────────────────────────────────────────────
         const ch_bool idle_to_start = start_pulse;
@@ -232,10 +229,10 @@ public:
             ch_uint<DATA_WIDTH>(ch_uint<DW>(tx_data_r.impl()));
         shift_reg->next = select(!rst_n, ch_uint<DATA_WIDTH>(0_d),
                                  select(load_data, tx_low,
-                                        select(sclk_falling, shifted_data, shift_reg)));
+                                        select(sclk_shift_edge, shifted_data, shift_reg)));
 
         const ch_bool capture_rx =
-            select(is_transfer, select(transfer_complete, sclk_falling, ch_bool(false)),
+            select(is_transfer, select(transfer_complete, sclk_shift_edge, ch_bool(false)),
                    ch_bool(false));
         rx_data_r->next = select(!rst_n, ch_uint<DW>(0_d),
                                  select(capture_rx, ch_uint<DW>(shift_reg), rx_data_r));
