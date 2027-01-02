@@ -10,7 +10,7 @@ evidence: probe:scripts/verify_docs_links.sh
 > （下次 `--render` 会覆盖 ⇒ 分级漂移会被 C5 抓）。
 > 分级规则见 `docs/DOCUMENT-ARCHITECTURE.md` §9.1（治理口径正本）。
 
-**统计**：扫描 757 篇 · L1 **61** 篇 · L2/L3 696 篇
+**统计**：扫描 763 篇 · L1 **67** 篇 · L2/L3 696 篇
 
 ## 显式登记的例外（无法由前缀机械判定）
 
@@ -51,38 +51,44 @@ evidence: probe:scripts/verify_docs_links.sh
 | 27 | `docs/developer_guide/verilator-integration.md` |
 | 28 | `docs/ip/README.md` |
 | 29 | `docs/ip/ch-dev/ch-dma.md` |
-| 30 | `docs/riscv-mini/dual-backend-gap-analysis.md` |
-| 31 | `docs/riscv-mini/test-architecture.md` |
-| 32 | `docs/simulation/ARCHITECTURE.md` |
-| 33 | `docs/skills/README.md` |
-| 34 | `docs/skills/cpphdl-bundle-patterns/SKILL.md` |
-| 35 | `docs/skills/cpphdl-component-lifecycle/SKILL.md` |
-| 36 | `docs/skills/cpphdl-input-port-assignment/SKILL.md` |
-| 37 | `docs/skills/cpphdl-shift-fix/SKILL.md` |
-| 38 | `docs/skills/cpphdl-simulator-port-value/SKILL.md` |
-| 39 | `docs/skills/simulator-api-quickref.md` |
-| 40 | `docs/usage_guide/01-simulator-api.md` |
-| 41 | `docs/usage_guide/02-component-design.md` |
-| 42 | `docs/usage_guide/03-bundle-patterns.md` |
-| 43 | `docs/usage_guide/04-testbench-guide.md` |
-| 44 | `docs/usage_guide/05-verilator-backend.md` |
-| 45 | `docs/usage_guide/06-spinalhdl-comparison.md` |
-| 46 | `docs/usage_guide/07-stream-components.md` |
-| 47 | `docs/usage_guide/README.md` |
-| 48 | `examples/riscv-full-soc/README.md` |
-| 49 | `examples/riscv-full/README.md` |
-| 50 | `examples/riscv-mini/README.md` |
-| 51 | `examples/riscv-mini/RUNNING-ELF.md` |
-| 52 | `examples/riscv-mini/tests/riscv-arch-test/PROVENANCE.md` |
-| 53 | `examples/riscv-mini/tests/riscv-tests/PROVENANCE.md` |
-| 54 | `examples/riscv-soc/README.md` |
-| 55 | `examples/spinalhdl-ported/README.md` |
-| 56 | `tests/README.md` |
-| 57 | `tests/benchmark/README.md` |
-| 58 | `tests/fixtures/assertion_quality/README.md` |
-| 59 | `tests/fixtures/hierarchical_tree_extract/README.md` |
-| 60 | `tests/fixtures/struct_ports/README.md` |
-| 61 | `tests/hier_corpus_registry.md` |
+| 30 | `docs/ip/ch-dev/ch-gpio.md` |
+| 31 | `docs/ip/ch-dev/ch-i2c.md` |
+| 32 | `docs/ip/ch-dev/ch-pwm.md` |
+| 33 | `docs/ip/ch-dev/ch-spi.md` |
+| 34 | `docs/ip/ch-dev/ch-timer.md` |
+| 35 | `docs/ip/ch-dev/ch-uart.md` |
+| 36 | `docs/riscv-mini/dual-backend-gap-analysis.md` |
+| 37 | `docs/riscv-mini/test-architecture.md` |
+| 38 | `docs/simulation/ARCHITECTURE.md` |
+| 39 | `docs/skills/README.md` |
+| 40 | `docs/skills/cpphdl-bundle-patterns/SKILL.md` |
+| 41 | `docs/skills/cpphdl-component-lifecycle/SKILL.md` |
+| 42 | `docs/skills/cpphdl-input-port-assignment/SKILL.md` |
+| 43 | `docs/skills/cpphdl-shift-fix/SKILL.md` |
+| 44 | `docs/skills/cpphdl-simulator-port-value/SKILL.md` |
+| 45 | `docs/skills/simulator-api-quickref.md` |
+| 46 | `docs/usage_guide/01-simulator-api.md` |
+| 47 | `docs/usage_guide/02-component-design.md` |
+| 48 | `docs/usage_guide/03-bundle-patterns.md` |
+| 49 | `docs/usage_guide/04-testbench-guide.md` |
+| 50 | `docs/usage_guide/05-verilator-backend.md` |
+| 51 | `docs/usage_guide/06-spinalhdl-comparison.md` |
+| 52 | `docs/usage_guide/07-stream-components.md` |
+| 53 | `docs/usage_guide/README.md` |
+| 54 | `examples/riscv-full-soc/README.md` |
+| 55 | `examples/riscv-full/README.md` |
+| 56 | `examples/riscv-mini/README.md` |
+| 57 | `examples/riscv-mini/RUNNING-ELF.md` |
+| 58 | `examples/riscv-mini/tests/riscv-arch-test/PROVENANCE.md` |
+| 59 | `examples/riscv-mini/tests/riscv-tests/PROVENANCE.md` |
+| 60 | `examples/riscv-soc/README.md` |
+| 61 | `examples/spinalhdl-ported/README.md` |
+| 62 | `tests/README.md` |
+| 63 | `tests/benchmark/README.md` |
+| 64 | `tests/fixtures/assertion_quality/README.md` |
+| 65 | `tests/fixtures/hierarchical_tree_extract/README.md` |
+| 66 | `tests/fixtures/struct_ports/README.md` |
+| 67 | `tests/hier_corpus_registry.md` |
 
 ## 规则摘要
 

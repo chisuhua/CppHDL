@@ -17,7 +17,16 @@
 | IP | 所在库 | 文档 | 状态 |
 |---|---|---|---|
 | `ChDma`（双面 canonical DMA IP · ADR-107） | `include/ch-dev/peripherals/ch_dma.h` | [ch-dev/ch-dma.md](ch-dev/ch-dma.md) | 现行（2027-01 归档） |
-| `ChGpio` / `ChUart` / `ChTimer` / `ChPwm` / `ChI2c` / `ChSpi`（6 个 AXI4-Lite 外设 IP · ADR-106） | `include/ch-dev/peripherals/` | （待补；现状权威 = [`include/ch-dev/AGENTS.md`](../../include/ch-dev/AGENTS.md) 的「外设 IP」节） | 待建 |
+| `ChGpio`（GPIO · ADR-106） | `include/ch-dev/peripherals/ch_gpio.h` | [ch-dev/ch-gpio.md](ch-dev/ch-gpio.md) | 现行（2027-01 归档） |
+| `ChUart`（UART 8N1 · ADR-106） | `include/ch-dev/peripherals/ch_uart.h` | [ch-dev/ch-uart.md](ch-dev/ch-uart.md) | 现行（2027-01 归档） |
+| `ChTimer`（Timer · ADR-106） | `include/ch-dev/peripherals/ch_timer.h` | [ch-dev/ch-timer.md](ch-dev/ch-timer.md) | 现行（2027-01 归档） |
+| `ChPwm`（4 通道 PWM · ADR-106） | `include/ch-dev/peripherals/ch_pwm.h` | [ch-dev/ch-pwm.md](ch-dev/ch-pwm.md) | 现行（2027-01 归档） |
+| `ChI2c`（I2C · ADR-106 · 路线 A） | `include/ch-dev/peripherals/ch_i2c.h` | [ch-dev/ch-i2c.md](ch-dev/ch-i2c.md) | 现行（2027-01 归档）⚠ 串行引擎未工作 |
+| `ChSpi`（SPI Mode 0 · ADR-106） | `include/ch-dev/peripherals/ch_spi.h` | [ch-dev/ch-spi.md](ch-dev/ch-spi.md) | 现行（2027-01 归档） |
+
+> 6 个外设 IP 的**共同协议面**（`ChDevSlaveCore`：请求合法性 / 错误分层 / `wstrb` 字节道 /
+> 读快照 / 写提交时点）见 [`include/ch-dev/AGENTS.md`](../../include/ch-dev/AGENTS.md) 的
+> 「请求支持集」「寄存器访问属性 / 副作用时点」两节；每篇 IP 文档的 §2 / §3 只列该 IP 的增量。
 
 ---
 
