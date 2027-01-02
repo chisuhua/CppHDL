@@ -5,7 +5,7 @@ source: "ADR-107（Accepted · 2027-01-01 用户签批 · oracle 3 轮 → APPRO
 phase: phase-6
 category: interconnect
 type: feature
-状态: approved（planner 2027-01-01 起草并批准 · ADR-107 Accepted · metis 第 1 轮批量已处置 · 待 builder P0）
+状态: "✅ **已完成并归档**（2027-01-02 归档） · 原记录：approved（planner 2027-01-01 起草并批准 · ADR-107 Accepted · metis 第 1 轮批量已处置 · 待 builder P0）"
 状态依据: "planner 2027-01-01 依据 ADR-107（Accepted · 审稿记录 `.rddf/reviews/ADR-107-dma-successor-ip.md`）+ 用户签批起草并批准；metis 第 1 轮（2027-01-01 · 与 ch-dev-peripherals-2027-01 合并轮）已逐条处置（见 `## metis 结论`）"
 created_at: 2027-01-01
 evidence: unmeasured
