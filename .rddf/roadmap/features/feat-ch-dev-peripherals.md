@@ -1,7 +1,7 @@
 ---
 id: feat-ch-dev-peripherals
 kind: feature
-status: active
+status: completed
 phase_refs: [phase-6]
 主题: ch-dev 外设 IP：6 AXI4-Lite 外设迁 ch-dev + DMA 继任（canonical）
 ---
@@ -41,7 +41,7 @@ builder P0 立项 openspec change `ch-dev-peripherals-2027-01`；`.rddf/improvem
 
 ## 验收标准
 
-- [ ] 6 外设 IP 迁入 + 共享骨架 + RegBlock 收敛（ADR-106 V1–V10）
-- [ ] V10 ch-verif 6 IP 场景 + coverage 台账 `kind=baseline` 原子落地
-- [ ] DMA `ChDma` 双面 IP + 三场景 V10（ADR-107 V1–V10）
-- [ ] `include/axi4/**` 零 diff · 旧测试 golden 不动 · 旧头淘汰另立退役 ADR（未授权物理移除）
+- [x] 6 外设 IP 迁入 + 共享骨架 + RegBlock 收敛（ADR-106 V1–V10）
+- [x] V10 ch-verif 6 IP 场景 + coverage 台账 `kind=baseline` 原子落地
+- [x] DMA `ChDma` 双面 IP + 三场景 V10（ADR-107 V1–V10）
+- [x] `include/axi4/**` 零 diff · 旧测试 golden 不动 · 旧头淘汰另立退役 ADR（未授权物理移除）
