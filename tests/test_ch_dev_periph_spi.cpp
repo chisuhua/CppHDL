@@ -81,4 +81,63 @@ DUAL_BACKEND_TEST_PAIR(
         REQUIRE((bus_read_ok(sim, io, kBase + 0x0C, 6) & 0x3) == 0x1);
         // 未映射偏移 ⇒ SlaveErr
         bus_read_err(sim, io, kBase + 0x14, 7, 0);
+
+        // irq 电平语义：INT_EN + RX_FULL ⇒ irq 保持 1 直到 CLR_RX（不是单拍脉冲）
+        bus_write_ok(sim, io, kBase + 0x0C, 0x9, 0xF, 8);  // ENABLE|CLR_RX：清第一次传输的 RX_FULL
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.irq) == 0);
+        // 启动带 INT_EN 的传输：CTRL = ENABLE|START|INT_EN (0x7)
+        {
+            auto &u = io.up;
+            drive_wr_addr(sim, io, kBase + 0x0C, 9);
+            sim.eval_combinational();
+            REQUIRE(pv(sim, u.wr_addr_ready) == 1);
+            sim.tick();
+            sim.set_input_value(u.wr_addr_valid, 0);
+            drive_wr_beat(sim, io, 0x7, 0xF, 1);
+            sim.eval_combinational();
+            REQUIRE(pv(sim, u.wr_beat_ready) == 1);
+            sim.tick();
+            sim.set_input_value(u.wr_beat_valid, 0);
+            sim.eval_combinational();
+        }
+        {
+            // MISO 逐位手推：SCLK 每转高进入下一 bit，MSB 先收 ⇒ 0xB1
+            const uint8_t rx_pattern = 0xB1;
+            int bit_idx = 0;
+            bool prev_low = true;
+            bool saw_cs_low2 = false;
+            int guard2 = 0;
+            while (guard2 < 400) {
+                sim.eval_combinational();
+                const uint64_t sclk = pv(sim, io.spi_sclk);
+                if (pv(sim, io.spi_cs) == 0) {
+                    saw_cs_low2 = true;
+                    if (sclk == 1 && prev_low && bit_idx < 8) {
+                        sim.set_input_value(io.spi_miso,
+                                            (rx_pattern >> (7 - bit_idx)) & 1);
+                        sim.eval_combinational();
+                        ++bit_idx;
+                    }
+                    prev_low = (sclk == 0);
+                }
+                if (saw_cs_low2 && pv(sim, io.spi_cs) == 1) break;
+                sim.tick();
+                ++guard2;
+            }
+            REQUIRE(saw_cs_low2);
+            REQUIRE(bit_idx == 8);
+        }
+        // RX_FULL=1 且 INT_EN=1 ⇒ irq 电平保持（多拍仍 1）
+        for (int i = 0; i < 4; ++i) {
+            sim.eval_combinational();
+            REQUIRE(pv(sim, io.irq) == 1);
+            sim.tick();
+        }
+        REQUIRE(bus_read_ok(sim, io, kBase + 0x04, 11) == 0xB1);
+        REQUIRE((bus_read_ok(sim, io, kBase + 0x08, 12) & 0x4) == 0x4);
+        // CLR_RX 清 RX_FULL（保留 INT_EN=1）⇒ irq 落 0
+        bus_write_ok(sim, io, kBase + 0x0C, 0xD, 0xF, 10);  // ENABLE|INT_EN|CLR_RX
+        sim.eval_combinational();
+        REQUIRE(pv(sim, io.irq) == 0);
     });

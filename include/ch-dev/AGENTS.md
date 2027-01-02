@@ -150,12 +150,12 @@
 
 | IP | 功能引脚（根级） |
 |---|---|
-| `ChGpio` | `gpio_out` out · `gpio_in` in · `gpio_dir` out · `irq` out（`irq = INTERRUPT != 0`） |
-| `ChUart` | `uart_tx` out · `uart_rx` in · `irq` out（`irq = rx_valid`） |
-| `ChTimer` | `irq` out（`irq = STATUS[0]`） |
-| `ChPwm` | `pwm_out_0..3` out · `irq` out（`irq = INTERRUPT[0]`） |
+| `ChGpio` | `gpio_out` out · `gpio_in` in · `gpio_dir` out · `irq` out（`irq = rst_n & INTERRUPT != 0`） |
+| `ChUart` | `uart_tx` out · `uart_rx` in · `irq` out（`irq = rst_n & rx_valid`） |
+| `ChTimer` | `irq` out（`irq = rst_n & STATUS[0]`） |
+| `ChPwm` | `pwm_out_0..3` out · `irq` out（`irq = rst_n & INTERRUPT[0]` · 溢出受 `ENABLE != 0` 门控） |
 | `ChI2c` | `i2c_sda` out · `i2c_scl` out · `irq` out（路线 A：恒 `1`/`1`/`0` · 无 `_in` 引脚）· ⚠ **已知缺口：串行引擎未工作（不构成完整 I2C 功能继任）** |
-| `ChSpi` | `spi_mosi` out · `spi_miso` in · `spi_sclk` out · `spi_cs` out（idle=高）· `irq` out（`irq = (capture_rx \| rx_overrun) & INT_EN`） |
+| `ChSpi` | `spi_mosi` out · `spi_miso` in · `spi_sclk` out · `spi_cs` out（idle=高）· `irq` out（`irq = rst_n & (rx_valid \| rx_overrun) & INT_EN` · 电平） |
 
 寄存器表（逐行语义见 `openspec/changes/ch-dev-peripherals-2027-01/design.md` `## 语义表` S-1..S-6；`up` 地址 = **绝对字节地址**，设备内 `offset = addr - WindowBase`）：
 

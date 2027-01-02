@@ -9,7 +9,7 @@
 //   0x00 LOAD   RW 32 复位 0（写 LOAD 不立即装载 COUNT）
 //   0x04 COUNT  RO 32 复位 0（enable 时每拍 count==0 ? LOAD : count-1）
 //   0x08 CTRL   RW 32 复位 0（bit0 enable；AUTO_RELOAD 保持不生效）
-//   0x0C STATUS W1C 32 复位 0（bit0 TIMEOUT；irq = TIMEOUT）
+//   0x0C STATUS W1C 32 复位 0（bit0 TIMEOUT；irq = rst_n & TIMEOUT）
 
 #include "ch.hpp"
 #include "component.h"
@@ -131,7 +131,7 @@ public:
                                  select(timeout, ch_bool(true),
                                         select(w1c_clear, ch_bool(false), timeout_r)));
 
-        io().irq <<= ch_bool(timeout_r.impl());
+        io().irq <<= rst_n & ch_bool(timeout_r.impl());
     }
 };
 

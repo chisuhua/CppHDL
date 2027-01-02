@@ -48,7 +48,7 @@ class ChUart : public ch::Component;
 | `rst_n` | `ch_in<ch_bool>`（根级） | 输入 | 同步复位（低有效） |
 | `uart_tx` | `ch_out<ch_bool>`（根级） | 输出 | 串行发送线（空闲高） |
 | `uart_rx` | `ch_in<ch_bool>`（根级） | 输入 | 串行接收线（空闲高） |
-| `irq` | `ch_out<ch_bool>`（根级） | 输出 | `irq = rx_valid`（电平） |
+| `irq` | `ch_out<ch_bool>`（根级） | 输出 | `irq = rst_n & rx_valid`（电平） |
 
 ---
 
@@ -95,7 +95,7 @@ class ChUart : public ch::Component;
 ```
 
 - **TX 计时**：bit 周期 `kBitPeriod = max(2, UART_BIT_PERIOD)` 拍；`tx_phase` 到 10 时清 `tx_busy`
-  （有效输出相位为 0..9 = 10 个位周期）。
+  （有效输出相位为 0..9 = 10 个位周期）；`tx_start` 同时重置 `tx_phase` 与 `tx_div`（2027-01-02 起）。
 - **RX 采样**：`rx_div` 在起始位确认采样（1.5 bit）后清零，之后每 bit 周期采样一位；
   `rx_sr` 右移、采样值填最高位（LSB 先）；停止位高才写 `rx_data_r` 并置 `rx_valid`。
 - **RX 帧错误**：`rx_frame_err` 是粘滞位，**只有 `rst_n` 清**（不会在之后的正常帧自动清）。
@@ -160,9 +160,8 @@ ch-verif 场景 [`examples/ch-dev/tests/test_ch_verif_uart_scenario.cpp`](../../
 ## 7. 限制与已知 delta
 
 - **不做**：非 8N1 帧、奇偶校验、流控、FIFO、可编程波特率（`UART_BIT_PERIOD` 是编译期参数）。
-- **保持的旧行为（非 delta，观察项）**：`tx_phase` 不在 `tx_start` 复位（只在 `rst_n` 复位）⇒
-  同一次复位内**第二帧**要等 4-bit `tx_phase` 绕回 0（约 6 个 bit 周期）后才发。若要修须走 architect
-  流程，本次未扩白名单。
+- **2027-01-02 用户裁决 delta**：`tx_start` 现在重置 `tx_phase`（`tx_div` 原本就重置）⇒ 同一次复位内**第二帧**
+  立即出起始位（旧行为要等 4-bit `tx_phase` 绕回 0 约 6 个 bit 周期）；6 外设 `irq` 统一 `rst_n` 门控
 - **相对旧 `AxiLiteUart` 的 delta**：
   - `wstrb==0` 写不再触发 TX；TX 数据取**合并后** `TX_DATA[7:0]`（旧：不看 wstrb、取原始 `wdata`）
   - RX 读清时点统一到 `rd_accept` 拍（旧：R 握手完成拍）

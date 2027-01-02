@@ -119,7 +119,6 @@ public:
         const ch_bool is_transfer = (spi_state == ch_uint<2>(2_d));
         const ch_bool is_stop = (spi_state == ch_uint<2>(3_d));
 
-        const ch_bool ctrl_enable = bit_select(ctrl_r, 0) != ch_uint<1>(0_d);
         const ch_bool ctrl_int_en = bit_select(ctrl_r, 2) != ch_uint<1>(0_d);
 
         // ── CTRL 写（ENABLE/INT_EN 存储；START/CLR_RX 写触发事件位）─────────
@@ -164,27 +163,27 @@ public:
                               ch_uint<BAUD_WIDTH>(cur32)));
         }
 
-        // ── 时钟发生器（bit 周期 = BAUD）────────────────────────────────────
-        const ch_bool baud_tick = baud_divider == ch_uint<BAUD_WIDTH>(0_d);
-        const ch_bool bit_inc = select(is_transfer, baud_tick, ch_bool(false));
+        // ── 时钟发生器（每 bit 周期 = BAUD + 1 拍）──────────────────────────
         const ch_bool load_data = is_start;
         const ch_bool transfer_complete =
             bit_counter == ch_uint<kCounterWidth>(kMaxCount);
+        const ch_uint<BAUD_WIDTH> baud_max = ch_uint<BAUD_WIDTH>(baud_r.impl());
+        const ch_uint<BAUD_WIDTH> baud_max_half =
+            ch_uint<BAUD_WIDTH>(ch_uint<BAUD_WIDTH>(baud_max >> ch_uint<BAUD_WIDTH>(1_d)) +
+                                ch_uint<BAUD_WIDTH>(1_d));
+        const ch_bool baud_full_tick = baud_divider == baud_max;
+        // 位周期末（采样沿）：仅转移态、divider 回卷前一拍
+        const ch_bool bit_done = select(is_transfer, baud_full_tick, ch_bool(false));
 
         const ch_uint<kCounterWidth> next_bit_counter =
             select(load_data, ch_uint<kCounterWidth>(0_d),
-                   select(bit_inc & !transfer_complete,
+                   select(bit_done & !transfer_complete,
                           ch_uint<kCounterWidth>(bit_counter +
                                                  ch_uint<kCounterWidth>(1_d)),
                           bit_counter));
         bit_counter->next = select(!rst_n, ch_uint<kCounterWidth>(0_d),
                                    next_bit_counter);
 
-        const ch_uint<BAUD_WIDTH> baud_max = ch_uint<BAUD_WIDTH>(baud_r.impl());
-        const ch_uint<BAUD_WIDTH> baud_max_half =
-            ch_uint<BAUD_WIDTH>(ch_uint<BAUD_WIDTH>(baud_max >> ch_uint<BAUD_WIDTH>(1_d)) +
-                                ch_uint<BAUD_WIDTH>(1_d));
-        const ch_bool baud_full_tick = baud_divider == baud_max;
         const ch_uint<BAUD_WIDTH> next_baud =
             select(load_data, ch_uint<BAUD_WIDTH>(0_d),
                    select(is_transfer,
@@ -196,8 +195,6 @@ public:
 
         const ch_bool sclk_high = baud_divider < baud_max_half;
         io().spi_sclk <<= select(is_transfer, sclk_high, ch_bool(false));
-        // 位周期内的移位/采样沿：`baud_divider == BAUD`（下一拍 divider 回卷 0、sclk 转高）
-        const ch_bool sclk_shift_edge = select(is_transfer, baud_full_tick, ch_bool(false));
 
         // ── 传输 FSM ────────────────────────────────────────────────────────
         const ch_bool idle_to_start = start_pulse;
@@ -206,7 +203,7 @@ public:
                    select(idle_to_start, ch_uint<2>(1_d), ch_uint<2>(0_d)),
                    select(is_start, ch_uint<2>(2_d),
                           select(is_transfer,
-                                 select(transfer_complete, ch_uint<2>(3_d),
+                                 select(bit_done & transfer_complete, ch_uint<2>(3_d),
                                         ch_uint<2>(2_d)),
                                  ch_uint<2>(0_d))));
         spi_state->next = select(!rst_n, ch_uint<2>(0_d), next_state);
@@ -229,13 +226,14 @@ public:
             ch_uint<DATA_WIDTH>(ch_uint<DW>(tx_data_r.impl()));
         shift_reg->next = select(!rst_n, ch_uint<DATA_WIDTH>(0_d),
                                  select(load_data, tx_low,
-                                        select(sclk_shift_edge, shifted_data, shift_reg)));
+                                        select(bit_done, shifted_data, shift_reg)));
 
+        // 最后一拍位周期末采样 ⇒ 捕获值含最后移入的 MISO 位
         const ch_bool capture_rx =
-            select(is_transfer, select(transfer_complete, sclk_shift_edge, ch_bool(false)),
+            select(is_transfer, select(transfer_complete, baud_full_tick, ch_bool(false)),
                    ch_bool(false));
         rx_data_r->next = select(!rst_n, ch_uint<DW>(0_d),
-                                 select(capture_rx, ch_uint<DW>(shift_reg), rx_data_r));
+                                 select(capture_rx, ch_uint<DW>(shifted_data), rx_data_r));
 
         rx_valid->next = select(!rst_n, ch_bool(false),
                                 select(capture_rx, ch_bool(true),
@@ -257,8 +255,8 @@ public:
             (select(rx_overrun, ch_uint<DW>(8_d), ch_uint<DW>(0_d))));
         status_r->next = select(!rst_n, ch_uint<DW>(0_d), status_val);
 
-        // ── IRQ：capture_rx / rx_overrun 经 INT_EN 门控 ────────────────────
-        io().irq <<= select(ctrl_int_en, capture_rx | rx_overrun, ch_bool(false));
+        // ── IRQ：RX_FULL / rx_overrun 经 INT_EN 门控（电平 · rst_n 门控）────
+        io().irq <<= rst_n & select(ctrl_int_en, rx_valid | rx_overrun, ch_bool(false));
     }
 };
 

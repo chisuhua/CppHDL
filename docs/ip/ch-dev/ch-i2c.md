@@ -51,7 +51,7 @@ class ChI2c : public ch::Component;
 | `rst_n` | `ch_in<ch_bool>`（根级） | 输入 | 同步复位（低有效） |
 | `i2c_sda` | `ch_out<ch_bool>`（根级） | 输出 | **恒 1**（空闲高；路线 A 无引擎驱动） |
 | `i2c_scl` | `ch_out<ch_bool>`（根级） | 输出 | **恒 1** |
-| `irq` | `ch_out<ch_bool>`（根级） | 输出 | **恒 0** |
+| `irq` | `ch_out<ch_bool>`（根级） | 输出 | **恒 0**（`rst_n` 门控下亦恒 0） |
 
 > 旧 `AxiLiteI2c` 的 `i2c_sda_in` / `i2c_scl_in` 已删除（声明后从未被读取；ADR-106 D5 白名单 D-12）。
 

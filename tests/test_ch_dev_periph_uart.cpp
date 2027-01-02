@@ -78,6 +78,23 @@ DUAL_BACKEND_TEST_PAIR(
             REQUIRE(pv(sim, io.uart_tx) == 1);
         }
 
+        // 同一次复位内背靠背第二帧：tx_start 重置相位 ⇒ 起始位立即出现（不再等 4-bit 绕回）
+        {
+            auto &u = io.up;
+            drive_wr_addr(sim, io, kBase + 0x00, 5);
+            sim.eval_combinational();
+            REQUIRE(pv(sim, u.wr_addr_ready) == 1);
+            sim.tick();
+            sim.set_input_value(u.wr_addr_valid, 0);
+            drive_wr_beat(sim, io, 0x5A, 0xF, 1);
+            sim.eval_combinational();
+            REQUIRE(pv(sim, u.wr_beat_ready) == 1);
+            sim.tick();  // commit 拍：tx_busy=1、tx_phase 归 0（起始位）
+            sim.set_input_value(u.wr_beat_valid, 0);
+            sim.eval_combinational();
+            REQUIRE(pv(sim, io.uart_tx) == 0);
+        }
+
         // 部分 wstrb（仅 byte0）也触发 TX（复位后干净起点）
         reset(sim, io);
         bus_write_ok(sim, io, kBase + 0x00, 0x0F, 0x1, 4);

@@ -44,7 +44,7 @@ class ChTimer : public ch::Component;
 |---|---|---|---|
 | `up` | `canonical::MemMappedMasterPorts<AW,IDW,DW,SW>` | 从端侧 | MMIO 寄存器窗口 |
 | `rst_n` | `ch_in<ch_bool>`（根级） | 输入 | 同步复位（低有效） |
-| `irq` | `ch_out<ch_bool>`（根级） | 输出 | `irq = STATUS.TIMEOUT`（电平） |
+| `irq` | `ch_out<ch_bool>`（根级） | 输出 | `irq = rst_n & STATUS.TIMEOUT`（电平） |
 
 ---
 

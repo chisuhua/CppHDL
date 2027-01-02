@@ -146,7 +146,8 @@ public:
             select(tx_advance, ch_uint<4>(tx_phase + ch_uint<4>(1_d)), tx_phase);
         const ch_bool tx_finish =
             select(tx_advance, tx_phase_next == ch_uint<4>(10_d), ch_bool(false));
-        tx_phase->next = select(!rst_n, ch_uint<4>(0_d), tx_phase_next);
+        tx_phase->next = select(!rst_n, ch_uint<4>(0_d),
+                                select(tx_start, ch_uint<4>(0_d), tx_phase_next));
         tx_div->next = select(!rst_n, ch_uint<16>(0_d),
                               select(tx_start, ch_uint<16>(0_d),
                                      select(tx_busy,
@@ -237,7 +238,7 @@ public:
                    ch_uint<DW>((ch_uint<DW>(status_r.impl()) & status_mask) |
                                tx_empty_bit | rx_valid_bit | rx_err_bit));
 
-        io().irq <<= ch_bool(rx_valid.impl());
+        io().irq <<= rst_n & ch_bool(rx_valid.impl());
     }
 };
 

@@ -12,7 +12,7 @@
 //   0x18 DUTY_CYCLE2  RW 32 复位 128
 //   0x1C DUTY_CYCLE3  RW 32 复位 128
 //   0x20 ENABLE       RW 32 复位 0（bit0..3 通道使能）
-//   0x24 INTERRUPT    RW 32 复位 0（溢出置 bit0；写覆盖优先于溢出；irq = bit0）
+//   0x24 INTERRUPT    RW 32 复位 0（溢出且 ENABLE!=0 置 bit0；写覆盖优先于溢出；irq = rst_n & bit0）
 
 #include "ch.hpp"
 #include "component.h"
@@ -116,7 +116,10 @@ public:
         const ch_uint<COUNTER_WIDTH> counter_cur =
             ch_uint<COUNTER_WIDTH>(counter.impl());
         const ch_bool counter_max = counter_cur >= period_sw;
-        const ch_bool overflow = counter_max;
+        // overflow 受 ENABLE 门控（任一通道使能才置中断；否则复位后自由运行会空打 irq）
+        const ch_bool enable_any =
+            ch_uint<DW>(enable_r.impl()) != ch_uint<DW>(0_d);
+        const ch_bool overflow = counter_max & enable_any;
         counter->next =
             select(!rst_n, ch_uint<COUNTER_WIDTH>(0_d),
                    select(counter_max, ch_uint<COUNTER_WIDTH>(0_d),
@@ -168,7 +171,7 @@ public:
         io().pwm_out_3 <<= select(en_bit3, cmp3, ch_bool(false));
 
         const ch_bool irq_bit = bit_select(interrupt_r, 0) != ch_uint<1>(0_d);
-        io().irq <<= irq_bit;
+        io().irq <<= rst_n & irq_bit;
     }
 };
 

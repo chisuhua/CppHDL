@@ -9,7 +9,7 @@
 //   0x00 DATA_OUT  RW 32 复位 0
 //   0x04 DATA_IN   RO（组合输入 gpio_in）
 //   0x08 DIRECTION RW 32 复位 0
-//   0x0C INTERRUPT RW 32 复位 0（irq = INTERRUPT != 0）
+//   0x0C INTERRUPT RW 32 复位 0（irq = rst_n & INTERRUPT != 0）
 
 #include "ch.hpp"
 #include "component.h"
@@ -117,7 +117,7 @@ public:
 
         io().gpio_out <<= ch_uint<NUM_GPIOS>(ch_uint<DW>(data_out_r.impl()));
         io().gpio_dir <<= ch_uint<NUM_GPIOS>(ch_uint<DW>(direction_r.impl()));
-        io().irq <<= (ch_uint<DW>(interrupt_r.impl()) != ch_uint<DW>(0_d));
+        io().irq <<= rst_n & (ch_uint<DW>(interrupt_r.impl()) != ch_uint<DW>(0_d));
     }
 };
 

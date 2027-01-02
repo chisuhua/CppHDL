@@ -7,6 +7,13 @@
 > ⚠ **2027-01-02 订正（builder · 不改冻结表正文）**：语义表 S-2 `ChUart.STATUS` 与 S-6 `ChSpi.STATUS`
 > 写「RO（组合视图）/RO（组合）」，但实现是 `ch_reg` **寄存镜像（1 拍滞后）**（`status_r`）；S-5 `ChI2c.STATUS`
 > 同为寄存镜像。现行表述以 `include/ch-dev/AGENTS.md` 与头文件为准。
+>
+> ⚠ **2027-01-02 行为 delta（用户裁决 · 4 项 · 冻结表正文不改）**：
+> ① `ChPwm` 溢出中断受 `ENABLE != 0` 门控（`enable_any`）；
+> ② `ChSpi.irq` 改电平 `rst_n & INT_EN & (rx_valid | rx_overrun)`（旧为 `capture_rx` 单拍脉冲）；
+> ③ `ChUart.tx_phase` 在 `tx_start` 重置（第二帧不再等 4-bit 相位绕回）；
+> ④ 6 个外设 `irq` 统一加 `rst_n` 门控（与 `ChDma` 对齐）；\n> ⑤ `ChSpi` 时序修正：`bit_counter` 在 `bit_done`（`baud_divider==BAUD`）递增、末位同拍
+> 完成并捕获（旧实现 `divider==0` 即递增 ⇒ 少移 1 位且 `BAUD>1` 时 `capture_rx` 永不触发）。
 
 ## 1. 组件清单与落点
 

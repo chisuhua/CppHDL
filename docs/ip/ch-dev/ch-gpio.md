@@ -50,7 +50,7 @@ class ChGpio : public ch::Component;
 | `gpio_out` | `ch_out<ch_uint<NUM_GPIOS>>` | 输出 | = `DATA_OUT[NUM_GPIOS-1:0]` |
 | `gpio_in` | `ch_in<ch_uint<NUM_GPIOS>>` | 输入 | 外部输入引脚（组合读入 `DATA_IN`） |
 | `gpio_dir` | `ch_out<ch_uint<NUM_GPIOS>>` | 输出 | = `DIRECTION[NUM_GPIOS-1:0]` |
-| `irq` | `ch_out<ch_bool>`（根级） | 输出 | `irq = (INTERRUPT != 0)` |
+| `irq` | `ch_out<ch_bool>`（根级） | 输出 | `irq = rst_n & (INTERRUPT != 0)` |
 
 ---
 

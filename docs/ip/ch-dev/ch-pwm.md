@@ -61,7 +61,7 @@ class ChPwm : public ch::Component;
 | `0x18` | `DUTY_CYCLE2` | **128** | RW | 通道 2 |
 | `0x1C` | `DUTY_CYCLE3` | **128** | RW | 通道 3 |
 | `0x20` | `ENABLE` | 0 | RW | bit0..3 通道输出使能 |
-| `0x24` | `INTERRUPT` | 0 | RW（覆盖写） | 溢出（`counter >= PERIOD`）⇒ 置 bit0；**写优先于溢出**；`irq = INTERRUPT[0]` |
+| `0x24` | `INTERRUPT` | 0 | RW（覆盖写） | 溢出（`counter >= PERIOD` **且 `ENABLE != 0`**）⇒ 置 bit0；**写优先于溢出**；`irq = rst_n & INTERRUPT[0]` |
 | `0x04`..`0x0C`、`>= 0x28` | — | — | 未映射 | 读/写 ⇒ `SlaveErr`（偏移 0x04–0x0C 是空洞，别当保留区写） |
 
 - `pwm_out_n = enable[n] & (counter < DUTY_CYCLE_n[COUNTER_WIDTH-1:0])`（`enable[n]=0` ⇒ 恒 0）。
@@ -81,15 +81,15 @@ class ChPwm : public ch::Component;
    counter(COUNTER_WIDTH, 0)
      counter_max = counter >= period_r[COUNTER_WIDTH-1:0]
      counter_next = counter_max ? 0 : counter + 1        // 自由运行，不受 enable 门控
-     overflow     = counter_max
+     overflow     = counter_max & (enable_r != 0)   // 受 ENABLE 门控（2027-01-02）
                               │
    pwm_out_n = enable_r[n] & (counter < duty_n_r[COUNTER_WIDTH-1:0])
    interrupt_r_next = wr_int(0x24) ? merged_wdata
                                    : overflow ? (interrupt_r | 1) : interrupt_r
-   irq = interrupt_r[0]
+   irq = rst_n & interrupt_r[0]
 ```
 
-- 计数器**复位 0**、**自由运行**（始终计数/回绕，不因 `ENABLE=0` 停）；`ENABLE` 只门控输出引脚。
+- 计数器**复位 0**、**自由运行**（始终计数/回绕，不因 `ENABLE=0` 停）；`ENABLE` 门控输出引脚 **与 overflow 中断**（`ENABLE==0` 不置 `INTERRUPT`）。
 - 所有 RW 寄存器写 = `merge_bytes`（按 `wstrb` 字节道合并）+ `rst_n` 清回复位值
   （`PERIOD`→255、`DUTY*`→128、`ENABLE`/`INTERRUPT`→0）。
 - `INTERRUPT` 更新：`wr_int` 优先于 `overflow`（同拍写覆盖）。
@@ -147,8 +147,8 @@ ch-verif 场景 [`examples/ch-dev/tests/test_ch_verif_pwm_scenario.cpp`](../../.
 - **不做**：通道独立周期、死区、互补输出、外部触发、通道数可配（`NUM_CHANNELS` 必须 = 4）。
 - **相对旧 `AxiLitePwm`**：
   - `NUM_CHANNELS != 4` 不再静默接受 ⇒ `ch_dev_pwm_channel_violation`
-  - 等价保留：`INTERRUPT` 写优先于溢出；32 位全宽读回（仅比较时截断）；`PERIOD`/`DUTY` 复位值；
-    `ENABLE` 只门控输出
+  - 2027-01-02 用户裁决 delta：`overflow` 增 `ENABLE != 0` 门控（禁用时不再自发置中断）；6 外设 `irq` 统一 `rst_n` 门控
+  - 等价保留：`INTERRUPT` 写优先于溢出；32 位全宽读回（仅比较时截断）；`PERIOD`/`DUTY` 复位值；`ENABLE` 门控输出
   - 公共 delta（canonical 强制）：去低位别名、`rd_accept` 快照、未命中读 `SlaveErr`、RO 写 `Okay`
 
 ---

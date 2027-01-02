@@ -53,7 +53,7 @@ class ChSpi : public ch::Component;
 | `spi_miso` | `ch_in<ch_bool>`（根级） | 输入 | 主入从出（在下降沿被移入 `shift_reg` 低位） |
 | `spi_sclk` | `ch_out<ch_bool>`（根级） | 输出 | 串行时钟（传输期间产生；空闲 0） |
 | `spi_cs` | `ch_out<ch_bool>`（根级） | 输出 | 片选：**`spi_cs = is_idle`** ⇒ 传输期间低、空闲高 |
-| `irq` | `ch_out<ch_bool>`（根级） | 输出 | `irq = INT_EN & (capture_rx \| rx_overrun)` |
+| `irq` | `ch_out<ch_bool>`（根级） | 输出 | `irq = rst_n & INT_EN & (rx_valid \| rx_overrun)`（电平，2027-01-02 起） |
 
 ---
 
@@ -96,23 +96,24 @@ class ChSpi : public ch::Component;
    transfer：baud_divider 0..BAUD 循环（每 bit 周期 = BAUD + 1 拍）
      spi_sclk   = is_transfer ? (baud_divider < (BAUD>>1)+1) : 0     // 前半高、后半低
      spi_mosi   = shift_reg[DATA_WIDTH-1]                             // MSB 先
-     sclk_shift_edge = is_transfer & (baud_divider == BAUD)   // divider 回卷沿（下一拍 sclk 转高）
-     shift_reg  <= sclk_shift_edge ? (shift_reg << 1) | spi_miso : shift_reg
-     bit_counter 在 baud_divider==0 时递增；到 DATA_WIDTH-1 ⇒ transfer_complete
-     capture_rx = is_transfer & transfer_complete & sclk_shift_edge // 末拍（第 DATA_WIDTH 位）沿
-        ⇒ rx_data_r <= shift_reg ; rx_valid <= 1
+     bit_done = is_transfer & (baud_divider == BAUD)   // 位周期末（采样沿；下一拍 divider 回卷 0）
+     shift_reg  <= bit_done ? (shift_reg << 1) | spi_miso : shift_reg
+     bit_counter 在 bit_done 时递增；到 DATA_WIDTH-1 且 bit_done ⇒ transfer_complete 收尾
+     capture_rx = is_transfer & transfer_complete & (baud_divider == BAUD) // 末拍位周期末
+        ⇒ rx_data_r <= (shift_reg << 1) | spi_miso ; rx_valid <= 1   // 含最后移入的 MISO 位
         ⇒ rx_overrun <= 旧 rx_valid (若上次未清)
    spi_cs = is_idle（传输中为低）
 ```
 
-- **传输长度**：`DATA_WIDTH` 位；`bit_counter` 从 0 计到 `DATA_WIDTH-1`。
+- **传输长度**：`DATA_WIDTH` 位（8 个完整位周期，每个 = `BAUD + 1` 拍）；`bit_counter` 从 0 计到 `DATA_WIDTH-1`，
+  末位在 `bit_done`（`baud_divider == BAUD`）时才置 `transfer_complete` 并转 `stop`（2027-01-02 修正：
+  原实现 `baud_divider==0` 就递增 bit_counter、`transfer_complete` 早停 ⇒ 少移 1 位且 `BAUD>1` 时
+  `capture_rx` 永不触发）。
 - **`TX_DATA` 装载时点**：只在 `is_start` 拍装载 `shift_reg`（取 `tx_data_r` 低 `DATA_WIDTH` 位）——
   启动之后写 `TX_DATA` 不影响进行中的帧（旧「采活 `wdata`」缺陷已修，D-14）。
-- **`RX_DATA` 捕获**：最后一拍移位沿（`sclk_shift_edge`）时把 `shift_reg` 整字写入 `rx_data_r`（含移入的 MISO 位）。
+- **`RX_DATA` 捕获**：末位位周期末（`bit_done`）把**已移入该位 MISO** 的 `(shift_reg << 1) | spi_miso` 写入 `rx_data_r`。
 - **`STATUS` 寄存镜像**：`status_r` 每拍由组合位重写（读到的 `STATUS` 相对真实状态晚 1 拍）。
-- **`irq`**：`INT_EN & (capture_rx | rx_overrun)` —— 注意 `capture_rx` 是**单拍脉冲**（捕获那一拍），
-  不是电平粘滞位；`rx_overrun` 则是粘滞位（直到 `CLR_RX` 或复位）。清中断：写 `CTRL` 带 `CLR_RX`
-  或关 `INT_EN`。
+- **`irq`**：`rst_n & INT_EN & (rx_valid | rx_overrun)` —— **电平**（`RX_FULL` 或 `RX_OVERRUN` 在则保持高，直到 `CLR_RX` / 关 `INT_EN` / 复位）；2027-01-02 用户裁决从旧的 `capture_rx` 单拍脉冲改为电平。
 - **复位**（`rst_n==0`）：清 `tx_data_r` / `rx_data_r` / `status_r` / `ctrl_r`、`spi_state=idle`、
   `shift_reg`、`bit_counter`、`baud_divider`、`transfer_active`、`rx_valid`、`rx_overrun`；
   `baud_r` 复位到 **100**；`spi_cs=1`、`spi_sclk=0`。
@@ -155,9 +156,9 @@ ch-verif 场景 [`examples/ch-dev/tests/test_ch_verif_spi_scenario.cpp`](../../.
 
 1. 写 `BAUD`（位周期分频，复位 100）
 2. 写 `TX_DATA`（发送字低 `DATA_WIDTH` 位）
-3. 写 `CTRL = 0x3`（bit0 `ENABLE` + bit1 `START` —— 同一次写必须同时带 ENABLE；若想收完成脉冲，
+3. 写 `CTRL = 0x3`（bit0 `ENABLE` + bit1 `START` —— 同一次写必须同时带 ENABLE；若想用 `irq`，
    同时置 bit2 `INT_EN` ⇒ `CTRL = 0x7`）
-4. 轮询 `STATUS`：`BUSY`（bit0）变 0 / `RX_FULL`（bit2）变 1（或等 `irq`——注意只持续一拍）
+4. 轮询 `STATUS`：`BUSY`（bit0）变 0 / `RX_FULL`（bit2）变 1（或等 `irq`——电平，保持到 `CLR_RX`）
 5. 读 `RX_DATA`（**不会**清 `RX_FULL`）
 6. 清接收标志：写 `CTRL` 带 `CLR_RX`（bit3，`wstrb[0]` 置位）—— 例：`CTRL = 0x9`（ENABLE+CLR_RX）
 7. 下一次传输：更新 `TX_DATA` → 再写 `CTRL = 0x3`
@@ -174,6 +175,8 @@ ch-verif 场景 [`examples/ch-dev/tests/test_ch_verif_spi_scenario.cpp`](../../.
 
 - **不做**：CPOL/CPHA 模式配置（固定 Mode 0）、slave 模式、FIFO / 多字连续传输、DMA 接口。
 - **`DATA_WIDTH` 只能 8 或 32**（`ch_dev_spi_width_violation`）。
+- **2027-01-02 用户裁决 delta**：`irq` 改电平 `rst_n & INT_EN & (rx_valid | rx_overrun)`（旧 `capture_rx | rx_overrun` 单拍脉冲）；6 外设 `irq` 统一 `rst_n` 门控
+- **2027-01-02 时序修正**：位计数改在 `bit_done`（`baud_divider==BAUD`）递增、移位/采样在 `bit_done`、末位捕获含最后 MISO 位；修掉「少移 1 位 + `BAUD>1` 无 RX 捕获」缺陷
 - **相对旧 `AxiLiteSpi` 的 delta**：
   - 移位数据源改为 `TX_DATA` 寄存器（旧：采活 `wdata` 且写提交后 ≥2 拍才装载）
   - `CTRL.START` / `CLR_RX` 改为**写触发事件位**（读回 0）；`START` 在 busy 时忽略

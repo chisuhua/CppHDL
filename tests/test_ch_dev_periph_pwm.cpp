@@ -28,6 +28,15 @@ DUAL_BACKEND_TEST_PAIR(
         REQUIRE(pv(sim, io.pwm_out_0) == 0);
         REQUIRE(pv(sim, io.irq) == 0);
 
+        // ENABLE=0：计数器自由运行但 overflow 受 ENABLE 门控 ⇒ 不得自发置 INTERRUPT/irq
+        // （默认 PERIOD=255 ⇒ 300 拍内至少一轮溢出）
+        for (int i = 0; i < 300; ++i) {
+            sim.tick();
+            sim.eval_combinational();
+        }
+        REQUIRE(pv(sim, io.irq) == 0);
+        REQUIRE(bus_read_ok(sim, io, kBase + 0x24, 14) == 0);
+
         // 写读往返（4 通道）
         bus_write_ok(sim, io, kBase + 0x00, 4, 0xF, 2);   // PERIOD = 4
         bus_write_ok(sim, io, kBase + 0x10, 2, 0xF, 2);   // DUTY0 = 2
