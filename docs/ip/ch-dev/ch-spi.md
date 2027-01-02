@@ -14,8 +14,8 @@
 **一句话**：一个 MMIO 窗口的 **SPI Mode 0 主端 IP** —— 写 `TX_DATA` + 写 `CTRL`（ENABLE|START）启动一次
 全双工移位（`DATA_WIDTH` = 8 或 32 位，MSB 先），完成后 `RX_DATA` 得接收字并置 `RX_FULL`。
 
-- **是**：单次全双工传输（无 FIFO）、MSB-first、Mode 0（`sclk` 空闲低，上升沿移位 / 下降沿采样——
-  见 §4 波形约定）、`spi_cs` 传输期间低、完成回高
+- **是**：单次全双工传输（无 FIFO）、MSB-first、Mode 0 语义（`sclk` 空闲低；位周期内前半高、后半低；
+  移位/采样事件在 `baud_divider == BAUD` 的沿——见 §4）、`spi_cs` 传输期间低、完成回高
 - **不是**：没有 CPOL/CPHA 配置（Mode 0 固定）、无 DMA、无 multi-master、无 slave 模式、无中断屏蔽细节
   （只有 `CTRL.INT_EN` 门控 `irq`）
 - **`DATA_WIDTH` 只能是 8 或 32**（静态断言）；`BAUD` 可配
@@ -96,7 +96,7 @@ class ChSpi : public ch::Component;
    transfer：baud_divider 0..BAUD 循环（每 bit 周期 = BAUD + 1 拍）
      spi_sclk   = is_transfer ? (baud_divider < (BAUD>>1)+1) : 0     // 前半高、后半低
      spi_mosi   = shift_reg[DATA_WIDTH-1]                             // MSB 先
-     sclk_falling = is_transfer & (baud_divider == BAUD)
+     sclk_falling = is_transfer & (baud_divider == BAUD)   // ⚠ 代码里的名字：实为 divider 回卷沿
      shift_reg  <= sclk_falling ? (shift_reg << 1) | spi_miso : shift_reg
      bit_counter 在 baud_divider==0 时递增；到 DATA_WIDTH-1 ⇒ transfer_complete
      capture_rx = is_transfer & transfer_complete & sclk_falling    // 末拍下降沿
