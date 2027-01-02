@@ -107,3 +107,9 @@
 | B-9 | 同一端口叶被第二个 BFM 绑定 | 构造即抛 `std::logic_error` |
 | B-10 | `ready` 每 2 拍拉 1 次（拍间 `valid=0` 间隙） | 间隙 **不触发超时**（超时按 `max_cycles` 计）· 响应保持直到握手 |
 
+## 用户可见变更
+
+- **新增公开 API**（`include/ch-verif/**` · namespace `ch::ch_verif` · ADR-104）：`MemMappedDriver` / `MemMappedResponder` / `MemMappedScheduler` / `MemMappedBfm` / `Scenario` / `ScenarioStep` 等测试侧 canonical MemMapped 激励设施（**非 synthesizable** · 不产生硬件节点 · 不进 RTL 产物面）。
+- **新增测试侧护栏**：`verify_ch_verif_no_forbidden_dep.sh` · `verify_ch_verif_oracle_whitelist.sh` 等；`example-only-headers.tsv` 登记 `include/ch-verif/ch_verif.h`（`EXPECTED 70 → 71`）。
+- **既有护栏口径收紧**：`include/AGENTS.md` 库族分类表标注 `ch-*` 具名例外（验证库）· `FABRIC_DENY` 增 `ch-verif/`。
+- **不改既有硬件行为**：不改任何硬件 IP / canonical 端口束 / `MemMappedCore`。

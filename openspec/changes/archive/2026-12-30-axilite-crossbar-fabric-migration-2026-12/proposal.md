@@ -75,3 +75,9 @@
 - [ ] **A6（未越界）**：`include/axi4/**` 与 `include/interconnect/fabric/**` 零改动（不做物理移除/弃用、不造 wrapper）；其它 crossbar 实例（tests/fixtures）保留；`ctest -LE perf` 零回归。
 - [ ] **A7 回填 ADR-101 §7 `AC 映射`**：归档后回填 ADR-101 元数据 §7 的 AC 映射与 `关联 change` 指针。
 
+## 用户可见变更
+
+- **产品行为**：`examples/riscv-soc` 与 `examples/riscv-full-soc` 的互连由 legacy `axi4::AxiLiteCrossbar` 换成通用互连装配层 `ch::interconnect::fabric::MemMappedFabric`（mini 线 2×6 · full 线 2×7）—— **两处 SoC 顶层端口面不变**（mini 10 根 / full 9 根）· **产品行为契约不变**。
+- **窗口表**：`Map::windows` 元素类型改 `ch::interconnect::RoutedWindowDesc{base,size,target}`（非聚合）· `axi4::kErr` → `ch::interconnect::kErr`。
+- **RTL 产物面**：module 名单逐字同步（1 换 1 ⇒ module 数不变）· 期望文件同批同步。
+- **不授权**：`AxiLiteCrossbar` 未退役（物理移除另立退役 ADR）· `include/axi4/**` 与 `include/interconnect/fabric/**` 零改动。

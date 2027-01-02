@@ -284,3 +284,21 @@ derived	examples/stream-full-soc/tests/test_stream_ic_reset.cpp	kDma.base	0x8010
 derived	examples/stream-riscv-mini/src/stream_riscv_mini_top.h	kMmioBase	0x80100000	riscv::kMmioBase
 derived	examples/stream-riscv-mini/src/stream_riscv_mini_top.h	kMmioBase	0x80100000	riscv::kMmioBase
 size_exempt	examples/stream-riscv-mini/src/stream_riscv_mini_top.h	kMmioBytes		尺寸用途（MMIO 窗口总长）
+derived	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kClint.base	0x80100000	riscv::kClint.base
+derived	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kClint.base	0x80100000	riscv::kClint.base
+derived	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kUart.base	0x80101000	riscv::kUart.base
+derived	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kGpio.base	0x80102000	riscv::kGpio.base
+derived	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kSpi.base	0x80103000	riscv::kSpi.base
+derived	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kI2c.base	0x80104000	riscv::kI2c.base
+derived	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kPwm.base	0x80105000	riscv::kPwm.base
+derived	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kDma.base	0x80106000	riscv::kDma.base
+derived	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kTimer.base	0x80107000	riscv::kTimer.base
+size_exempt	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kClint.size		尺寸用途（段长）
+size_exempt	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kUart.size		尺寸用途（段长）
+size_exempt	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kGpio.size		尺寸用途（段长）
+size_exempt	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kSpi.size		尺寸用途（段长）
+size_exempt	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kI2c.size		尺寸用途（段长）
+size_exempt	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kPwm.size		尺寸用途（段长）
+size_exempt	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kDma.size		尺寸用途（段长）
+size_exempt	examples/riscv-full-soc/tests/test_rv32i_full_soc.cpp	kTimer.size		尺寸用途（段长）
