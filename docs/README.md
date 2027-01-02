@@ -12,6 +12,7 @@
 | **第一次用 CppHDL** | [项目概览](PROJECT-OVERVIEW.md) → [用户指南](usage_guide/README.md) |
 | **写硬件设计** | [用户指南](usage_guide/README.md)（7 篇：Simulator / Component / Bundle / Testbench / Verilator / SpinalHDL 对比 / Stream 组件） |
 | **改框架内部** | [开发者指南](developer_guide/README.md)（9 篇：架构 / 模式 / 集成） |
+| **读懂某个 IP 模块（内部设计 / SoC 集成与使用）** | [IP 模块文档](ip/README.md)（如 [`ChDma`](ip/ch-dev/ch-dma.md)） |
 | **查某个 API 怎么用** | [速查表](skills/simulator-api-quickref.md) · [技能库](skills/README.md) |
 | **找架构决策为什么这么定** | [`adr/`](adr/)（决策正本）· [`architecture/`](architecture/README.md)（主题推导） |
 | **找旧计划 / 旧报告** | [`archive/`](archive/README.md)（**分类归档 · 含索引**） |
@@ -36,6 +37,11 @@ docs/
 │   ├── 05-verilator-backend.md      # Verilator 仿真后端
 │   ├── 06-spinalhdl-comparison.md   # 与 SpinalHDL 的 Stream/Flow 用法对比
 │   └── 07-stream-components.md      # Stream 组件与复杂设计组合指南
+│
+├── ip/                          # 🧩 IP 模块设计 + 使用文档（按库分目录）
+│   ├── README.md                    # 索引 + 编写约定
+│   └── ch-dev/
+│       └── ch-dma.md                # ChDma 双面 canonical DMA：内部设计 + SoC 集成指南
 │
 ├── developer_guide/             # 🔧 开发者指南 · 9 篇
 │   ├── README.md
@@ -110,6 +116,7 @@ docs/
 | 类型 | 去哪 |
 |---|---|
 | **新增活文档** | `usage_guide/`（用户）/ `developer_guide/`（内部）/ `skills/`（速查） |
+| **新增 IP 模块文档** | `ip/<库>/<ip>.md` + **在 `ip/README.md` 登记**（模板见其「编写约定」） |
 | **新增架构主题** | `architecture/` + **在 `architecture/README.md` §1 登记** |
 | **历史计划 / 完成报告** | **直接放 `archive/<类别>/`** —— 不要留在活文档区 |
 | **删文档** | 先移 `archive/`（仓规：存量文档不追溯，历史要留） |

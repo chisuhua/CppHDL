@@ -24,7 +24,7 @@ SKIP_FILE_NAMES = {"AGENTS.md"}          # AGENTS.md 家族：显式 out-of-scop
 
 # ── L1 前缀（D1′ ①：目录前缀默认）
 L1_PREFIX = ("docs/usage_guide/", "docs/developer_guide/", "docs/skills/", "docs/simulation/",
-             "docs/riscv-mini/", "docs/architecture/",
+             "docs/riscv-mini/", "docs/ip/", "docs/architecture/",
              "tests/", "examples/", "samples/")   # 代码目录的 README 也算活文档
 # ── L2/L3 前缀（最长前缀优先 ⇒ docs/skills/archive/ 落 L2）
 L23_PREFIX = ("docs/adr/", "docs/archive/", "docs/skills/archive/",

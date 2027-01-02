@@ -71,6 +71,9 @@ CppHDL/
 │   ├── architecture/            # 🏛 当前态架构主题 · 4 篇 + 索引（README 有判读纪律）
 │   ├── skills/                  # ⚡ 技能库 · 6 项活（5 skill 目录 + 1 速查）+ archive/（11 篇）
 │   ├── riscv-mini/              # riscv-mini **测试知识入口** · 1 篇
+│   ├── ip/                      # 🧩 IP 模块设计 + 使用文档（按库分目录；索引 = ip/README.md）
+│   │   ├── README.md
+│   │   └── ch-dev/ch-dma.md
 │   ├── adr/                     # ⚖️ 决策正本 · 76 篇（**决策以它为准**）
 │   │
 │   └── archive/                 # 📦 历史归档 · 141 篇 · **14 个分类目录 + 索引**
@@ -361,7 +364,7 @@ sim.set_input_value(data, x);  // x 未定义
 **分级来源两级**：
 
 ① **目录前缀默认**（零维护）
-   - **L1** = `docs/usage_guide/` · `docs/developer_guide/` · `docs/skills/` · `docs/simulation/` · `docs/riscv-mini/`
+   - **L1** = `docs/usage_guide/` · `docs/developer_guide/` · `docs/skills/` · `docs/simulation/` · `docs/riscv-mini/` · `docs/ip/`
    - **L2/L3** = `docs/adr/` · `docs/archive/`（**含全部 14 个子目录**）· `.rddf/` · `openspec/changes/archive/`
 ② **混合目录逐文件登记**（`docs/architecture/` · `docs/` 根 · 仓根散落 `*.md`）⇒ ⇒ 登记表 MUST 由护栏 `--render` **派生**、禁手改（`.rddf/checks/docs-link-scope.md`）。
 
